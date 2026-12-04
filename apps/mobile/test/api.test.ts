@@ -35,11 +35,8 @@ describe('ApiClient', () => {
       json(403, { message: 'Not in your plan', code: 'FEATURE_DISABLED', feature: 'qa' }),
       json(401, { message: 'Unauthorized' }),
     ];
-    const api = new ApiClient(
-      'https://z.example',
-      'tok',
-      { onEntitlementDenied: denied, onUnauthorized: unauth },
-      async () => answers.shift()!,
+    const api = new ApiClient('https://z.example', 'tok', { onEntitlementDenied: denied, onUnauthorized: unauth }, async () =>
+      answers.shift()!,
     );
     const e = await api.post('/surveys/1/qa/run').catch((x: unknown) => x);
     expect(e).toBeInstanceOf(ApiError);

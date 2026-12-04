@@ -88,21 +88,21 @@ publish, set it live, and create a link under **Distribution**. Open the link to
 
 ## 2. Everyday commands
 
-| Command                                                     | What it does                                                                                                                                                             |
+| Command | What it does |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------------ | ------------- |
-| `pnpm build`                                                | builds all packages and apps with Turborepo (cached)                                                                                                                     |
-| `pnpm typecheck`                                            | TypeScript checks everywhere                                                                                                                                             |
-| `pnpm lint`                                                 | ESLint (`eslint.config.mjs`)                                                                                                                                             |
-| `pnpm format` / `pnpm format:check`                         | Prettier write / check (also checks Markdown)                                                                                                                            |
-| `pnpm test`                                                 | unit tests in packages + API tests (needs the database in `.env`)                                                                                                        |
-| `pnpm --filter @zapx/api test -- test/m6.test.ts`           | one API test file                                                                                                                                                        |
-| `pnpm --filter @zapx/logic-engine test`                     | one package's tests                                                                                                                                                      |
-| `set -a; . ./.env; set +a; pnpm e2e`                        | Playwright browser tests (build first; it starts the apps itself)                                                                                                        |
-| `pnpm check`                                                | the full quality gate: install, secret scan, format, lint, build, typecheck, migrate, tests, audit, production compose check (if Docker is installed), e2e, Docker build |
-| `pnpm check --quick`                                        | format, lint, build, typecheck and tests only                                                                                                                            |
-| `pnpm check --no-e2e` / `--no-docker`                       | skip those steps                                                                                                                                                         |
-| `pnpm secrets:scan`                                         | look for secrets in tracked files                                                                                                                                        |
-| `pnpm --filter @zapx/db build && pnpm db:migrate`           | after schema changes: regenerate the client, create new collections and indexes                                                                                          |
+| `pnpm build` | builds all packages and apps with Turborepo (cached) |
+| `pnpm typecheck` | TypeScript checks everywhere |
+| `pnpm lint` | ESLint (`eslint.config.mjs`) |
+| `pnpm format` / `pnpm format:check` | Prettier write / check (also checks Markdown) |
+| `pnpm test` | unit tests in packages + API tests (needs the database in `.env`) |
+| `pnpm --filter @zapx/api test -- test/m6.test.ts` | one API test file |
+| `pnpm --filter @zapx/logic-engine test` | one package's tests |
+| `set -a; . ./.env; set +a; pnpm e2e` | Playwright browser tests (build first; it starts the apps itself) |
+| `pnpm check` | the full quality gate: install, secret scan, format, lint, build, typecheck, migrate, tests, audit, production compose check (if Docker is installed), e2e, Docker build |
+| `pnpm check --quick` | format, lint, build, typecheck and tests only |
+| `pnpm check --no-e2e` / `--no-docker` | skip those steps |
+| `pnpm secrets:scan` | look for secrets in tracked files |
+| `pnpm --filter @zapx/db build && pnpm db:migrate` | after schema changes: regenerate the client, create new collections and indexes |
 | `node apps/api/dist/cli/set-plan.js <org id or email> <free | team                                                                                                                                                                     | business | enterprise>` | change a plan |
 
 Run `pnpm check` before merging. GitHub Actions does not run on this account, so this is the only

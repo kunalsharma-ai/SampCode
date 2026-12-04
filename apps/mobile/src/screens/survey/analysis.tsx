@@ -68,7 +68,9 @@ function Frequencies({ surveyId, completes }: { surveyId: string; completes: num
         />
       ) : null}
       {a.error ? <ErrorNote message={a.error} /> : null}
-      {data?.frequencies.map((f) => <FrequencyCard key={f.variable.id} f={f} />)}
+      {data?.frequencies.map((f) => (
+        <FrequencyCard key={f.variable.id} f={f} />
+      ))}
     </>
   );
 }

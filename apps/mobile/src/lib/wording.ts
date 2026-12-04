@@ -6,11 +6,10 @@ export function withWording(def: Definition, questionId: string, text: string, l
     ...def,
     pages: def.pages.map((p) => ({
       ...p,
-      questions: p.questions.map(
-        (qq): Question =>
-          qq.id !== questionId
-            ? qq
-            : { ...qq, text, ...(qq.options ? { options: qq.options.map((o) => ({ ...o, label: labels[o.code] ?? o.label })) } : {}) },
+      questions: p.questions.map((qq): Question =>
+        qq.id !== questionId
+          ? qq
+          : { ...qq, text, ...(qq.options ? { options: qq.options.map((o) => ({ ...o, label: labels[o.code] ?? o.label })) } : {}) },
       ),
     })),
   };
