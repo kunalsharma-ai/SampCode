@@ -30,7 +30,7 @@ cp .env.example .env                     # edit DATABASE_URL if needed; see CONF
 pnpm install
 
 # 4. a database
-docker compose up -d mongo               # MongoDB 8, one-member replica set rs0 on :27017
+scripts/dev-mongo.sh                     # MongoDB 8, one-member replica set rs0 on :27017
 #   …or your own server:
 #   createuser -P zapx && createdb -O zapx zapx
 
@@ -77,8 +77,9 @@ and starts; re-run it after a change. `pnpm dev` runs every package's `dev` scri
 Optional separate worker (like production): start the API with `JOB_WORKER=off CALLBACK_WORKER=off`
 and run `node apps/api/dist/worker.js`.
 
-Everything in containers instead: `docker compose up --build` (studio :3000, runtime :5173, CAPI
-:5174, API :4000, plus a worker and a one-off migration).
+The whole stack in containers (the `samp-intel-ai` project, as on the server): see
+[DEPLOYMENT.md section 3](DEPLOYMENT.md#3-running-the-stack-with-docker). It publishes no port, so it is
+not the way to develop.
 
 ### First things to try
 
@@ -316,7 +317,7 @@ Pure packages have fast unit tests next to the code; write the test first, then 
 | Modify API                                     | the controller and service in `apps/api/src/<module>/`, callers in `apps/studio`, `apps/runtime`, `apps/capi`, `docs/api/openapi.yaml` for partner routes                                   | handler, schema, callers, tests                                                                                |
 | Fix frontend issue                             | the page in `apps/studio/app/`, the component in `apps/studio/components/`, `packages/survey-renderer/src/index.tsx` (respondent screens), `apps/runtime/src/App.tsx`                       | the component; check the browser console and the network tab for the API answer                                |
 | Change business logic                          | `packages/logic-engine`, `packages/redirect-core`, `packages/quality-core`, `packages/analysis-core`, or the module service in `apps/api/src`                                               | the pure function first (with its unit test), then the service                                                 |
-| Add a setting                                  | `apps/api/src/config.ts`, `.env.example`, and `.env.production.example` if production needs it                                                                                              | Zod field with a safe default                                                                                  |
+| Add a setting                                  | `apps/api/src/config.ts`, `.env.example`, and `environment/api.env.example` (and `worker.env.example`) if production needs it                                                               | Zod field with a safe default                                                                                  |
 | Change respondent redirect                     | vendor in the studio, or `packages/redirect-core`, `apps/api/src/integrations/integration-config.ts`                                                                                        | URLs/status words (data), or precedence logic (code)                                                           |
 | Change an email/SMS                            | `apps/api/src/distribution/distribution.service.ts`, `mailer.ts`, `sms.ts`                                                                                                                  | template rendering and sending                                                                                 |
 | Turn a feature on or off for a plan _(PR #41)_ | super admin console (`/super-admin/plans`, `/super-admin/organizations`), `apps/api/src/super-admin/features.ts`, `apps/mobile/src/lib/features.ts`                                         | plan features (data) or the route map and catalog (code)                                                       |

@@ -14,7 +14,6 @@ next-env.d.ts
 # Secrets and credentials (Milestone 20; scripts/secret-scan.mjs refuses them too)
 .env.*
 !.env.example
-!.env.production.example
 *.pem
 *.key
 *.p12
@@ -29,3 +28,6 @@ crash.log
 
 # Database backups made by the compose backup service
 /backups/
+
+# Per-service settings of the compose stack (environment/README.md): only the examples are committed
+/environment/*.env

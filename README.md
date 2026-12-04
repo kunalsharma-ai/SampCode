@@ -158,7 +158,7 @@ super admin console (#41), the Android and iOS app (#40), Node 26 LTS (#44) and 
 | SCIM provisioning        | Your identity provider creates, updates and deactivates members through SCIM 2.0 (users; roles from `roles`). Token shown once, rotate or revoke any time                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Plans and usage          | Settings → Plan: team members, interviewers, live surveys and this month's completes against the plan. Limits are enforced; operators change plans with a command                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Billing (optional)       | With Settings → Integrations → Stripe: admins buy a plan with Stripe Checkout and manage it in the Stripe portal; signed webhooks set the plan (failed payments keep it while Stripe retries, cancellation falls back to free). Tested against a fake Stripe, **not yet with a Stripe account** ([guide](docs/modules/billing.md))                                                                                                                                                                                                                                                              |
-| Deployment               | `docker-compose.prod.yml` on one Linux server: Caddy with automatic HTTPS for the three domains, MongoDB as a replica set with passwords (not published), the API, worker and apps, and a daily `mongodump` backup service. Booted in CI over HTTPS, **not yet run on a real server** ([guide](docs/operations/go-live.md#deploying-with-docker-compose), ADR 0042)                                                                                                                                                                                                                             |
+| Deployment               | `docker-compose.prod.yml` on one Linux server as the `samp-intel-ai` project: images from `registry.sampledge.com/samp-intel-ai/`, no published port, the `samp-intel-ai` nginx gateway on the external `publicweb` network behind the server's HTTPS proxy, a network per service, settings in `environment/<service>.env`, MongoDB as a replica set with passwords, the API, worker and apps, and a daily `mongodump` backup service. Booted in CI, **not yet run on a real server** ([guide](docs/operations/go-live.md#deploying-with-docker-compose), ADR 0042, ADR 0045)                  |
 | File storage             | Local disk or S3 (Settings → Integrations → Amazon S3, SSE-KMS) for exports, media, photos and recordings ([guide](docs/modules/jobs-and-files.md))                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Phone interviews (CATI)  | Upload a call list (CSV); interviewers take the next case from Calls, dial the shown number, run the interview in the runtime and record the outcome. Callbacks, retries, max attempts, reopen, erase numbers; calling hours in each respondent's time zone; an organization-wide do-not-call list (hashed numbers); an optional phone dialer through Twilio (Settings → Integrations → Twilio) that hides numbers from interviewers and can record calls into the interview, tested against a stand-in only ([guide](docs/modules/cati.md))                                                    |
 | Analysis and reports     | Analysis tab: frequencies (counts, shares, numeric statistics, open-answer samples) and crosstabs with significance letters; filters; saved reports rerun on the latest data, Excel download. Rim weighting (raking) to target shares, with efficiency and effective base; tests use the effective base ([guide](docs/modules/analytics.md))                                                                                                                                                                                                                                                    |
@@ -202,17 +202,18 @@ infra/        nginx config, backup and restore scripts
 
 Requirements: Node 26 (LTS; `.nvmrc`), pnpm 10, MongoDB 7 or later as a replica set (or Docker).
 
-**Everything in containers** (no Node needed): `docker compose up --build`, then open
-http://localhost:3000 (studio), http://localhost:5173 (respondent runtime) and
-http://localhost:5174 (interviewer app). That file uses example secrets and opens every port: for
-**production** use `docker-compose.prod.yml` ([go-live guide](docs/operations/go-live.md#deploying-with-docker-compose)).
+**In containers** (the `samp-intel-ai` project, ADR 0045): `docker-compose.yml` builds every image
+(`registry.sampledge.com/samp-intel-ai/<service>:1.0.0`) and `docker-compose.prod.yml` runs them on the
+server. No container publishes a port: the `samp-intel-ai` nginx gateway is reached over the external
+`publicweb` network, and settings are in `environment/<service>.env`
+([go-live guide](docs/operations/go-live.md#deploying-with-docker-compose)).
 
 **For development:**
 
 ```bash
 pnpm install
 cp .env.example .env
-docker compose up -d mongo      # a one-member replica set; or point DATABASE_URL at your own
+scripts/dev-mongo.sh      # a one-member replica set on localhost:27017; or point DATABASE_URL at your own
 pnpm build
 pnpm db:migrate      # creates the collections and indexes
 pnpm db:seed          # creates admin@zapx.local / zapx-admin-123

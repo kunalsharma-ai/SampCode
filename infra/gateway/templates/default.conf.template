@@ -1,0 +1,99 @@
+# samp-intel-ai: every public route of SampCode (ADR 0045). The nginx image fills in the three
+# ${..._DOMAIN} names from environment/samp-intel-ai.env when it starts (/etc/nginx/templates).
+#
+# Requests arrive over plain HTTP from the HTTPS proxy on the publicweb network. Every /api/ request
+# goes straight to the API, so the API sees two proxies in front of it (that proxy and this gateway:
+# TRUST_PROXY_HOPS=2 in environment/api.env) whichever app the request came from.
+
+# Docker's DNS, re-read every 10 seconds: a restarted container gets a new address, and the
+# upstreams below are variables so nginx looks them up again instead of keeping the old one.
+resolver 127.0.0.11 valid=10s ipv6=off;
+
+# Keep the scheme the HTTPS proxy reports (the API marks session cookies Secure from it).
+map $http_x_forwarded_proto $forwarded_proto {
+  default $http_x_forwarded_proto;
+  ''      $scheme;
+}
+
+server_tokens off;
+gzip on;
+gzip_proxied any;
+gzip_min_length 1024;
+gzip_types text/plain text/css text/javascript application/javascript application/json application/manifest+json image/svg+xml;
+
+proxy_http_version 1.1;
+proxy_set_header Connection '';
+proxy_set_header Host $host;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-Proto $forwarded_proto;
+proxy_set_header X-Forwarded-Host $host;
+
+# Anything that is not one of the three domains, and the health check of this container.
+server {
+  listen 80 default_server;
+  server_name _;
+
+  location = /healthz {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+  }
+
+  location / {
+    return 404;
+  }
+}
+
+# Studio (CRM): researchers, admins, the super admin console. No body limit here: the API checks
+# upload sizes itself (UPLOAD_MAX_MB, MEDIA_MAX_MB).
+server {
+  listen 80;
+  server_name ${STUDIO_DOMAIN};
+  client_max_body_size 0;
+  set $api http://api:4000;
+  set $studio http://studio:3000;
+
+  location /api/ {
+    # Server-sent events (super admin entitlements) stay open; the API sends X-Accel-Buffering: no.
+    proxy_read_timeout 1h;
+    proxy_pass $api;
+  }
+
+  location / {
+    proxy_pass $studio;
+  }
+}
+
+# Respondent runtime: the survey link respondents open. 1 MB request limit on the API, as before.
+server {
+  listen 80;
+  server_name ${RUNTIME_DOMAIN};
+  set $api http://api:4000;
+  set $runtime http://runtime:80;
+
+  location /api/ {
+    client_max_body_size 1m;
+    proxy_pass $api;
+  }
+
+  location / {
+    proxy_pass $runtime;
+  }
+}
+
+# Offline interviewer app (CAPI).
+server {
+  listen 80;
+  server_name ${CAPI_DOMAIN};
+  set $api http://api:4000;
+  set $capi http://capi:80;
+
+  location /api/ {
+    client_max_body_size 1m;
+    proxy_pass $api;
+  }
+
+  location / {
+    proxy_pass $capi;
+  }
+}

@@ -218,8 +218,10 @@ Details: [modules/rich-media.md](modules/rich-media.md).
   just-in-time roles and enforcement; requests are stored in `SsoRequest` and answered once.
 - **Billing** (`BillingService`, optional): Stripe Checkout and portal; signed webhooks re-read the
   subscription and set `Tenant.plan`. [Guide](modules/billing.md)
-- **Deployment** (since 2026-11-09, ADR 0042): `docker-compose.prod.yml` on one server, Caddy for
-  HTTPS in front, MongoDB as a replica set with passwords, a backup service. The AWS Terraform of this
+- **Deployment** (since 2026-11-09, ADR 0042; gateway since 2026-12-04, ADR 0045):
+  `docker-compose.prod.yml` on one server as the `samp-intel-ai` project, the `samp-intel-ai` nginx
+  gateway on the external `publicweb` network behind the server's HTTPS proxy, no published port,
+  MongoDB as a replica set with passwords, a backup service. The AWS Terraform of this
   milestone was removed. The API still trusts viewer address and country only from an edge that sends
   the CDN shared secret (Settings → Integrations → CDN), for a CDN put in front later. [Guide](operations/go-live.md#deploying-with-docker-compose)
 - **PROJEXA check** `scripts/projexa-check.mjs`. [ADR 0019](adr/0019-production-readiness.md)
@@ -294,6 +296,7 @@ Each is an interface with one first provider, off by default, tested against a l
 | #62 | CI: MongoDB 8.0 on Linux 6.19+ kernels (`GLIBC_TUNABLES`)                                              | —                                                    |
 | #64 | #60 and #61 into `main`                                                                                | —                                                    |
 | —   | Production on Docker Compose with Caddy; Terraform and Atlas removed                                   | [0042](adr/0042-docker-compose-deployment.md)        |
+| —   | samp-intel-ai nginx gateway, no published ports, settings per service                                  | [0045](adr/0045-samp-intel-ai-gateway.md)            |
 
 ## Decisions, contracts and operations
 

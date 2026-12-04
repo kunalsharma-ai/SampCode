@@ -16,12 +16,13 @@ export interface LinkCheck {
 export function linkCheckHint(host: string, message: string): string {
   const m = message.toLowerCase();
   if (m.includes('unrecognized_name') || m.includes('unrecognized name') || m.includes('alert number 112'))
-    return `The server answering for ${host} has no HTTPS certificate for that name. Set RUNTIME_DOMAIN=${host} in .env.production, point the DNS record of ${host} to this server and restart the stack (docker compose -f docker-compose.prod.yml up -d) so Caddy gets the certificate.`;
+    return `The server answering for ${host} has no HTTPS certificate for that name. Give the HTTPS proxy in front of the server (on the publicweb network) a certificate for ${host} that forwards to samp-intel-ai:80, set RUNTIME_DOMAIN=${host} in environment/samp-intel-ai.env, point the DNS record of ${host} to this server and restart the stack (docker compose -f docker-compose.prod.yml up -d).`;
   if (m.includes('enotfound') || m.includes('eai_again') || m.includes('getaddrinfo'))
     return `${host} has no DNS record. Add an A (or AAAA) record for ${host} pointing to this server.`;
   if (m.includes('certificate') || m.includes('cert_') || m.includes('self signed') || m.includes('self-signed'))
-    return `The HTTPS certificate for ${host} is not valid. Check that RUNTIME_DOMAIN=${host} and that ports 80 and 443 reach Caddy so it can get one.`;
-  if (m.includes('econnrefused')) return `Nothing answers on ${host}. Check that the stack is running and ports 80 and 443 are open.`;
+    return `The HTTPS certificate for ${host} is not valid. Check the certificate the HTTPS proxy in front of the server holds for ${host}, and that RUNTIME_DOMAIN=${host} in environment/samp-intel-ai.env.`;
+  if (m.includes('econnrefused'))
+    return `Nothing answers on ${host}. Check that the stack and the HTTPS proxy in front of it are running and that port 443 is open.`;
   if (m.includes('timeout') || m.includes('aborted') || m.includes('etimedout'))
     return `${host} did not answer in time. Check the firewall and that the DNS record points to this server.`;
   return `Respondents cannot open ${host}: ${message}`;

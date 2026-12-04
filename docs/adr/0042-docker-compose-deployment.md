@@ -1,6 +1,7 @@
 # 0042: Production runs on Docker Compose; Terraform and AWS are removed
 
-Status: Accepted (2026-11-09). Supersedes ADR 0005 (AWS ECS/Fargate) and the AWS parts of ADRs 0019 and
+Status: Accepted (2026-11-09); Caddy, `.env.production` and building on the server replaced by ADR 0045
+(2026-12-04). Supersedes ADR 0005 (AWS ECS/Fargate) and the AWS parts of ADRs 0019 and
 0020 (Terraform, CloudFront, WAF, autoscaling, AWS Backup), and the MongoDB Atlas setup added in #58.
 
 ## Context

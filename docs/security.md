@@ -99,11 +99,13 @@ in `pnpm-workspace.yaml`.
 - **Edge trust:** with the CDN shared secret set (Settings → Integrations → CDN), the viewer address and country headers are dropped
   from any request that does not carry the CDN's secret (constant-time comparison), so they cannot
   be forged by calling the API directly. The ALB forwards the respondent origin only with the header.
-- **Server secrets** (Docker Compose, ADR 0042) live in `.env.production` on the server, which git
-  ignores: the three app secrets and the two MongoDB passwords. Keep it `chmod 600`, readable only
-  by the deploying user, and never copy it into an image or a backup that leaves the server
-  unencrypted. MongoDB requires a password, the apps use a user limited to `readWrite` on `zapx`, and
-  only Caddy (80, 443) is published on the host.
+- **Server secrets** (Docker Compose, ADR 0042 and 0045) are the two MongoDB passwords in
+  `environment/<service>.env` on the server, which git and the Docker build ignore (the secret scan
+  refuses them too). Keep them `chmod 600` (`infra/scripts/init-env.sh` does), readable only by the
+  deploying user, and never copy them into an image or a backup that leaves the server unencrypted.
+  MongoDB requires a password, the apps use a user limited to `readWrite` on `zapx`, and no container
+  publishes a port: only the `samp-intel-ai` gateway is on the external `publicweb` network, and
+  MongoDB is on an internal network.
 
 ## Third-party lookups (Milestone 16 onwards)
 
@@ -137,7 +139,7 @@ Details and reasons: [ADR 0026](adr/0026-security-hardening.md).
   Permissions-Policy from Next.js, nginx (`infra/nginx/*-headers.conf`) and CloudFront response
   headers policies. The runtime may be framed by customers' sites; the studio and CAPI app may not.
 - **Secrets in git:** `scripts/secret-scan.mjs` in `pnpm check` and the pre-commit and pre-push
-  hooks; `.gitignore` covers env files (including `.env.production`), keys and the `backups/` folder; the secret scan still refuses Terraform state and variable files.
+  hooks; `.gitignore` covers env files (including `environment/*.env`), keys and the `backups/` folder; the secret scan still refuses Terraform state and variable files.
 
 ## Reporting
 

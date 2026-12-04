@@ -4,11 +4,12 @@
 #
 #   DATABASE_URL=mongodb://... infra/scripts/restore.sh backups/sampcode-....archive.gz
 #
-# On a Docker Compose deployment, run it in the backup container and let the migrate job rebuild
-# the indexes (docs/operations/database.md):
-#   docker compose -f docker-compose.prod.yml --env-file .env.production run --rm backup "/scripts/restore.sh /backups/<file>"
-#   docker compose -f docker-compose.prod.yml --env-file .env.production run --rm migrate
+# On the Docker Compose deployment, run it in the backup container (it reads environment/backup.env)
+# and let the migrate job rebuild the indexes (docs/operations/database.md):
+#   docker compose -f docker-compose.prod.yml run --rm backup /scripts/restore.sh /backups/<file>
+#   docker compose -f docker-compose.prod.yml run --rm migrate
 set -euo pipefail
+. "$(dirname "$0")/db-url.sh"
 : "${DATABASE_URL:?set DATABASE_URL}"
 FILE="${1:?backup file}"
 mongorestore --uri="$DATABASE_URL" --gzip --archive="$FILE" --stopOnError

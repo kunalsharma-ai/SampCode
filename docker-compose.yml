@@ -1,85 +1,160 @@
-# Full SampCode stack on one machine, no cloud services needed:
-#   docker compose up --build
-# Studio http://localhost:3000 · respondent runtime http://localhost:5173 · interviewer app http://localhost:5174 · API http://localhost:4000/api
-# For development with hot reload, run only the database: docker compose up mongo
-name: zapx
+# samp-intel-ai: SampCode on one Linux server with Docker Compose (ADR 0042, ADR 0045).
+#
+#   docker-compose.yml       builds every image and tags it registry.sampledge.com/samp-intel-ai/<service>:1.0.0
+#   docker-compose.prod.yml  the same file without the build lines: the server only pulls those images
+#
+# Build and push (on a build machine):  docker compose build && docker compose push
+# Run (on the server):                  docker compose -f docker-compose.prod.yml up -d
+#
+# No service publishes a port. Each service has a network named after it, and a service joins the
+# network of every service it talks to (the API joins mongo, the gateway joins api, studio, runtime
+# and capi, ...). The only way in is the samp-intel-ai gateway (nginx), which serves every route of
+# the three domains and is attached to the external network publicweb. publicweb itself, and the proxy
+# on it that terminates HTTPS and forwards each domain to samp-intel-ai:80, are not managed here
+# (docs/operations/go-live.md).
+#
+# Settings are in environment/<service>.env (made from the .env.example files there by
+# infra/scripts/init-env.sh). Only database connection settings and web addresses go in them: every
+# API key is entered in the studio (Settings > Integrations) and kept encrypted in MongoDB (ADR 0043).
+# SampCode makes its own secrets on the first start: the master key (SECRETS_KEY) by the app-key
+# service, into its own volume; JWT_SECRET and SIGNING_KEYS_SECRET by the API, into the database.
+#
+# Keep docker-compose.prod.yml identical to this file minus the `build:` lines (a test checks it):
+#   grep -v '^    build: ' docker-compose.yml > docker-compose.prod.yml
+name: samp-intel-ai
 
-# API keys (Claude, email, ...) are set in the studio under Settings > Integrations and kept in MongoDB
-# (ADR 0043). JWT_SECRET and SIGNING_KEYS_SECRET are made by the API on its first start.
-x-api-env: &api-env
-  DATABASE_URL: mongodb://mongo:27017/zapx?directConnection=true&maxPoolSize=10
-  SECRETS_KEY: ${SECRETS_KEY:-local-compose-secrets-key-change-me-012345}
-  RUNTIME_BASE_URL: ${RUNTIME_BASE_URL:-http://localhost:5173}
-  CAPI_APP_URL: ${CAPI_APP_URL:-http://localhost:5174}
-  STUDIO_URL: ${STUDIO_URL:-http://localhost:3000}
-  ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
-  COOKIE_SECURE: ${COOKIE_SECURE:-false}
-  NODE_ENV: production
-  FILES_DIR: /data/files
+x-restart: &restart
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: '20m', max-file: '5' }
 
 services:
-  # A one-member replica set: Prisma needs one for transactions. The health check starts it.
+  # The public entry point: routes each domain to its app and every /api/ request to the API.
+  samp-intel-ai:
+    <<: *restart
+    build: { context: ./infra, dockerfile: gateway/Dockerfile }
+    image: registry.sampledge.com/samp-intel-ai/samp-intel-ai:1.0.0
+    env_file: [environment/samp-intel-ai.env]
+    networks: [publicweb, api, studio, runtime, capi]
+    depends_on: [studio, runtime, capi]
+
+  # Writes SampCode's master key once (it encrypts every secret kept in the database). Keep a copy off
+  # the server: docs/operations/go-live.md shows how to print it. Without it a restored backup cannot
+  # open the saved API keys.
+  app-key:
+    build: { context: ./infra, dockerfile: app-key/Dockerfile }
+    image: registry.sampledge.com/samp-intel-ai/app-key:1.0.0
+    network_mode: none
+    volumes: [appkey:/key]
+    restart: 'no'
+
+  # A one-member replica set (Prisma needs one for transactions) with a root user and the app user,
+  # both created on the first start only (an empty volume). The image writes the replica set key file
+  # on its first start; the health check starts the replica set.
   mongo:
-    image: mongo:8.0
-    command: ['--replSet', 'rs0', '--bind_ip_all']
-    # mongod 8.0 will not start on Linux 6.19+/7.x kernels otherwise (SERVER-121912).
-    environment: { GLIBC_TUNABLES: glibc.pthread.rseq=1 }
-    ports: ['27017:27017']
-    volumes: [mongodata:/data/db]
+    <<: *restart
+    build: { context: ./infra, dockerfile: mongo/Dockerfile }
+    image: registry.sampledge.com/samp-intel-ai/mongo:1.0.0
+    command: ['--replSet', 'rs0', '--bind_ip_all', '--keyFile', '/key/keyfile']
+    env_file: [environment/mongo.env]
+    networks: [mongo]
+    volumes: [mongodata:/data/db, mongokey:/key]
     healthcheck:
       test:
         [
           'CMD-SHELL',
-          'mongosh --quiet --eval "try { rs.status().ok } catch (e) { rs.initiate({ _id: ''rs0'', members: [{ _id: 0, host: ''localhost:27017'' }] }).ok }"',
+          'mongosh --quiet -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "try { rs.status().ok } catch (e) { rs.initiate({ _id: ''rs0'', members: [{ _id: 0, host: ''mongo:27017'' }] }).ok }"',
         ]
-      interval: 5s
+      interval: 10s
       timeout: 10s
-      retries: 20
+      retries: 30
+      start_period: 20s
 
+  # Creates the collections and indexes, then exits. Runs on every `up`, before the API starts.
   migrate:
     build: { context: ., target: migrate }
-    environment: *api-env
+    image: registry.sampledge.com/samp-intel-ai/migrate:1.0.0
+    env_file: [environment/migrate.env]
+    networks: [mongo]
     depends_on:
       mongo: { condition: service_healthy }
     restart: 'no'
 
   api:
+    <<: *restart
     build: { context: ., target: api }
-    environment:
-      <<: *api-env
-      # The worker service below runs jobs, callbacks and webhooks.
-      JOB_WORKER: 'off'
-      CALLBACK_WORKER: 'off'
-    ports: ['4000:4000']
-    volumes: [files:/data/files]
+    image: registry.sampledge.com/samp-intel-ai/api:1.0.0
+    env_file: [environment/api.env]
+    networks: [api, mongo]
+    volumes: [files:/data/files, 'appkey:/run/sampcode-key:ro']
     depends_on:
+      app-key: { condition: service_completed_successfully }
       migrate: { condition: service_completed_successfully }
 
+  # Jobs (exports, large QA runs, AI drafts), vendor callbacks and webhooks.
   worker:
+    <<: *restart
     build: { context: ., target: worker }
-    environment: *api-env
-    volumes: [files:/data/files]
+    image: registry.sampledge.com/samp-intel-ai/worker:1.0.0
+    env_file: [environment/worker.env]
+    networks: [worker, mongo]
+    volumes: [files:/data/files, 'appkey:/run/sampcode-key:ro']
     depends_on:
+      app-key: { condition: service_completed_successfully }
       migrate: { condition: service_completed_successfully }
 
   studio:
+    <<: *restart
     build: { context: ., target: studio }
-    ports: ['3000:3000']
+    image: registry.sampledge.com/samp-intel-ai/studio:1.0.0
+    networks: [studio, api]
     depends_on:
       api: { condition: service_healthy }
 
   runtime:
+    <<: *restart
     build: { context: ., target: runtime }
-    ports: ['5173:80']
+    image: registry.sampledge.com/samp-intel-ai/runtime:1.0.0
+    networks: [runtime, api]
     depends_on:
       api: { condition: service_healthy }
 
   capi:
+    <<: *restart
     build: { context: ., target: capi }
-    ports: ['5174:80']
+    image: registry.sampledge.com/samp-intel-ai/capi:1.0.0
+    networks: [capi, api]
     depends_on:
       api: { condition: service_healthy }
 
+  # Database backups: a mongodump archive every BACKUP_INTERVAL_HOURS, the newest KEEP kept in
+  # ./backups next to this file. Copy that folder off the server too (docs/operations/database.md).
+  backup:
+    <<: *restart
+    build: { context: ./infra, dockerfile: backup/Dockerfile }
+    image: registry.sampledge.com/samp-intel-ai/backup:1.0.0
+    env_file: [environment/backup.env]
+    networks: [mongo]
+    volumes: ['./backups:/backups']
+    depends_on:
+      mongo: { condition: service_healthy }
+
+networks:
+  # Managed outside this file: the HTTPS proxy in front of the server forwards to samp-intel-ai:80 on it.
+  publicweb:
+    external: true
+  # Not internal: the API calls Claude, IPinfo, Twilio, email and the other integrations.
+  api: {}
+  # Not internal: the worker sends emails, webhooks and vendor callbacks.
+  worker: {}
+  mongo: { internal: true }
+  studio: { internal: true }
+  runtime: { internal: true }
+  capi: { internal: true }
+
 volumes:
   mongodata:
+  mongokey:
+  appkey:
   files:

@@ -4,40 +4,80 @@ Everything in SampCode that could be built and tested without real accounts is d
 `main`: milestones 1 to 20 and PRs #27 to #64 (the design system, the blueprint phases, the handbook,
 the security fixes, webcam eye tracking, integrations in the CRM, the super admin console, the mobile
 app, Node 26, SampAudience, MongoDB and plain Express, ADRs 0040 and 0041). SampCode is deployed with
-**Docker Compose on one Linux server** (ADR 0042): `docker-compose.prod.yml` runs MongoDB, the API, the
-worker, the three apps, Caddy for HTTPS and a backup service. The steps below need a server, accounts
+**Docker Compose on one Linux server** (ADR 0042, ADR 0045): `docker-compose.prod.yml` runs the
+`samp-intel-ai` project: MongoDB, the API, the worker, the three apps, a backup service and the
+`samp-intel-ai` nginx gateway, from images in `registry.sampledge.com/samp-intel-ai/`. No container
+publishes a port; the server's own HTTPS proxy reaches the gateway over the external `publicweb` network. The steps below need a server, accounts
 or decisions that only the owner has. Do them on a **staging** server first, in this order.
 
-| #   | Step                                                                                                                                              | Needs                                    | Guide                                                                            |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------- |
-| 1   | A Linux server (Ubuntu 24.04 LTS, 4 vCPU, 16 GB memory, 100 GB SSD for a start) with Docker Engine and the Compose plugin; ports 22, 80, 443 open | A cloud or hosting account               | [below](#deploying-with-docker-compose)                                          |
-| 2   | DNS: an A (and AAAA) record for each of the three domains (studio, survey link, interviewer app) pointing at the server                           | DNS for the domains                      | same                                                                             |
-| 3   | Clone the repository on the server, write `.env.production` from `.env.production.example`, then `docker compose ... up -d --build`               | SSH to the server                        | same                                                                             |
-| 4   | Create the first organization (temporary `ALLOW_SIGNUP=true`, then back to `false` and `up -d` again)                                             | —                                        | same                                                                             |
-| 5   | In the CRM, **Settings → Integrations**: paste every API key (Claude, then IPinfo, Deepgram, Twilio, SendGrid, Stripe, S3, SampAudience)          | The provider accounts                    | [below](#integrations-are-set-up-in-the-crm)                                     |
-| 6   | Run `scripts/projexa-check.mjs` against the deployed PROJEXA                                                                                      | A deployed PROJEXA and its client keys   | [redirects.md](../modules/redirects.md)                                          |
-| 7   | Connect your real identity provider (OpenID Connect or SAML) and, if wanted, SCIM, in Settings                                                    | IdP admin (Entra ID, Okta, Google)       | [sso-scim-plans.md](../modules/sso-scim-plans.md)                                |
-| 8   | Copy the backups off the server every day (another server or a storage bucket), and do one restore test on the staging server                     | Somewhere to keep the copies             | [database.md](database.md)                                                       |
-| 8b  | Only if a PostgreSQL installation already holds real data: copy it with `copy-from-postgres` during a short stop                                  | the old database URL                     | [database.md](database.md#moving-an-existing-postgresql-installation-to-mongodb) |
-| 9   | Production server: repeat 1 to 5 on its own server and domains, with its own new secrets                                                          | As above                                 | same                                                                             |
-| 10  | Mobile app: Expo account, Google Play Console and Apple Developer accounts, then build and submit                                                 | Store accounts, privacy and support URLs | [mobile-release.md](mobile-release.md)                                           |
+| #   | Step                                                                                                                                                                     | Needs                                    | Guide                                                                            |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- | -------------------------------------------------------------------------------- |
+| 1   | A Linux server (Ubuntu 24.04 LTS, 4 vCPU, 16 GB memory, 100 GB SSD for a start) with Docker Engine, the Compose plugin, the `publicweb` network and an HTTPS proxy on it | A cloud or hosting account               | [below](#deploying-with-docker-compose)                                          |
+| 2   | DNS: an A (and AAAA) record for each of the three domains (studio, survey link, interviewer app) pointing at the server                                                  | DNS for the domains                      | same                                                                             |
+| 3   | Build and push the images, copy the compose file and `environment/` to the server, write `environment/*.env`, then `docker compose ... up -d`                            | SSH to the server                        | same                                                                             |
+| 4   | Create the first organization (temporary `ALLOW_SIGNUP=true`, then back to `false` and `up -d` again)                                                                    | —                                        | same                                                                             |
+| 5   | In the CRM, **Settings → Integrations**: paste every API key (Claude, then IPinfo, Deepgram, Twilio, SendGrid, Stripe, S3, SampAudience)                                 | The provider accounts                    | [below](#integrations-are-set-up-in-the-crm)                                     |
+| 6   | Run `scripts/projexa-check.mjs` against the deployed PROJEXA                                                                                                             | A deployed PROJEXA and its client keys   | [redirects.md](../modules/redirects.md)                                          |
+| 7   | Connect your real identity provider (OpenID Connect or SAML) and, if wanted, SCIM, in Settings                                                                           | IdP admin (Entra ID, Okta, Google)       | [sso-scim-plans.md](../modules/sso-scim-plans.md)                                |
+| 8   | Copy the backups off the server every day (another server or a storage bucket), and do one restore test on the staging server                                            | Somewhere to keep the copies             | [database.md](database.md)                                                       |
+| 8b  | Only if a PostgreSQL installation already holds real data: copy it with `copy-from-postgres` during a short stop                                                         | the old database URL                     | [database.md](database.md#moving-an-existing-postgresql-installation-to-mongodb) |
+| 9   | Production server: repeat 1 to 5 on its own server and domains, with its own new secrets                                                                                 | As above                                 | same                                                                             |
+| 10  | Mobile app: Expo account, Google Play Console and Apple Developer accounts, then build and submit                                                                        | Store accounts, privacy and support URLs | [mobile-release.md](mobile-release.md)                                           |
 
 ## Deploying with Docker Compose
 
-On the server, as a user in the `docker` group:
+### Build and push the images
+
+On a build machine with the repository (any machine with Docker; not the server), signed in to the
+registry:
 
 ```bash
-git clone https://github.com/kunalsharma-ai/Sampledge-ZAPX.git sampcode && cd sampcode
-cp .env.production.example .env.production && chmod 600 .env.production
-# Fill in the two MongoDB passwords (openssl rand -hex 24 each), the three domains and ACME_EMAIL
-# before the first start. Nothing else: no API key and no secret goes in this file (ADR 0043).
-docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
-docker compose -f docker-compose.prod.yml --env-file .env.production ps
+docker login registry.sampledge.com
+docker compose build     # docker-compose.yml: every image, tagged registry.sampledge.com/samp-intel-ai/<service>:1.0.0
+docker compose push
 ```
 
-The first start builds the images (about ten minutes), creates the MongoDB user and replica set,
-creates the collections and indexes (the `migrate` service), and Caddy fetches the HTTPS certificates
-once DNS points at the server. Then open `https://<STUDIO_DOMAIN>`.
+The ten images are `samp-intel-ai` (the nginx gateway), `mongo`, `app-key`, `migrate`, `api`, `worker`,
+`studio`, `runtime`, `capi` and `backup`. The first build takes about ten minutes.
+
+### What the server needs first
+
+These are the server's, not this project's, and the compose file does not create them:
+
+- The external Docker network: `docker network create publicweb` (once per server).
+- An HTTPS proxy attached to `publicweb` (nginx, Caddy, Traefik, ...) that holds a certificate for each
+  of the three domains and forwards each one to `http://samp-intel-ai:80`, keeping the `Host` header and
+  setting `X-Forwarded-For` and `X-Forwarded-Proto: https`. With Caddy, for example:
+
+  ```
+  app.example.com, survey.example.com, capi.example.com {
+  	reverse_proxy samp-intel-ai:80
+  }
+  ```
+
+  The API counts two proxies in front of it (that one and the gateway: `TRUST_PROXY_HOPS=2` in
+  `environment/api.env`). Add one for each further proxy or CDN.
+
+- DNS: an A (and AAAA) record for each domain pointing at the server.
+
+### Start it
+
+On the server, as a user in the `docker` group, in a folder holding `docker-compose.prod.yml`, the
+`environment/` folder (the `.env.example` files and `environment/README.md`) and
+`infra/scripts/init-env.sh`:
+
+```bash
+docker login registry.sampledge.com
+STUDIO_DOMAIN=app.example.com RUNTIME_DOMAIN=survey.example.com CAPI_DOMAIN=capi.example.com \
+  infra/scripts/init-env.sh      # makes environment/*.env with new random database passwords (chmod 600)
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml ps
+```
+
+Look the files over before the first start: MongoDB creates its users only on an empty volume. No API key
+and no other secret goes in them (ADR 0043). The first start creates the MongoDB users and replica set,
+then the collections and indexes (the `migrate` service). Then open `https://<STUDIO_DOMAIN>`.
 
 On that first start SampCode also makes the secrets it needs for itself, so nobody has to generate
 them: the `app-key` service writes a random master key (`SECRETS_KEY`) into its own Docker volume, and
@@ -49,36 +89,40 @@ the database backups (on purpose: a stolen backup alone cannot open the saved AP
 it a restored backup cannot open them either:
 
 ```bash
-docker compose -f docker-compose.prod.yml --env-file .env.production exec api cat /run/sampcode-key/secrets_key
+docker compose -f docker-compose.prod.yml exec api cat /run/sampcode-key/secrets_key
 ```
 
 To restore on a new server, put the saved key in place before the API starts for the first time:
 
 ```bash
-docker compose -f docker-compose.prod.yml --env-file .env.production run --rm --entrypoint sh app-key \
-  -c 'printf %s "<saved key>" > /key/secrets_key; chmod 400 /key/secrets_key; chown 1000:1000 /key/secrets_key'
+docker compose -f docker-compose.prod.yml run --rm app-key \
+  sh -c 'printf %s "<saved key>" > /key/secrets_key; chmod 400 /key/secrets_key; chown 1000:1000 /key/secrets_key'
 ```
 
-- **First organization:** set `ALLOW_SIGNUP=true` in `.env.production`, run the `up -d` command again,
+- **First organization:** set `ALLOW_SIGNUP=true` in `environment/api.env`, run the `up -d` command again,
   sign up, then set it back to `false` and run `up -d` once more. The first organization runs the
   installation (Settings → Integrations); hand that over later with
-  `docker compose -f docker-compose.prod.yml --env-file .env.production exec api node apps/api/dist/cli/set-operator.js <member email>`.
-- **Updates:** `git pull`, then `TAG=$(git rev-parse --short HEAD) docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build`.
-  The migrate service runs again before the new API starts. To go back, check out the previous commit
-  and run the same command (keep the old images with `docker image ls sampcode-*`).
-- **Logs:** `docker compose -f docker-compose.prod.yml --env-file .env.production logs -f api worker`.
+  `docker compose -f docker-compose.prod.yml exec api node apps/api/dist/cli/set-operator.js <member email>`.
+- **Updates:** build and push the new images on the build machine (with a new tag in both compose
+  files, for example `1.0.1`, so the old one stays for going back), copy the new `docker-compose.prod.yml`
+  to the server, then `docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d`.
+  The migrate service runs again before the new API starts. Run `infra/scripts/init-env.sh` after an
+  update that adds a service: it makes only the missing files.
+- **Logs:** `docker compose -f docker-compose.prod.yml logs -f api worker samp-intel-ai`.
   Each container keeps at most 100 MB of logs.
 - **Backups:** the `backup` service writes a `mongodump` archive to `./backups` every 24 hours and
-  keeps 14. That folder is on the same disk, so copy it elsewhere every day; the restore steps are in
-  [database.md](database.md). Uploaded files are in the `files` Docker volume (or in S3 when the S3
-  integration is on); back that volume up too. Keep the master key with the copies (see above).
-- **What is open to the internet:** only Caddy (80 and 443). MongoDB needs a password and is reachable
-  only inside the compose network. Keep SSH to key sign-in, and turn on the host firewall
-  (`ufw allow 22,80,443/tcp`). Docker publishes only Caddy's ports.
+  keeps 14 (`environment/backup.env`). That folder is on the same disk, so copy it elsewhere every day;
+  the restore steps are in [database.md](database.md). Uploaded files are in the `files` Docker volume
+  (or in S3 when the S3 integration is on); back that volume up too. Keep the master key with the copies
+  (see above).
+- **What is open to the internet:** nothing from this project directly. No container publishes a port;
+  the gateway is reachable only from the `publicweb` network, MongoDB only from the internal `mongo`
+  network and with a password. Keep SSH to key sign-in, and turn on the host firewall for SSH and the
+  HTTPS proxy's ports.
 
 ## Integrations are set up in the CRM
 
-Every API key is entered from inside SampCode and stored in the database, never in `.env.production`
+Every API key is entered from inside SampCode and stored in the database, never in `environment/*.env`
 or another server file (ADR 0043). The server does not read any API key from its environment; old
 variables such as `ANTHROPIC_API_KEY` are ignored, and the API log lists any that are still set. An
 administrator of the organization that runs the installation (the first organization created; hand
@@ -122,10 +166,11 @@ per project under Vendors.
 ## Troubleshooting survey links and AI
 
 - **Survey links do not open (`ERR_SSL_UNRECOGNIZED_NAME_ALERT` or a certificate error).** The
-  respondent domain is not served by Caddy. Set `RUNTIME_DOMAIN` (for example
-  `survey-zapx.sampledge.com`) in `.env.production`, point that name's DNS A record at the server,
-  and restart the stack with `docker compose -f docker-compose.prod.yml up -d`. Caddy then fetches
-  its certificate. The survey's Distribute tab and the panel shown after publishing run the same
+  respondent domain has no certificate on the HTTPS proxy in front of the server, or is not routed. Set
+  `RUNTIME_DOMAIN` (for example `survey-zapx.sampledge.com`) in `environment/samp-intel-ai.env` and
+  `RUNTIME_BASE_URL` in `environment/api.env` and `environment/worker.env`, point that name's DNS A record
+  at the server, add it to the HTTPS proxy on `publicweb` (forwarding to `samp-intel-ai:80`), and run
+  `docker compose -f docker-compose.prod.yml up -d`. The survey's Distribute tab and the panel shown after publishing run the same
   check (`GET /api/health/survey-links`) and say what is wrong.
 - **AI assistant says it is not set up.** The Claude key is missing or turned off. A super admin
   opens **Super admin → Integrations → Claude (Anthropic)**, pastes the API key, presses **Test
@@ -133,21 +178,22 @@ per project under Vendors.
 
 ## What still needs a developer
 
-Only what SampCode needs before it can read its database is in `.env.production`: the database users
-and passwords, and the web addresses. None of it is an API key. It is set once when the server is set
+Only what SampCode needs before it can read its database is in `environment/<service>.env`: the
+database users and passwords, and the web addresses. None of it is an API key. It is set once when the server is set
 up (steps 1 to 3) and rarely again:
 
 - **Database:** `MONGO_ROOT_USER` / `MONGO_ROOT_PASSWORD` (for people and the replica set) and
   `MONGO_APP_USER` / `MONGO_APP_PASSWORD` (what the apps connect as: `readWrite` on the `zapx` database
-  only). The compose file builds the connection string. Set them before the first start: MongoDB
-  creates both users only on an empty volume.
-- **Addresses and HTTPS:** `STUDIO_DOMAIN`, `RUNTIME_DOMAIN`, `CAPI_DOMAIN` and `ACME_EMAIL`. The
-  compose file turns them into `STUDIO_URL`, `RUNTIME_BASE_URL` and `CAPI_APP_URL`, and Caddy gets the
-  certificates.
+  only), in `environment/mongo.env`; the app user is repeated as `DB_USER` / `DB_PASSWORD` in
+  `api.env`, `worker.env`, `migrate.env` and `backup.env`. Set them before the first start: MongoDB
+  creates both users only on an empty volume (`infra/scripts/init-env.sh` does it).
+- **Addresses:** `STUDIO_DOMAIN`, `RUNTIME_DOMAIN` and `CAPI_DOMAIN` in `environment/samp-intel-ai.env`
+  (what the gateway routes), and the same names as `STUDIO_URL`, `RUNTIME_BASE_URL` and `CAPI_APP_URL`
+  in `api.env` and `worker.env`. The certificates are the HTTPS proxy's on `publicweb`.
 - **The server:** its size, disk, firewall, SSH access and operating system updates, and where the
   backup copies go.
-- **Edge and proxies:** `TRUST_PROXY_HOPS` is 1 (Caddy). If a CDN such as Cloudflare is put in front,
-  raise it to 2 in `docker-compose.prod.yml`, set `GEO_COUNTRY_HEADER` (for example `cf-ipcountry`), and
+- **Edge and proxies:** `TRUST_PROXY_HOPS` is 2 (the HTTPS proxy and the gateway). If a CDN such as
+  Cloudflare is put in front, raise it to 3 in `environment/api.env`, set `GEO_COUNTRY_HEADER` (for example `cf-ipcountry`), and
   enter the CDN's shared secret in Settings → Integrations → CDN.
 - **Where work runs:** `JOB_WORKER`, `CALLBACK_WORKER` and the worker service; size limits and
   retention (`UPLOAD_MAX_MB`, `CAPTURE_RETENTION_DAYS` and similar).
@@ -166,9 +212,9 @@ These parts were tested only against stand-ins, so they are the most likely to n
   from a private window, with an administrator keeping a password.
 - **Stripe** (tested against a fake Stripe): one Checkout in test mode, one cancellation in the
   portal, and the webhook log in the Stripe dashboard showing 200 answers.
-- **The production compose file** (booted in CI by the `deploy-smoke` workflow, with Caddy's local
-  certificates): the first real Let's Encrypt certificate for each domain, and the first nightly backup
-  in `./backups`.
+- **The production compose file** (booted in CI by the `deploy-smoke` workflow, through a stand-in
+  for the HTTPS proxy on `publicweb`): the first request through the real proxy for each domain (signing
+  in proves `X-Forwarded-Proto` arrives), and the first nightly backup in `./backups`.
 - **Express** (#60): the API answers exactly as before in all 348 API and 30 browser tests; on staging,
   watch the API log for error lines after the first day of real use.
 - **No WAF in front:** the API's own rate limits (sign-in, sign-up, interviews, the vendor API) are the protection
