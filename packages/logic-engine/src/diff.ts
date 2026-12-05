@@ -6,16 +6,7 @@
 import { scaleCodes, type Question, type SurveyDefinition } from '@zapx/survey-schema';
 
 export type DiffEntity =
-  | 'survey'
-  | 'settings'
-  | 'page'
-  | 'question'
-  | 'termination'
-  | 'quota'
-  | 'loop'
-  | 'block'
-  | 'variable'
-  | 'urlVariable';
+  'survey' | 'settings' | 'page' | 'question' | 'termination' | 'quota' | 'loop' | 'block' | 'variable' | 'urlVariable';
 
 export interface DiffItem {
   change: 'added' | 'removed' | 'changed' | 'moved';

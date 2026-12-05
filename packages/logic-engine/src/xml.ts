@@ -454,7 +454,7 @@ export function fromZapxXml(src: string): XmlReadResult {
               ]),
             );
             quality.checks = elements(s).flatMap((c) => {
-              if (c.name !== 'check') return unexpected(c, '<quality>'), [];
+              if (c.name !== 'check') return (unexpected(c, '<quality>'), []);
               return [{ ...attrsTo(c, new Set(['id', 'label', 'weight'])), condition: textOf(c) }];
             });
             settings.quality = quality;

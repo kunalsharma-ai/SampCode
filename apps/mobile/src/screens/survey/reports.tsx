@@ -44,8 +44,12 @@ export function Reports({ surveyId }: { surveyId: string }) {
       </Async>
       {a.busy ? <Button title="Running…" onPress={() => undefined} busy /> : null}
       {a.error ? <ErrorNote message={a.error} /> : null}
-      {open?.result.frequencies?.map((f) => <FrequencyCard key={f.variable.id} f={f} />)}
-      {open?.result.tiles?.map((t) => <FrequencyCard key={t.variable} f={t.frequency} />)}
+      {open?.result.frequencies?.map((f) => (
+        <FrequencyCard key={f.variable.id} f={f} />
+      ))}
+      {open?.result.tiles?.map((t) => (
+        <FrequencyCard key={t.variable} f={t.frequency} />
+      ))}
       {open?.result.tables ? <ErrorNote message="Crosstab reports are best read in Analysis > Crosstab or the Excel export." /> : null}
     </Section>
   );

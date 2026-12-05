@@ -6,7 +6,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { exportJWK, generateKeyPair, SignJWT, type KeyLike } from 'jose';
+import { exportJWK, generateKeyPair, SignJWT, type CryptoKey } from 'jose';
 
 export interface MockLogin {
   claims: Record<string, unknown>;
@@ -20,7 +20,7 @@ export class MockOidc {
   clientId = 'zapx-test-client';
   clientSecret = 'test-client-secret-123';
   private server?: Server;
-  private key?: KeyLike;
+  private key?: CryptoKey;
   private jwk?: Record<string, unknown>;
   private codes = new Map<string, { nonce: string; challenge: string; redirectUri: string; login: MockLogin }>();
   tokenRequests = 0;

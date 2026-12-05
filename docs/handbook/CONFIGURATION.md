@@ -49,11 +49,11 @@ ms). The field list comes from `INTEGRATIONS` in `apps/api/src/platform/integrat
 
 ## Secrets SampCode makes for itself _(ADR 0043)_
 
-| Secret                             | Where it lives                                                                                                                   |
+| Secret | Where it lives |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------- | ------------------------ |
-| `SECRETS_KEY` / `SECRETS_KEY_FILE` | master key: seals every secret in the database (API keys, vendor and SSO secrets, webhook secrets, phone numbers, the two below) | yes (Compose makes it), 32+ chars                               | falls back to `JWT_SECRET` in development | `<openssl rand -hex 32>` |
-| `JWT_SECRET`                       | signs sessions                                                                                                                   | no: made on the first start and kept in the database (ADR 0043) | —                                         | only to override         |
-| `SIGNING_KEYS_SECRET`              | derives the keys for test links, network/device hashes and SSO state (S5)                                                        | no: made on the first start and kept in the database (ADR 0043) | —                                         | only to override         |
+| `SECRETS_KEY` / `SECRETS_KEY_FILE` | master key: seals every secret in the database (API keys, vendor and SSO secrets, webhook secrets, phone numbers, the two below) | yes (Compose makes it), 32+ chars | falls back to `JWT_SECRET` in development | `<openssl rand -hex 32>` |
+| `JWT_SECRET` | signs sessions | no: made on the first start and kept in the database (ADR 0043) | — | only to override |
+| `SIGNING_KEYS_SECRET` | derives the keys for test links, network/device hashes and SSO state (S5) | no: made on the first start and kept in the database (ADR 0043) | — | only to override |
 
 `loadInstallationSecrets()` runs in `main.ts` and `worker.ts` before the configuration is read. Keep a
 copy of `SECRETS_KEY`: without it the saved API keys and these secrets cannot be opened.
