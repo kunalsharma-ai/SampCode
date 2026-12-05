@@ -47,7 +47,7 @@ Needs Node 26 (LTS, see `.nvmrc`), pnpm 10.28 and MongoDB 7 or later as a replic
 git clone https://github.com/kunalsharma-ai/Sampledge-ZAPX.git && cd Sampledge-ZAPX
 cp .env.example .env                  # then edit DATABASE_URL if your MongoDB differs
 pnpm install
-docker compose up -d mongo            # or use your own MongoDB replica set
+scripts/dev-mongo.sh                  # or use your own MongoDB replica set
 pnpm build                            # builds every package and app (also generates the Prisma client)
 pnpm db:migrate                       # creates the collections and indexes
 pnpm db:seed                          # creates the demo admin (SEED_EMAIL / SEED_PASSWORD, defaults in packages/db/src/seed.ts)

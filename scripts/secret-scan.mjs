@@ -39,13 +39,15 @@ const RULES = [
   {
     name: 'Secret assigned in a settings file',
     re: /^\s*(?:export\s+)?(?:JWT_SECRET|SECRETS_KEY|EDGE_SHARED_SECRET|[A-Z_]*(?:API_KEY|AUTH_TOKEN|SECRET_KEY|WEBHOOK_SECRET|PASSWORD))\s*=\s*['"]?(?!dev-only|change-?me|test|example|xxx|\$\{|<)[^\s'"#]{12,}/,
-    files: /(^|\/)\.env(\.|$)|\.(sh|tfvars|ya?ml|toml|ini|conf)$/,
+    files: /(^|\/)\.env(\.|$)|\.env(\.example)?$|\.(sh|tfvars|ya?ml|toml|ini|conf)$/,
   },
 ];
 
 /** Files that must never be committed, whatever they contain. */
 const FORBIDDEN_FILES = [
-  { name: 'Environment file', re: /(^|\/)\.env(\.(?!example$|sample$|production\.example$)[^/]+)?$/ },
+  { name: 'Environment file', re: /(^|\/)\.env(\.(?!example$|sample$)[^/]+)?$/ },
+  // Per-service settings of the compose stack (environment/README.md): only the .env.example files.
+  { name: 'Compose service settings', re: /(^|\/)environment\/[^/]+\.env$/ },
   { name: 'Private key file', re: /\.(pem|key|p12|pfx|jks|keystore)$|(^|\/)id_(rsa|dsa|ecdsa|ed25519)$/ },
   { name: 'Terraform state', re: /\.tfstate(\.backup)?$|(^|\/)\.terraform\// },
   { name: 'Terraform variables', re: /\.tfvars(\.json)?$/, allow: /(^|\/)example\.tfvars$/ },

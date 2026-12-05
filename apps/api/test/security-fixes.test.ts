@@ -249,42 +249,104 @@ describe('forgot password', () => {
   });
 });
 
-// The production Docker Compose file (ADR 0042) replaced the AWS Terraform these checks used to read.
-describe('production compose file', () => {
+// The Docker Compose deployment (ADR 0042, ADR 0045): the samp-intel-ai gateway, no published port,
+// a network per service, settings in environment/<service>.env and images from the Sampledge registry.
+describe('compose files', () => {
   const root = join(__dirname, '../../..');
-  const compose = readFileSync(join(root, 'docker-compose.prod.yml'), 'utf8');
-  const example = readFileSync(join(root, '.env.production.example'), 'utf8');
-  /** The block of one service: from its name to the next service at the same indentation. */
-  const service = (name: string) => new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  [a-z-]+:\\n|\\nvolumes:)`).exec(compose)![1];
+  const read = (path: string) => readFileSync(join(root, path), 'utf8');
+  const compose = read('docker-compose.yml');
+  const prod = read('docker-compose.prod.yml');
+  const servicesBlock = /\nservices:\n([\s\S]*?)\n(?=[a-z])/.exec(compose)![1];
+  const names = [...servicesBlock.matchAll(/^ {2}([a-z-]+):$/gm)].map((m) => m[1]);
+  /** The block of one service: from its name to the next service or the next top-level key. */
+  const service = (name: string) =>
+    new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  [a-z-]+:\\n|\\n[a-z])`).exec(`\n${servicesBlock}\nend`)![1];
+  const networksBlock = /\nnetworks:\n([\s\S]*?)\n(?=[a-z])/.exec(compose)![1];
+  const networks = [...networksBlock.matchAll(/^ {2}([a-z-]+):/gm)].map((m) => m[1]);
+  const listOf = (block: string, key: string) =>
+    (new RegExp(`^ {4}${key}: \\[([^\\]]*)\\]$`, 'm').exec(block)?.[1] ?? '')
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean);
+  const envFiles = ['samp-intel-ai', 'mongo', 'migrate', 'api', 'worker', 'backup'];
+  const example = (name: string) => read(`environment/${name}.env.example`);
 
-  it('refuses to start without the database passwords, and ships none', () => {
-    for (const k of ['MONGO_ROOT_PASSWORD', 'MONGO_APP_PASSWORD']) {
-      expect(compose).toContain(`\${${k}:?`);
-      expect(example).toMatch(new RegExp(`^${k}=$`, 'm'));
+  it('has the samp-intel-ai gateway and the services SampCode needs', () => {
+    expect(compose).toMatch(/^name: samp-intel-ai$/m);
+    expect(names).toEqual(['samp-intel-ai', 'app-key', 'mongo', 'migrate', 'api', 'worker', 'studio', 'runtime', 'capi', 'backup']);
+  });
+
+  it('keeps docker-compose.prod.yml the same as docker-compose.yml without the build lines', () => {
+    expect(compose.match(/^ {4}build: /gm)).toHaveLength(names.length);
+    expect(prod).toBe(compose.replace(/^ {4}build: .*\n/gm, ''));
+    expect(prod).not.toMatch(/^\s+build:/m);
+  });
+
+  it('runs every service from its own image in the Sampledge registry', () => {
+    for (const name of names) expect(service(name)).toContain(`\n    image: registry.sampledge.com/samp-intel-ai/${name}:1.0.0\n`);
+  });
+
+  it('publishes no port, not even from the gateway', () => {
+    expect(compose).not.toMatch(/^\s+(ports|expose):/m);
+    expect(compose).not.toMatch(/network_mode: host/);
+  });
+
+  it('reaches the gateway only through the external publicweb network, which it does not manage', () => {
+    expect(networksBlock).toMatch(/\n {2}publicweb:\n {4}external: true\n {2}[a-z#]/);
+    for (const name of names) expect(listOf(service(name), 'networks').includes('publicweb')).toBe(name === 'samp-intel-ai');
+  });
+
+  it('names every other network after a service, and joins a service to the networks of those it calls', () => {
+    for (const n of networks.filter((n) => n !== 'publicweb')) expect(names).toContain(n);
+    const on = (name: string) => listOf(service(name), 'networks');
+    expect(on('samp-intel-ai')).toEqual(expect.arrayContaining(['api', 'studio', 'runtime', 'capi']));
+    for (const s of ['api', 'worker', 'migrate', 'backup']) expect(on(s)).toContain('mongo');
+    for (const s of ['studio', 'runtime', 'capi']) expect(on(s)).toEqual([s, 'api']);
+    expect(on('mongo')).toEqual(['mongo']);
+    for (const n of ['mongo', 'studio', 'runtime', 'capi']) expect(networksBlock).toContain(`\n  ${n}: { internal: true }`);
+    expect(service('app-key')).toContain('network_mode: none');
+  });
+
+  it('reads settings only from environment/<service>.env', () => {
+    expect(compose).not.toMatch(/^\s+environment:/m);
+    expect(compose).not.toContain('${');
+    for (const name of names) {
+      const files = listOf(service(name), 'env_file');
+      expect(files).toEqual(envFiles.includes(name) ? [`environment/${name}.env`] : []);
     }
   });
 
-  it('keeps no API key or app secret in .env.production (ADR 0043)', () => {
-    // The master key is made by the app-key service; JWT and signing secrets by the API, in the database.
-    for (const k of ['JWT_SECRET', 'SECRETS_KEY', 'SIGNING_KEYS_SECRET', ...RETIRED_ENV]) {
-      expect(example).not.toMatch(new RegExp(`^#? ?${k}=`, 'm'));
-      expect(compose).not.toContain(`\${${k}`);
+  it('refuses to start without the database passwords, and ships none', () => {
+    expect(example('mongo')).toMatch(/^MONGO_INITDB_ROOT_PASSWORD=$/m);
+    expect(example('mongo')).toMatch(/^MONGO_APP_PASSWORD=$/m);
+    for (const name of ['api', 'worker', 'migrate', 'backup']) {
+      expect(example(name)).toMatch(/^DB_PASSWORD=$/m);
+      // The apps use the limited app user, never root.
+      expect(example(name)).toMatch(/^DB_USER=sampcode$/m);
     }
-    expect(compose).toMatch(/^ {2}SECRETS_KEY_FILE: \/run\/sampcode-key\/secrets_key$/m);
-    expect(service('app-key')).toContain('/dev/urandom');
-    for (const s of ['api', 'worker']) expect(service(s)).toContain('appkey:/run/sampcode-key:ro');
+    expect(example('mongo')).toMatch(/^MONGO_APP_USER=sampcode$/m);
+    expect(service('mongo')).toContain('--keyFile');
+  });
+
+  it('keeps no API key or app secret in environment/*.env (ADR 0043)', () => {
+    // The master key is made by the app-key service; JWT and signing secrets by the API, in the database.
+    for (const name of envFiles)
+      for (const k of ['JWT_SECRET', 'SECRETS_KEY', 'SIGNING_KEYS_SECRET', ...RETIRED_ENV])
+        expect(example(name)).not.toMatch(new RegExp(`^#? ?${k}=`, 'm'));
+    expect(read('infra/app-key/make-key.sh')).toContain('/dev/urandom');
+    for (const s of ['api', 'worker']) {
+      expect(service(s)).toContain('appkey:/run/sampcode-key:ro');
+      expect(example(s)).toMatch(/^SECRETS_KEY_FILE=\/run\/sampcode-key\/secrets_key$/m);
+    }
   });
 
   it('fixes the settings production needs', () => {
-    expect(compose).toMatch(/^ {2}NODE_ENV: production$/m);
-    expect(compose).toMatch(/^ {2}COOKIE_SECURE: 'true'$/m);
-    expect(compose).toMatch(/^ {2}ALLOW_SIGNUP: \$\{ALLOW_SIGNUP:-false\}$/m);
-  });
-
-  it('publishes only Caddy, and the apps use the limited database user', () => {
-    const published = [...compose.matchAll(/\n {2}([a-z-]+):\n(?:(?!\n {2}[a-z-]+:\n)[\s\S])*?\n {4}ports:/g)].map((m) => m[1]);
-    expect(published).toEqual(['caddy']);
-    expect(service('mongo')).toContain('--keyFile');
-    expect(compose).toMatch(/x-db-url: &db-url mongodb:\/\/\$\{MONGO_APP_USER:\?/);
+    for (const s of ['api', 'worker']) {
+      expect(example(s)).toMatch(/^NODE_ENV=production$/m);
+      expect(example(s)).toMatch(/^COOKIE_SECURE=true$/m);
+    }
+    expect(example('api')).toMatch(/^ALLOW_SIGNUP=false$/m);
+    // The HTTPS proxy on publicweb and the gateway.
+    expect(example('api')).toMatch(/^TRUST_PROXY_HOPS=2$/m);
   });
 });

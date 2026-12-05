@@ -21,6 +21,9 @@ async function main() {
   // This process always works the queues, whatever JOB_WORKER and CALLBACK_WORKER say for the API.
   app.get(JobWorker).start();
   app.get(CallbackWorker).start();
+  // The workers' timers are unref'd (so the API and the tests can exit); this process has nothing
+  // else to keep it alive, so without this it exited at once and Docker restarted it in a loop.
+  setInterval(() => undefined, 60 * 60 * 1000);
   logger.log(`Worker running (jobs every ${config().JOB_POLL_MS} ms)`);
 }
 

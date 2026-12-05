@@ -33,7 +33,7 @@ step "Lint";                          pnpm lint;          passed+=("lint")
 step "Build";                         pnpm build;         passed+=("build")
 step "Type check";                    pnpm typecheck;     passed+=("typecheck")
 step "Database migrations"
-pnpm db:migrate || { echo "Could not set up the database at DATABASE_URL. Is MongoDB running? (docker compose up -d mongo)"; exit 1; }
+pnpm db:migrate || { echo "Could not set up the database at DATABASE_URL. Is MongoDB running? (scripts/dev-mongo.sh)"; exit 1; }
 passed+=("migrations")
 step "Unit and API tests";            pnpm test;          passed+=("tests")
 step "Mobile app (type check and unit tests)"
@@ -42,13 +42,12 @@ step "Mobile app (type check and unit tests)"
 if [ "$quick" = 0 ]; then
   step "Dependency audit (high and critical)"; pnpm audit --prod --audit-level high; passed+=("audit")
   if docker compose version >/dev/null 2>&1; then
-    step "Production compose file (docker compose config)"
-    # Placeholder values only: the file refuses to load without the required settings.
-    STUDIO_DOMAIN=app.test RUNTIME_DOMAIN=survey.test CAPI_DOMAIN=capi.test ACME_EMAIL=ops@app.test \
-      MONGO_ROOT_PASSWORD=r MONGO_APP_PASSWORD=p ENV_FILE=.env.production.example \
-      docker compose -f docker-compose.prod.yml --env-file .env.production.example config -q; passed+=("compose")
+    step "Compose files (docker compose config)"
+    # Without reading environment/*.env, which exist only on a server (environment/README.md).
+    for f in docker-compose.yml docker-compose.prod.yml; do docker compose -f "$f" config -q --no-env-resolution; done
+    passed+=("compose")
   else
-    echo "Docker Compose is not installed: skipped the production compose check."
+    echo "Docker Compose is not installed: skipped the compose file check."
   fi
   if [ "$e2e" = 1 ]; then
     step "End-to-end tests (starts API, studio, runtime and CAPI app)"; pnpm e2e; passed+=("e2e")

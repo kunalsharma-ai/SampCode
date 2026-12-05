@@ -70,33 +70,12 @@ jobs:
           node-version: 26
       - run: pnpm audit --prod --audit-level high
 
-  # Builds the production images and boots the whole stack with docker compose.
+  # Builds every image of docker-compose.yml. Booting the stack is the deploy-smoke workflow's job: it
+  # publishes no port and needs the external publicweb network (ADR 0045).
   docker:
     if: github.event_name != 'pull_request'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      # The API refuses to start in production with the example secrets or insecure cookies, so
-      # the smoke test gets its own random secrets (compose reads .env for these variables).
-      - name: Generate production-grade settings
-        run: |
-          {
-            echo "SECRETS_KEY=$(openssl rand -hex 32)"
-            echo "COOKIE_SECURE=true"
-          } > .env
       - run: docker compose build
-      - run: docker compose up -d
-      - name: Wait for API, studio, runtime and interviewer app
-        run: |
-          for i in $(seq 1 60); do
-            if curl -fsS http://localhost:4000/api/health && curl -fsS -o /dev/null http://localhost:3000/login \
-              && curl -fsS -o /dev/null http://localhost:5173/ && curl -fsS http://localhost:5173/api/health \
-              && curl -fsS -o /dev/null http://localhost:5174/sw.js && curl -fsS http://localhost:5174/api/health; then
-              echo "stack is up"; exit 0
-            fi
-            sleep 5
-          done
-          docker compose ps; docker compose logs --tail 80; exit 1
-      - if: always()
-        run: docker compose down -v

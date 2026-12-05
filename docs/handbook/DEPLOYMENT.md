@@ -59,84 +59,101 @@ your machine is the gate.
 
 ## 2. Building
 
-| What                     | Command                                   | Output                                                                                         |
-| ------------------------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Everything               | `pnpm build`                              | `packages/*/dist`, `apps/api/dist`, `apps/studio/.next`, `apps/runtime/dist`, `apps/capi/dist` |
-| One app and its packages | `pnpm --filter @zapx/api... build`        | same, for that app only (`...` includes its dependencies)                                      |
-| Docker images            | `docker compose build`                    | images for every service in `docker-compose.yml`                                               |
-| One image                | `docker build --target api -t zapx-api .` | targets: `api`, `migrate`, `worker`, `studio`, `runtime`, `capi`                               |
+| What                     | Command                                   | Output                                                                                             |
+| ------------------------ | ----------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Everything               | `pnpm build`                              | `packages/*/dist`, `apps/api/dist`, `apps/studio/.next`, `apps/runtime/dist`, `apps/capi/dist`     |
+| One app and its packages | `pnpm --filter @zapx/api... build`        | same, for that app only (`...` includes its dependencies)                                          |
+| Docker images            | `docker compose build`                    | every image of `docker-compose.yml`, tagged `registry.sampledge.com/samp-intel-ai/<service>:1.0.0` |
+| One image                | `docker build --target api -t zapx-api .` | targets: `api`, `migrate`, `worker`, `studio`, `runtime`, `capi`                                   |
 
 `Dockerfile` facts: base `node:26-bookworm-slim` (nginx `1.31-alpine` for runtime and CAPI); `api`, `migrate`, `worker` and `studio` run as
 the unprivileged `node` user; `api` has a health check on `/api/health`; `migrate` runs
 `apps/api/dist/cli/migrate.js` and exits; `worker` runs `apps/api/dist/worker.js`; `runtime` and
-`capi` are static builds served by `nginx:1.27-alpine` with the headers in `infra/nginx/`.
+`capi` are static builds served by nginx with the headers in `infra/nginx/`. The other four images are
+built from `infra/` (`infra/<name>/Dockerfile`): `samp-intel-ai` (the nginx gateway), `mongo` (with the
+app user script and the replica set key file), `backup` and `app-key`.
 
-## 3. Running a full stack locally with Docker
+## 3. Running the stack with Docker
 
 ### Implemented
 
+`docker-compose.yml` and `docker-compose.prod.yml` are the same stack (ADR 0045); the first builds the
+images, the second only pulls them. No container publishes a port, so a local run needs what the server
+has: the `publicweb` network and something on it that forwards to `samp-intel-ai:80`.
+
 ```bash
-docker compose up -d --build  # mongo, migrate (once), api, worker, studio, runtime, capi
+infra/scripts/init-env.sh             # environment/*.env with random passwords, example.com domains
+docker network create publicweb       # once
+docker compose up -d --build          # samp-intel-ai, mongo, migrate (once), api, worker, studio, runtime, capi, backup
 docker compose ps
-curl -s localhost:4000/api/health
+docker run --rm --network publicweb curlimages/curl -s -H 'Host: app.example.com' http://samp-intel-ai/api/health
 ```
 
-Ports: studio 3000, API 4000, runtime 5173, CAPI 5174, MongoDB 27017. In this setup the `api`
-service has `JOB_WORKER=off` and `CALLBACK_WORKER=off` and the `worker` service does the background
-work. `docker-compose.yml` uses example secrets and opens every port: it is for development and
-evaluation only. Production is section 4.
+The `api` service has `JOB_WORKER=off` and `CALLBACK_WORKER=off` and the `worker` service does the
+background work. For day-to-day development use `pnpm dev` with `scripts/dev-mongo.sh` instead.
 
 ## 4. Releasing to production (Docker Compose on one server)
 
 ### Implemented
 
-`docker-compose.prod.yml` ([ADR 0042](../adr/0042-docker-compose-deployment.md)) runs everything on one
-Linux server from the same images:
+`docker-compose.prod.yml` ([ADR 0042](../adr/0042-docker-compose-deployment.md),
+[ADR 0045](../adr/0045-samp-intel-ai-gateway.md)) runs the `samp-intel-ai` project on one Linux server
+from the images in `registry.sampledge.com/samp-intel-ai/`:
 
 ```mermaid
 flowchart LR
-  I((Internet)) -->|80, 443| C[caddy: HTTPS]
-  C -->|studio domain| S[studio]
-  C -->|survey domain| R[runtime]
-  C -->|interviewer domain| P[capi]
-  C -->|/api/ on every domain| A[api]
+  I((Internet)) -->|443| X[server HTTPS proxy, not in this repo]
+  X -->|publicweb network| G[samp-intel-ai: nginx gateway]
+  G -->|studio domain| S[studio]
+  G -->|survey domain| R[runtime]
+  G -->|interviewer domain| P[capi]
+  G -->|/api/ on every domain| A[api]
   A --> M[(mongo rs0)]
   W[worker] --> M
-  G[migrate: once per up] --> M
+  J[migrate: once per up] --> M
   B[backup: mongodump every 24 h] --> M
 ```
 
-- Only Caddy is published (80 and 443); it gets Let's Encrypt certificates for `STUDIO_DOMAIN`,
-  `RUNTIME_DOMAIN` and `CAPI_DOMAIN` (`infra/caddy/Caddyfile`).
+- No container publishes a port. Only the `samp-intel-ai` gateway is on the external `publicweb`
+  network; the HTTPS proxy there holds the certificates for `STUDIO_DOMAIN`, `RUNTIME_DOMAIN` and
+  `CAPI_DOMAIN` and forwards them to `samp-intel-ai:80` (`infra/gateway/templates/default.conf.template`).
+- Each service has a network named after it; a service joins the networks of the services it calls.
+  `mongo`, `studio`, `runtime` and `capi` are internal; `api` and `worker` reach the internet for the
+  integrations.
 - MongoDB: one-member replica set with a key file, a root user and an app user (`readWrite` on `zapx`),
-  not published on the host.
-- Settings: `.env.production` (from `.env.production.example`). The file refuses to load without the
-  domains, the three secrets and the MongoDB passwords.
-- Checked in CI by the `deploy-smoke` workflow (boots it over HTTPS with Caddy's local certificates,
-  takes and restores a backup), and by `docker compose config` in `scripts/check.sh`. **Not yet run on
-  a real server with real domains.**
+  on the internal `mongo` network only.
+- Settings: `environment/<service>.env` (from `environment/*.env.example`, made by
+  `infra/scripts/init-env.sh`): only the database users and passwords and the web addresses.
+- Checked in CI by the `deploy-smoke` workflow (boots it behind a stand-in proxy on `publicweb`, takes
+  and restores a backup), by `docker compose config` in `scripts/check.sh`, and by a test that keeps the
+  two compose files the same apart from `build:`. **Not yet run on a real server with real domains.**
 
 ### First-time setup
 
-Follow [docs/operations/go-live.md](../operations/go-live.md#deploying-with-docker-compose): a server
-with Docker, DNS for the three domains, `.env.production`, then
+Follow [docs/operations/go-live.md](../operations/go-live.md#deploying-with-docker-compose): build and
+push the images, then on a server with Docker, `publicweb` and an HTTPS proxy on it, and DNS for the
+three domains:
 
 ```bash
-docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+infra/scripts/init-env.sh             # with STUDIO_DOMAIN, RUNTIME_DOMAIN and CAPI_DOMAIN set
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d
 ```
 
-Create the first organization with a temporary `ALLOW_SIGNUP=true` (then back to `false` and `up -d`).
+Create the first organization with a temporary `ALLOW_SIGNUP=true` in `environment/api.env` (then back
+to `false` and `up -d`).
 
 ### Each release
 
 ```bash
 pnpm check                                  # all gates green first (on your machine)
-# on the server:
-git pull
-TAG=$(git rev-parse --short HEAD) docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+# a new tag (e.g. 1.0.1) in both compose files, then on the build machine:
+docker compose build && docker compose push
+# on the server, with the new docker-compose.prod.yml:
+docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d
 ```
 
-Compose rebuilds the images, runs `migrate` (the index sync) and only then replaces the API and worker.
+Compose runs `migrate` (the index sync) and only then replaces the API and worker.
 The index sync runs **before** new code starts, so every schema change must work with the code that is
 still running (add fields as optional first, remove old ones in a later release; a new unique rule must
 hold for the data already stored). The API is down for the few seconds its container restarts.
@@ -145,8 +162,8 @@ hold for the data already stored). The API is down for the few seconds its conta
 
 ```bash
 curl -s https://<studio-domain>/api/health                  # {"ok":true}
-docker compose -f docker-compose.prod.yml --env-file .env.production ps                  # every service running, api healthy, migrate exited 0
-docker compose -f docker-compose.prod.yml --env-file .env.production logs --since 15m api worker
+docker compose -f docker-compose.prod.yml ps                  # every service running, api healthy, migrate exited 0
+docker compose -f docker-compose.prod.yml logs --since 15m api worker
 ```
 
 Then sign in to the studio, open one survey, and open one test link in the runtime.
@@ -183,13 +200,14 @@ owner's store accounts.
 
 ### Manual rollback to an earlier version
 
+Put the previous image tag back in `docker-compose.prod.yml` on the server, then:
+
 ```bash
-git checkout <previous-good-commit>          # so the runtime and CAPI builds match too
-TAG=$(git rev-parse --short HEAD) docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d
 ```
 
-If the images for that tag are still on the server (`docker image ls 'sampcode-*'`), `up -d` without
-`--build` reuses them. **Data changes are not undone.** If a release changed documents in a way the old
+The old images stay in the registry (and on the server: `docker image ls 'registry.sampledge.com/samp-intel-ai/*'`)
+as long as each release has its own tag. **Data changes are not undone.** If a release changed documents in a way the old
 code cannot use, restore from backup or fix them with a forward script. Keep schema changes
 backward-compatible to avoid this.
 
@@ -243,14 +261,14 @@ The API refuses to start in production without these (enforced in `apps/api/src/
   start and kept in the database (ADR 0043)
 - `CALLBACK_ALLOW_PRIVATE_HOSTS` and `SSO_ALLOW_INSECURE_ISSUER` false
 
-No API key goes in `.env.production` (ADR 0043): every provider key is entered after the first sign-in
+No API key goes in `environment/*.env` (ADR 0043): every provider key is entered after the first sign-in
 under Settings → Integrations (the operator organization's administrators or the super admin). With PR #41, make the
 first super admin right after the first release:
-`docker compose -f docker-compose.prod.yml --env-file .env.production exec api node apps/api/dist/cli/set-super-admin.js <email>`.
+`docker compose -f docker-compose.prod.yml exec api node apps/api/dist/cli/set-super-admin.js <email>`.
 
-`docker-compose.prod.yml` sets `NODE_ENV`, `COOKIE_SECURE`, the public URLs (from the domains) and
-`TRUST_PROXY_HOPS=1` (Caddy) itself, and defaults `ALLOW_SIGNUP` to false. Behind a CDN, also set
-`TRUST_PROXY_HOPS=2` and the CDN shared secret in Settings → Integrations → CDN. Full list: [CONFIGURATION.md](CONFIGURATION.md).
+`environment/api.env.example` sets `NODE_ENV`, `COOKIE_SECURE`, the public URLs and
+`TRUST_PROXY_HOPS=2` (the server's HTTPS proxy and the gateway), and `ALLOW_SIGNUP=false`. Behind a CDN, also set
+`TRUST_PROXY_HOPS=3` and the CDN shared secret in Settings → Integrations → CDN. Full list: [CONFIGURATION.md](CONFIGURATION.md).
 
 ## 8. Monitoring
 
@@ -258,7 +276,7 @@ first super admin right after the first release:
 
 - **Health:** `GET /api/health` (database round trip). Used by the Docker `HEALTHCHECK`; the studio,
   runtime and CAPI app wait for it before they start.
-- **Logs:** `docker compose -f docker-compose.prod.yml --env-file .env.production logs`, kept by Docker (json-file, at most 5 × 20 MB per container).
+- **Logs:** `docker compose -f docker-compose.prod.yml logs`, kept by Docker (json-file, at most 5 × 20 MB per container).
 - **Alarms:** none are built in for the Docker Compose deployment (see Recommended).
 - **Super admin console** _(PR #41)_: activity across every organization (`/super-admin/activity`),
   each member's last request and client (`lastSeenAt`, `lastClient`), and platform automation runs.
@@ -287,7 +305,7 @@ Each secret has one job (security review S5), so a rotation has a known effect:
 | `SECRETS_KEY`         | Stored secrets can no longer be decrypted: re-enter them (vendor partner and SSO client secrets, webhooks)    |
 
 `JWT_SECRET` and `SIGNING_KEYS_SECRET` are made by SampCode and kept in the database (ADR 0043); to
-rotate one, set a new value of that name in `.env.production` (an environment value wins) and
+rotate one, set a new value of that name in `environment/api.env` and `environment/worker.env` (an environment value wins) and
 restart the API and worker. After a leak of `JWT_SECRET` alone, rotate only `JWT_SECRET`. Before PR "security hardening"
 (`SIGNING_KEYS_SECRET` unset) `JWT_SECRET` also keyed test links and hashes; setting
 `SIGNING_KEYS_SECRET` the first time has the effect of rotating it.
@@ -315,7 +333,7 @@ Improvements worth planning (details in [SECURITY_REVIEW.md](SECURITY_REVIEW.md)
 5. **Studio unit tests** and a coverage report (section 1).
 6. ~~Node 22 → newer LTS~~: done in PR #44 (Node 26 LTS; Dependabot #20–#25 closed as replaced).
 7. **Decide where provider keys live** now that PR #38 lets them be set in the CRM: either keep them
-   in `.env.production` or leave them out there and enter them in Settings → Integrations, but not
+   in the server's settings files or leave them out there and enter them in Settings → Integrations, but not
    half of each ([CONFIGURATION.md](CONFIGURATION.md)).
 8. **Release the mobile app** to the stores once the owner's Expo, Google Play and Apple accounts
    exist (section 4b), and test it on real phones first.

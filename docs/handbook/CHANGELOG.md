@@ -7,6 +7,25 @@ for most, a module guide in [docs/modules/](../modules/).
 The format follows [Keep a Changelog](https://keepachangelog.com/): newest first, grouped by
 release. SampCode (called ZAPX until 2026-11-06) has no version numbers or git tags yet, so entries are grouped by milestone or PR.
 
+## samp-intel-ai gateway (opened 2026-12-04, not merged yet)
+
+### Changed
+
+- The compose project is `samp-intel-ai` ([ADR 0045](../adr/0045-samp-intel-ai-gateway.md)). No service
+  publishes a port; the `samp-intel-ai` nginx gateway (`infra/gateway`) routes the three domains and is
+  attached to the external `publicweb` network, behind the server's own HTTPS proxy
+  (`TRUST_PROXY_HOPS=2`). Each service has a network named after it.
+- Settings moved from `.env.production` to `environment/<service>.env` (`infra/scripts/init-env.sh`
+  makes them); the apps use the `DB_*` parts.
+- Every service has its own image `registry.sampledge.com/samp-intel-ai/<service>:1.0.0`;
+  `docker-compose.yml` builds them and `docker-compose.prod.yml` is the same file without `build:`.
+- Local development uses `scripts/dev-mongo.sh` for MongoDB.
+
+### Removed
+
+- Caddy (`infra/caddy`), `.env.production.example` and the `mongo-keyfile` service (the `mongo` image
+  writes the key file).
+
 ## Docker Compose deployment (opened 2026-11-09, not merged yet)
 
 ### Added

@@ -16,21 +16,23 @@ MongoDB 7 or later, as a replica set, through Prisma 6. Decision: [ADR 0040](../
 
 ## Replica set
 
-Prisma needs a replica set for transactions. `docker compose up -d mongo` starts a one-member set
-(`rs0`); connect from your machine with `mongodb://localhost:27017/zapx?directConnection=true`.
+Prisma needs a replica set for transactions. For development, `scripts/dev-mongo.sh` starts a
+one-member set (`rs0`) in a container of its own; connect from your machine with `mongodb://localhost:27017/zapx?directConnection=true`.
 
 In production (`docker-compose.prod.yml`) the set is also one member, `mongo:27017`, with a key file
-(the `mongo-keyfile` service writes it once) and two users made on the first start: the root user
-(`MONGO_ROOT_USER`) and the app user (`MONGO_APP_USER`, `readWrite` on `zapx`). MongoDB is not
-published on the host. A shell on it:
+(the `mongo` image writes it once into the `mongokey` volume) and two users made on the first start,
+from `environment/mongo.env`: the root user (`MONGO_INITDB_ROOT_USERNAME`) and the app user
+(`MONGO_APP_USER`, `readWrite` on `zapx`). MongoDB is not published on the host and is only on the
+internal `mongo` network (ADR 0045). A shell on it:
 
 ```bash
-docker compose -f docker-compose.prod.yml --env-file .env.production exec mongo \
+docker compose -f docker-compose.prod.yml exec mongo \
   mongosh -u root -p --authenticationDatabase admin zapx
 ```
 
-To change a password later, use `db.changeUserPassword` in that shell, then the new value in
-`.env.production` and `up -d` (the values there are used only on an empty volume).
+To change a password later, use `db.changeUserPassword` in that shell, then put the new value in
+`environment/mongo.env` (and, for the app user, `DB_PASSWORD` in `api.env`, `worker.env`, `migrate.env`
+and `backup.env`) and run `up -d` (the values in `mongo.env` are used only on an empty volume).
 
 ## Connection pooling
 
@@ -43,19 +45,19 @@ On a Docker Compose deployment the `backup` service runs `infra/scripts/backup.s
 `BACKUP_INTERVAL_HOURS` (24): a gzip `mongodump` archive of the `zapx` database in `BACKUP_DIR`
 (`./backups` next to the compose file), keeping the newest `BACKUP_KEEP` (14).
 
-| When                  | What                                                                                                                                                                                  |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Daily                 | the `backup` service; then **copy `./backups` off the server** (rsync to another machine, or `aws s3 sync` / `rclone` to a bucket)                                                    |
-| Before risky releases | `docker compose -f docker-compose.prod.yml --env-file .env.production exec backup bash -c '/scripts/backup.sh /backups'`                                                              |
-| Uploaded files        | the `files` volume: `docker run --rm -v sampcode_files:/f -v "$PWD/backups":/b alpine tar czf /b/files-$(date +%F).tgz -C /f .` (not needed with Settings → Integrations → Amazon S3) |
-| Whole server          | a disk snapshot from the hosting provider, if it offers one                                                                                                                           |
+| When                  | What                                                                                                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Daily                 | the `backup` service; then **copy `./backups` off the server** (rsync to another machine, or `aws s3 sync` / `rclone` to a bucket)                                                         |
+| Before risky releases | `docker compose -f docker-compose.prod.yml exec backup /scripts/backup.sh /backups`                                                                                                        |
+| Uploaded files        | the `files` volume: `docker run --rm -v samp-intel-ai_files:/f -v "$PWD/backups":/b alpine tar czf /b/files-$(date +%F).tgz -C /f .` (not needed with Settings → Integrations → Amazon S3) |
+| Whole server          | a disk snapshot from the hosting provider, if it offers one                                                                                                                                |
 
 Restore into the running stack (it replaces the `zapx` collections that are in the archive):
 
 ```bash
-DC="docker compose -f docker-compose.prod.yml --env-file .env.production"
+DC="docker compose -f docker-compose.prod.yml"
 $DC stop api worker
-$DC exec backup bash -c 'mongorestore --uri="$DATABASE_URL" --gzip --archive=/backups/<file> --drop --stopOnError'
+$DC exec backup bash -c '. /scripts/db-url.sh; mongorestore --uri="$DATABASE_URL" --gzip --archive=/backups/<file> --drop --stopOnError'
 $DC run --rm migrate      # recreates any index the archive did not carry
 $DC up -d
 ```
@@ -72,7 +74,7 @@ restored is not a backup.
 A one-off copy, done once per environment during a short maintenance window:
 
 1. Take a PostgreSQL backup with the **old** release's `infra/scripts/backup.sh` (pg_dump).
-2. Stop the API and worker (`docker compose -f docker-compose.prod.yml --env-file .env.production stop api worker`).
+2. Stop the API and worker (`docker compose -f docker-compose.prod.yml stop api worker`).
 3. Prepare MongoDB: `DATABASE_URL=mongodb://… pnpm db:migrate`.
 4. Copy, with the new release built (`pnpm build`):
 
