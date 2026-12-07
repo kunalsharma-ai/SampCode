@@ -1,5 +1,5 @@
-# samp-intel-ai: every public route of SampCode (ADR 0045). The nginx image fills in the three
-# ${..._DOMAIN} names from environment/samp-intel-ai.env when it starts (/etc/nginx/templates).
+# samp-code: every public route of SampCode (ADR 0045). The nginx image fills in the three
+# ${..._DOMAIN} names from environment/samp-code.env when it starts (/etc/nginx/templates).
 #
 # Requests arrive over plain HTTP from the HTTPS proxy on the publicweb network. Every /api/ request
 # goes straight to the API, so the API sees two proxies in front of it (that proxy and this gateway:

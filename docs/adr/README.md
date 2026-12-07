@@ -49,6 +49,6 @@ they are accepted; a later record supersedes an earlier one.
 | [0042](0042-docker-compose-deployment.md)        | Production on Docker Compose with Caddy; Terraform and AWS removed         | Accepted (Caddy and settings replaced by 0045)         |
 | [0043](0043-api-keys-in-the-database.md)         | Every API key in the database; only database settings in the environment   | Accepted                                               |
 | [0044](0044-smtp-email-zoho.md)                  | Email over SMTP (nodemailer, Zoho Mail by default), set up in the database | Accepted                                               |
-| [0045](0045-samp-intel-ai-gateway.md)            | samp-intel-ai gateway, no published ports, settings per service            | Accepted                                               |
+| [0045](0045-samp-code-gateway.md)                | samp-code gateway, no published ports, settings per service                | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.

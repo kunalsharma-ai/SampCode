@@ -41,6 +41,6 @@ if [ "${#made[@]}" -eq 0 ]; then
 else
   printf 'Made %s\n' "${made[@]}"
   if [ -z "${STUDIO_DOMAIN:-}" ]; then
-    echo "The domains are still the example.com placeholders: edit samp-intel-ai.env, api.env and worker.env."
+    echo "The domains are still the example.com placeholders: edit samp-code.env, api.env and worker.env."
   fi
 fi
