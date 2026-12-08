@@ -571,6 +571,15 @@ const entries = {
     how: ['Open it and take the survey.'],
     where: 'Use it right after publishing, and send it to the client for sign-off.',
   },
+  'section.projectLinks': {
+    title: 'Test and live links',
+    what: 'Every published survey of this project with its test link and one live link per sample vendor, so they are always at hand after publishing.',
+    how: [
+      'Open the test link to try the survey; responses are flagged as tests and never redirect.',
+      'Give each vendor its live link. It ends with uid=, where the vendor adds the respondent id.',
+    ],
+    where: 'Use it on launch day and whenever a vendor or the client asks for the links again.',
+  },
   'section.fieldStatus': {
     title: 'Field status',
     what: 'Whether the survey is live, paused or closed. Paused and closed surveys send new respondents to the quota-full redirect; people already in progress can finish.',

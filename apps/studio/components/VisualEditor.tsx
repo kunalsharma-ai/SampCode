@@ -26,6 +26,18 @@ import { buildFromLibrary, newTypeHelp, questionHelp, QuestionLibraryButton, Typ
 import { catalogTypeOf } from '@zapx/survey-schema';
 import { sanitizeQuestionHtml, textToHtml } from '@zapx/survey-renderer';
 import { openPreviewTab, syncPreviewTab } from './PreviewTab';
+import { ConditionBuilder, subjectsBefore } from './ConditionBuilder';
+import { QuestionDemoButton, QuestionPreviewButton } from './QuestionDemo';
+import { newQuestion } from './newQuestion';
+import { toPageId, toVariableName } from '@/lib/ids';
+
+/** Question text without HTML or piping braces, for one-line labels. */
+const plainLabel = (text: string) =>
+  text
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\{\{\s*([A-Za-z0-9_.]+)\s*\}\}/g, '[$1]')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 type Selection = { kind: 'survey' } | { kind: 'page'; page: number } | { kind: 'question'; page: number; q: number };
 
@@ -48,124 +60,6 @@ const TYPE_LABELS: Record<QuestionType, string> = {
   eyetrack: 'Eye tracking (webcam, experimental)',
   info: 'Information',
 };
-
-function newQuestion(id: string, type: QuestionType): Question {
-  const base = { id, text: 'New question', required: true, validations: [] };
-  const opts: Option[] = [
-    { code: 1, label: 'Option 1' },
-    { code: 2, label: 'Option 2' },
-  ];
-  switch (type) {
-    case 'single':
-      return { ...base, type, options: opts, randomize: false };
-    case 'multi':
-      return { ...base, type, options: opts, randomize: false };
-    case 'open':
-      return { ...base, type, multiline: false, maxLength: 2000 };
-    case 'numeric':
-      return { ...base, type, integer: true, display: 'input' };
-    case 'scale':
-      return { ...base, type, min: 0, max: 10, nps: false, minLabel: 'Not at all likely', maxLabel: 'Extremely likely' };
-    case 'ranking':
-      return { ...base, type, options: [...opts, { code: 3, label: 'Option 3' }], randomize: true };
-    case 'sum':
-      return {
-        ...base,
-        type,
-        options: [...opts, { code: 3, label: 'Option 3' }],
-        randomize: false,
-        total: 100,
-        integer: true,
-        unit: 'points',
-      };
-    case 'photo':
-      return { ...base, type, text: 'Please take a photo' };
-    case 'signature':
-      return { ...base, type, text: 'Please sign to confirm' };
-    case 'barcode':
-      return { ...base, type, text: 'Scan the barcode on the pack', maxLength: 200 };
-    case 'maxdiff':
-      return {
-        ...base,
-        type,
-        text: 'Which of these matters MOST and which LEAST to you?',
-        options: Array.from({ length: 8 }, (_, i) => ({ code: i + 1, label: `Item ${i + 1}` })),
-        itemsPerSet: 4,
-        sets: 6,
-        versions: 10,
-        bestLabel: 'Most important',
-        worstLabel: 'Least important',
-      };
-    case 'conjoint':
-      return {
-        ...base,
-        type,
-        text: 'If these were your only options, which would you choose?',
-        attributes: [
-          {
-            id: 'price',
-            label: 'Price',
-            levels: [
-              { code: 1, label: 'Low' },
-              { code: 2, label: 'Medium' },
-              { code: 3, label: 'High' },
-            ],
-          },
-          {
-            id: 'brand',
-            label: 'Brand',
-            levels: [
-              { code: 1, label: 'Brand A' },
-              { code: 2, label: 'Brand B' },
-              { code: 3, label: 'Brand C' },
-            ],
-          },
-        ],
-        tasks: 8,
-        conceptsPerTask: 3,
-        versions: 10,
-        noneOption: true,
-        noneLabel: 'None of these',
-      };
-    case 'cardsort':
-      return {
-        ...base,
-        type,
-        text: 'Sort these cards into groups',
-        options: [...opts.map((o, i) => ({ ...o, label: `Card ${i + 1}` })), { code: 3, label: 'Card 3' }],
-        groups: [
-          { code: 1, label: 'Group A' },
-          { code: 2, label: 'Group B' },
-        ],
-        randomize: true,
-        allowUnsorted: false,
-      };
-    case 'hotspot':
-      return {
-        ...base,
-        type,
-        text: 'Click the parts of the picture that catch your eye',
-        imageAlt: '',
-        regions: [{ code: 1, label: 'Area 1', x: 10, y: 10, w: 30, h: 20 }],
-      };
-    case 'eyetrack':
-      return {
-        ...base,
-        type,
-        text: 'Please look at the picture as you normally would',
-        imageAlt: '',
-        aois: [],
-        durationSec: 8,
-        maxErrorPct: 15,
-        consentText:
-          'This question uses your camera to estimate where you look at a picture. The video never leaves your device and is not recorded: only the estimated points on the picture are saved. You can skip it.',
-      };
-    case 'grid':
-      return { ...base, type, rows: [{ id: 'r1', label: 'Item 1' }], columns: opts, randomizeRows: false };
-    case 'info':
-      return { id, type, text: 'Information text' };
-  }
-}
 
 function move<T>(arr: T[], from: number, to: number): T[] {
   if (to < 0 || to >= arr.length) return arr;
@@ -288,13 +182,18 @@ function Editor({
   return (
     <div className="editor" style={{ gridTemplateColumns: '260px minmax(0,1fr)' }}>
       <nav className="panel outline" aria-label="Survey outline">
-        <button className={`item ${sel.kind === 'survey' ? 'selected' : ''}`} onClick={() => setSel({ kind: 'survey' })}>
-          Survey settings, quotas, loops, variables
+        <button
+          className={`item ${sel.kind === 'survey' ? 'selected' : ''}`}
+          onClick={() => setSel({ kind: 'survey' })}
+          title="Survey settings: texts, terminations, quotas, link variables, calculated variables, recodes, cleaning, loops and blocks"
+        >
+          <span className="outline-label">Survey settings</span>
         </button>
-        {!readOnly ? <p className="muted small outline-hint">Drag pages and questions to reorder them.</p> : null}
+        {!readOnly ? <p className="muted small outline-hint">Drag to reorder. Point at a page for more options.</p> : null}
         {def.pages.map((p, pi) => (
-          <div key={pi}>
+          <div key={pi} className={`outline-page${sel.kind !== 'survey' && sel.page === pi ? ' current' : ''}`} data-testid="outline-page">
             <button
+              title={`Page ${pi + 1}${p.title ? ` · ${plainLabel(p.title)}` : ''} (ID ${p.id})${p.condition ? ` · shown only if ${p.condition}` : ''}`}
               className={`item page ${sel.kind === 'page' && sel.page === pi ? 'selected' : ''}${dropAt === `p${pi}` ? ' drop-target' : ''}`}
               onClick={() => setSel({ kind: 'page', page: pi })}
               {...dndProps(`p${pi}`, { page: pi }, () => {
@@ -305,25 +204,33 @@ function Editor({
                 } else dropQuestion(pi, def.pages[pi]!.questions.length);
               })}
             >
-              {p.id}
-              {p.title ? ` · ${p.title}` : ''}
-              {p.condition ? <span className="type">if</span> : null}
+              <span className="outline-label">
+                Page {pi + 1}
+                {p.title ? <span className="outline-sub"> · {plainLabel(p.title)}</span> : null}
+              </span>
+              {p.condition ? (
+                <span className="type" title={`Shown only if ${p.condition}`}>
+                  if
+                </span>
+              ) : null}
             </button>
             {p.questions.map((q, qi) => (
               <button
                 key={qi}
                 className={`item q ${sel.kind === 'question' && sel.page === pi && sel.q === qi ? 'selected' : ''}${dropAt === `q${pi}.${qi}` ? ' drop-target' : ''}`}
                 onClick={() => setSel({ kind: 'question', page: pi, q: qi })}
+                title={`${q.id} · ${plainLabel(q.text)} (${TYPE_LABELS[q.type]})${q.condition ? ` · shown only if ${q.condition}` : ''}`}
                 {...dndProps(`q${pi}.${qi}`, { page: pi, q: qi }, () => {
                   if (drag?.q !== undefined) dropQuestion(pi, qi);
                 })}
               >
-                <span className="mono">{q.id}</span>
-                <span className="type">{q.type}</span>
+                <span className="mono outline-id">{q.id}</span>
+                <span className="outline-label outline-qtext">{plainLabel(q.text)}</span>
+                <span className="type outline-type">{q.type}</span>
               </button>
             ))}
             {!readOnly ? (
-              <div className="row" style={{ marginLeft: 18, gap: 10, flexWrap: 'wrap' }}>
+              <div className="row outline-actions">
                 <button className="link small" onClick={() => addQuestion(pi)}>
                   + question
                 </button>
@@ -353,8 +260,9 @@ function Editor({
                 New question type
                 <TypeSelect value={newType} onChange={setNewType} />
               </label>
-              <span style={{ paddingBottom: 8 }}>
+              <span className="row" style={{ paddingBottom: 8, gap: 4, flexWrap: 'nowrap' }}>
                 <InfoTip key={newType} {...newTypeHelp(newType)} />
+                <QuestionDemoButton typeKey={newType} />
               </span>
             </div>
             <QuestionLibraryButton
@@ -373,6 +281,9 @@ function Editor({
           {sel.kind === 'survey' ? <SurveySettings def={def} onChange={onChange} /> : null}
           {sel.kind === 'page' && selected ? (
             <PageForm
+              key={`page-${sel.page}`}
+              def={def}
+              index={sel.page}
               page={selected as Page}
               onChange={(p) => setPage(sel.page, p)}
               onMove={(d) => {
@@ -392,8 +303,10 @@ function Editor({
           {sel.kind === 'page' && selected && !readOnly ? <SavePageToBank page={selected as Page} /> : null}
           {sel.kind === 'question' && selected ? (
             <QuestionForm
+              key={`q-${sel.page}-${sel.q}`}
               q={selected as Question}
               def={def}
+              at={{ page: sel.page, question: sel.q }}
               canSave={!readOnly}
               surveyId={surveyId}
               onChange={(q) => setQuestion(sel.page, sel.q, q)}
@@ -485,7 +398,81 @@ function Check({ label, value, onChange }: { label: string; value: boolean; onCh
   );
 }
 
-const CONDITION_HELP = 'Logic, e.g. Q1 == 2 and AGE >= 18 · selected(Q3, 1, 2) · Q5.r1 >= 4 · RANK.2 == 1 · answered(Q2)';
+/**
+ * Studio feedback V2: an optional setting stays out of the way as a small "+ Add ..." button until it
+ * is used. Once set it shows with a × to remove it.
+ */
+function Optional({
+  label,
+  present,
+  onRemove,
+  children,
+}: {
+  label: string;
+  present: boolean;
+  onRemove: () => void;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(present);
+  if (!open && !present)
+    return (
+      <button type="button" className="link small optional-add" onClick={() => setOpen(true)}>
+        + Add {label.toLowerCase()}
+      </button>
+    );
+  return (
+    <div className="optional-field">
+      {children}
+      <button
+        type="button"
+        className="icon optional-remove"
+        aria-label={`Remove ${label.toLowerCase()}`}
+        title={`Remove ${label.toLowerCase()}`}
+        onClick={() => {
+          onRemove();
+          setOpen(false);
+        }}
+      >
+        ×
+      </button>
+    </div>
+  );
+}
+
+/** An ID box that fixes what is typed (spaces become _, other characters are dropped) and says so. */
+function IdField({
+  label,
+  value,
+  toSafe,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  toSafe: (text: string) => string;
+  onChange: (v: string) => void;
+}) {
+  const [note, setNote] = useState<string | null>(null);
+  return (
+    <label className="field">
+      {label}
+      <input
+        className="mono"
+        value={value}
+        maxLength={64}
+        onChange={(e) => {
+          const typed = e.target.value;
+          const safe = toSafe(typed);
+          setNote(safe !== typed ? 'Spaces become _ and other symbols are left out.' : null);
+          onChange(safe);
+        }}
+      />
+      {note ? <span className="muted small">{note}</span> : null}
+      {!value ? <span className="error-text small">An ID is needed.</span> : null}
+    </label>
+  );
+}
+
+const CONDITION_HELP = 'Logic, e.g. Q1 = 2 and AGE >= 18 · selected(Q3, 1, 2) · Q5.r1 >= 4 · RANK.2 == 1 · answered(Q2)';
 
 function SurveySettings({ def, onChange }: { def: SurveyDefinition; onChange: (d: SurveyDefinition) => void }) {
   return (
@@ -694,11 +681,15 @@ function SurveySettings({ def, onChange }: { def: SurveyDefinition; onChange: (d
 }
 
 function PageForm({
+  def,
+  index,
   page,
   onChange,
   onMove,
   onDelete,
 }: {
+  def: SurveyDefinition;
+  index: number;
   page: Page;
   onChange: (p: Page) => void;
   onMove: (d: number) => void;
@@ -708,7 +699,7 @@ function PageForm({
     <>
       <div className="row">
         <h2 style={{ margin: 0 }}>
-          Page {page.id}
+          Page {index + 1}
           <InfoTip k="section.page" />
         </h2>
         <div style={{ flex: 1 }} />
@@ -724,16 +715,23 @@ function PageForm({
           </button>
         ) : null}
       </div>
-      <Text label="Page ID" mono value={page.id} onChange={(v) => onChange({ ...page, id: v ?? '' })} />
-      <Text label="Title (optional)" value={page.title} onChange={(v) => onChange({ ...page, title: v })} />
-      <Text
-        label="Show this page only if (optional)"
-        mono
-        value={page.condition}
-        placeholder="e.g. Q1 == 1"
-        onChange={(v) => onChange({ ...page, condition: v })}
-      />
-      <p className="muted small">{CONDITION_HELP}. Page conditions can only use questions from earlier pages.</p>
+      <IdField label="Page ID" value={page.id} toSafe={toPageId} onChange={(id) => onChange({ ...page, id })} />
+      <Optional label="Title" present={page.title !== undefined} onRemove={() => onChange({ ...page, title: undefined })}>
+        <Text label="Title" value={page.title} onChange={(v) => onChange({ ...page, title: v })} />
+      </Optional>
+      <Optional
+        label="Display condition"
+        present={page.condition !== undefined}
+        onRemove={() => onChange({ ...page, condition: undefined })}
+      >
+        <ConditionBuilder
+          label="Show this page only if"
+          value={page.condition}
+          subjects={subjectsBefore(def, { page: index })}
+          emptyHint="Add a rule. Only questions from earlier pages can be used."
+          onChange={(v) => onChange({ ...page, condition: v })}
+        />
+      </Optional>
     </>
   );
 }
@@ -983,6 +981,7 @@ function OptionsEditor({
 function QuestionForm({
   q,
   def,
+  at,
   onChange,
   onMove,
   onDelete,
@@ -992,6 +991,8 @@ function QuestionForm({
 }: {
   q: Question;
   def: SurveyDefinition;
+  /** Where the question is: conditions may only use questions before it. */
+  at: { page: number; question: number };
   /** Offer "Save to question bank". */
   canSave?: boolean;
   surveyId?: string;
@@ -1029,9 +1030,10 @@ function QuestionForm({
           <InfoTip key={`${q.type}-${q.catalogType}`} {...questionHelp(q)} />
         </h2>
         <div style={{ flex: 1 }} />
+        <QuestionPreviewButton def={def} questionId={q.id} />
         {surveyId ? (
           <button type="button" onClick={() => openPreviewTab(surveyId, def, q.id)} title="Open this question full page in a new tab">
-            Preview in new tab
+            Full page
           </button>
         ) : null}
         <button onClick={() => onMove(-1)} aria-label="Move question up">
@@ -1048,7 +1050,7 @@ function QuestionForm({
       </div>
       {libType?.note ? <p className="muted small">{libType.note}</p> : null}
       {canSave ? <SaveQuestionToBank q={q} /> : null}
-      <Text label="Variable name" mono value={q.id} onChange={(v) => onChange({ ...q, id: v ?? '' })} />
+      <IdField label="Variable name" value={q.id} toSafe={toVariableName} onChange={(id) => onChange({ ...q, id })} />
       <Text
         label="Question text (use {{VAR}} to pipe an earlier answer)"
         area
@@ -1056,16 +1058,20 @@ function QuestionForm({
         onChange={(v) => onChange({ ...q, text: v ?? '' })}
       />
       <HtmlEditor q={q} onChange={onChange} />
-      <Text
-        label="Show only if (optional)"
-        mono
-        value={q.condition}
-        placeholder="e.g. selected(Q2, 98)"
-        onChange={(v) => onChange({ ...q, condition: v })}
-      />
+      <Optional label="Display condition" present={q.condition !== undefined} onRemove={() => onChange({ ...q, condition: undefined })}>
+        <ConditionBuilder
+          label="Show this question only if"
+          value={q.condition}
+          subjects={subjectsBefore(def, at)}
+          emptyHint="Add a rule. Only questions asked before this one can be used."
+          onChange={(v) => onChange({ ...q, condition: v })}
+        />
+      </Optional>
       {q.type !== 'info' ? (
         <>
-          <Text label="Help text (optional)" value={q.help} onChange={(v) => onChange({ ...q, help: v })} />
+          <Optional label="Help text" present={q.help !== undefined} onRemove={() => onChange({ ...q, help: undefined })}>
+            <Text label="Help text" value={q.help} onChange={(v) => onChange({ ...q, help: v })} />
+          </Optional>
           <Check label="Answer required" value={q.required} onChange={(v) => onChange({ ...q, required: v })} />
         </>
       ) : null}
@@ -1324,54 +1330,64 @@ function QuestionForm({
         </>
       ) : null}
       {q.type !== 'info' ? (
-        <>
-          <h3>Custom validations</h3>
-          <p className="muted small">Each rule must be true for the answer to be accepted.</p>
-          <table className="data list-editor">
-            <tbody>
-              {q.validations.map((v, i) => (
-                <tr key={i}>
-                  <td>
-                    <input
-                      className="mono"
-                      value={v.expr}
-                      aria-label="Rule"
-                      onChange={(e) =>
-                        onChange({ ...q, validations: q.validations.map((x, j) => (j === i ? { ...x, expr: e.target.value } : x)) })
-                      }
-                    />
-                  </td>
-                  <td>
-                    <input
-                      value={v.message}
-                      aria-label="Message"
-                      onChange={(e) =>
-                        onChange({ ...q, validations: q.validations.map((x, j) => (j === i ? { ...x, message: e.target.value } : x)) })
-                      }
-                    />
-                  </td>
-                  <td>
-                    <button
-                      className="link danger"
-                      onClick={() => onChange({ ...q, validations: q.validations.filter((_, j) => j !== i) })}
-                    >
-                      Remove
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div>
-            <button
-              onClick={() =>
-                onChange({ ...q, validations: [...q.validations, { expr: `${q.id} > 0`, message: 'Please check your answer.' }] })
-              }
-            >
-              + Validation
-            </button>
+        q.validations.length === 0 ? (
+          <button
+            type="button"
+            className="link small optional-add"
+            onClick={() => onChange({ ...q, validations: [{ expr: `answered(${q.id})`, message: 'Please check your answer.' }] })}
+          >
+            + Add validation
+          </button>
+        ) : (
+          <div className="stack validations" data-testid="validations">
+            <h3 style={{ margin: 0 }}>Validation</h3>
+            <p className="muted small" style={{ margin: 0 }}>
+              Each rule must hold for the answer to be accepted; otherwise the respondent sees its message. Rules can use this question and
+              the questions before it.
+            </p>
+            {q.validations.map((v, i) => (
+              <div key={i} className="panel stack validation-rule">
+                <ConditionBuilder
+                  key={`${q.id}-${i}`}
+                  label={`Rule ${i + 1}: accept the answer only if`}
+                  value={v.expr}
+                  subjects={subjectsBefore(def, { ...at, includeSelf: true })}
+                  onChange={(expr) =>
+                    onChange({ ...q, validations: q.validations.map((x, j) => (j === i ? { ...x, expr: expr ?? '' } : x)) })
+                  }
+                />
+                <label className="field">
+                  Message when it fails
+                  <input
+                    value={v.message}
+                    onChange={(e) =>
+                      onChange({ ...q, validations: q.validations.map((x, j) => (j === i ? { ...x, message: e.target.value } : x)) })
+                    }
+                  />
+                </label>
+                <div>
+                  <button
+                    type="button"
+                    className="link danger small"
+                    onClick={() => onChange({ ...q, validations: q.validations.filter((_, j) => j !== i) })}
+                  >
+                    Remove this validation
+                  </button>
+                </div>
+              </div>
+            ))}
+            <div>
+              <button
+                type="button"
+                onClick={() =>
+                  onChange({ ...q, validations: [...q.validations, { expr: `answered(${q.id})`, message: 'Please check your answer.' }] })
+                }
+              >
+                + Validation
+              </button>
+            </div>
           </div>
-        </>
+        )
       ) : null}
     </>
   );

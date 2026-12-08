@@ -98,7 +98,7 @@ test('program, publish, respond, redirect, export', async ({ page, context }) =>
     return input.inputValue();
   };
   const link1 = await linkFor('E2E-1');
-  await expect(page.getByLabel('Vendor link template')).toHaveValue(/vid=SE&uid=\[UID\]$/);
+  await expect(page.getByLabel('Vendor link template')).toHaveValue(/vid=SE&uid=$/);
   const link2 = await linkFor('E2E-2');
 
   // --- Respondent 1 completes ---

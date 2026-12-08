@@ -106,6 +106,19 @@ describe('Milestone 1 flow: create, check, publish, respond, redirect, quota, ex
     expect(preview.url).toBe('https://platform.sampledge.com/response/status?status=overquota&uid=U1');
   });
 
+  it('live links end with uid= and the respondent id goes last (Studio feedback V2)', async () => {
+    const issued = (
+      await http.post(`/api/surveys/${surveyId}/links`).set(auth).send({ vendorId, uid: 'RESP-0', country: 'US' }).expect(201)
+    ).body;
+    expect(issued.template).toMatch(/\?vid=[^&]+&uid=$/);
+    expect(issued.url).toMatch(/&uid=RESP-0$/);
+    const listed = (await http.get(`/api/surveys/${surveyId}/links`).set(auth).expect(200)).body;
+    expect(listed.published).toBe(true);
+    expect(listed.live).toEqual([expect.objectContaining({ vendorId, template: issued.template })]);
+    const test = (await http.post(`/api/surveys/${surveyId}/links`).set(auth).send({ test: true }).expect(201)).body;
+    expect(test.url).toMatch(/&uid=TEST-[0-9a-f]+$/);
+  });
+
   it('a respondent completes the survey and is sent to the complete redirect', async () => {
     const { url } = (
       await http.post(`/api/surveys/${surveyId}/links`).set(auth).send({ vendorId, uid: 'RESP-1', country: 'US' }).expect(201)

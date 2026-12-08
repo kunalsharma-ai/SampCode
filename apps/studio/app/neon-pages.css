@@ -773,3 +773,171 @@ html.nx-full-page .nx-sticky-tabs {
   border: 1px dashed color-mix(in srgb, var(--q-accent) 50%, var(--q-border));
   border-radius: 12px;
 }
+
+/* ---- Studio feedback V2: compact builder outline ---- */
+/* One line per entry: long titles and question texts end in "…" (the full text is the tooltip). */
+.outline .item {
+  min-width: 0;
+}
+.outline-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.outline-sub {
+  font-weight: 400;
+  color: var(--q-text-muted);
+}
+.outline .outline-id {
+  flex: 0 0 auto;
+}
+.outline .outline-qtext {
+  color: var(--q-text-muted);
+  font-size: 12.5px;
+}
+.outline .item.selected .outline-qtext {
+  color: inherit;
+}
+/* The question type and the "+ question" links show when the pointer is on the page (or it is the
+   one being edited, or the keyboard is in it); touch screens, which have no hover, always show them. */
+.outline .outline-type {
+  display: none;
+}
+.outline-actions {
+  display: none;
+  margin-left: 18px;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+  padding: 2px 0 4px;
+}
+.outline-page:hover .outline-actions,
+.outline-page:focus-within .outline-actions,
+.outline-page.current .outline-actions {
+  display: flex;
+}
+.outline-page:hover .outline-type,
+.outline-page:focus-within .outline-type,
+.outline .item.selected .outline-type {
+  display: inline;
+}
+@media (hover: none) {
+  .outline-actions {
+    display: flex;
+  }
+  .outline .outline-type {
+    display: inline;
+  }
+}
+
+/* Optional settings: "+ Add ..." until used, then the field with a × to remove it. */
+.optional-add {
+  align-self: flex-start;
+}
+.optional-field {
+  position: relative;
+  padding-right: 34px;
+}
+.optional-field > .optional-remove {
+  position: absolute;
+  top: -4px;
+  right: 0;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  line-height: 1;
+  font-size: 18px;
+}
+
+/* Condition builder */
+.cond-builder {
+  gap: 6px;
+}
+.cond-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.cond-rule select,
+.cond-rule input.cond-value {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+.cond-rule select[aria-label='Question'] {
+  flex: 1 1 160px;
+  max-width: 320px;
+  text-overflow: ellipsis;
+}
+.cond-join {
+  flex: 0 0 auto;
+  min-width: 52px;
+}
+.cond-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.cond-option {
+  display: inline-block;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.cond-remove {
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+}
+.cond-preview {
+  overflow-wrap: anywhere;
+}
+
+/* Question type demo / question preview pop-up */
+.nx-modal.q-demo {
+  width: min(760px, 100%);
+}
+.q-demo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+/* Top bar colour mode switch: light / dark / as per system */
+.nx-mode-toggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--q-border);
+  border-radius: 999px;
+  background: var(--q-surface-2);
+}
+.nx-mode-toggle button {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--q-text-muted);
+  box-shadow: none;
+}
+.nx-mode-toggle button:hover {
+  color: var(--q-text);
+}
+.nx-mode-toggle button.on {
+  background: var(--q-accent-soft);
+  color: var(--q-accent-text);
+}

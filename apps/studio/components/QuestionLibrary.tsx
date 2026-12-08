@@ -18,6 +18,7 @@ import {
 import { Library, X } from 'lucide-react';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { catalogHelp, qtypeHelp, type HelpEntry } from '@/lib/help';
+import { QuestionDemoButton } from './QuestionDemo';
 
 /** Core types the library has no entry for, offered under "More types". */
 export const MORE_TYPES: Array<{ type: QuestionType; name: string; description: string }> = [
@@ -162,6 +163,7 @@ export function QuestionLibraryButton({ onPick }: { onPick: (k: NewTypeKey) => v
                             <td>
                               <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
                                 <InfoTip entry={newTypeHelp(`lib:${t.key}`).entry} />
+                                <QuestionDemoButton typeKey={`lib:${t.key}`} />
                                 <button
                                   type="button"
                                   className="small"

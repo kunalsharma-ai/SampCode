@@ -15,6 +15,9 @@ import { useThemeModule } from '@/lib/theme/ThemeProvider';
 import { CopyField, ErrorNote, Shell } from '@/components/Shell';
 import { VisualEditor } from '@/components/VisualEditor';
 import { Preview } from '@/components/Preview';
+import { previewable } from '@/components/PreviewTab';
+import { fixPageIds, friendlyPath } from '@/lib/ids';
+import { SurveyLinks } from '@/components/SurveyLinks';
 import { Programmer } from '@/components/Programmer';
 import { VoiceCommandButton } from '@/components/VoiceCommand';
 import { Assist } from '@/components/Assist';
@@ -221,10 +224,13 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
     try {
       let current = draft;
       if (dirty) {
+        // Studio feedback V2: a page ID with a space ("Page 1") no longer stops the save; it is made safe.
+        const fixed = fixPageIds(def);
+        if (fixed) setDef(fixed);
         current = (
           await api<{ version: DraftVersion }>(`/surveys/${id}/draft`, {
             method: 'PUT',
-            body: { definition: def, expectedUpdatedAt: current.updatedAt },
+            body: { definition: fixed ?? def, expectedUpdatedAt: current.updatedAt },
           })
         ).version;
         setDraft(current);
@@ -257,18 +263,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       setNotice(`Published version ${r.version.version}. Respondents now receive it.`);
       await load();
       // Client feedback 2026-11: show the test and live links right away, then go on to the reports.
-      const links: PublishedLinks = { version: r.version.version, test: null, live: [] };
-      try {
-        links.test = (await api<{ url: string }>(`/surveys/${id}/links`, { body: { test: true } })).url;
-        const vendors = survey ? await api<Vendor[]>(`/projects/${survey.projectId}/vendors`) : [];
-        for (const v of vendors) {
-          const l = await api<{ url: string; template: string | null }>(`/surveys/${id}/links`, { body: { vendorId: v.id, uid: 'UID' } });
-          links.live.push({ vendor: `${v.name} (${v.code})`, url: l.template ?? l.url });
-        }
-      } catch {
-        // The links stay available on the Distribution tab.
-      }
-      setPublished(links);
+      // They stay on the project page under the project status too (Studio feedback V2).
+      setPublished({ version: r.version.version });
     } catch (e) {
       setError(e);
     } finally {
@@ -394,6 +390,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       {published ? (
         <PublishedDialog
           links={published}
+          surveyId={id}
           projectId={survey.projectId}
           onReports={() => {
             setPublished(null);
@@ -411,11 +408,16 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
               <JsonEditor def={def} onApply={edit} readOnly={readOnly} />
             )}
           </div>
-          <LogicReport schemaIssues={report.schemaIssues} analysis={report.analysis} languageBlockers={languageBlockers} />
+          <LogicReport
+            schemaIssues={report.schemaIssues}
+            analysis={report.analysis}
+            languageBlockers={languageBlockers}
+            onFixIds={!readOnly && fixPageIds(def) ? () => edit(fixPageIds(def)!) : undefined}
+          />
         </div>
       ) : null}
       {tab === 'code' ? <Programmer surveyId={id} def={def} onApply={edit} readOnly={readOnly} /> : null}
-      {tab === 'preview' ? <Preview key={JSON.stringify(def).length + draft.version} def={def} presentation={pres} /> : null}
+      {tab === 'preview' ? <SurveyPreview def={def} pres={pres} version={draft.version} /> : null}
       {tab === 'design' ? <DesignStudio def={def} presentation={pres} readOnly={readOnly} onChange={editPres} /> : null}
       {tab === 'languages' ? (
         <Languages
@@ -524,10 +526,13 @@ function LogicReport({
   schemaIssues,
   analysis,
   languageBlockers = [],
+  onFixIds,
 }: {
   schemaIssues: Array<{ path: string; message: string }>;
   analysis: AnalysisReport | null;
   languageBlockers?: string[];
+  /** Some page IDs break the rules: offer to fix them in one click. */
+  onFixIds?: () => void;
 }) {
   return (
     <aside className="panel" aria-live="polite" data-testid="logic-report">
@@ -538,10 +543,17 @@ function LogicReport({
       {schemaIssues.length ? (
         <>
           <p className="error-text">The definition is incomplete:</p>
+          {onFixIds ? (
+            <button type="button" className="small" onClick={onFixIds} data-testid="fix-page-ids">
+              Fix page IDs automatically
+            </button>
+          ) : null}
           {schemaIssues.map((i, n) => (
             <div key={n} className="issue error">
               <div>{i.message}</div>
-              <div className="loc">{i.path}</div>
+              <div className="loc" title={i.path}>
+                {friendlyPath(i.path)}
+              </div>
             </div>
           ))}
         </>
@@ -596,18 +608,25 @@ function SurveyLinkCheck() {
 
 interface PublishedLinks {
   version: number;
-  test: string | null;
-  live: Array<{ vendor: string; url: string }>;
+}
+
+/** The Preview tab: previews even when another part of the draft still has a mistake it can work around. */
+function SurveyPreview({ def, pres, version }: { def: SurveyDefinition; pres: Presentation; version: number }) {
+  const { def: shown, problem } = useMemo(() => previewable(def, null), [def]);
+  if (!shown) return <p className="error-text">{problem}</p>;
+  return <Preview key={JSON.stringify(shown).length + version} def={shown} presentation={pres} />;
 }
 
 /** After publishing: the test link and each vendor's live link, then on to the reports to collect data. */
 function PublishedDialog({
   links,
+  surveyId,
   projectId,
   onReports,
   onClose,
 }: {
   links: PublishedLinks;
+  surveyId: string;
   projectId: string;
   onReports: () => void;
   onClose: () => void;
@@ -624,33 +643,10 @@ function PublishedDialog({
         </button>
       </div>
       <p className="muted small" style={{ margin: 0 }}>
-        Try it with the test link first; the live link is what you give the sample vendor (they put the respondent id in place of [UID] or
-        UID).
+        Try it with the test link first; the live link is what you give the sample vendor. Both stay on the{' '}
+        <Link href={`/projects/${projectId}`}>project page</Link>, under the project status.
       </p>
-      <h3 style={{ margin: '8px 0 0' }}>Test link</h3>
-      {links.test ? (
-        <>
-          <CopyField label="Published test link" value={links.test} />
-          <a href={links.test} target="_blank" rel="noreferrer">
-            Open the published test link
-          </a>
-        </>
-      ) : (
-        <p className="muted small">Create it on the Distribution tab.</p>
-      )}
-      <h3 style={{ margin: '8px 0 0' }}>Live link</h3>
-      {links.live.length ? (
-        links.live.map((l) => (
-          <div key={l.vendor} className="stack" style={{ gap: 4 }}>
-            <span className="small">{l.vendor}</span>
-            <CopyField label={`Published live link for ${l.vendor}`} value={l.url} />
-          </div>
-        ))
-      ) : (
-        <p className="muted small">
-          No sample vendor yet. <Link href={`/projects/${projectId}`}>Add a vendor on the project page</Link> to get the live link.
-        </p>
-      )}
+      <SurveyLinks surveyId={surveyId} projectId={projectId} canEdit />
       <div className="row" style={{ marginTop: 8 }}>
         <button className="primary" onClick={onReports} data-testid="go-to-reports">
           Go to reports to collect data
@@ -746,7 +742,7 @@ function Distribute({ survey, readOnly, onChanged }: { survey: SurveyDetail; rea
                 <>
                   {link.template ? (
                     <>
-                      <span className="small muted">Template to give the vendor (they replace [UID]):</span>
+                      <span className="small muted">Live link to give the vendor (they add the respondent id at the end, after uid=):</span>
                       <CopyField label="Vendor link template" value={link.template} />
                     </>
                   ) : null}
