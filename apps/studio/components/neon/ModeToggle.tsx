@@ -16,7 +16,7 @@ const MODES: Array<{ mode: ThemeMode; label: string; icon: LucideIcon }> = [
 export function ModeToggle() {
   const { appearance, update } = useTheme();
   return (
-    <div className="nx-mode-toggle" role="radiogroup" aria-label="Colour mode" data-testid="mode-toggle">
+    <div className="nx-mode-toggle" role="radiogroup" aria-label="Page colours: light, dark or as per system" data-testid="mode-toggle">
       {MODES.map(({ mode, label, icon: Icon }) => {
         const on = appearance.mode === mode;
         return (
