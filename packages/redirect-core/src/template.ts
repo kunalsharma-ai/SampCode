@@ -18,10 +18,30 @@ export interface TemplateValues {
  * URL-encoded, so a respondent-controlled value can never change the URL's structure.
  */
 export function fillTemplate(template: string, values: TemplateValues, params: Record<string, string> = {}): string {
+  // Studio feedback V2: panels often give exit links that end with the respondent id parameter left
+  // empty ("…/complete?uid=" or "…&rid="), expecting the id to be added at the end. Without a [UID]
+  // placeholder such a link gets the respondent id appended.
+  if (endsWithIdParam(template)) template = `${template}[UID]`;
   return template.replace(/\[(UID|VID|CC|STATUS|RID|param:[A-Za-z0-9_.-]{1,64})\]/gi, (_, key: string) => {
     if (key.toLowerCase().startsWith('param:')) return encodeURIComponent(params[key.slice(6)] ?? '');
     return encodeURIComponent(values[key.toUpperCase() as keyof TemplateValues] ?? '');
   });
+}
+
+/** Does the link end with an empty id parameter (uid=, id=, rid=, pid=, respondent_id=…) and have no [UID]? */
+export function endsWithIdParam(template: string): boolean {
+  return !/\[UID\]/i.test(template) && /[?&][A-Za-z0-9_.-]*id=$/i.test(template);
+}
+
+/**
+ * Studio feedback V2: checks the end variable of an exit (redirect) link: it must carry the
+ * respondent id, as a [UID] placeholder or as an empty id parameter at the end. Returns a problem or null.
+ */
+export function exitLinkProblem(template: string): string | null {
+  if (!template.trim()) return null;
+  if (!parseHttpUrl(template.replace(/\[[^\]]*\]/g, 'x'))) return 'Not a full http(s) link.';
+  if (/\[UID\]/i.test(template) || endsWithIdParam(template)) return null;
+  return 'The respondent id is missing: add [UID] (e.g. ?uid=[UID]) or end the link with uid= so the panel knows who finished.';
 }
 
 /** Parse an absolute http(s) URL without credentials, or return null. */

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_RETRY_POLICY,
+  exitLinkProblem,
+  fillTemplate,
   REDIRECT_PRESETS,
   classifyDelivery,
   hmacHex,
@@ -283,5 +285,24 @@ describe('Sampledge service signatures', () => {
     expect(check({ expectedClient: 'projexa' })).toBe('Unknown client');
     expect(check({ nowMs: now + 301_000 })).toBe('Timestamp outside the allowed window');
     expect(check({ headers: {} })).toBe('Missing signature headers');
+  });
+});
+
+describe('exit links ending with the respondent id (Studio feedback V2)', () => {
+  const values = { UID: 'R 42', VID: 'SE', CC: 'US', STATUS: 'complete', RID: 'r1' };
+  it('appends the respondent id to a link that ends with an empty id parameter', () => {
+    expect(fillTemplate('https://panel.example.com/complete?uid=', values)).toBe('https://panel.example.com/complete?uid=R%2042');
+    expect(fillTemplate('https://panel.example.com/c?s=1&respondent_id=', values)).toBe(
+      'https://panel.example.com/c?s=1&respondent_id=R%2042',
+    );
+    expect(fillTemplate('https://panel.example.com/c?uid=[UID]&rid=', values)).toBe('https://panel.example.com/c?uid=R%2042&rid=');
+    expect(fillTemplate('https://panel.example.com/c?status=', values)).toBe('https://panel.example.com/c?status=');
+  });
+  it('flags exit links that would not tell the panel who finished', () => {
+    expect(exitLinkProblem('https://panel.example.com/c?uid=[UID]')).toBeNull();
+    expect(exitLinkProblem('https://panel.example.com/c?s=complete&pid=')).toBeNull();
+    expect(exitLinkProblem('https://panel.example.com/c?s=complete')).toMatch(/respondent id is missing/);
+    expect(exitLinkProblem('panel.example.com/c?uid=')).toMatch(/full http/);
+    expect(exitLinkProblem('')).toBeNull();
   });
 });

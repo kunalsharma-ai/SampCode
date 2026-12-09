@@ -9,6 +9,7 @@ import {
   firstMatchingTermination,
   matchingQuotas,
   nextPageIndex,
+  normalizeExpression,
   parse,
   pipeText,
   seededOrder,
@@ -66,12 +67,24 @@ describe('expression language', () => {
   });
 
   it('rejects malformed input with a position', () => {
-    expect(() => parse('Q1 = 2')).toThrow(ExpressionError);
+    expect(() => parse('Q1 = = 2')).toThrow(ExpressionError);
     expect(() => parse('Q1 == ')).toThrow(/end of expression/);
     expect(() => parse('Q1 == (2')).toThrow(/Expected "\)"/);
     expect(() => parse('Q1 == 2 Q2')).toThrow(/after expression/);
     expect(() => parse("'unterminated")).toThrow(/Unterminated/);
     expect(() => parse('('.repeat(100) + '1' + ')'.repeat(100))).toThrow(/nested too deeply/);
+  });
+
+  it('accepts plain-language comparison signs', () => {
+    expect(evaluate(parse('Q1 = 2'), ctx({ Q1: 2 }))).toBe(true);
+    expect(evaluate(parse('Q1 = 2 and AGE => 18'), ctx({ Q1: 2, AGE: 18 }))).toBe(true);
+    expect(evaluate(parse('Q1 <> 2'), ctx({ Q1: 3 }))).toBe(true);
+    expect(evaluate(parse('AGE ≥ 18 and AGE ≤ 65 and Q1 ≠ 1'), ctx({ AGE: 30, Q1: 2 }))).toBe(true);
+    expect(evaluate(parse('AGE =< 17'), ctx({ AGE: 30 }))).toBe(false);
+    expect(normalizeExpression("Q1 = 2 and Q2 <> 3 and T = 'a = b' and AGE => 18 and X ≥ 1")).toBe(
+      "Q1 == 2 and Q2 != 3 and T == 'a = b' and AGE >= 18 and X >= 1",
+    );
+    expect(normalizeExpression('Q1 == 2 or Q1 != 3 or Q1 <= 4')).toBe('Q1 == 2 or Q1 != 3 or Q1 <= 4');
   });
 
   it('cannot reach JavaScript globals', () => {
@@ -196,7 +209,7 @@ describe('static analysis', () => {
         condition: 'Q3 == 1',
         questions: [
           { id: 'Q2', type: 'numeric', text: 'b', condition: 'NOPE > 1' },
-          { id: 'Q3', type: 'single', text: 'c', options: [{ code: 1, label: 'x' }], condition: 'Q1 = 1' },
+          { id: 'Q3', type: 'single', text: 'c', options: [{ code: 1, label: 'x' }], condition: 'Q1 == (1' },
         ],
       },
     ]);
@@ -275,7 +288,7 @@ describe('static analysis', () => {
   });
 
   it('conditionHolds treats unparseable expressions as false', () => {
-    expect(conditionHolds('Q1 = 1', demo(), {})).toBe(false);
+    expect(conditionHolds('Q1 == (1', demo(), {})).toBe(false);
   });
 });
 

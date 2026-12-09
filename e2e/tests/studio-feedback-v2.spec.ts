@@ -1,0 +1,166 @@
+/**
+ * Studio feedback V2 through the UI: the colour mode switch in the top bar, the compact builder
+ * outline (Page 1, Page 2…, extras on hover), optional fields hidden until used, the condition builder
+ * that only offers earlier questions and writes "=", the question type demo and question preview
+ * pop-ups, page IDs made safe as they are typed (and fixed on save), and the test and live links
+ * kept under the project status, with live links ending in uid=.
+ */
+import { expect, test } from '@playwright/test';
+
+const run = `fb2${Date.now().toString(36)}`;
+const shot = async (p: import('@playwright/test').Page, name: string, el?: import('@playwright/test').Locator) => {
+  if (!process.env.SHOTS) return;
+  await (el ?? p).screenshot({ path: `${process.env.SHOTS}/${name}.png`, ...(el ? {} : { fullPage: false }) });
+};
+
+const definition = {
+  schemaVersion: 1,
+  title: 'Screener check',
+  pages: [
+    {
+      id: 'P1',
+      title: 'Welcome to the demo survey, please read the instructions carefully before you go on',
+      questions: [
+        {
+          id: 'Q1',
+          type: 'single',
+          text: 'Which of these best describes where you live at the moment?',
+          options: [
+            { code: 1, label: 'City' },
+            { code: 2, label: 'Town' },
+            { code: 3, label: 'Village' },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'P2',
+      questions: [
+        { id: 'Q2', type: 'numeric', text: 'How old are you?', min: 0, max: 120 },
+        { id: 'Q3', type: 'open', text: 'Why?' },
+      ],
+    },
+    { id: 'P3', questions: [{ id: 'Q4', type: 'scale', text: 'How likely are you to recommend us?', min: 0, max: 10 }] },
+  ],
+};
+
+test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and links', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'New here? Create an organization' }).click();
+  await page.getByLabel('Organization').fill(`E2E FB2 ${run}`);
+  await page.getByLabel('Your name').fill('E2E Admin');
+  await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
+  await page.getByLabel('Password').fill('e2e-password-123');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+
+  // --- 1. Colour mode in the top bar ---
+  const modes = page.getByTestId('mode-toggle');
+  await modes.getByRole('radio', { name: 'Light mode' }).click();
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
+  await modes.getByRole('radio', { name: 'Dark mode' }).click();
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+  await expect(modes.getByRole('radio', { name: 'Dark mode' })).toHaveAttribute('aria-checked', 'true');
+  await shot(page, 'fb2-01-mode-toggle', page.locator('.nx-topbar'));
+  await modes.getByRole('radio', { name: 'Light mode' }).click();
+
+  const headers = { 'x-zapx-csrf': '1' };
+  const call = async (path: string, data: unknown, method: 'post' | 'put' = 'post') => {
+    const res = await page.request[method](`/api${path}`, { data, headers });
+    expect(res.ok(), `${path}: ${await res.text()}`).toBe(true);
+    return res.json();
+  };
+  const project = await call('/projects', { name: 'Feedback V2' });
+  const survey = await call(`/projects/${project.id}/surveys`, { name: 'Screener check' });
+  await call(`/surveys/${survey.id}/draft`, { definition }, 'put');
+
+  // --- 3 and 8. Compact outline: Page 1, Page 2…, one line each, extras on hover ---
+  await page.goto(`/surveys/${survey.id}`);
+  const outline = page.getByRole('navigation', { name: 'Survey outline' });
+  await expect(outline.getByRole('button', { name: /^Page 1/ })).toBeVisible();
+  await expect(outline.getByRole('button', { name: 'Page 3', exact: true })).toBeVisible();
+  await expect(outline.getByRole('button', { name: 'P1', exact: true })).toHaveCount(0);
+  await expect(outline.getByRole('button', { name: '+ question' }).first()).toBeHidden();
+  await outline.getByTestId('outline-page').nth(1).hover();
+  await expect(outline.getByTestId('outline-page').nth(1).getByRole('button', { name: '+ question' })).toBeVisible();
+  await shot(page, 'fb2-02-outline-hover', outline);
+  const label = outline.getByRole('button', { name: /^Page 1/ }).locator('.outline-label');
+  expect(await label.evaluate((el) => getComputedStyle(el).textOverflow)).toBe('ellipsis');
+
+  // --- 4. Optional page fields stay hidden until used; 9. Page IDs are made safe as typed ---
+  await outline.getByRole('button', { name: 'Page 2', exact: true }).click();
+  await expect(page.getByRole('button', { name: '+ Add title' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '+ Add display condition' })).toBeVisible();
+  await expect(page.getByLabel('Show this page only if')).toHaveCount(0);
+  await page.getByLabel('Page ID').fill('Page 2 intro');
+  await expect(page.getByLabel('Page ID')).toHaveValue('Page_2_intro');
+  await shot(page, 'fb2-03-page-form', page.locator('section.panel').filter({ has: page.getByLabel('Page ID') }));
+
+  // --- 5 and 6. Condition builder: earlier questions only, plain operators, writes = logic ---
+  await page.getByRole('button', { name: '+ Add display condition' }).click();
+  const builder = page.getByTestId('condition-builder');
+  await builder.getByRole('button', { name: '+ Rule' }).click();
+  const questionPick = builder.getByLabel('Question');
+  const offered = await questionPick.locator('option').allTextContents();
+  expect(offered.some((o) => o.startsWith('Q1'))).toBe(true);
+  expect(offered.some((o) => o.startsWith('Q2') || o.startsWith('Q4'))).toBe(false);
+  await builder.getByLabel('Answer').selectOption('2');
+  await expect(builder.locator('.cond-preview')).toHaveText('Q1 == 2');
+  await shot(page, 'fb2-04-condition-builder', page.locator('section.panel').filter({ has: page.getByLabel('Page ID') }));
+  await builder.getByRole('button', { name: 'Edit as text' }).click();
+  const text = page.getByTestId('condition-text').getByRole('textbox');
+  await text.fill('Q1 = 1');
+  await text.blur();
+  await expect(text).toHaveValue('Q1 == 1');
+  await page.getByRole('button', { name: 'Use the builder' }).click();
+  await expect(page.getByTestId('condition-builder').getByLabel('Answer')).toHaveValue('1');
+
+  // Question: hidden extras, a validation with the builder, the question's own variable offered
+  await outline.getByRole('button', { name: /^Q3/ }).click();
+  await expect(page.getByRole('button', { name: '+ Add help text' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '+ Add validation' })).toBeVisible();
+  await page.getByRole('button', { name: '+ Add display condition' }).click();
+  const qOptions = await page
+    .getByTestId('condition-builder')
+    .getByRole('button', { name: '+ Rule' })
+    .click()
+    .then(() => page.getByTestId('condition-builder').getByLabel('Question').locator('option').allTextContents());
+  // Q2 is earlier on the same page, Q3 itself and Q4 (a later page) are not offered.
+  expect(qOptions.map((o) => o.split(' ')[0])).toEqual(['Q1', 'Q2']);
+
+  // --- 9. Save works although the page ID started with a space in it; a bad ID from JSON is fixed ---
+  await page.getByRole('button', { name: /^Save/ }).first().click();
+  await expect(page.getByText(/Saved draft v/)).toBeVisible();
+
+  // --- 2. Demo of a question type, and 7. the question preview pop-up ---
+  await page.getByRole('button', { name: /^Demo of / }).click();
+  const demo = page.getByTestId('question-demo');
+  await expect(demo).toBeVisible();
+  await expect(demo.locator('.zx-card')).toBeVisible();
+  await shot(page, 'fb2-05-type-demo', demo);
+  await demo.getByRole('button', { name: 'Close' }).click();
+  await outline.getByRole('button', { name: /^Q1/ }).click();
+  await page.getByTestId('question-preview').click();
+  await expect(page.getByTestId('question-demo').getByText('Which of these best describes')).toBeVisible();
+  await page.getByTestId('question-demo').getByLabel('Town').check();
+  await page.getByTestId('question-demo').getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByTestId('preview-outcome')).toContainText('complete');
+  await page.getByTestId('question-demo').getByRole('button', { name: 'Close' }).click();
+
+  // --- 10, 11 and 12. Publish: test and live links shown, and kept under the project status ---
+  await call(`/projects/${project.id}/vendors`, { name: 'Panel', code: 'PN' });
+  await page
+    .getByRole('button', { name: /^Publish/ })
+    .first()
+    .click();
+  const dialog = page.getByTestId('published-dialog');
+  await expect(dialog.getByLabel('Test link')).toHaveValue(/test=1/);
+  await expect(dialog.getByLabel('Live link for Panel')).toHaveValue(/\?vid=PN&uid=$/);
+  await page.goto(`/projects/${project.id}`);
+  const links = page.getByTestId('project-links');
+  await expect(links.getByLabel('Test link')).toHaveValue(/\/s\/.+uid=TEST-/);
+  await expect(links.getByLabel('Live link for Panel')).toHaveValue(/uid=$/);
+  await shot(page, 'fb2-06-project-links', links);
+});

@@ -508,7 +508,7 @@ export function mediaIdsOf(def: { pages: Array<{ questions: Question[] }> }): st
 }
 
 export const pageSchema = z.object({
-  id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+  id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'Page ID can only use letters, digits, _ and - (no spaces), up to 64 characters'),
   title: z.string().optional(),
   /** Show the page only when this expression is true. */
   condition: expression.optional(),

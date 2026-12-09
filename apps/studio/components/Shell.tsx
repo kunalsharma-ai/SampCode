@@ -24,6 +24,8 @@ import { useMe } from '@/lib/useMe';
 import { BrandMark, BrandWordmark } from '@/components/neon/Brand';
 import { GlobalSearch } from '@/components/neon/GlobalSearch';
 import { NotificationBell } from '@/components/NotificationBell';
+import { ModeToggle } from '@/components/neon/ModeToggle';
+import { friendlyPath } from '@/lib/ids';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 
 interface NavItem {
@@ -204,6 +206,7 @@ export function Shell({ children, crumbs, forInterviewers }: { children: ReactNo
           {me && me.role !== 'INTERVIEWER' ? <GlobalSearch /> : null}
           {crumbs ? <nav className="muted small nx-crumbs">{crumbs}</nav> : null}
           <div className="spacer" />
+          <ModeToggle />
           {me && me.role !== 'INTERVIEWER' ? <NotificationBell /> : null}
           {me ? (
             <div className="nx-user" title={`${me.name} · ${me.email}`}>
@@ -247,7 +250,7 @@ export function ErrorNote({ error }: { error: unknown }) {
         <ul>
           {e.body.issues.slice(0, 10).map((i, n) => (
             <li key={n}>
-              <span className="mono">{i.path || '(root)'}</span>: {i.message}
+              <span title={i.path}>{i.path ? friendlyPath(i.path) : '(root)'}</span>: {i.message}
             </li>
           ))}
         </ul>

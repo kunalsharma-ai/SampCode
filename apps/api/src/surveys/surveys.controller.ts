@@ -145,26 +145,27 @@ export class SurveysController {
       });
       if (!vendor) throw new NotFoundException('Vendor not found');
       params.vid = vendor.code;
-      template = `${base}?vid=${encodeURIComponent(vendor.code)}&uid=[UID]`;
-      if (vendor.redirectMode !== 'STATIC') template += `&${vendor.dynamicParam}=[RETURN_URL]`;
-      if (vendor.requireSignedEntry) template += '&exp=[UNIX_SECONDS]&sig=[HMAC_SHA256]';
+      template = liveLinkTemplate(base, vendor);
+      if (input.country) params.cc = input.country;
+      // Market research convention (Studio feedback V2): the respondent id is the link's last value.
       params.uid = input.uid ?? (input.test ? `TEST-${randomBytes(4).toString('hex')}` : '');
       if (!params.uid) throw new NotFoundException('Provide a uid for a live vendor link');
-      if (input.country) params.cc = input.country;
       if (input.test) {
-        params.test = '1';
         params.tsig = testSignature(id, params.uid);
+        params.test = '1';
       }
       if (vendor.requireSignedEntry) {
         if (input.expiresInHours) params.exp = String(Math.floor(Date.now() / 1000) + input.expiresInHours * 3600);
         params.sig = signParams(params, vendor.secret);
       }
+      moveUidLast(params);
     } else {
       if (!input.test) throw new NotFoundException('Choose a vendor, or create a test link');
-      params.uid = input.uid ?? `TEST-${randomBytes(4).toString('hex')}`;
       if (input.country) params.cc = input.country;
       params.test = '1';
+      params.uid = input.uid ?? `TEST-${randomBytes(4).toString('hex')}`;
       params.tsig = testSignature(id, params.uid);
+      moveUidLast(params);
     }
     const url = `${base}?${new URLSearchParams(params).toString()}`;
     await this.audit.record(user, input.test ? 'survey.link.test' : 'survey.link.vendor', 'survey', id, {
@@ -172,6 +173,31 @@ export class SurveysController {
       uid: params.uid,
     });
     return { url, template };
+  }
+
+  /**
+   * Studio feedback V2: the live link of every vendor of the survey's project, to show under the
+   * project and after publishing. Each ends with `uid=`, where the vendor appends the respondent id.
+   * Nothing is issued, so nothing is audited.
+   */
+  async linkTemplates(user: AuthUser, id: string) {
+    const survey = await this.surveys.getSurvey(user, id);
+    const base = `${config().RUNTIME_BASE_URL.replace(/\/$/, '')}/s/${id}`;
+    const vendors = await this.prisma.vendor.findMany({
+      where: { projectId: survey.projectId, tenantId: user.tenantId, deletedAt: null },
+      orderBy: { createdAt: 'asc' },
+    });
+    return {
+      published: !!survey.liveVersionId,
+      status: survey.status,
+      live: vendors.map((v) => ({
+        vendorId: v.id,
+        vendor: v.name,
+        code: v.code,
+        integration: v.integration,
+        template: liveLinkTemplate(base, v),
+      })),
+    };
   }
 
   /** Direct download for small exports (up to EXPORT_SYNC_MAX_ROWS rows); larger ones run as jobs. */
@@ -190,6 +216,29 @@ export class SurveysController {
     res.setHeader('Content-Disposition', `attachment; filename="${out.name}"`);
     res.send(out.data);
   }
+}
+
+/**
+ * A vendor's live link: `…/s/<survey>?vid=<code>[&<return param>=[RETURN_URL]][&exp=…&sig=…]&uid=`.
+ * The respondent id goes last, empty, so the vendor's system can simply append it (the usual market
+ * research link format).
+ */
+export function liveLinkTemplate(
+  base: string,
+  vendor: { code: string; redirectMode: string; dynamicParam: string; requireSignedEntry: boolean },
+): string {
+  let t = `${base}?vid=${encodeURIComponent(vendor.code)}`;
+  if (vendor.redirectMode !== 'STATIC') t += `&${vendor.dynamicParam}=[RETURN_URL]`;
+  if (vendor.requireSignedEntry) t += '&exp=[UNIX_SECONDS]&sig=[HMAC_SHA256]';
+  return `${t}&uid=`;
+}
+
+/** Puts `uid` at the end of the link's parameters (object keys keep insertion order). */
+function moveUidLast(params: Record<string, string>) {
+  const uid = params.uid;
+  if (uid === undefined) return;
+  delete params.uid;
+  params.uid = uid;
 }
 
 /** Express routes of SurveysController (mounted by src/http/app.ts). */
@@ -282,6 +331,12 @@ export function surveysControllerRoutes(r: Router, c: SurveysController, kit: Ro
     '/api/surveys/:id/responses',
     ...kit.route({ controller: 'SurveysController', handler: 'responses', method: 'get' }, (req) =>
       c.responses(req.user as AuthUser, req.params.id, req.query.includeTest as string, req.query.take as string),
+    ),
+  );
+  r.get(
+    '/api/surveys/:id/links',
+    ...kit.route({ controller: 'SurveysController', handler: 'linkTemplates', method: 'get' }, (req) =>
+      c.linkTemplates(req.user as AuthUser, req.params.id),
     ),
   );
   r.post(
