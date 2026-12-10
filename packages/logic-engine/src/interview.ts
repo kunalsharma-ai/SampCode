@@ -254,6 +254,10 @@ export const SYSTEM_MESSAGES = {
   useLocation: 'Use my current location',
   locationUnavailable: 'Your location could not be read. Type it instead.',
   maxLength: 'Use at most {n} characters.',
+  minLength: 'Use at least {n} characters.',
+  patternMismatch: 'Check the format of your answer.',
+  dateMin: 'Enter a date on or after {n}.',
+  dateMax: 'Enter a date on or before {n}.',
   enterNumber: 'Enter a number.',
   wholeNumber: 'Enter a whole number.',
   min: 'Enter a number of at least {n}.',
@@ -372,6 +376,22 @@ const OPEN_FORMAT_PATTERNS: Record<string, RegExp> = {
 };
 
 /** The error for open text that does not match its format (email, phone, date, time), or null. */
+/**
+ * Test an answer against a survey author's regular expression. The whole answer must match. Answers are
+ * capped (maxLength) and patterns at 300 characters, which keeps backtracking bounded in practice.
+ */
+export function safeRegexTest(pattern: string, text: string): boolean {
+  try {
+    return new RegExp(`^(?:${pattern})$`, 'u').test(text);
+  } catch {
+    try {
+      return new RegExp(`^(?:${pattern})$`).test(text);
+    } catch {
+      return true;
+    }
+  }
+}
+
 function checkOpenFormat(format: OpenQuestion['format'], text: string, msg: SystemMessages): string | null {
   if (!format || format === 'text' || format === 'location') return null;
   const ok =
@@ -388,7 +408,7 @@ export function normalizeAnswer(
 ): { value: AnswerValue } | { error: string } {
   if (q.type === 'info') return { value: null };
   if (isEmpty(raw)) {
-    return q.required ? { error: msg.required } : { value: null };
+    return q.required ? { error: q.requiredMessage || msg.required } : { value: null };
   }
   switch (q.type) {
     case 'single': {
@@ -415,8 +435,15 @@ export function normalizeAnswer(
       if (typeof raw !== 'string') return { error: msg.enterText };
       const text = raw.trim();
       if (text.length > q.maxLength) return { error: fillMessage(msg.maxLength, { n: q.maxLength }) };
+      if (q.minLength !== undefined && text.length < q.minLength) return { error: fillMessage(msg.minLength, { n: q.minLength }) };
       const formatError = checkOpenFormat(q.format, text, msg);
       if (formatError) return { error: formatError };
+      if (q.pattern && !safeRegexTest(q.pattern, text)) return { error: q.patternMessage || msg.patternMismatch };
+      if ((q.format === 'date' || q.format === 'datetime') && (q.minDate || q.maxDate)) {
+        const day = text.slice(0, 10);
+        if (q.minDate && day < q.minDate) return { error: fillMessage(msg.dateMin, { n: q.minDate }) };
+        if (q.maxDate && day > q.maxDate) return { error: fillMessage(msg.dateMax, { n: q.maxDate }) };
+      }
       return { value: text };
     }
     case 'numeric': {

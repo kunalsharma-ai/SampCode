@@ -335,3 +335,196 @@ a.btn:hover {
     margin-left: 0;
   }
 }
+
+/* ---- Survey preview: designs with fixed backgrounds or full-height layouts stay inside the frame ---- */
+.preview-frame .zx-root {
+  transform: translateZ(0);
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+.preview-frame .zx-root .zx-shell,
+.preview-frame .zx-root .zx-card {
+  min-height: 0;
+}
+
+/* ---- Create survey: five ways to start, template categories and design swatches ---- */
+.nx-modal .nx-start-options {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+.sc-template-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sc-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid var(--q-border, rgba(0, 0, 0, 0.15));
+  flex: none;
+}
+
+/* ---- Design studio: library, pending preview, customize ---- */
+.sc-pane-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--q-surface-2, rgba(127, 127, 127, 0.08));
+}
+.sc-pane-tabs button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  padding: 8px;
+  border-radius: 9px;
+  font-weight: 600;
+}
+.sc-pane-tabs button[aria-selected='true'] {
+  background: var(--q-surface, #fff);
+  color: var(--q-accent-text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.sc-pending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: center;
+  margin: 0;
+  border-color: var(--q-accent-text) !important;
+  position: sticky;
+  top: 8px;
+  z-index: 3;
+}
+.sc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sc-chips button {
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 0.8rem;
+}
+.sc-chips button[aria-pressed='true'] {
+  background: var(--q-accent-soft);
+  border-color: var(--q-accent-text);
+  color: var(--q-accent-text);
+}
+.sc-design-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 60vh;
+  overflow: auto;
+  padding: 2px;
+}
+.sc-design-card-wrap {
+  position: relative;
+}
+.sc-design-card {
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  text-align: left;
+  padding: 6px !important;
+  width: 100%;
+  height: 100%;
+  white-space: normal;
+}
+.sc-design-card strong {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.85rem;
+}
+.sc-design-card .muted {
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+.sc-design-card[aria-pressed='true'] {
+  border-color: var(--q-accent-text) !important;
+  box-shadow: 0 0 0 2px var(--q-accent-text) inset;
+}
+.sc-design-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.sc-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 64px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.sc-thumb-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 64%;
+  padding: 7px;
+}
+.sc-thumb-card > span {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+}
+.sc-thumb-card > .sc-thumb-btn {
+  width: 34% !important;
+  height: 8px;
+  margin-top: 2px;
+  align-self: flex-end;
+}
+.sc-color-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.sc-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.sc-two .field select,
+.sc-two .field input {
+  width: 100%;
+}
+.sc-file-btn {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sc-file-btn input[type='file'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.sc-design.editor > :last-child {
+  position: sticky;
+  top: 12px;
+  align-self: start;
+}
+@media (max-width: 1100px) {
+  .sc-design.editor > :last-child {
+    position: static;
+  }
+  .sc-design.editor {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+/* Tall dialogs scroll as a whole; their parts never get squeezed under each other. */
+.nx-modal > * {
+  flex-shrink: 0;
+}

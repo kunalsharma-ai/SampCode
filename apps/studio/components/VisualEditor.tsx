@@ -1073,6 +1073,13 @@ function QuestionForm({
             <Text label="Help text" value={q.help} onChange={(v) => onChange({ ...q, help: v })} />
           </Optional>
           <Check label="Answer required" value={q.required} onChange={(v) => onChange({ ...q, required: v })} />
+          {q.required ? (
+            <Text
+              label="Message when left empty (optional)"
+              value={q.requiredMessage}
+              onChange={(v) => onChange({ ...q, requiredMessage: v || undefined })}
+            />
+          ) : null}
         </>
       ) : null}
       <QuestionMediaEditor media={q.media} onChange={(media) => onChange({ ...q, media })} />
@@ -1090,10 +1097,16 @@ function QuestionForm({
             Shown as
             <select
               value={q.display ?? 'list'}
-              onChange={(e) => onChange({ ...q, display: e.target.value === 'dropdown' ? 'dropdown' : undefined })}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (q.type === 'single') onChange({ ...q, display: v === 'dropdown' || v === 'search' || v === 'cards' ? v : undefined });
+                else onChange({ ...q, display: v === 'dropdown' || v === 'cards' ? v : undefined });
+              }}
             >
               <option value="list">{q.type === 'multi' ? 'Checkboxes' : 'Radio buttons'}</option>
               <option value="dropdown">{q.type === 'multi' ? 'Multi-select dropdown' : 'Dropdown'}</option>
+              {q.type === 'single' ? <option value="search">Searchable dropdown (type to find)</option> : null}
+              <option value="cards">Large cards (with pictures if uploaded)</option>
             </select>
           </label>
           <Check
@@ -1124,6 +1137,7 @@ function QuestionForm({
             <Check label="Whole numbers only" value={q.integer} onChange={(v) => onChange({ ...q, integer: v })} />
           </div>
           <div className="row">
+            <Text label="Hint in the box" value={q.placeholder} onChange={(v) => onChange({ ...q, placeholder: v || undefined })} />
             <label className="field">
               Shown as
               <select value={q.display} onChange={(e) => onChange({ ...q, display: e.target.value as 'input' | 'slider' })}>
@@ -1160,10 +1174,13 @@ function QuestionForm({
               Shown as
               <select
                 value={q.display ?? 'buttons'}
-                onChange={(e) => onChange({ ...q, display: e.target.value === 'stars' ? 'stars' : undefined })}
+                onChange={(e) =>
+                  onChange({ ...q, display: e.target.value === 'stars' || e.target.value === 'emoji' ? e.target.value : undefined })
+                }
               >
                 <option value="buttons">Numbered buttons</option>
                 <option value="stars">Stars</option>
+                <option value="emoji">Emoji faces</option>
               </select>
             </label>
           </div>
@@ -1274,7 +1291,52 @@ function QuestionForm({
               <Check label="Multi-line" value={q.multiline} onChange={(v) => onChange({ ...q, multiline: v })} />
             ) : null}
             <Num label="Max characters" value={q.maxLength} onChange={(v) => onChange({ ...q, maxLength: v ?? 2000 })} />
+            {!q.format || q.format === 'text' ? (
+              <Num label="Min characters" value={q.minLength} onChange={(v) => onChange({ ...q, minLength: v && v > 0 ? v : undefined })} />
+            ) : null}
           </div>
+          <div className="row">
+            <Text label="Hint in the box" value={q.placeholder} onChange={(v) => onChange({ ...q, placeholder: v || undefined })} />
+            {q.format === 'date' || q.format === 'datetime' ? (
+              <>
+                <label className="field">
+                  Earliest date
+                  <input type="date" value={q.minDate ?? ''} onChange={(e) => onChange({ ...q, minDate: e.target.value || undefined })} />
+                </label>
+                <label className="field">
+                  Latest date
+                  <input type="date" value={q.maxDate ?? ''} onChange={(e) => onChange({ ...q, maxDate: e.target.value || undefined })} />
+                </label>
+              </>
+            ) : null}
+          </div>
+          {!q.format || q.format === 'text' ? (
+            <div className="row">
+              <Text
+                label="Format check (regular expression, optional)"
+                value={q.pattern}
+                onChange={(v) => onChange({ ...q, pattern: v || undefined })}
+              />
+              {q.pattern ? (
+                <Text
+                  label="Message when the format is wrong"
+                  value={q.patternMessage}
+                  onChange={(v) => onChange({ ...q, patternMessage: v || undefined })}
+                />
+              ) : null}
+              {q.pattern &&
+              (() => {
+                try {
+                  new RegExp(q.pattern);
+                  return false;
+                } catch {
+                  return true;
+                }
+              })() ? (
+                <span className="error-text small">This pattern is not a valid regular expression.</span>
+              ) : null}
+            </div>
+          ) : null}
           <DontKnowEditor value={q.dontKnow} defaultCode={99} onChange={(dontKnow) => onChange({ ...q, dontKnow })} />
         </>
       ) : null}

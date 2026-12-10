@@ -24,7 +24,7 @@ test('right-to-left translation, glossary and saved test cases', async ({ page }
   await dialog.getByLabel('New project title').fill('Phase 2');
   await dialog.getByLabel('Survey title').fill('NPS wave');
   await dialog.getByRole('radio', { name: /Use a template/ }).click();
-  await dialog.getByRole('radio', { name: /Customer satisfaction/ }).click();
+  await dialog.getByRole('radio', { name: /Customer satisfaction & NPS/ }).click();
   await dialog.getByRole('button', { name: 'Create survey' }).click();
   await expect(page.getByRole('heading', { name: 'NPS wave' })).toBeVisible();
 
