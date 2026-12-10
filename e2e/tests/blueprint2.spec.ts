@@ -41,7 +41,7 @@ test('right-to-left translation, glossary and saved test cases', async ({ page }
   await page.getByRole('button', { name: 'Add term' }).click();
   await expect(page.getByTestId('glossary')).toContainText('1 terms');
   await page.getByRole('button', { name: 'Save draft' }).click();
-  await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+  await expect(page.getByText(/Saved draft v/)).toBeVisible();
 
   // --- Save a test case from the debugger and run it in the QA lab ---
   await page.getByRole('tab', { name: 'Programmer' }).click();
