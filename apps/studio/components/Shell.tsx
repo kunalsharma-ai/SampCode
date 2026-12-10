@@ -122,10 +122,30 @@ export function Shell({ children, crumbs, forInterviewers }: { children: ReactNo
   const path = usePathname() ?? '/';
   const [navOpen, setNavOpen] = useState(false);
   useEffect(() => setNavOpen(false), [path]);
+  // While the window is resized across the phone/desktop breakpoint the drawer must not animate
+  // (it used to slide half-way into view); a wide window also closes it. Escape closes it too.
+  const [resizing, setResizing] = useState(false);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const onResize = () => {
+      setResizing(true);
+      clearTimeout(t);
+      t = setTimeout(() => setResizing(false), 200);
+      if (window.innerWidth >= 1024) setNavOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setNavOpen(false);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
   const items = navFor(me);
 
   return (
-    <div className={`nx-app${navOpen ? ' nav-open' : ''}`}>
+    <div className={`nx-app${navOpen ? ' nav-open' : ''}${resizing ? ' nx-resizing' : ''}`}>
       <aside className="nx-sidebar" aria-label="Main">
         <div className="nx-sidebar-head">
           <Link href="/" className="nx-logo" aria-label="SampCode home">

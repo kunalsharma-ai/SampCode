@@ -55,6 +55,13 @@ export default function SurveysPage() {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<(typeof STATUSES)[number]>('');
   const [archived, setArchived] = useState(false);
+  // The dashboard links here with ?status=LIVE (or ?archived=1).
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const v = p.get('status') ?? '';
+    if ((STATUSES as readonly string[]).includes(v)) setStatus(v as (typeof STATUSES)[number]);
+    if (p.get('archived') === '1') setArchived(true);
+  }, []);
   const [sort, setSort] = useState<string>('edited');
   const [pageNo, setPageNo] = useState(1);
   const [data, setData] = useState<Page | null>(null);
