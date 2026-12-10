@@ -48,25 +48,67 @@ export class SurveysService {
     return survey;
   }
 
-  async create(user: AuthUser, projectId: string, name: string, from: { template?: string; libraryItemId?: string } = {}) {
+  async create(
+    user: AuthUser,
+    projectId: string,
+    name: string,
+    from: { template?: string; libraryItemId?: string; definition?: unknown; presentation?: unknown; description?: string } = {},
+  ) {
     const project = await this.prisma.project.findFirst({ where: { id: projectId, ...this.access.projects(user) } });
     if (!project) throw new NotFoundException('Project not found');
     const definition = await this.startingDefinition(user, name, from);
+    let presentation: Prisma.InputJsonValue | undefined;
+    if (from.presentation !== undefined) {
+      const p = parsePresentation(from.presentation);
+      if (!p.ok) throw new BadRequestException({ message: 'The design settings are not valid', issues: p.issues });
+      presentation = p.presentation as unknown as Prisma.InputJsonValue;
+    }
     const survey = await this.prisma.$transaction(async (tx) => {
-      const s = await tx.survey.create({ data: { tenantId: user.tenantId, projectId, name } });
-      await tx.surveyVersion.create({
-        data: { surveyId: s.id, version: 1, definition: definition as unknown as Prisma.InputJsonValue, createdById: user.id },
+      // New surveys get an open public link: anyone with the survey's URL can answer once it is live.
+      const s = await tx.survey.create({
+        data: {
+          tenantId: user.tenantId,
+          projectId,
+          name,
+          description: from.description || null,
+          access: { open: true },
+          editedAt: new Date(),
+        },
       });
-      await this.audit.record(user, 'survey.create', 'survey', s.id, { name, ...from }, tx);
+      await tx.surveyVersion.create({
+        data: {
+          surveyId: s.id,
+          version: 1,
+          definition: definition as unknown as Prisma.InputJsonValue,
+          ...(presentation ? { presentation } : {}),
+          createdById: user.id,
+        },
+      });
+      await this.audit.record(
+        user,
+        'survey.create',
+        'survey',
+        s.id,
+        { name, template: from.template ?? null, libraryItemId: from.libraryItemId ?? null, imported: from.definition !== undefined },
+        tx,
+      );
       return s;
     });
     return survey;
   }
 
   /** An empty survey, a built-in template, or a survey from the organization's question bank. */
-  private async startingDefinition(user: AuthUser, name: string, from: { template?: string; libraryItemId?: string }) {
+  private async startingDefinition(
+    user: AuthUser,
+    name: string,
+    from: { template?: string; libraryItemId?: string; definition?: unknown },
+  ) {
     let base: unknown = emptySurvey(name);
-    if (from.template) {
+    if (from.definition !== undefined) {
+      const parsed = parseSurveyDefinition(from.definition);
+      if (!parsed.ok) throw new BadRequestException({ message: 'The imported survey is not valid', issues: parsed.issues });
+      base = parsed.definition;
+    } else if (from.template) {
       const t = surveyTemplate(from.template);
       if (!t) throw new BadRequestException('Unknown survey template');
       base = t.definition;
@@ -174,6 +216,7 @@ export class SurveysService {
       where: { id: draft.id },
       data: { presentation: parsed.presentation as unknown as Prisma.InputJsonValue },
     });
+    await this.prisma.survey.update({ where: { id }, data: { editedAt: new Date() } });
     await this.audit.record(user, 'survey.presentation.save', 'survey', id, {
       version: saved.version,
       languages: parsed.presentation.languages.map((l) => `${l.tag}${l.enabled ? '' : ' (off)'}`),
@@ -193,6 +236,7 @@ export class SurveysService {
       where: { id: draft.id },
       data: { definition: parsed.definition as unknown as Prisma.InputJsonValue },
     });
+    await this.prisma.survey.update({ where: { id }, data: { editedAt: new Date() } });
     await this.audit.record(user, 'survey.draft.save', 'survey', id, { version: saved.version });
     return { version: saved, check: this.check(parsed.definition, saved.presentation) };
   }
@@ -242,7 +286,11 @@ export class SurveysService {
       }
       await tx.survey.update({
         where: { id },
-        data: { liveVersionId: v.id, status: survey.status === 'DRAFT' ? 'LIVE' : survey.status },
+        data: {
+          liveVersionId: v.id,
+          status: survey.status === 'DRAFT' ? 'LIVE' : survey.status,
+          ...(survey.firstPublishedAt ? {} : { firstPublishedAt: v.publishedAt ?? new Date() }),
+        },
       });
       await this.audit.record(user, 'survey.publish', 'survey', id, { version: v.version, warnings: check.analysis?.warnings ?? 0 }, tx);
       return v;

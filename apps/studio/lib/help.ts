@@ -238,6 +238,16 @@ const entries = {
   },
 
   // ---------------------------------------------------------------- survey tabs
+  'tab.share': {
+    title: 'Share & manage',
+    what: "The survey's permanent links and everything about who can answer: QR code, embed code, share buttons, password, schedule, response limit, plus status, duplicate, archive and delete.",
+    how: [
+      'Copy the public link or the test link: they never change when you edit, save or publish again.',
+      'Open "Access & schedule" to add a password, a custom URL ending, start and end dates or a response limit.',
+      'Use Pause, Resume and Close to control when new respondents are accepted.',
+    ],
+    where: 'Whenever you need the survey link, or want to change who can take the survey and when.',
+  },
   'tab.build': {
     title: 'Build',
     what: 'The visual questionnaire builder: pages, questions, answer options, logic, quotas and terminations, without writing code.',

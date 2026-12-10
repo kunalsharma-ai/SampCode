@@ -54,6 +54,16 @@ import { type CaptureService } from '../captures/capture.service';
 import type { BrowserSignals } from '@zapx/quality-core';
 import { type PlanService } from '../plans/plan.service';
 import { signingKey } from '../common/signing-keys';
+import { checkPassword, entryBlocked, readAccess, validTestLinkKey } from '../surveys/survey-access';
+
+/** Messages for the public link settings (shown when a visitor is turned away). */
+const ACCESS_MESSAGE = {
+  not_started: 'This survey is not open yet. Please come back later.',
+  ended: 'This survey has closed. Thank you for your interest.',
+  limit: 'This survey has received all the responses it needs. Thank you for your interest.',
+  archived: 'This survey is no longer available.',
+  already: 'You have already taken this survey on this device. Thank you!',
+} as const;
 
 const MAX_PARAMS = 30;
 const MAX_PARAM_LENGTH = 2000;
@@ -129,7 +139,9 @@ export type InterviewState =
       isTest: boolean;
     }
   | { state: 'finished'; status: OutcomeStatus; message: string; redirectUrl: string | null; isTest: boolean; look?: Look }
-  | { state: 'unavailable'; message: string };
+  | { state: 'unavailable'; message: string }
+  /** The open link is password protected: ask for it (wrong: the last one did not match). */
+  | { state: 'password'; title: string; wrong: boolean; look?: Look };
 
 export class InterviewValidationError extends UnprocessableEntityException {
   constructor(public readonly errors: FieldError[]) {
@@ -239,6 +251,8 @@ export interface EntryMeta {
   client?: DeviceHints & { automation?: boolean; traits?: DeviceTraits };
   /** Country from the edge network header (GEO_COUNTRY_HEADER), when configured. */
   geoCountry?: string;
+  /** Password typed by a visitor of a password-protected open link. */
+  password?: string;
 }
 
 /** What the runtime reports with each page (Milestone 12 fraud signals). */
@@ -307,9 +321,20 @@ export class InterviewService {
 
   // ---- Entry --------------------------------------------------------------------------------
 
-  async start(surveyId: string, rawQuery: Record<string, unknown>, meta: EntryMeta = {}): Promise<InterviewState & { token?: string }> {
-    const survey = await this.prisma.survey.findFirst({ where: { id: surveyId, deletedAt: null } });
+  async start(
+    surveyIdOrSlug: string,
+    rawQuery: Record<string, unknown>,
+    meta: EntryMeta = {},
+  ): Promise<InterviewState & { token?: string }> {
+    // The permanent URL carries the survey ID; a custom URL carries its ending (slug). The ID wins.
+    const survey =
+      (await this.prisma.survey.findFirst({ where: { id: surveyIdOrSlug, deletedAt: null } })) ??
+      (/^[a-z0-9-]{3,60}$/.test(surveyIdOrSlug)
+        ? await this.prisma.survey.findFirst({ where: { slug: surveyIdOrSlug, deletedAt: null } })
+        : null);
     if (!survey || !survey.liveVersionId) return { state: 'unavailable', message: 'This survey is not available.' };
+    const surveyId = survey.id;
+    const access = readAccess(survey.access);
 
     const params: Record<string, string> = {};
     for (const [k, v] of Object.entries(rawQuery).slice(0, MAX_PARAMS)) {
@@ -323,15 +348,39 @@ export class InterviewService {
     const language = chooseLanguage(sourceDef.language, offered, params.lang, meta.acceptLanguage);
     const ctx = interviewContext(version, language);
 
-    const isTest = params.test === '1' && !!params.uid && validTestSignature(surveyId, params.uid, params.tsig);
+    // The survey's permanent test link (`test=1&tk=…`) starts a fresh test respondent at each visit.
+    const permanentTest = params.test === '1' && validTestLinkKey(surveyId, params.tk);
+    if (permanentTest && !params.uid) params.uid = `TEST-${randomBytes(6).toString('hex')}`;
+    const isTest = permanentTest || (params.test === '1' && !!params.uid && validTestSignature(surveyId, params.uid, params.tsig));
 
     let vendor: Vendor | null = null;
+    /** Entered through the survey's open public link (no vendor, not a test). */
+    let openLink = false;
     if (params.vid) {
       vendor = await this.prisma.vendor.findUnique({ where: { projectId_code: { projectId: survey.projectId, code: params.vid } } });
       if (vendor?.deletedAt) vendor = null;
       if (!vendor) return { state: 'unavailable', message: ctx.msg.outcomeSecurityReject };
     } else if (!isTest) {
-      return { state: 'unavailable', message: ctx.msg.outcomeSecurityReject };
+      // A test link whose signature does not match is refused, not let in as a real respondent.
+      if (!access.open || params.test === '1') return { state: 'unavailable', message: ctx.msg.outcomeSecurityReject };
+      openLink = true;
+      // Each visitor gets their own anonymous respondent id. A uid in the address is ignored: anyone
+      // could type someone else's and take over their unfinished interview.
+      params.uid = `P-${randomBytes(9).toString('base64url')}`;
+    }
+
+    if (!isTest) {
+      if (survey.archivedAt) return { state: 'unavailable', message: ACCESS_MESSAGE.archived };
+      const blocked = await entryBlocked(access, new Date(), () =>
+        this.prisma.response.count({ where: { surveyId, isTest: false, status: 'COMPLETE' } }),
+      );
+      if (blocked) return { state: 'unavailable', message: ACCESS_MESSAGE[blocked] };
+    }
+    if (openLink && access.passwordHash) {
+      const typed = meta.password;
+      if (!typed || !checkPassword(typed, access.passwordHash)) {
+        return { state: 'password', title: sourceDef.title, wrong: !!typed, look: ctx.look };
+      }
     }
 
     const uid = params.uid;
@@ -362,8 +411,22 @@ export class InterviewService {
 
     const existing = vendor
       ? await this.prisma.response.findUnique({ where: { surveyId_vendorId_uid: { surveyId, vendorId: vendor.id, uid } } })
-      : await this.prisma.response.findFirst({ where: { surveyId, vendorId: null, uid } });
+      : openLink
+        ? null
+        : await this.prisma.response.findFirst({ where: { surveyId, vendorId: null, uid } });
     if (existing) return this.reenter(existing, vendor);
+
+    // One response per device (open link): a device that already finished is turned away.
+    if (openLink && access.onePerDevice) {
+      const deviceHash = this.quality.deviceHash(survey.tenantId, meta.userAgent, meta.client?.traits);
+      if (deviceHash) {
+        const done = await this.prisma.response.findFirst({
+          where: { surveyId, vendorId: null, isTest: false, deviceHash, status: { not: 'IN_PROGRESS' } },
+          select: { id: true },
+        });
+        if (done) return { state: 'unavailable', message: ACCESS_MESSAGE.already };
+      }
+    }
 
     // The organization has used this month's completes on its plan: new interviews are turned away
     // like a closed survey. Respondents resuming an interview (above) can still finish.
@@ -605,10 +668,17 @@ export class InterviewService {
           status,
           { tenantId: r.tenantId, surveyId: r.surveyId, isTest: r.isTest, reason: reason ?? r.outcomeReason },
         )
-      : { url: null };
+      : { url: await this.openLinkRedirect(r, status) };
     let text = message ?? ctx.msg[OUTCOME_MESSAGE[status]];
     if (status === 'complete' && !message && ctx.def.thankYou) text = ctx.def.thankYou;
     return { state: 'finished', status, message: text, redirectUrl: r.isTest ? null : redirect.url, isTest: r.isTest, look: ctx.look };
+  }
+
+  /** Open-link respondents who complete go to the survey's redirect address, when one is set. */
+  private async openLinkRedirect(r: Response, status: OutcomeStatus): Promise<string | null> {
+    if (status !== 'complete' || r.isTest || r.id === 'none') return null;
+    const s = await this.prisma.survey.findUnique({ where: { id: r.surveyId }, select: { access: true } });
+    return readAccess(s?.access).completeRedirectUrl ?? null;
   }
 
   private async stateOf(r: Response, ctx: Ctx, vendor: Vendor | null): Promise<InterviewState> {

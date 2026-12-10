@@ -5,6 +5,7 @@ import type { Response as ExpressResponse } from 'express';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { config } from '../config';
+import type { Prisma } from '@zapx/db';
 import { type PrismaService } from '../common/prisma.service';
 import { type AuditService } from '../common/audit.service';
 import { type AccessService } from '../common/access.service';
@@ -15,13 +16,38 @@ import { type SurveysService } from './surveys.service';
 import { ExportRunner } from '../exports/export-runner.service';
 import { signParams } from '@zapx/redirect-core';
 import { testSignature } from '../interview/interview.service';
+import { accessUpdateSchema, applyAccessUpdate, publicAccess, readAccess, slugProblem, testLinkKey } from './survey-access';
+
+/** Runtime address of a survey: the permanent `/s/<id>` and, when set, the custom `/s/<slug>`. */
+function runtimeBase() {
+  return config().RUNTIME_BASE_URL.replace(/\/$/, '');
+}
+export function surveyUrls(survey: { id: string; slug: string | null }) {
+  const base = runtimeBase();
+  const publicUrl = `${base}/s/${survey.id}`;
+  return {
+    publicUrl,
+    customUrl: survey.slug ? `${base}/s/${survey.slug}` : null,
+    testUrl: `${publicUrl}?test=1&tk=${testLinkKey(survey.id)}`,
+  };
+}
 
 const createSchema = z.object({
   name: z.string().min(1).max(200),
+  description: z.string().max(1000).optional(),
   /** Start from a built-in template (its key) or a survey saved in the question bank (its id). */
   template: z.string().max(60).optional(),
   libraryItemId: z.string().max(60).optional(),
+  /** Start from an imported survey file (a SampCode survey export: definition and optional design). */
+  definition: z.unknown().optional(),
+  presentation: z.unknown().optional(),
 });
+const renameSchema = z.object({
+  name: z.string().trim().min(1).max(200).optional(),
+  description: z.string().max(1000).nullable().optional(),
+});
+const duplicateSchema = z.object({ name: z.string().trim().min(1).max(200).optional(), projectId: z.string().max(60).optional() });
+const SURVEY_SORTS = ['edited', 'created', 'name', 'responses'] as const;
 const draftSchema = z.object({ definition: z.unknown(), presentation: z.unknown().optional(), expectedUpdatedAt: z.string().optional() });
 const presentationBody = z.object({ presentation: z.unknown(), expectedUpdatedAt: z.string().optional() });
 const quotaTargetSchema = z.object({ target: z.number().int().min(0).max(10_000_000).nullable() });
@@ -57,7 +83,164 @@ export class SurveysController {
 
   create(user: AuthUser, projectId: string, body: unknown) {
     const b = parseBody(createSchema, body);
-    return this.surveys.create(user, projectId, b.name, { template: b.template, libraryItemId: b.libraryItemId });
+    return this.surveys.create(user, projectId, b.name, {
+      template: b.template,
+      libraryItemId: b.libraryItemId,
+      definition: b.definition,
+      presentation: b.presentation,
+      description: b.description,
+    });
+  }
+
+  /**
+   * Every survey the member can see, across projects: search, status filter, sort and pages. Each row
+   * carries its permanent link and real response counts.
+   */
+  async all(user: AuthUser, q: Record<string, unknown>) {
+    const search = typeof q.q === 'string' ? q.q.trim().slice(0, 100) : '';
+    const statusRaw = typeof q.status === 'string' ? q.status.toUpperCase() : '';
+    const archived = q.archived === 'true';
+    const sort = (SURVEY_SORTS as readonly string[]).includes(String(q.sort))
+      ? (String(q.sort) as (typeof SURVEY_SORTS)[number])
+      : 'edited';
+    const pageSize = Math.min(100, Math.max(1, Number(q.pageSize) || 20));
+    const page = Math.max(1, Number(q.page) || 1);
+    const where = {
+      ...this.access.surveys(user),
+      archivedAt: archived ? { not: null } : null,
+      ...(['DRAFT', 'LIVE', 'PAUSED', 'CLOSED'].includes(statusRaw) ? { status: statusRaw as 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED' } : {}),
+      ...(search
+        ? { OR: [{ name: { contains: search, mode: 'insensitive' as const } }, { id: search }, { slug: search.toLowerCase() }] }
+        : {}),
+    };
+    const total = await this.prisma.survey.count({ where });
+    // Response counts are needed to sort by responses, so that sort loads every match (capped).
+    const byResponses = sort === 'responses';
+    // "Last modified" mixes two dates, so that sort is done here too.
+    const inMemory = byResponses || sort === 'edited';
+    const rows = await this.prisma.survey.findMany({
+      where,
+      orderBy:
+        sort === 'name'
+          ? { name: 'asc' }
+          : sort === 'created'
+            ? { createdAt: 'desc' }
+            : byResponses
+              ? { createdAt: 'desc' }
+              : { updatedAt: 'desc' },
+      skip: inMemory ? 0 : (page - 1) * pageSize,
+      take: inMemory ? 2000 : pageSize,
+      include: { project: { select: { id: true, name: true } } },
+    });
+    const ids = rows.map((r) => r.id);
+    const counts = ids.length
+      ? await this.prisma.response.groupBy({
+          by: ['surveyId', 'status'],
+          where: { surveyId: { in: ids }, isTest: false },
+          _count: { _all: true },
+        })
+      : [];
+    const tally = new Map<string, { total: number; complete: number }>();
+    for (const c of counts) {
+      const t = tally.get(c.surveyId) ?? { total: 0, complete: 0 };
+      t.total += c._count._all;
+      if (c.status === 'COMPLETE') t.complete += c._count._all;
+      tally.set(c.surveyId, t);
+    }
+    let items = rows.map((r) => {
+      const t = tally.get(r.id) ?? { total: 0, complete: 0 };
+      const edited = r.editedAt && r.editedAt > r.updatedAt ? r.editedAt : r.updatedAt;
+      return {
+        id: r.id,
+        name: r.name,
+        description: r.description,
+        status: r.status,
+        projectId: r.projectId,
+        projectName: r.project.name,
+        createdAt: r.createdAt,
+        lastModified: edited,
+        publishedAt: r.firstPublishedAt,
+        archivedAt: r.archivedAt,
+        published: !!r.liveVersionId,
+        openLink: readAccess(r.access).open,
+        responses: t.total,
+        completes: t.complete,
+        completionRate: t.total ? Math.round((t.complete / t.total) * 1000) / 10 : null,
+        ...surveyUrls(r),
+      };
+    });
+    if (inMemory) {
+      if (byResponses) items.sort((a, b) => b.responses - a.responses);
+      else items.sort((a, b) => new Date(b.lastModified).getTime() - new Date(a.lastModified).getTime());
+      items = items.slice((page - 1) * pageSize, page * pageSize);
+    }
+    return { total, page, pageSize, items };
+  }
+
+  /** Rename or describe the survey. The survey's links do not change. */
+  async rename(user: AuthUser, id: string, body: unknown) {
+    const b = parseBody(renameSchema, body);
+    await this.surveys.getSurvey(user, id);
+    const updated = await this.prisma.survey.update({
+      where: { id },
+      data: { ...(b.name ? { name: b.name } : {}), ...(b.description !== undefined ? { description: b.description || null } : {}) },
+    });
+    await this.audit.record(user, 'survey.rename', 'survey', id, { name: b.name ?? null });
+    return updated;
+  }
+
+  /** Public link settings and custom URL ending. The permanent `/s/<id>` link never changes. */
+  async setAccess(user: AuthUser, id: string, body: unknown) {
+    const b = parseBody(accessUpdateSchema, body);
+    const survey = await this.surveys.getSurvey(user, id);
+    let slug: string | null | undefined;
+    if (b.slug !== undefined) {
+      slug = b.slug ? b.slug.trim().toLowerCase() : null;
+      if (slug) {
+        const problem = slugProblem(slug);
+        if (problem) throw new ConflictException(problem);
+        const taken = await this.prisma.survey.findFirst({ where: { slug, id: { not: id } }, select: { id: true } });
+        if (taken) throw new ConflictException('This URL ending is already used by another survey');
+      }
+    }
+    const next = applyAccessUpdate(readAccess(survey.access), b);
+    if (next.startsAt && next.endsAt && new Date(next.endsAt) <= new Date(next.startsAt))
+      throw new ConflictException('The end date must be after the start date');
+    const updated = await this.prisma.survey.update({
+      where: { id },
+      data: { access: next as unknown as Prisma.InputJsonValue, ...(slug !== undefined ? { slug } : {}) },
+    });
+    await this.audit.record(user, 'survey.access', 'survey', id, {
+      open: next.open,
+      password: !!next.passwordHash,
+      slug: updated.slug,
+      responseLimit: next.responseLimit ?? null,
+    });
+    return this.linkTemplates(user, id);
+  }
+
+  /** Copy the survey (its latest questions and design) as a new draft survey with its own links. */
+  async duplicate(user: AuthUser, id: string, body: unknown) {
+    const b = parseBody(duplicateSchema, body);
+    const survey = await this.surveys.getSurvey(user, id);
+    const latest = await this.prisma.surveyVersion.findFirst({ where: { surveyId: id }, orderBy: { version: 'desc' } });
+    if (!latest) throw new NotFoundException('Survey has no versions');
+    const copy = await this.surveys.create(user, b.projectId ?? survey.projectId, b.name ?? `${survey.name} (copy)`, {
+      definition: latest.definition,
+      presentation: latest.presentation,
+      description: survey.description ?? undefined,
+    });
+    await this.audit.record(user, 'survey.duplicate', 'survey', copy.id, { from: id });
+    return copy;
+  }
+
+  /** Archive: hide from the lists and turn new respondents away. A live survey must be paused or closed first. */
+  async archive(user: AuthUser, id: string, archived: boolean) {
+    const survey = await this.surveys.getSurvey(user, id);
+    if (archived && survey.status === 'LIVE') throw new ConflictException('Pause or close the survey before archiving it');
+    const updated = await this.prisma.survey.update({ where: { id }, data: { archivedAt: archived ? new Date() : null } });
+    await this.audit.record(user, archived ? 'survey.archive' : 'survey.restore', 'survey', id);
+    return updated;
   }
 
   detail(user: AuthUser, id: string) {
@@ -182,14 +365,21 @@ export class SurveysController {
    */
   async linkTemplates(user: AuthUser, id: string) {
     const survey = await this.surveys.getSurvey(user, id);
-    const base = `${config().RUNTIME_BASE_URL.replace(/\/$/, '')}/s/${id}`;
+    const base = `${runtimeBase()}/s/${id}`;
     const vendors = await this.prisma.vendor.findMany({
       where: { projectId: survey.projectId, tenantId: user.tenantId, deletedAt: null },
       orderBy: { createdAt: 'asc' },
     });
+    const urls = surveyUrls(survey);
     return {
+      surveyId: survey.id,
       published: !!survey.liveVersionId,
       status: survey.status,
+      archived: !!survey.archivedAt,
+      ...urls,
+      slug: survey.slug,
+      embedHtml: `<iframe src="${urls.customUrl ?? urls.publicUrl}" title="${survey.name.replace(/[<>&"]/g, '')}" width="100%" height="720" style="border:0;max-width:100%" loading="lazy" allow="camera; microphone"></iframe>`,
+      access: publicAccess(readAccess(survey.access)),
       live: vendors.map((v) => ({
         vendorId: v.id,
         vendor: v.name,
@@ -256,9 +446,45 @@ export function surveysControllerRoutes(r: Router, c: SurveysController, kit: Ro
     ),
   );
   r.get(
+    '/api/surveys',
+    ...kit.route({ controller: 'SurveysController', handler: 'all', method: 'get' }, (req) =>
+      c.all(req.user as AuthUser, req.query as Record<string, unknown>),
+    ),
+  );
+  r.get(
     '/api/surveys/:id',
     ...kit.route({ controller: 'SurveysController', handler: 'detail', method: 'get' }, (req) =>
       c.detail(req.user as AuthUser, req.params.id),
+    ),
+  );
+  r.patch(
+    '/api/surveys/:id',
+    ...kit.route({ controller: 'SurveysController', handler: 'rename', method: 'patch', roles: [...CAN_EDIT] }, (req) =>
+      c.rename(req.user as AuthUser, req.params.id, req.body),
+    ),
+  );
+  r.put(
+    '/api/surveys/:id/access',
+    ...kit.route({ controller: 'SurveysController', handler: 'setAccess', method: 'put', roles: [...CAN_EDIT] }, (req) =>
+      c.setAccess(req.user as AuthUser, req.params.id, req.body),
+    ),
+  );
+  r.post(
+    '/api/surveys/:id/duplicate',
+    ...kit.route({ controller: 'SurveysController', handler: 'duplicate', method: 'post', roles: [...CAN_EDIT] }, (req) =>
+      c.duplicate(req.user as AuthUser, req.params.id, req.body),
+    ),
+  );
+  r.post(
+    '/api/surveys/:id/archive',
+    ...kit.route({ controller: 'SurveysController', handler: 'archive', method: 'post', status: 200, roles: [...CAN_EDIT] }, (req) =>
+      c.archive(req.user as AuthUser, req.params.id, true),
+    ),
+  );
+  r.post(
+    '/api/surveys/:id/restore',
+    ...kit.route({ controller: 'SurveysController', handler: 'restore', method: 'post', status: 200, roles: [...CAN_EDIT] }, (req) =>
+      c.archive(req.user as AuthUser, req.params.id, false),
     ),
   );
   r.get(

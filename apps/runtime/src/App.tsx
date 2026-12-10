@@ -1,5 +1,6 @@
 /**
  * Hosted respondent runtime.
+ *   /s/:surveyId                 the survey's permanent public link (or /s/<custom ending>)
  *   /s/:surveyId?vid=..&uid=..   entry link given to sample vendors
  *   /r/:token                    the respondent's session (bookmarkable to resume)
  * The server decides routing; this app renders the page it is given and posts answers back.
@@ -63,7 +64,8 @@ type State =
       isTest: boolean;
     }
   | { state: 'finished'; status: string; message: string; redirectUrl: string | null; isTest: boolean; look?: Look }
-  | { state: 'unavailable'; message: string };
+  | { state: 'unavailable'; message: string }
+  | { state: 'password'; title: string; wrong: boolean; look?: Look };
 
 /**
  * Browser traits for the same-device check (Milestone 12). Only coarse values every site can read; no
@@ -111,6 +113,7 @@ export function App() {
       setView(s);
       setErrors({});
       if (s.state !== 'unavailable' && s.look) {
+        if (s.state === 'password') document.title = s.title;
         setLook(s.look);
         document.documentElement.lang = s.look.language;
         document.documentElement.dir = textDirection(s.look.language);
@@ -131,28 +134,40 @@ export function App() {
     [resetSignals],
   );
 
+  /** Enter through an /s/ link; `password` when the open link asks for one. */
+  const enter = useCallback(
+    async (surveyKey: string, password?: string) => {
+      const query = Object.fromEntries(new URLSearchParams(window.location.search));
+      // Coarse hints for device rules (iPads report a desktop user agent), whether automation software
+      // drives the browser, and the traits behind the same-device check.
+      const client = {
+        touch: navigator.maxTouchPoints > 0,
+        screenShortSide: Math.min(window.screen.width, window.screen.height),
+        automation: navigator.webdriver === true,
+        traits: deviceTraits(),
+      };
+      const { data } = await api<State & { token?: string }>(`/public/s/${surveyKey}/start`, {
+        query,
+        client,
+        ...(password !== undefined ? { password } : {}),
+      });
+      if (data.state === 'in_progress' && data.token) {
+        setToken(data.token);
+        // Replace the entry URL (which carries the UID) with the private session URL.
+        window.history.replaceState(null, '', `/r/${data.token}`);
+      }
+      show(data);
+    },
+    [show],
+  );
+
   useEffect(() => {
     const path = window.location.pathname;
     const entry = path.match(/^\/s\/([A-Za-z0-9_-]+)\/?$/);
     const session = path.match(/^\/r\/([A-Za-z0-9_-]+)\/?$/);
     (async () => {
       if (entry) {
-        const query = Object.fromEntries(new URLSearchParams(window.location.search));
-        // Coarse hints for device rules (iPads report a desktop user agent), whether automation software
-        // drives the browser, and the traits behind the same-device check.
-        const client = {
-          touch: navigator.maxTouchPoints > 0,
-          screenShortSide: Math.min(window.screen.width, window.screen.height),
-          automation: navigator.webdriver === true,
-          traits: deviceTraits(),
-        };
-        const { data } = await api<State & { token?: string }>(`/public/s/${entry[1]}/start`, { query, client });
-        if (data.state === 'in_progress' && data.token) {
-          setToken(data.token);
-          // Replace the entry URL (which carries the UID) with the private session URL.
-          window.history.replaceState(null, '', `/r/${data.token}`);
-        }
-        show(data);
+        await enter(entry[1]!);
       } else if (session) {
         setToken(session[1]!);
         const { status, data } = await api<State>(`/public/r/${session[1]}`);
@@ -162,7 +177,7 @@ export function App() {
         setFatal('This survey link is not valid.');
       }
     })().catch(() => setFatal('We could not load the survey. Please check your connection and try again.'));
-  }, [show]);
+  }, [show, enter]);
 
   const onChange = (id: string, v: AnswerValue) => {
     setAnswers((a) => ({ ...a, [id]: v }));
@@ -246,6 +261,24 @@ export function App() {
           <div className="zx-card" aria-busy="true">
             <p>Loading…</p>
           </div>
+        ) : view.state === 'password' ? (
+          <PasswordGate
+            title={view.title}
+            wrong={view.wrong}
+            busy={busy}
+            onSubmit={async (pw) => {
+              const key = window.location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)/)?.[1];
+              if (!key) return;
+              setBusy(true);
+              try {
+                await enter(key, pw);
+              } catch {
+                setFatal('We could not load the survey. Please check your connection and try again.');
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
         ) : view.state === 'unavailable' ? (
           <div className="zx-card">
             <p>{view.message}</p>
@@ -326,5 +359,47 @@ export function App() {
         )}
       </main>
     </div>
+  );
+}
+
+/** A password-protected open link: the visitor types the password the survey owner shared. */
+function PasswordGate({ title, wrong, busy, onSubmit }: { title: string; wrong: boolean; busy: boolean; onSubmit: (pw: string) => void }) {
+  const [pw, setPw] = useState('');
+  return (
+    <form
+      className="zx-card zx-password"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (pw) onSubmit(pw);
+      }}
+    >
+      <h1 className="zx-title">{title}</h1>
+      <p className="zx-help">This survey is protected. Enter the password you were given to begin.</p>
+      <label className="zx-text" htmlFor="zx-survey-password">
+        Password
+      </label>
+      <input
+        id="zx-survey-password"
+        className="zx-input"
+        type="password"
+        autoComplete="off"
+        value={pw}
+        onChange={(e) => setPw(e.target.value)}
+        aria-invalid={wrong || undefined}
+        aria-describedby={wrong ? 'zx-password-error' : undefined}
+        autoFocus
+      />
+      {wrong ? (
+        <p id="zx-password-error" className="zx-error" role="alert">
+          That password is not right. Please try again.
+        </p>
+      ) : null}
+      <div className="zx-actions">
+        <span />
+        <button type="submit" className="zx-button" disabled={busy || !pw}>
+          Start survey
+        </button>
+      </div>
+    </form>
   );
 }

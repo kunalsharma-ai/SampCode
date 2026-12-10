@@ -43,7 +43,7 @@ export class InterviewController {
   ) {
     const geoHeader = config().GEO_COUNTRY_HEADER;
     const geo = geoHeader ? headers[geoHeader] : undefined;
-    const b = (body && typeof body === 'object' ? body : {}) as { query?: unknown; client?: unknown };
+    const b = (body && typeof body === 'object' ? body : {}) as { query?: unknown; client?: unknown; password?: unknown };
     const query = (b.query && typeof b.query === 'object' ? b.query : {}) as Record<string, unknown>;
     const client = clientSchema.safeParse(b.client ?? {});
     return this.interview.start(surveyId, query, {
@@ -52,6 +52,7 @@ export class InterviewController {
       acceptLanguage: acceptLanguage?.slice(0, 200),
       client: client.success ? client.data : {},
       geoCountry: typeof geo === 'string' ? geo.slice(0, 2) : undefined,
+      password: typeof b.password === 'string' ? b.password.slice(0, 200) : undefined,
     });
   }
 

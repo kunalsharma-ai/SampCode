@@ -1,0 +1,274 @@
+/**
+ * Permanent survey links (2026-12 revamp): every survey keeps its public URL and test link through
+ * saves, edits, republishing, pausing and reopening; open-link settings (password, schedule, response
+ * limit, one response per device, redirect); custom URL endings; survey list, rename, duplicate, archive.
+ */
+import { vi } from 'vitest';
+
+vi.hoisted(() => {
+  process.env.ALLOW_SIGNUP = 'true';
+  process.env.CALLBACK_WORKER = 'off';
+  process.env.JOB_WORKER = 'off';
+  process.env.PLATFORM_AUTOMATION = 'off';
+  process.env.SIGNUP_RATE_PER_MINUTE = '100';
+});
+
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createApp, type ApiApp } from '../src/http/app';
+import { checkPassword, hashPassword, slugProblem } from '../src/surveys/survey-access';
+
+const run = `sl${Date.now().toString(36)}`;
+let app: ApiApp;
+let http: ReturnType<typeof request>;
+let auth: Record<string, string>;
+let projectId: string;
+
+beforeAll(async () => {
+  app = createApp();
+  await app.init();
+  http = request(app.getHttpServer());
+  const reg = await http
+    .post('/api/auth/register')
+    .send({ organization: `Org ${run}`, name: 'Admin', email: `a-${run}@test.zapx`, password: 'correct-horse-battery' })
+    .expect(201);
+  auth = { Authorization: `Bearer ${reg.body.token}` };
+  projectId = (
+    await http
+      .post('/api/projects')
+      .set(auth)
+      .send({ name: `P ${run}` })
+      .expect(201)
+  ).body.id;
+});
+
+afterAll(async () => {
+  await app?.close();
+});
+
+function pathAndQuery(url: string) {
+  const u = new URL(url);
+  return { key: u.pathname.split('/').pop()!, query: Object.fromEntries(u.searchParams) };
+}
+
+async function enter(url: string, extra: Record<string, unknown> = {}) {
+  const { key, query } = pathAndQuery(url);
+  return (
+    await http
+      .post(`/api/public/s/${key}/start`)
+      .send({ query, ...extra })
+      .expect(200)
+  ).body;
+}
+
+async function newPublishedSurvey(name: string) {
+  const s = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name }).expect(201)).body;
+  await http.post(`/api/surveys/${s.id}/publish`).set(auth).expect(201);
+  return s.id as string;
+}
+
+describe('password helpers', () => {
+  it('hashes and checks passwords, and refuses endings that look like survey IDs', () => {
+    const h = hashPassword('s3cret');
+    expect(h).not.toContain('s3cret');
+    expect(checkPassword('s3cret', h)).toBe(true);
+    expect(checkPassword('nope', h)).toBe(false);
+    expect(slugProblem('my-survey')).toBeNull();
+    expect(slugProblem('-bad')).not.toBeNull();
+    expect(slugProblem('cmxhy8kuu00027dd1znl0exm8')).not.toBeNull();
+  });
+});
+
+describe('permanent survey link', () => {
+  let surveyId: string;
+  let links: { publicUrl: string; testUrl: string; customUrl: string | null; embedHtml: string };
+
+  it('a new survey has its public and test links before it is published, and they never change', async () => {
+    const s = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name: 'Links' }).expect(201)).body;
+    surveyId = s.id;
+    links = (await http.get(`/api/surveys/${surveyId}/links`).set(auth).expect(200)).body;
+    expect(links.publicUrl).toMatch(new RegExp(`/s/${surveyId}$`));
+    expect(links.testUrl).toMatch(/\?test=1&tk=[0-9a-f]{32}$/);
+    expect(links.embedHtml).toContain(links.publicUrl);
+    expect((await http.get(`/api/surveys/${surveyId}/links`).set(auth).expect(200)).body).toMatchObject({
+      published: false,
+      access: { open: true, hasPassword: false },
+    });
+    // Not published yet: the link answers "not available" and records nothing.
+    expect((await enter(links.publicUrl)).state).toBe('unavailable');
+
+    await http.post(`/api/surveys/${surveyId}/publish`).set(auth).expect(201);
+    // Save and edit the draft, republish, pause and reopen: the links stay the same.
+    const draft = (await http.get(`/api/surveys/${surveyId}/draft`).set(auth).expect(200)).body.version;
+    const def = { ...draft.definition, title: 'Links, edited' };
+    await http.put(`/api/surveys/${surveyId}/draft`).set(auth).send({ definition: def, expectedUpdatedAt: draft.updatedAt }).expect(200);
+    await http.post(`/api/surveys/${surveyId}/publish`).set(auth).expect(201);
+    await http.post(`/api/surveys/${surveyId}/status`).set(auth).send({ status: 'PAUSED' }).expect(201);
+    await http.post(`/api/surveys/${surveyId}/status`).set(auth).send({ status: 'LIVE' }).expect(201);
+    const again = (await http.get(`/api/surveys/${surveyId}/links`).set(auth).expect(200)).body;
+    expect(again).toMatchObject({ publicUrl: links.publicUrl, testUrl: links.testUrl, published: true, status: 'LIVE' });
+  });
+
+  it('anyone with the public link can answer; each visitor is a new anonymous respondent', async () => {
+    const a = await enter(links.publicUrl);
+    const b = await enter(links.publicUrl);
+    expect(a.state).toBe('in_progress');
+    expect(a.isTest).toBe(false);
+    expect(a.token).not.toBe(b.token);
+    // A uid in the address cannot be used to take over someone else's interview.
+    const c = await enter(`${links.publicUrl}?uid=SOMEONE`);
+    expect(c.token).not.toBe(a.token);
+    const done = (
+      await http
+        .post(`/api/public/r/${a.token}/answers`)
+        .send({ pageId: a.page.id, answers: { Q1: 1 } })
+        .expect(200)
+    ).body;
+    expect(done).toMatchObject({ state: 'finished', status: 'complete', isTest: false });
+    const detail = (await http.get(`/api/surveys/${surveyId}`).set(auth).expect(200)).body;
+    expect(detail.responseCounts.COMPLETE).toBe(1);
+  });
+
+  it('the permanent test link starts a fresh test respondent at each visit, also when paused', async () => {
+    await http.post(`/api/surveys/${surveyId}/status`).set(auth).send({ status: 'PAUSED' }).expect(201);
+    const t1 = await enter(links.testUrl);
+    const t2 = await enter(links.testUrl);
+    expect(t1).toMatchObject({ state: 'in_progress', isTest: true });
+    expect(t2.token).not.toBe(t1.token);
+    // Paused: the public link turns new respondents away.
+    expect((await enter(links.publicUrl)).state).toBe('finished');
+    // A forged test key is not a test.
+    expect((await enter(`${links.publicUrl}?test=1&tk=${'0'.repeat(32)}`)).state).toBe('unavailable');
+    await http.post(`/api/surveys/${surveyId}/status`).set(auth).send({ status: 'LIVE' }).expect(201);
+  });
+
+  it('a custom URL ending works next to the permanent link and must be unique', async () => {
+    const slug = `fb-${run}`;
+    const out = (await http.put(`/api/surveys/${surveyId}/access`).set(auth).send({ slug }).expect(200)).body;
+    expect(out.customUrl).toMatch(new RegExp(`/s/${slug}$`));
+    expect(out.publicUrl).toBe(links.publicUrl);
+    expect((await enter(out.customUrl)).state).toBe('in_progress');
+    const other = await newPublishedSurvey('Other');
+    await http.put(`/api/surveys/${other}/access`).set(auth).send({ slug }).expect(409);
+    await http.put(`/api/surveys/${other}/access`).set(auth).send({ slug: 'Bad Slug' }).expect(409);
+  });
+
+  it('password, schedule, response limit, one per device and redirect', async () => {
+    const id = await newPublishedSurvey('Protected');
+    const url = (await http.get(`/api/surveys/${id}/links`).set(auth).expect(200)).body.publicUrl as string;
+    await http.put(`/api/surveys/${id}/access`).set(auth).send({ password: 'open sesame' }).expect(200);
+    expect(await enter(url)).toMatchObject({ state: 'password', wrong: false });
+    expect(await enter(url, { password: 'wrong' })).toMatchObject({ state: 'password', wrong: true });
+    expect((await enter(url, { password: 'open sesame' })).state).toBe('in_progress');
+    const listed = (await http.get(`/api/surveys/${id}/links`).set(auth).expect(200)).body;
+    expect(listed.access.hasPassword).toBe(true);
+    expect(JSON.stringify(listed)).not.toContain('scrypt');
+    await http.put(`/api/surveys/${id}/access`).set(auth).send({ password: null }).expect(200);
+
+    const future = new Date(Date.now() + 86_400_000).toISOString();
+    await http.put(`/api/surveys/${id}/access`).set(auth).send({ startsAt: future }).expect(200);
+    expect((await enter(url)).message).toMatch(/not open yet/);
+    await http
+      .put(`/api/surveys/${id}/access`)
+      .set(auth)
+      .send({ startsAt: null, endsAt: new Date(Date.now() - 1000).toISOString() })
+      .expect(200);
+    expect((await enter(url)).message).toMatch(/closed/);
+    await http
+      .put(`/api/surveys/${id}/access`)
+      .set(auth)
+      .send({ endsAt: null, responseLimit: 1, completeRedirectUrl: 'https://example.com/thanks' })
+      .expect(200);
+
+    const client = { traits: { screen: '1x1x24', tz: 'UTC', platform: 'test' } };
+    const r = await enter(url, { client });
+    const finished = (
+      await http
+        .post(`/api/public/r/${r.token}/answers`)
+        .send({ pageId: r.page.id, answers: { Q1: 2 } })
+        .expect(200)
+    ).body;
+    expect(finished.redirectUrl).toBe('https://example.com/thanks');
+    expect((await enter(url)).message).toMatch(/all the responses/);
+
+    await http.put(`/api/surveys/${id}/access`).set(auth).send({ responseLimit: null, onePerDevice: true }).expect(200);
+    expect((await enter(url, { client })).message).toMatch(/already taken/);
+    expect((await enter(url, { client: { traits: { screen: '2x2x24', tz: 'UTC', platform: 'other' } } })).state).toBe('in_progress');
+
+    await http.put(`/api/surveys/${id}/access`).set(auth).send({ open: false }).expect(200);
+    expect((await enter(url)).state).toBe('unavailable');
+    await http.put(`/api/surveys/${id}/access`).set(auth).send({ completeRedirectUrl: 'javascript:alert(1)' }).expect(400);
+  });
+});
+
+describe('survey management', () => {
+  it('lists, searches, renames, duplicates, archives and restores surveys', async () => {
+    const id = await newPublishedSurvey(`Brand pulse ${run}`);
+    await http
+      .patch(`/api/surveys/${id}`)
+      .set(auth)
+      .send({ name: `Brand pulse 2 ${run}`, description: 'Quarterly' })
+      .expect(200);
+    const list = (
+      await http
+        .get(`/api/surveys?q=${encodeURIComponent(`pulse 2 ${run}`)}`)
+        .set(auth)
+        .expect(200)
+    ).body;
+    expect(list.total).toBe(1);
+    expect(list.items[0]).toMatchObject({ id, name: `Brand pulse 2 ${run}`, description: 'Quarterly', status: 'LIVE', published: true });
+    expect(list.items[0].publicUrl).toMatch(new RegExp(`/s/${id}$`));
+
+    const copy = (await http.post(`/api/surveys/${id}/duplicate`).set(auth).send({}).expect(201)).body;
+    expect(copy.name).toBe(`Brand pulse 2 ${run} (copy)`);
+    expect(copy.status).toBe('DRAFT');
+    const copyLinks = (await http.get(`/api/surveys/${copy.id}/links`).set(auth).expect(200)).body;
+    expect(copyLinks.publicUrl).not.toMatch(new RegExp(id));
+
+    await http.post(`/api/surveys/${id}/archive`).set(auth).expect(409); // live
+    await http.post(`/api/surveys/${id}/status`).set(auth).send({ status: 'CLOSED' }).expect(201);
+    await http.post(`/api/surveys/${id}/archive`).set(auth).expect(200);
+    const active = (
+      await http
+        .get(`/api/surveys?q=${encodeURIComponent(`pulse 2 ${run}`)}`)
+        .set(auth)
+        .expect(200)
+    ).body;
+    expect(active.items.map((i: { id: string }) => i.id)).not.toContain(id);
+    const arch = (
+      await http
+        .get(`/api/surveys?archived=true&q=${encodeURIComponent(`pulse 2 ${run}`)}`)
+        .set(auth)
+        .expect(200)
+    ).body;
+    expect(arch.items.map((i: { id: string }) => i.id)).toEqual([id]);
+    await http.post(`/api/surveys/${id}/restore`).set(auth).expect(200);
+
+    const filtered = (await http.get('/api/surveys?status=draft&sort=name&pageSize=2&page=1').set(auth).expect(200)).body;
+    expect(filtered.pageSize).toBe(2);
+    expect(filtered.items.every((i: { status: string }) => i.status === 'DRAFT')).toBe(true);
+  });
+
+  it('creates a survey from an imported definition and design', async () => {
+    const definition = {
+      schemaVersion: 1,
+      title: 'Imported',
+      pages: [{ id: 'P1', questions: [{ id: 'Q1', type: 'open', text: 'Tell us more' }] }],
+    };
+    const s = (
+      await http
+        .post(`/api/projects/${projectId}/surveys`)
+        .set(auth)
+        .send({ name: 'Imported', definition, presentation: { theme: { accent: '#ff0000' } } })
+        .expect(201)
+    ).body;
+    const draft = (await http.get(`/api/surveys/${s.id}/draft`).set(auth).expect(200)).body.version;
+    expect(draft.definition.pages[0].questions[0].type).toBe('open');
+    expect(draft.presentation.theme.accent).toBe('#ff0000');
+    await http
+      .post(`/api/projects/${projectId}/surveys`)
+      .set(auth)
+      .send({ name: 'Bad', definition: { pages: [] } })
+      .expect(400);
+  });
+});

@@ -156,11 +156,15 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
     .first()
     .click();
   const dialog = page.getByTestId('published-dialog');
-  await expect(dialog.getByLabel('Test link')).toHaveValue(/test=1/);
+  // 2026-12 revamp: the permanent public link and test link, then each vendor's live link.
+  await expect(dialog.getByLabel('Public survey link')).toHaveValue(new RegExp(`/s/${survey.id}$`));
+  await expect(dialog.getByLabel('Test link')).toHaveValue(/test=1&tk=[0-9a-f]{32}$/);
+  await dialog.getByRole('tab', { name: 'Vendor links' }).click();
   await expect(dialog.getByLabel('Live link for Panel')).toHaveValue(/\?vid=PN&uid=$/);
   await page.goto(`/projects/${project.id}`);
   const links = page.getByTestId('project-links');
-  await expect(links.getByLabel('Test link')).toHaveValue(/\/s\/.+uid=TEST-/);
+  await expect(links.getByLabel('Test link')).toHaveValue(/\/s\/.+\?test=1&tk=[0-9a-f]{32}$/);
+  await expect(links.getByLabel('Survey link')).toHaveValue(new RegExp(`/s/${survey.id}$`));
   await expect(links.getByLabel('Live link for Panel')).toHaveValue(/uid=$/);
   await shot(page, 'fb2-06-project-links', links);
 });

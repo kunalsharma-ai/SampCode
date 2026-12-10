@@ -99,26 +99,20 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
             {project.client ? `Client: ${project.client}` : 'No client set'} ·{' '}
             <span className={`badge project-${project.status.toLowerCase()}`}>{projectStatusLabel(project.status)}</span>
           </PageHeader>
-          {project.surveys.some((s) => s.status !== 'DRAFT') ? (
+          {project.surveys.length ? (
             <section className="panel stack" style={{ marginTop: 16 }} data-testid="project-links">
               <h2 style={{ margin: 0 }}>
-                Test and live links
+                Survey links
                 <InfoTip k="section.projectLinks" />
               </h2>
-              {project.surveys
-                .filter((s) => s.status !== 'DRAFT')
-                .map((s) => (
-                  <details
-                    key={s.id}
-                    className="project-links-survey"
-                    open={project.surveys.filter((x) => x.status !== 'DRAFT').length <= 3}
-                  >
-                    <summary>
-                      <strong>{s.name}</strong> <span className={`badge ${s.status.toLowerCase()}`}>{s.status.toLowerCase()}</span>
-                    </summary>
-                    <SurveyLinks surveyId={s.id} projectId={id} canEdit={!!me && me.role !== 'VIEWER'} />
-                  </details>
-                ))}
+              {project.surveys.map((s) => (
+                <details key={s.id} className="project-links-survey" open={project.surveys.length <= 3}>
+                  <summary>
+                    <strong>{s.name}</strong> <span className={`badge ${s.status.toLowerCase()}`}>{s.status.toLowerCase()}</span>
+                  </summary>
+                  <SurveyLinks surveyId={s.id} projectId={id} canEdit={!!me && me.role !== 'VIEWER'} />
+                </details>
+              ))}
             </section>
           ) : null}
           <div className="grid2" style={{ marginTop: 16 }}>

@@ -322,9 +322,22 @@ model Survey {
   projectId       String
   project         Project          @relation(fields: [projectId], references: [id])
   name            String
+  /// Short description shown in the survey list (optional).
+  description     String?
   status          SurveyStatus     @default(DRAFT)
   /// The published version respondents currently receive.
   liveVersionId   String?
+  /// Custom ending of the survey's public URL (`/s/<slug>`). The ID-based URL `/s/<id>` always works too.
+  slug            String?          @unique
+  /// Public link settings (see apps/api/src/surveys/survey-access.ts): open link on/off, password,
+  /// schedule, response limit, one response per device, redirect after completion.
+  access          Json?
+  /// When the survey was first published.
+  firstPublishedAt DateTime?
+  /// Last edit of the survey's questions or design (draft saves), for "last modified".
+  editedAt        DateTime?
+  /// Archived: hidden from the survey lists (until restored); entries are turned away.
+  archivedAt      DateTime?
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   /// Soft delete: hidden everywhere, kept for audit and data retention.

@@ -250,7 +250,10 @@ const RULES: RouteRule[] = [
   { pattern: /^cati\/(cases\/:id\/dial|dials|me)(\/|$)/, feature: 'calls' },
   { pattern: /^surveys\/:id\/cati/, feature: 'cati' },
   { pattern: /^cati(\/|$)/, feature: 'cati' },
+  // Every survey's own permanent links are part of surveys; making vendor links stays distribution.
+  { pattern: /^surveys\/:id\/links$/, feature: rw('surveys.view', 'distribution') },
   { pattern: /^surveys\/:id\/(distributions|contacts|links)(\/|$)/, feature: 'distribution' },
+  { pattern: /^surveys\/:id\/access$/, feature: 'surveys.publish' },
   { pattern: /^automation(\/|$)/, feature: 'automation' },
   { pattern: /^surveys\/:id\/(publish|status)$/, feature: 'surveys.publish' },
   { pattern: /^(surveys|changesets)(\/|$)/, feature: rw('surveys.view', 'surveys.edit') },
