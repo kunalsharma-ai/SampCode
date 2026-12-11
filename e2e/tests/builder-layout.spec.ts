@@ -100,8 +100,11 @@ test('the builder fits its boxes at every width', async ({ page }) => {
 
     // The question type in the outline is one line ("single", never "sing" over "le").
     const type = page.locator('.outline .item.selected .outline-type');
+    await expect(type).toBeVisible();
     await expect(type).toHaveText('single');
-    expect((await type.boundingBox())!.height, `outline type at ${width}px`).toBeLessThan(20);
+    await expect
+      .poll(() => type.evaluate((e) => e.getBoundingClientRect().height), { message: `outline type at ${width}px` })
+      .toBeLessThan(20);
 
     await page.getByRole('button', { name: 'Survey settings' }).click();
     expect(await layoutProblems(page), `survey settings at ${width}px`).toEqual([]);
