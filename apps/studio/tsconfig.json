@@ -10,6 +10,7 @@
     "isolatedModules": true,
     "incremental": true,
     "declaration": false,
+    "types": ["node"],
     "plugins": [{ "name": "next" }],
     "paths": { "@/*": ["./*"] }
   },

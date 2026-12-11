@@ -38,7 +38,7 @@ export class MockS3 {
           return;
         }
         if (req.method === 'PUT') {
-          let body = Buffer.concat(chunks);
+          let body: Buffer = Buffer.concat(chunks);
           // The SDK may send aws-chunked bodies with a trailing checksum; unwrap them.
           if (String(req.headers['content-encoding'] ?? '').includes('aws-chunked')) body = unchunk(body);
           this.objects.set(id, { body, contentType: String(req.headers['content-type'] ?? ''), headers: req.headers });
