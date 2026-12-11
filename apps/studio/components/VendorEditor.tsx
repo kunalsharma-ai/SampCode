@@ -21,6 +21,8 @@ export interface Vendor {
   countryRedirects: Record<string, Rules>;
   dynamicAllowedHosts: string[];
   dynamicParam: string;
+  /** Name of the respondent id variable that ends the vendor's links (uid, pid, rid…); null = uid. */
+  uidParam?: string | null;
   requireSignedEntry: boolean;
   signRedirects: boolean;
   callbackUrl: string | null;
@@ -35,6 +37,11 @@ export interface Vendor {
 
 export type VendorDraft = Omit<Vendor, 'id' | 'secret' | 'partnerSecretSet'> & { id?: string; secret?: string; partnerSecretSet?: boolean };
 
+/** How the vendor's live and test links end, e.g. `&uid=` or `&pid=`. */
+export function respondentIdEnding(uidParam: string | null | undefined): string {
+  return `&${(uidParam ?? '').trim() || 'uid'}=`;
+}
+
 export const emptyVendor = (): VendorDraft => ({
   name: '',
   code: '',
@@ -45,6 +52,7 @@ export const emptyVendor = (): VendorDraft => ({
   countryRedirects: {},
   dynamicAllowedHosts: [],
   dynamicParam: 'rurl',
+  uidParam: 'uid',
   requireSignedEntry: false,
   signRedirects: false,
   callbackUrl: null,
@@ -121,6 +129,7 @@ export function VendorEditor({
       countryRedirects: layer.countries,
       dynamicAllowedHosts: hosts.split(/[\s,]+/).filter(Boolean),
       dynamicParam: v.dynamicParam,
+      uidParam: (v.uidParam ?? '').trim() || 'uid',
       requireSignedEntry: v.requireSignedEntry,
       signRedirects: v.signRedirects,
       callbackUrl: v.callbackUrl?.trim() ? v.callbackUrl.trim() : null,
@@ -171,6 +180,19 @@ export function VendorEditor({
           Vendor ID on links (vid)
           <input value={v.code} onChange={(e) => setV({ ...v, code: e.target.value })} />
         </label>
+        <label className="field" title="Market research standard: the link's last variable carries the respondent id">
+          Respondent id variable (last on the link)
+          <input
+            value={v.uidParam ?? 'uid'}
+            onChange={(e) => setV({ ...v, uidParam: e.target.value })}
+            placeholder="uid"
+            style={{ width: 120 }}
+            aria-describedby="uid-param-hint"
+          />
+          <span id="uid-param-hint" className="muted small">
+            Links end with <span className="mono">{respondentIdEnding(v.uidParam)}</span>
+          </span>
+        </label>
         <label className="field">
           Integration
           <select value={v.integration} onChange={(e) => setV({ ...v, integration: e.target.value as Vendor['integration'] })}>
@@ -201,9 +223,12 @@ export function VendorEditor({
           </p>
           <p className="muted small" style={{ margin: 0 }}>
             In SampTrek, set this survey&apos;s client link to the SampCode live link with{' '}
-            <span className="mono">vid={v.code || 'CODE'}</span> and <span className="mono">uid={'{session_token}'}</span>. SampCode sends
-            respondents to <span className="mono">/r/&#123;status&#125;?token=…</span> and confirms each outcome with a signed{' '}
-            <span className="mono">POST /api/v1/s2s/outcome</span>.
+            <span className="mono">vid={v.code || 'CODE'}</span> and{' '}
+            <span className="mono">
+              {(v.uidParam ?? '').trim() || 'uid'}={'{session_token}'}
+            </span>
+            . SampCode sends respondents to <span className="mono">/r/&#123;status&#125;?token=…</span> and confirms each outcome with a
+            signed <span className="mono">POST /api/v1/s2s/outcome</span>.
           </p>
           <div className="row">
             <label className="field" style={{ flex: 1 }}>

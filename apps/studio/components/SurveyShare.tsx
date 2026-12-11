@@ -32,7 +32,45 @@ export interface SurveyLinkInfo {
     onePerDevice: boolean;
     completeRedirectUrl: string | null;
   };
-  live: Array<{ vendorId: string; vendor: string; code: string; integration: string; template: string }>;
+  live: Array<{
+    vendorId: string;
+    vendor: string;
+    code: string;
+    integration: string;
+    /** Respondent id variable the links end with (uid, pid…). Older servers leave it out. */
+    idParam?: string;
+    template: string;
+    /** Live link plus the test key, before the respondent id. Older servers leave it out. */
+    testTemplate?: string;
+  }>;
+}
+
+/**
+ * One vendor's live link and test link, one under the other (Kunal, 2026-12-11). Both have the same
+ * address; the test link only adds `&test=<key>` before the respondent id, which is always last.
+ */
+export function VendorLinkPair({ link }: { link: SurveyLinkInfo['live'][number] }) {
+  const idParam = link.idParam ?? 'uid';
+  return (
+    <div className="stack sc-vendor-links" style={{ gap: 4 }} data-testid="live-link">
+      <span className="small">
+        <strong>{link.vendor}</strong> <span className="mono muted">vid={link.code}</span>{' '}
+        <span className="muted">
+          · respondent id last: <span className="mono">{idParam}=</span>
+        </span>
+      </span>
+      <span className="muted small">Live link (give it to the vendor)</span>
+      <CopyField label={`Live link for ${link.vendor}`} value={link.template} />
+      {link.testTemplate ? (
+        <div className="stack" style={{ gap: 2 }} data-testid="vendor-test-link">
+          <span className="muted small">
+            Test link (same link with <span className="mono">&amp;test=…</span>: flagged as test, kept out of quotas, never redirects)
+          </span>
+          <CopyField label={`Test link for ${link.vendor}`} value={link.testTemplate} />
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 /** Load the survey's links; `reload` after a change. */
@@ -427,16 +465,11 @@ export function SurveyShare({
 
       {view === 'vendors' ? (
         <div className="stack">
-          <span className="muted small">Give each sample vendor its live link: they add the respondent id at the end, after uid=.</span>
+          <span className="muted small">
+            Give each sample vendor its live link: they add the respondent id at the end. Use the test link to try the same path yourself.
+          </span>
           {links.live.length ? (
-            links.live.map((l) => (
-              <div key={l.vendorId} className="stack" style={{ gap: 2 }} data-testid="live-link">
-                <span className="small">
-                  {l.vendor} <span className="mono muted">vid={l.code}</span>
-                </span>
-                <CopyField label={`Live link for ${l.vendor}`} value={l.template} />
-              </div>
-            ))
+            links.live.map((l) => <VendorLinkPair key={l.vendorId} link={l} />)
           ) : (
             <p className="muted small">
               No sample vendor yet. <Link href={`/projects/${projectId}`}>Add a vendor on the project page</Link> to get vendor links.

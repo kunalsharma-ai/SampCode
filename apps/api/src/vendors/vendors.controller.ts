@@ -39,6 +39,15 @@ const vendorSchema = z
       .string()
       .regex(/^[A-Za-z0-9_]{1,40}$/)
       .default('rurl'),
+    /**
+     * Name of the respondent id parameter that ends the vendor's links (market research standard:
+     * the last variable carries the respondent id), e.g. uid, pid, rid, psid. Default uid.
+     */
+    uidParam: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/, 'Letters, digits or _ only, starting with a letter (e.g. uid, pid, rid)')
+      .default('uid'),
     requireSignedEntry: z.boolean().default(false),
     signRedirects: z.boolean().default(false),
     callbackUrl: URL_TEMPLATE.nullable().default(null),
@@ -51,6 +60,10 @@ const vendorSchema = z
     presetId: z.string().optional(),
   })
   .superRefine((v, ctx) => {
+    if (v.uidParam !== 'uid' && RESERVED_PARAMS.includes(v.uidParam))
+      ctx.addIssue({ code: 'custom', path: ['uidParam'], message: `${v.uidParam} is used by SampCode links; choose another name` });
+    if (v.uidParam === v.dynamicParam)
+      ctx.addIssue({ code: 'custom', path: ['uidParam'], message: 'The respondent id and the return URL need different names' });
     if (v.integration !== 'DIRECT' && !v.partnerBaseUrl)
       ctx.addIssue({
         code: 'custom',
@@ -66,7 +79,7 @@ const previewSchema = z.object({
   returnUrl: z.string().max(2000).optional(),
 });
 
-const RESERVED_PARAMS = ['vid', 'uid', 'cc', 'sig', 'exp', 'test', 'tsig', 'lang'];
+const RESERVED_PARAMS = ['vid', 'uid', 'cc', 'sig', 'exp', 'test', 'tsig', 'tk', 'lang'];
 
 /** Roles that receive the vendor's shared secret. A super admin also receives it (see seesVendorSecret). */
 export const SEES_VENDOR_SECRET: RoleName[] = ['ADMIN'];

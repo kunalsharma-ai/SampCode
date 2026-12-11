@@ -395,6 +395,8 @@ model Vendor {
   dynamicAllowedHosts String[]           @default([])
   /// Query parameter that carries the dynamic return URL on entry.
   dynamicParam        String             @default("rurl")
+  /// Name of the respondent id parameter, always the link's last one (uid=, pid=, rid=…). Null = "uid".
+  uidParam            String?
   /// Shared secret for signed entry links and signed redirects.
   secret              String
   requireSignedEntry  Boolean            @default(false)

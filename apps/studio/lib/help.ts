@@ -585,8 +585,9 @@ const entries = {
     title: 'Test and live links',
     what: 'Every published survey of this project with its test link and one live link per sample vendor, so they are always at hand after publishing.',
     how: [
-      'Open the test link to try the survey; responses are flagged as tests and never redirect.',
-      'Give each vendor its live link. It ends with uid=, where the vendor adds the respondent id.',
+      'Each vendor has a live link and a test link with the same address. The test link only adds &test=… before the respondent id.',
+      'Give each vendor its live link. It ends with uid= (or the name set on the vendor, such as pid=), where the vendor adds the respondent id.',
+      'Open a test link to try the survey along the vendor’s path; responses are flagged as tests and never redirect.',
     ],
     where: 'Use it on launch day and whenever a vendor or the client asks for the links again.',
   },
