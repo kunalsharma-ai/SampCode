@@ -316,7 +316,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
     try {
       let current = draft;
       if (dirty) {
-        // Studio feedback V2: a page ID with a space ("Page 1") no longer stops the save; it is made safe.
+        // A page ID with a space or punctuation never stops the save: it is made safe here and by the API.
         const fixed = fixPageIds(def);
         if (fixed) setDef(fixed);
         current = (
@@ -570,12 +570,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
               <JsonEditor def={def} onApply={edit} readOnly={readOnly} />
             )}
           </div>
-          <LogicReport
-            schemaIssues={report.schemaIssues}
-            analysis={report.analysis}
-            languageBlockers={languageBlockers}
-            onFixIds={!readOnly && fixPageIds(def) ? () => edit(fixPageIds(def)!) : undefined}
-          />
+          <LogicReport schemaIssues={report.schemaIssues} analysis={report.analysis} languageBlockers={languageBlockers} />
         </div>
       ) : null}
       {tab === 'code' ? <Programmer surveyId={id} def={def} onApply={edit} readOnly={readOnly} /> : null}
@@ -688,13 +683,10 @@ function LogicReport({
   schemaIssues,
   analysis,
   languageBlockers = [],
-  onFixIds,
 }: {
   schemaIssues: Array<{ path: string; message: string }>;
   analysis: AnalysisReport | null;
   languageBlockers?: string[];
-  /** Some page IDs break the rules: offer to fix them in one click. */
-  onFixIds?: () => void;
 }) {
   return (
     <aside className="panel" aria-live="polite" data-testid="logic-report">
@@ -705,11 +697,6 @@ function LogicReport({
       {schemaIssues.length ? (
         <>
           <p className="error-text">The definition is incomplete:</p>
-          {onFixIds ? (
-            <button type="button" className="small" onClick={onFixIds} data-testid="fix-page-ids">
-              Fix page IDs automatically
-            </button>
-          ) : null}
           {schemaIssues.map((i, n) => (
             <div key={n} className="issue error">
               <div>{i.message}</div>

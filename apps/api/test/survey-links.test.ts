@@ -88,7 +88,7 @@ describe('permanent survey link', () => {
     surveyId = s.id;
     links = (await http.get(`/api/surveys/${surveyId}/links`).set(auth).expect(200)).body;
     expect(links.publicUrl).toMatch(new RegExp(`/s/${surveyId}$`));
-    expect(links.testUrl).toMatch(/\?test=1&tk=[0-9a-f]{32}$/);
+    expect(links.testUrl).toBe(`${links.publicUrl}?test=${links.testUrl.match(/test=([0-9a-f]{32})/)![1]}&uid=`);
     expect(links.embedHtml).toContain(links.publicUrl);
     expect((await http.get(`/api/surveys/${surveyId}/links`).set(auth).expect(200)).body).toMatchObject({
       published: false,
@@ -139,6 +139,11 @@ describe('permanent survey link', () => {
     expect((await enter(links.publicUrl)).state).toBe('finished');
     // A forged test key is not a test.
     expect((await enter(`${links.publicUrl}?test=1&tk=${'0'.repeat(32)}`)).state).toBe('unavailable');
+    expect((await enter(`${links.publicUrl}?test=${'0'.repeat(32)}&uid=`)).state).toBe('unavailable');
+    expect((await enter(`${links.publicUrl}?test&uid=`)).state).toBe('unavailable');
+    // Test links issued before 2026-12-11 (`test=1&tk=<key>`) still work.
+    const key = links.testUrl.match(/test=([0-9a-f]{32})/)![1];
+    expect(await enter(`${links.publicUrl}?test=1&tk=${key}`)).toMatchObject({ state: 'in_progress', isTest: true });
     await http.post(`/api/surveys/${surveyId}/status`).set(auth).send({ status: 'LIVE' }).expect(201);
   });
 
@@ -270,5 +275,73 @@ describe('survey management', () => {
       .set(auth)
       .send({ name: 'Bad', definition: { pages: [] } })
       .expect(400);
+  });
+});
+
+describe('vendor live and test links (2026-12-11)', () => {
+  type LiveLink = { vendor: string; code: string; idParam: string; template: string; testTemplate: string };
+  let surveyId: string;
+  let key: string;
+
+  async function vendorLinks(): Promise<LiveLink[]> {
+    return (await http.get(`/api/surveys/${surveyId}/links`).set(auth).expect(200)).body.live;
+  }
+  async function responseUids(): Promise<string[]> {
+    const r = (await http.get(`/api/surveys/${surveyId}/responses?includeTest=true`).set(auth).expect(200)).body;
+    return (Array.isArray(r) ? r : r.items).map((x: { uid: string }) => x.uid);
+  }
+
+  it('each vendor gets a live link and a test link with the same address, the respondent id last', async () => {
+    surveyId = await newPublishedSurvey('Vendor links');
+    key = (await http.get(`/api/surveys/${surveyId}/links`).set(auth).expect(200)).body.testUrl.match(/test=([0-9a-f]{32})/)[1];
+    await http.post(`/api/projects/${projectId}/vendors`).set(auth).send({ name: 'Panel U', code: 'PU' }).expect(201);
+    await http.post(`/api/projects/${projectId}/vendors`).set(auth).send({ name: 'Panel P', code: 'PP', uidParam: 'pid' }).expect(201);
+    const [u, p] = await vendorLinks();
+    expect(u).toMatchObject({ code: 'PU', idParam: 'uid' });
+    expect(u!.template).toMatch(new RegExp(`/s/${surveyId}\\?vid=PU&uid=$`));
+    expect(u!.testTemplate).toBe(u!.template.replace(/&uid=$/, `&test=${key}&uid=`));
+    expect(p).toMatchObject({ code: 'PP', idParam: 'pid' });
+    expect(p!.template).toMatch(/\?vid=PP&pid=$/);
+    expect(p!.testTemplate).toBe(p!.template.replace(/&pid=$/, `&test=${key}&pid=`));
+  });
+
+  it('the vendor fills in the respondent id at the end, under its own name', async () => {
+    const [u, p] = await vendorLinks();
+    expect(await enter(`${u!.template}R-100`)).toMatchObject({ state: 'in_progress', isTest: false });
+    expect(await enter(`${p!.template}R-200`)).toMatchObject({ state: 'in_progress', isTest: false });
+    // Test links: flagged as tests, and a typed id never mixes with a real respondent's.
+    expect(await enter(`${p!.testTemplate}R-200`)).toMatchObject({ state: 'in_progress', isTest: true });
+    const blank = await enter(u!.testTemplate);
+    expect(blank).toMatchObject({ state: 'in_progress', isTest: true });
+    const uids = await responseUids();
+    expect(uids).toEqual(expect.arrayContaining(['R-100', 'R-200', 'TEST-R-200']));
+    expect(uids.filter((x) => /^TEST-[0-9a-f]{12}$/.test(x))).toHaveLength(1);
+    // A live link with a made-up test value is refused, not counted as a real respondent.
+    expect((await enter(`${u!.template.replace(/&uid=$/, '&test=1&uid=')}R-300`)).state).toBe('unavailable');
+  });
+
+  it('refuses respondent id names SampCode uses itself', async () => {
+    for (const uidParam of ['vid', 'test', 'tk', 'sig', 'rurl', '1abc', 'p id']) {
+      await http
+        .post(`/api/projects/${projectId}/vendors`)
+        .set(auth)
+        .send({ name: 'Bad', code: `B${uidParam.length}`, uidParam })
+        .expect(400);
+    }
+  });
+
+  it('a single issued link uses the vendor name for the respondent id and still verifies when signed', async () => {
+    const v = (
+      await http
+        .post(`/api/projects/${projectId}/vendors`)
+        .set(auth)
+        .send({ name: 'Signed', code: 'SG', uidParam: 'rid', requireSignedEntry: true })
+        .expect(201)
+    ).body;
+    const issued = (await http.post(`/api/surveys/${surveyId}/links`).set(auth).send({ vendorId: v.id, uid: 'S-1' }).expect(201)).body;
+    expect(issued.url).toMatch(/&rid=S-1$/);
+    expect(issued.template).toMatch(/&rid=$/);
+    expect(await enter(issued.url)).toMatchObject({ state: 'in_progress', isTest: false });
+    expect((await enter(issued.url.replace(/S-1$/, 'S-2'))).state).not.toBe('in_progress');
   });
 });

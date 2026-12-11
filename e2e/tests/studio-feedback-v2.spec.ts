@@ -57,14 +57,26 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
   await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
 
   // --- 1. Colour mode in the top bar ---
+  // A "Page colours" button opens Light / Dark / As per system; the Appearance page shows the same choice.
   const modes = page.getByTestId('mode-toggle');
-  await modes.getByRole('radio', { name: 'Light mode' }).click();
+  const pick = async (name: string) => {
+    if ((await modes.getByRole('dialog').count()) === 0) await modes.getByRole('button', { name: /^Page colours/ }).click();
+    await modes.getByRole('radio', { name, exact: true }).click();
+  };
+  await pick('Light');
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
-  await modes.getByRole('radio', { name: 'Dark mode' }).click();
+  await pick('Dark');
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
-  await expect(modes.getByRole('radio', { name: 'Dark mode' })).toHaveAttribute('aria-checked', 'true');
+  await expect(modes.getByRole('radio', { name: 'Dark', exact: true })).toHaveAttribute('aria-checked', 'true');
   await shot(page, 'fb2-01-mode-toggle', page.locator('.nx-topbar'));
-  await modes.getByRole('radio', { name: 'Light mode' }).click();
+  await modes.getByTestId('mode-appearance-link').click();
+  await expect(page.getByRole('heading', { name: 'Appearance', level: 1 })).toBeVisible();
+  await expect(modes.getByRole('button', { name: 'Page colours: Dark' })).toBeVisible();
+  await pick('Light');
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
+  await page.keyboard.press('Escape');
+  await expect(modes.getByRole('dialog')).toHaveCount(0);
+  await page.goto('/');
 
   const headers = { 'x-zapx-csrf': '1' };
   const call = async (path: string, data: unknown, method: 'post' | 'put' = 'post') => {
@@ -82,10 +94,24 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
   await expect(outline.getByRole('button', { name: /^Page 1/ })).toBeVisible();
   await expect(outline.getByRole('button', { name: 'Page 3', exact: true })).toBeVisible();
   await expect(outline.getByRole('button', { name: 'P1', exact: true })).toHaveCount(0);
+  // Pages are collapsed: question labels only; "+" opens a page to show IDs, types and its links.
+  await shot(page, 'fb2-02-outline-collapsed', outline);
   await expect(outline.getByRole('button', { name: '+ question' }).first()).toBeHidden();
   await outline.getByTestId('outline-page').nth(1).hover();
+  await expect(outline.getByRole('button', { name: '+ question' }).first()).toBeHidden();
+  await expect(outline.locator('.outline-id').first()).toBeHidden();
+  await outline.getByRole('button', { name: 'Expand Page 2' }).click();
   await expect(outline.getByTestId('outline-page').nth(1).getByRole('button', { name: '+ question' })).toBeVisible();
-  await shot(page, 'fb2-02-outline-hover', outline);
+  await expect(outline.getByTestId('outline-page').nth(1).locator('.outline-id').first()).toBeVisible();
+  await expect(outline.getByTestId('outline-page').nth(0).getByRole('button', { name: '+ question' })).toBeHidden();
+  await shot(page, 'fb2-02-outline-open', outline);
+  await outline.getByRole('button', { name: 'Collapse Page 2' }).click();
+  await expect(outline.getByRole('button', { name: '+ question' }).first()).toBeHidden();
+  await outline.getByRole('button', { name: 'Expand all' }).click();
+  await expect(outline.getByRole('button', { name: '+ question' })).toHaveCount(3);
+  for (const b of await outline.getByRole('button', { name: '+ question' }).all()) await expect(b).toBeVisible();
+  await outline.getByRole('button', { name: 'Collapse all' }).click();
+  await expect(outline.getByRole('button', { name: '+ question' }).first()).toBeHidden();
   const label = outline.getByRole('button', { name: /^Page 1/ }).locator('.outline-label');
   expect(await label.evaluate((el) => getComputedStyle(el).textOverflow)).toBe('ellipsis');
 
@@ -158,13 +184,19 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
   const dialog = page.getByTestId('published-dialog');
   // 2026-12 revamp: the permanent public link and test link, then each vendor's live link.
   await expect(dialog.getByLabel('Public survey link')).toHaveValue(new RegExp(`/s/${survey.id}$`));
-  await expect(dialog.getByLabel('Test link')).toHaveValue(/test=1&tk=[0-9a-f]{32}$/);
+  await expect(dialog.getByLabel('Test link', { exact: true })).toHaveValue(/\?test=[0-9a-f]{32}&uid=$/);
   await dialog.getByRole('tab', { name: 'Vendor links' }).click();
-  await expect(dialog.getByLabel('Live link for Panel')).toHaveValue(/\?vid=PN&uid=$/);
+  // 2026-12-11: each vendor's live and test link share one address; the test link adds &test=… before uid=.
+  const live = await dialog.getByLabel('Live link for Panel').inputValue();
+  expect(live).toMatch(/\?vid=PN&uid=$/);
+  await expect(dialog.getByLabel('Test link for Panel')).toHaveValue(
+    new RegExp(`^${live.replace(/[?.]/g, '\\$&').replace(/&uid=$/, '')}&test=[0-9a-f]{32}&uid=$`),
+  );
   await page.goto(`/projects/${project.id}`);
   const links = page.getByTestId('project-links');
-  await expect(links.getByLabel('Test link')).toHaveValue(/\/s\/.+\?test=1&tk=[0-9a-f]{32}$/);
+  await expect(links.getByLabel('Test link', { exact: true })).toHaveValue(/\/s\/.+\?test=[0-9a-f]{32}&uid=$/);
   await expect(links.getByLabel('Survey link')).toHaveValue(new RegExp(`/s/${survey.id}$`));
   await expect(links.getByLabel('Live link for Panel')).toHaveValue(/uid=$/);
+  await expect(links.getByLabel('Test link for Panel')).toHaveValue(/&test=[0-9a-f]{32}&uid=$/);
   await shot(page, 'fb2-06-project-links', links);
 });

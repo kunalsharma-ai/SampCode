@@ -68,7 +68,7 @@ const ACCESS_MESSAGE = {
 const MAX_PARAMS = 30;
 const MAX_PARAM_LENGTH = 2000;
 const UID_PATTERN = /^[\x21-\x7e]{1,200}$/; // printable ASCII, no spaces
-const RESERVED = new Set(['vid', 'uid', 'cc', 'sig', 'exp', 'test', 'tsig', 'lang']);
+const RESERVED = new Set(['vid', 'uid', 'cc', 'sig', 'exp', 'test', 'tsig', 'tk', 'lang']);
 
 export type PublicQuestion = Question & {
   renderedText: string;
@@ -348,21 +348,36 @@ export class InterviewService {
     const language = chooseLanguage(sourceDef.language, offered, params.lang, meta.acceptLanguage);
     const ctx = interviewContext(version, language);
 
-    // The survey's permanent test link (`test=1&tk=…`) starts a fresh test respondent at each visit.
-    const permanentTest = params.test === '1' && validTestLinkKey(surveyId, params.tk);
-    if (permanentTest && !params.uid) params.uid = `TEST-${randomBytes(6).toString('hex')}`;
-    const isTest = permanentTest || (params.test === '1' && !!params.uid && validTestSignature(surveyId, params.uid, params.tsig));
+    // Signed vendor links are checked against the parameters exactly as they arrived.
+    const signedParams = { ...params };
 
     let vendor: Vendor | null = null;
-    /** Entered through the survey's open public link (no vendor, not a test). */
-    let openLink = false;
     if (params.vid) {
       vendor = await this.prisma.vendor.findUnique({ where: { projectId_code: { projectId: survey.projectId, code: params.vid } } });
       if (vendor?.deletedAt) vendor = null;
       if (!vendor) return { state: 'unavailable', message: ctx.msg.outcomeSecurityReject };
-    } else if (!isTest) {
-      // A test link whose signature does not match is refused, not let in as a real respondent.
-      if (!access.open || params.test === '1') return { state: 'unavailable', message: ctx.msg.outcomeSecurityReject };
+      // The vendor may name the respondent id differently (pid=, rid=…). Older links with uid= still work.
+      const idParam = vendor.uidParam || 'uid';
+      if (idParam !== 'uid' && params[idParam]) params.uid = params[idParam];
+    }
+
+    // The survey's permanent test link starts a fresh test respondent at each visit. Since 2026-12-11 it is
+    // the live link plus `test=<key>` (before the respondent id); `test=1&tk=<key>` links still work.
+    const permanentTest = validTestLinkKey(surveyId, params.test === '1' ? params.tk : params.test);
+    if (permanentTest) {
+      // A respondent id typed into a test link is kept apart from real respondents with the same id.
+      if (!params.uid) params.uid = `TEST-${randomBytes(6).toString('hex')}`;
+      else if (!params.uid.startsWith('TEST-')) params.uid = `TEST-${params.uid}`.slice(0, 200);
+    }
+    const isTest = permanentTest || (params.test === '1' && !!params.uid && validTestSignature(surveyId, params.uid, params.tsig));
+
+    // A test link whose key or signature does not match is refused, not let in as a real respondent.
+    if (params.test !== undefined && !isTest) return { state: 'unavailable', message: ctx.msg.outcomeSecurityReject };
+
+    /** Entered through the survey's open public link (no vendor, not a test). */
+    let openLink = false;
+    if (!vendor && !isTest) {
+      if (!access.open) return { state: 'unavailable', message: ctx.msg.outcomeSecurityReject };
       openLink = true;
       // Each visitor gets their own anonymous respondent id. A uid in the address is ignored: anyone
       // could type someone else's and take over their unfinished interview.
@@ -389,7 +404,7 @@ export class InterviewService {
     }
 
     if (vendor?.requireSignedEntry && !isTest) {
-      const check = verifySignedParams(params, vendor.secret);
+      const check = verifySignedParams(signedParams, vendor.secret);
       if (!check.ok) return this.rejectWithoutRecord(survey, vendor, uid, params, 'security_reject', check.reason, ctx);
     }
 
@@ -406,7 +421,7 @@ export class InterviewService {
 
     const entryParams: Record<string, string> = {};
     for (const [k, v] of Object.entries(params)) {
-      if (!RESERVED.has(k) && k !== vendor?.dynamicParam) entryParams[k] = v;
+      if (!RESERVED.has(k) && k !== vendor?.dynamicParam && k !== vendor?.uidParam) entryParams[k] = v;
     }
 
     const existing = vendor
