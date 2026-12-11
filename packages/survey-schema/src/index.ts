@@ -7,6 +7,7 @@
  * question ID; they never change logic or answer codes.
  */
 import { z } from 'zod';
+import { repairIds } from './ids.js';
 
 /** Variable names: start with a letter, then letters, digits or underscores (e.g. Q1, S2a, AGE). */
 export const VARIABLE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
@@ -557,7 +558,7 @@ export type Page = z.infer<typeof pageSchema>;
  * Blueprint phase 4: a reusable block in the question bank, one or more pages with their questions
  * (a standard demographics section, say). Inserted into a survey with its names made free there.
  */
-export const bankBlockSchema = z.object({ pages: z.array(pageSchema).min(1).max(20) });
+export const bankBlockSchema = z.preprocess(repairIds, z.object({ pages: z.array(pageSchema).min(1).max(20) }));
 export type BankBlock = z.infer<typeof bankBlockSchema>;
 
 /** Final statuses a respondent can reach. Each maps to a vendor redirect. */
@@ -894,9 +895,13 @@ export interface SchemaIssue {
   message: string;
 }
 
-/** Validate and normalize (apply defaults to) an untrusted survey definition. */
+/**
+ * Validate and normalize (apply defaults to) an untrusted survey definition. Internal IDs that break
+ * the rules (a page ID with a space or punctuation, say) are made safe first, so they never stop a
+ * save; titles, welcome text, question text and labels keep any character.
+ */
 export function parseSurveyDefinition(input: unknown): { ok: true; definition: SurveyDefinition } | { ok: false; issues: SchemaIssue[] } {
-  const result = surveyDefinitionSchema.safeParse(input);
+  const result = surveyDefinitionSchema.safeParse(repairIds(input));
   if (result.success) return { ok: true, definition: result.data };
   return {
     ok: false,
@@ -1127,3 +1132,4 @@ export const qaTestCaseSchema = z.object({
 export type QaTestCase = z.infer<typeof qaTestCaseSchema>;
 export type QaTestCaseInput = z.input<typeof qaTestCaseSchema>;
 export * from './survey-file.js';
+export * from './ids.js';
