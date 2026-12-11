@@ -215,8 +215,17 @@ function generateAnswer(q: Question, g: GenContext): AnswerValue | undefined {
           return `2026-0${(n % 9) + 1}-1${n % 10}T1${n % 10}:00`;
         case 'location':
           return '51.50735,-0.12776';
-        default:
-          return `Synthetic answer ${n}`.slice(0, q.maxLength);
+        default: {
+          const text = `Synthetic answer ${n}`;
+          if (q.pattern) {
+            // A format check: the example in the box (placeholder) usually fits, else a few common shapes.
+            const re = new RegExp(q.pattern);
+            const tries = [q.placeholder, text, String(n).padStart(6, '1'), `AB${String(n).padStart(6, '0')}`, `SYN${n}`];
+            const fit = tries.find((t): t is string => !!t && re.test(t));
+            if (fit) return fit.slice(0, q.maxLength);
+          }
+          return (q.minLength && text.length < q.minLength ? text.padEnd(q.minLength, '.') : text).slice(0, q.maxLength);
+        }
       }
     }
     case 'photo':

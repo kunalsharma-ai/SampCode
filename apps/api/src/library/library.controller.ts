@@ -3,24 +3,46 @@ import type { Router } from 'express';
 import type { RouteKit } from '../http/routes';
 import { z } from 'zod';
 import type { Prisma } from '@zapx/db';
-import { SURVEY_TEMPLATES, bankBlockSchema, parseSurveyDefinition, questionSchema } from '@zapx/survey-schema';
+import { SURVEY_TEMPLATES, bankBlockSchema, parseSurveyDefinition, questionSchema, themeSchema } from '@zapx/survey-schema';
 import { type PrismaService } from '../common/prisma.service';
 import { type AuditService } from '../common/audit.service';
 import { parseBody } from '../common/validation';
 import type { AuthUser } from '../auth/auth.types';
+import { DESIGN_IMPORT_MAX_BYTES, importDesign } from './design-import';
 import { CAN_EDIT } from '../auth/decorators';
 
 const itemSchema = z.object({
-  kind: z.enum(['QUESTION', 'SURVEY', 'BLOCK']),
+  kind: z.enum(['QUESTION', 'SURVEY', 'BLOCK', 'THEME']),
   name: z.string().trim().min(1).max(200),
   category: z.string().trim().min(1).max(60).default('General'),
   tags: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
   content: z.unknown(),
+  /** SURVEY templates: the survey theme saved with it. */
+  design: z.unknown().optional(),
 });
-const updateSchema = itemSchema.omit({ kind: true, content: true }).partial();
+const importDesignSchema = z.object({
+  fileName: z.string().trim().min(1).max(200),
+  /** The file's bytes, base64. */
+  data: z
+    .string()
+    .max(Math.ceil(DESIGN_IMPORT_MAX_BYTES / 3) * 4 + 4)
+    .regex(/^[A-Za-z0-9+/]*={0,2}$/, 'Not base64'),
+  /** The current design; values the file does not set are kept. */
+  base: z.unknown().optional(),
+});
+const updateSchema = itemSchema.omit({ kind: true, content: true, design: true }).partial();
+
+/** A survey theme (design), validated like the survey's own; null when not valid. */
+export function validDesign(design: unknown): Prisma.InputJsonValue {
+  const t = themeSchema.safeParse(design ?? {});
+  if (!t.success)
+    throw new BadRequestException(`Not a valid design: ${t.error.issues[0]?.path.join('.')} ${t.error.issues[0]?.message ?? ''}`);
+  return t.data as unknown as Prisma.InputJsonValue;
+}
 
 /** Check that the content is a valid question or survey, and return its canonical form. */
-export function validLibraryContent(kind: 'QUESTION' | 'SURVEY' | 'BLOCK', content: unknown): Prisma.InputJsonValue {
+export function validLibraryContent(kind: 'QUESTION' | 'SURVEY' | 'BLOCK' | 'THEME', content: unknown): Prisma.InputJsonValue {
+  if (kind === 'THEME') return validDesign(content);
   if (kind === 'BLOCK') {
     const b = bankBlockSchema.safeParse(content);
     if (!b.success) throw new BadRequestException(`Not a valid block of pages: ${b.error.issues[0]?.message ?? 'invalid'}`);
@@ -46,6 +68,18 @@ export class LibraryController {
     private readonly audit: AuditService,
   ) {}
 
+  /** Read an external design file into a theme for preview; nothing is saved until the person applies it. */
+  async importDesign(user: AuthUser, body: unknown) {
+    const b = parseBody(importDesignSchema, body);
+    const base = themeSchema.safeParse(b.base ?? {});
+    const result = await importDesign(b.fileName, Buffer.from(b.data, 'base64'), base.success ? base.data : themeSchema.parse({}));
+    await this.audit.record(user, 'library.design.import', 'library_item', 'design-import', {
+      fileName: b.fileName,
+      found: result.found.length,
+    });
+    return result;
+  }
+
   templates() {
     return SURVEY_TEMPLATES.map(({ definition, ...t }) => ({
       ...t,
@@ -55,7 +89,7 @@ export class LibraryController {
 
   list(user: AuthUser, kind?: string, q?: string) {
     const where: Prisma.LibraryItemWhereInput = { tenantId: user.tenantId };
-    if (kind === 'QUESTION' || kind === 'SURVEY' || kind === 'BLOCK') where.kind = kind;
+    if (kind === 'QUESTION' || kind === 'SURVEY' || kind === 'BLOCK' || kind === 'THEME') where.kind = kind;
     const text = q?.trim().slice(0, 100);
     if (text)
       where.OR = [
@@ -77,6 +111,7 @@ export class LibraryController {
         category: b.category,
         tags: [...new Set(b.tags)],
         content,
+        ...(b.kind === 'SURVEY' && b.design !== undefined ? { design: validDesign(b.design) } : {}),
         createdById: user.id,
       },
     });
@@ -124,6 +159,12 @@ export function libraryControllerRoutes(r: Router, c: LibraryController, kit: Ro
     '/api/library',
     ...kit.route({ controller: 'LibraryController', handler: 'create', method: 'post', roles: [...CAN_EDIT] }, (req) =>
       c.create(req.user as AuthUser, req.body),
+    ),
+  );
+  r.post(
+    '/api/library/designs/import',
+    ...kit.route({ controller: 'LibraryController', handler: 'importDesign', method: 'post', status: 200, roles: [...CAN_EDIT] }, (req) =>
+      c.importDesign(req.user as AuthUser, req.body),
     ),
   );
   r.put(

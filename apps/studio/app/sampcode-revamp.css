@@ -1,0 +1,620 @@
+/*
+ * SampCode 2026-12 revamp: survey link bar, share and manage panels, the All surveys table.
+ * Uses the Quantum tokens (--q-*), so every app theme applies. Layouts wrap instead of overlapping
+ * and switch to stacked cards on narrow screens.
+ */
+
+a.btn {
+  text-decoration: none;
+  color: var(--q-text);
+  white-space: nowrap;
+}
+a.btn:hover {
+  text-decoration: none;
+}
+:where(button, .btn).icon {
+  padding: 0;
+  width: var(--q-control-h);
+  min-width: var(--q-control-h);
+  height: var(--q-control-h);
+}
+.mono {
+  font-family: var(--mono);
+}
+
+/* ---- Survey link bar (always under the survey header) ---- */
+.sc-linkbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 12px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--q-border);
+  border-left: 4px solid var(--q-good);
+  border-radius: var(--radius);
+  background: var(--q-surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+.sc-linkbar-warn {
+  border-left-color: var(--q-warn);
+}
+.sc-linkbar-off {
+  border-left-color: var(--q-text-muted);
+}
+.sc-linkbar-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--q-accent-soft);
+  color: var(--q-accent-text);
+  flex: none;
+}
+.sc-linkbar-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.sc-linkbar-label {
+  font-size: var(--q-text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--q-text-muted);
+  font-weight: 600;
+}
+.sc-linkbar-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--q-text-sm);
+}
+.sc-linkbar-state {
+  color: var(--q-text-muted);
+}
+.sc-linkbar-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* ---- Share panel ---- */
+.sc-state {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--q-surface-2);
+}
+.sc-state-ok {
+  background: var(--q-good-soft, var(--q-surface-2));
+  color: var(--q-good);
+}
+.sc-state-warn {
+  background: var(--q-warn-soft, var(--q-surface-2));
+  color: var(--q-warn);
+}
+.sc-share-tabs {
+  flex-wrap: wrap;
+}
+.sc-share-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sc-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.sc-qr-img {
+  width: 200px;
+  max-width: 100%;
+  padding: 10px;
+  background: #fff;
+  border-radius: var(--radius);
+  border: 1px solid var(--q-border);
+}
+.sc-qr-img svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.sc-share textarea {
+  width: 100%;
+  resize: vertical;
+  font-size: var(--q-text-sm);
+}
+.sc-switch {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.sc-switch input {
+  margin-top: 3px;
+}
+.sc-slug {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.sc-slug input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.sc-slug .mono {
+  overflow-wrap: anywhere;
+}
+
+/* ---- Share & manage tab ---- */
+.sc-manage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 12px;
+}
+@media (max-width: 1100px) {
+  .sc-manage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.sc-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 0;
+}
+.sc-facts dt {
+  color: var(--q-text-muted);
+  font-size: var(--q-text-sm);
+}
+.sc-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sc-autosave {
+  color: var(--q-text-muted);
+}
+.nx-undo {
+  display: inline-flex;
+  gap: 4px;
+}
+
+/* ---- All surveys ---- */
+.sc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 16px 0 12px;
+}
+.sc-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 260px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--q-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--q-surface);
+  color: var(--q-text-muted);
+}
+.sc-search input {
+  border: 0;
+  background: transparent;
+  flex: 1;
+  min-width: 0;
+  box-shadow: none;
+}
+.sc-search input:focus {
+  outline: none;
+}
+.sc-search:focus-within {
+  border-color: var(--q-accent-text);
+}
+.sc-status-tabs {
+  flex-wrap: wrap;
+}
+.sc-sort {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sc-table-wrap {
+  padding: 0;
+  overflow: hidden;
+}
+.sc-survey-table {
+  width: 100%;
+}
+.sc-survey-table td,
+.sc-survey-table th {
+  vertical-align: middle;
+}
+.sc-survey-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.sc-survey-name {
+  font-weight: 600;
+  color: var(--q-text);
+}
+.sc-cell-link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 280px;
+}
+.sc-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--q-text-muted);
+  min-width: 0;
+}
+.sc-row-actions {
+  white-space: nowrap;
+}
+.sc-row-actions > * + * {
+  margin-left: 4px;
+}
+.sc-pager {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--q-border);
+  flex-wrap: wrap;
+}
+.sc-empty {
+  text-align: center;
+  padding: 48px 16px;
+  color: var(--q-text-muted);
+}
+.sc-empty h2 {
+  color: var(--q-text);
+}
+/* Phones and small tablets: each survey becomes a card; no sideways scrolling. */
+@media (max-width: 860px) {
+  .sc-survey-table thead {
+    display: none;
+  }
+  .sc-survey-table,
+  .sc-survey-table tbody,
+  .sc-survey-table tr,
+  .sc-survey-table td {
+    display: block;
+    width: 100%;
+  }
+  .sc-survey-table tr {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--q-border);
+  }
+  .sc-survey-table td {
+    border: 0;
+    padding: 3px 0;
+    text-align: left;
+  }
+  .sc-survey-table td.num {
+    text-align: left;
+  }
+  .sc-survey-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--q-text-xs);
+    color: var(--q-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .sc-survey-table td[data-label='Survey']::before,
+  .sc-survey-table td[data-label='Actions']::before {
+    display: none;
+  }
+  .sc-cell-link {
+    max-width: none;
+  }
+  .sc-row-actions {
+    white-space: normal;
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .sc-row-actions > * + * {
+    margin-left: 0;
+  }
+}
+
+/* ---- Survey preview: designs with fixed backgrounds or full-height layouts stay inside the frame ---- */
+.preview-frame .zx-root {
+  transform: translateZ(0);
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+.preview-frame .zx-root .zx-shell,
+.preview-frame .zx-root .zx-card {
+  min-height: 0;
+}
+
+/* ---- Create survey: five ways to start, template categories and design swatches ---- */
+.nx-modal .nx-start-options {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+.sc-template-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sc-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid var(--q-border, rgba(0, 0, 0, 0.15));
+  flex: none;
+}
+
+/* ---- Design studio: library, pending preview, customize ---- */
+.sc-pane-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--q-surface-2, rgba(127, 127, 127, 0.08));
+}
+.sc-pane-tabs button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  padding: 8px;
+  border-radius: 9px;
+  font-weight: 600;
+}
+.sc-pane-tabs button[aria-selected='true'] {
+  background: var(--q-surface, #fff);
+  color: var(--q-accent-text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.sc-pending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: center;
+  margin: 0;
+  border-color: var(--q-accent-text) !important;
+  position: sticky;
+  top: 8px;
+  z-index: 3;
+}
+.sc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sc-chips button {
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 0.8rem;
+}
+.sc-chips button[aria-pressed='true'] {
+  background: var(--q-accent-soft);
+  border-color: var(--q-accent-text);
+  color: var(--q-accent-text);
+}
+.sc-design-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 60vh;
+  overflow: auto;
+  padding: 2px;
+}
+.sc-design-card-wrap {
+  position: relative;
+}
+.sc-design-card {
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  text-align: left;
+  padding: 6px !important;
+  width: 100%;
+  height: 100%;
+  white-space: normal;
+}
+.sc-design-card strong {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.85rem;
+}
+.sc-design-card .muted {
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+.sc-design-card[aria-pressed='true'] {
+  border-color: var(--q-accent-text) !important;
+  box-shadow: 0 0 0 2px var(--q-accent-text) inset;
+}
+.sc-design-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.sc-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 64px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.sc-thumb-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 64%;
+  padding: 7px;
+}
+.sc-thumb-card > span {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+}
+.sc-thumb-card > .sc-thumb-btn {
+  width: 34% !important;
+  height: 8px;
+  margin-top: 2px;
+  align-self: flex-end;
+}
+.sc-color-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.sc-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.sc-two .field select,
+.sc-two .field input {
+  width: 100%;
+}
+.sc-file-btn {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sc-file-btn input[type='file'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.sc-design.editor > :last-child {
+  position: sticky;
+  top: 12px;
+  align-self: start;
+}
+@media (max-width: 1100px) {
+  .sc-design.editor > :last-child {
+    position: static;
+  }
+  .sc-design.editor {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+/* Tall dialogs scroll as a whole; their parts never get squeezed under each other. */
+.nx-modal > * {
+  flex-shrink: 0;
+}
+
+/* ---- Dashboard: surveys by status ---- */
+.sc-status-strip h2 {
+  margin: 0 0 10px;
+}
+.sc-status-cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px;
+}
+/* Eight key numbers: rows of four on wide screens, two on phones. */
+.nx-dash .nx-kpis {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+@media (max-width: 560px) {
+  .nx-dash .nx-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.sc-status-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--q-border);
+  background: var(--q-surface-2);
+  color: var(--q-text);
+  text-decoration: none;
+  transition:
+    border-color var(--q-dur-fast, 0.15s) ease,
+    transform var(--q-dur-fast, 0.15s) ease;
+}
+.sc-status-cell:hover,
+.sc-status-cell:focus-visible {
+  border-color: var(--q-accent-text);
+  transform: translateY(-1px);
+}
+.sc-status-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.sc-status-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--q-text-muted);
+}
+
+/* ---- Shell: no drawer animation while the window is resized ---- */
+.nx-resizing .nx-sidebar {
+  transition: none !important;
+}
+
+/* ---- Responsive fixes found by the 2026-12 overflow audit (390, 768, 1280 px) ---- */
+.analysis > * {
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .analysis {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .analysis aside {
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 860px) {
+  /* Wide data tables scroll sideways inside their panel instead of stretching the page. */
+  table.data:not(.sc-survey-table) {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+/* Long option texts never push a select (or its label) wider than its column. */
+select,
+label.field {
+  max-width: 100%;
+}
+label.field {
+  min-width: 0;
+}
+/* Phones: the hero illustration gives way to the numbers. */
+@media (max-width: 560px) {
+  .nx-hero-art {
+    display: none !important;
+  }
+}

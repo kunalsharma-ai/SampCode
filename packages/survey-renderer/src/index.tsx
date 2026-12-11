@@ -205,7 +205,20 @@ export interface SurveyPageProps {
   photos?: PhotoHandler;
   /** Face landmarks for webcam eye tracking. Without it, eye-tracking tasks are stored as unavailable. */
   eyeTracking?: EyeTrackingHost;
+  /**
+   * One question at a time (focus and conversational layouts): show only the visible question at this
+   * index. Answers of the other questions stay in `answers`, so the page is still submitted as a whole.
+   */
+  focusIndex?: number;
 }
+
+/** Number of steps of a page in a one-question-at-a-time layout (its visible questions). */
+export function focusSteps(questions: DisplayQuestion[], answers: Answers, context: Answers = {}): DisplayQuestion[] {
+  return visibleOnPage(questions, answers, context);
+}
+
+/** Whether a theme shows one question at a time. */
+export const isOneAtATime = (theme?: Pick<Theme, 'layout'>) => theme?.layout === 'focus' || theme?.layout === 'conversational';
 
 export function SurveyPage({
   questions,
@@ -221,12 +234,15 @@ export function SurveyPage({
   messages,
   photos,
   eyeTracking,
+  focusIndex,
 }: SurveyPageProps) {
-  const visible = visibleOnPage(questions, answers, context);
+  const all = visibleOnPage(questions, answers, context);
+  const visible =
+    focusIndex === undefined ? all : all.slice(Math.min(focusIndex, all.length - 1), Math.min(focusIndex, all.length - 1) + 1);
   const msg = { ...DEFAULT_RENDERER_MESSAGES, ...messages };
   return (
     <LanguageContext.Provider value={language}>
-      <div className="zx-page" dir={textDirection(language)} lang={language}>
+      <div className={`zx-page${focusIndex !== undefined ? ' zx-page-focus' : ''}`} dir={textDirection(language)} lang={language}>
         {visible.map((q) => (
           <QuestionView
             key={q.id}
@@ -403,11 +419,30 @@ export function QuestionView({
       {(q.type === 'single' || q.type === 'multi') && q.display === 'dropdown' ? (
         <ChoiceDropdown label={text} options={q.options} multiple={q.type === 'multi'} value={value} onChange={onChange} />
       ) : null}
-      {q.type === 'single' && q.display !== 'dropdown' ? (
-        <ChoiceList name={id} options={q.options} multiple={false} value={value} onChange={onChange} mediaUrl={mediaUrl} />
+      {q.type === 'single' && q.display === 'search' ? (
+        <SearchSelect label={text} options={q.options} value={value} onChange={onChange} />
+      ) : null}
+      {q.type === 'single' && q.display !== 'dropdown' && q.display !== 'search' ? (
+        <ChoiceList
+          name={id}
+          options={q.options}
+          multiple={false}
+          value={value}
+          onChange={onChange}
+          mediaUrl={mediaUrl}
+          cards={q.display === 'cards'}
+        />
       ) : null}
       {q.type === 'multi' && q.display !== 'dropdown' ? (
-        <ChoiceList name={id} options={q.options} multiple value={value} onChange={onChange} mediaUrl={mediaUrl} />
+        <ChoiceList
+          name={id}
+          options={q.options}
+          multiple
+          value={value}
+          onChange={onChange}
+          mediaUrl={mediaUrl}
+          cards={q.display === 'cards'}
+        />
       ) : null}
       {q.type === 'scale' ? <Scale question={q} name={id} value={value} onChange={onChange} /> : null}
       {q.type === 'ranking' ? <Ranking question={q} value={value} onChange={onChange} messages={messages} mediaUrl={mediaUrl} /> : null}
@@ -429,6 +464,8 @@ export function QuestionView({
                 className="zx-input zx-textarea"
                 aria-label={text}
                 maxLength={q.maxLength}
+                minLength={q.minLength}
+                placeholder={q.placeholder}
                 rows={4}
                 disabled={dk}
                 value={typeof value === 'string' ? value : ''}
@@ -439,6 +476,9 @@ export function QuestionView({
                 format={q.format}
                 label={text}
                 maxLength={q.maxLength}
+                placeholder={q.placeholder}
+                min={q.minDate}
+                max={q.maxDate}
                 disabled={dk}
                 value={value}
                 onChange={onChange}
@@ -462,6 +502,7 @@ export function QuestionView({
                 type="number"
                 inputMode={q.integer ? 'numeric' : 'decimal'}
                 aria-label={text}
+                placeholder={q.placeholder}
                 min={q.min}
                 max={q.max}
                 step={q.integer ? 1 : 'any'}
@@ -529,6 +570,9 @@ function OpenInput({
   format,
   label,
   maxLength,
+  placeholder,
+  min,
+  max,
   disabled,
   value,
   onChange,
@@ -537,6 +581,9 @@ function OpenInput({
   format?: string;
   label: string;
   maxLength: number;
+  placeholder?: string;
+  min?: string;
+  max?: string;
   disabled?: boolean;
   value: AnswerValue;
   onChange: (v: AnswerValue) => void;
@@ -551,6 +598,9 @@ function OpenInput({
       autoComplete={format === 'email' ? 'email' : format === 'phone' ? 'tel' : undefined}
       aria-label={label}
       maxLength={maxLength}
+      placeholder={placeholder}
+      min={format === 'date' ? min : format === 'datetime' && min ? `${min}T00:00` : undefined}
+      max={format === 'date' ? max : format === 'datetime' && max ? `${max}T23:59` : undefined}
       disabled={disabled}
       value={typeof value === 'string' ? value : ''}
       onChange={(e) => onChange(e.target.value)}
@@ -647,6 +697,7 @@ function ChoiceList({
   value,
   onChange,
   mediaUrl = defaultMediaUrl,
+  cards,
 }: {
   name: string;
   options: Option[];
@@ -654,6 +705,8 @@ function ChoiceList({
   value: AnswerValue;
   onChange: (v: AnswerValue) => void;
   mediaUrl?: (id: string) => string;
+  /** Large tiles (picture choice, interactive cards). */
+  cards?: boolean;
 }) {
   const withImages = options.some((o) => o.image);
   const selected = new Set<number>(Array.isArray(value) ? value : typeof value === 'number' ? [value] : []);
@@ -669,7 +722,10 @@ function ChoiceList({
     onChange(next.size ? [...next] : null);
   };
   return (
-    <div className={`zx-options${withImages ? ' zx-image-options' : ''}`} role={multiple ? 'group' : 'radiogroup'}>
+    <div
+      className={`zx-options${withImages ? ' zx-image-options' : ''}${cards ? ' zx-card-options' : ''}`}
+      role={multiple ? 'group' : 'radiogroup'}
+    >
       {options.map((o) => (
         <label key={o.code} className={`zx-option${selected.has(o.code) ? ' zx-selected' : ''}${o.image ? ' zx-has-image' : ''}`}>
           {/* The label text names the picture, so the image itself is decorative for screen readers. */}
@@ -690,6 +746,110 @@ function ChoiceList({
   );
 }
 
+/** Faces from very unhappy to very happy, spread over the scale's points. */
+const EMOJI_FACES = ['😠', '🙁', '😐', '🙂', '😄'];
+function emojiFor(n: number, min: number, max: number): string {
+  if (max <= min) return EMOJI_FACES[2]!;
+  const i = Math.round(((n - min) / (max - min)) * (EMOJI_FACES.length - 1));
+  return EMOJI_FACES[Math.max(0, Math.min(EMOJI_FACES.length - 1, i))]!;
+}
+
+/**
+ * Searchable dropdown: type to filter a long list (countries, brands), then pick. A combobox with a
+ * list box, usable with the keyboard (arrows, Enter, Escape).
+ */
+function SearchSelect({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: Option[];
+  value: AnswerValue;
+  onChange: (v: AnswerValue) => void;
+}) {
+  const chosen = options.find((o) => o.code === value);
+  const [query, setQuery] = useState(chosen?.label ?? '');
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const listId = useId();
+  useEffect(() => {
+    if (chosen) setQuery(chosen.label);
+  }, [chosen]);
+  const q = query.trim().toLowerCase();
+  const matches = (q && q !== chosen?.label.toLowerCase() ? options.filter((o) => o.label.toLowerCase().includes(q)) : options).slice(
+    0,
+    200,
+  );
+  const pick = (o: Option) => {
+    onChange(o.code);
+    setQuery(o.label);
+    setOpen(false);
+  };
+  return (
+    <div className="zx-search-select">
+      <input
+        className="zx-input"
+        role="combobox"
+        aria-label={label}
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={open && matches[active] ? `${listId}-${matches[active]!.code}` : undefined}
+        placeholder="Type to search…"
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setOpen(true);
+          setActive(0);
+          if (chosen && e.target.value !== chosen.label) onChange(null);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setOpen(true);
+            setActive((a) => Math.min(a + 1, matches.length - 1));
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setActive((a) => Math.max(a - 1, 0));
+          } else if (e.key === 'Enter' && open && matches[active]) {
+            e.preventDefault();
+            pick(matches[active]!);
+          } else if (e.key === 'Escape') setOpen(false);
+        }}
+      />
+      {open ? (
+        <ul className="zx-search-list" role="listbox" id={listId} aria-label={label}>
+          {matches.length ? (
+            matches.map((o, i) => (
+              <li
+                key={o.code}
+                id={`${listId}-${o.code}`}
+                role="option"
+                aria-selected={o.code === value}
+                className={`zx-search-item${i === active ? ' zx-active' : ''}${o.code === value ? ' zx-selected' : ''}`}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pick(o);
+                }}
+              >
+                {o.label}
+              </li>
+            ))
+          ) : (
+            <li className="zx-search-empty" role="option" aria-selected={false} aria-disabled="true">
+              No match
+            </li>
+          )}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 function Scale({
   question: q,
   name,
@@ -706,7 +866,7 @@ function Scale({
   return (
     <div className="zx-scale-wrap">
       <div
-        className={`zx-scale${q.display === 'stars' ? ' zx-stars' : ''}`}
+        className={`zx-scale${q.display === 'stars' ? ' zx-stars' : ''}${q.display === 'emoji' ? ' zx-emoji' : ''}`}
         role="radiogroup"
         style={{ ['--zx-points' as string]: points.length }}
       >
@@ -723,7 +883,7 @@ function Scale({
               onChange={() => onChange(n)}
               aria-label={n === q.min && q.minLabel ? `${n} ${q.minLabel}` : n === q.max && q.maxLabel ? `${n} ${q.maxLabel}` : String(n)}
             />
-            <span aria-hidden="true">{q.display === 'stars' ? '★' : n}</span>
+            <span aria-hidden="true">{q.display === 'stars' ? '★' : q.display === 'emoji' ? emojiFor(n, q.min, q.max) : n}</span>
           </label>
         ))}
       </div>
@@ -1523,6 +1683,7 @@ export const defaultThemeCss = `
 @media (prefers-color-scheme:dark){.zx-root{--zx-bg:#0f1219;--zx-card:#181c26;--zx-text:#e8ebf2;--zx-muted:#9aa3b5;--zx-accent:#7c9bff;--zx-accent-soft:#1f2a4a;--zx-border:#2c3344;--zx-error:#ff8a80;}}
 .zx-shell{max-width:720px;margin:0 auto;padding:24px 16px 64px;}
 .zx-card{background:var(--zx-card);border:1px solid var(--zx-border);border-radius:var(--zx-radius);padding:24px;}
+.zx-card:focus:not(:focus-visible){outline:none;}
 .zx-title{font-size:1.1rem;font-weight:600;margin:0 0 16px;color:var(--zx-muted);}
 .zx-welcome{color:var(--zx-muted);margin:0 0 16px;}
 .zx-progress{height:6px;border-radius:3px;background:var(--zx-accent-soft);overflow:hidden;margin:0 0 20px;}
@@ -1649,52 +1810,203 @@ export const defaultThemeCss = `
 }
 @media (prefers-reduced-motion:reduce){.zx-root *{transition:none!important;animation:none!important;}}
 ${EYETRACK_CSS}
+.zx-card-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;}
+.zx-card-options .zx-option{flex-direction:column;align-items:flex-start;justify-content:center;min-height:84px;padding:16px;font-weight:600;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease;}
+.zx-card-options .zx-option:hover{transform:translateY(-2px);box-shadow:0 10px 24px -14px rgba(0,0,0,.35);}
+.zx-emoji .zx-scale-point span{font-size:1.9em;line-height:1;filter:grayscale(.7);opacity:.7;transition:transform .15s ease,filter .15s ease,opacity .15s ease;}
+.zx-emoji .zx-scale-point.zx-selected span{filter:none;opacity:1;transform:scale(1.18);}
+.zx-search-select{position:relative;}
+.zx-search-select .zx-input{width:100%;}
+.zx-search-list{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 4px);max-height:260px;overflow:auto;margin:0;padding:4px;list-style:none;background:var(--zx-card);border:1px solid var(--zx-border);border-radius:var(--zx-option-radius,8px);box-shadow:0 12px 32px -12px rgba(0,0,0,.35);}
+.zx-search-item{padding:8px 10px;border-radius:6px;cursor:pointer;}
+.zx-search-item.zx-active,.zx-search-item:hover{background:var(--zx-accent-soft);}
+.zx-search-item.zx-selected{font-weight:600;color:var(--zx-accent);}
+.zx-search-empty{padding:8px 10px;color:var(--zx-muted);}
+.zx-step-count{font-size:.8rem;color:var(--zx-muted);margin:0 0 8px;}
 `;
 
 // ---- Themes (Milestone 3) -------------------------------------------------------------------
 
 /** Ready-made looks offered in the Experience Studio. Each is a partial theme. */
-export const THEME_PRESETS: Record<string, { name: string; theme: Partial<Theme> }> = {
-  zapx: {
-    name: 'SampCode',
-    theme: { accent: '#2f5bea', background: '#f6f7fb', surface: '#ffffff', text: '#1b1f2a', font: 'system', radius: 12 },
-  },
-  clinical: {
-    name: 'Clinical',
-    theme: { accent: '#0f766e', background: '#f3f7f7', surface: '#ffffff', text: '#12201f', font: 'humanist', radius: 6, motion: 'none' },
-  },
-  warm: {
-    name: 'Warm',
-    theme: { accent: '#c2410c', background: '#fbf6f1', surface: '#fffdfa', text: '#2a1d14', font: 'rounded', radius: 18 },
-  },
-  editorial: {
-    name: 'Editorial',
-    theme: { accent: '#1f2937', background: '#f7f5f0', surface: '#ffffff', text: '#111111', font: 'serif', radius: 2, motion: 'subtle' },
-  },
-  vivid: {
-    name: 'Vivid',
-    theme: { accent: '#7c3aed', background: '#f5f3ff', surface: '#ffffff', text: '#1e1b2e', font: 'rounded', radius: 20, motion: 'lively' },
-  },
-  midnight: {
-    name: 'Midnight',
-    theme: {
-      accent: '#38bdf8',
-      background: '#0b1220',
-      surface: '#121a2b',
-      text: '#e6edf7',
-      font: 'system',
-      radius: 12,
-      colorScheme: 'light',
-    },
-  },
-};
+// The design library lives in @zapx/survey-schema (designs.ts) so the API can apply a template's design.
+export { THEME_CATEGORIES, THEME_PRESETS, type ThemeCategory, type ThemePreset } from '@zapx/survey-schema';
 
 const FONT_STACKS: Record<Theme['font'], string> = {
   system: 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',
   humanist: '"Segoe UI","Gill Sans","Trebuchet MS",Candara,Optima,sans-serif',
   rounded: 'ui-rounded,"SF Pro Rounded","Nunito","Varela Round","Arial Rounded MT Bold",system-ui,sans-serif',
   serif: 'Charter,"Bitstream Charter","Sitka Text",Cambria,Georgia,serif',
+  geometric: '"Avenir Next","Avenir","Montserrat","Century Gothic","Futura",system-ui,sans-serif',
+  slab: '"Roboto Slab","Rockwell","Zilla Slab","Courier New",Georgia,serif',
+  mono: 'ui-monospace,"SF Mono","JetBrains Mono","Cascadia Code",Menlo,Consolas,monospace',
+  condensed: '"Bahnschrift","Roboto Condensed","Arial Narrow","Helvetica Neue",system-ui,sans-serif',
+  elegant: '"Didot","Bodoni MT","Playfair Display","Iowan Old Style","Palatino Linotype",Georgia,serif',
 };
+
+/** rgba() of a hex colour. */
+function alpha(hex: string, a: number): string {
+  const [r, g, b] = hexToRgb(hex);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+/**
+ * CSS for the 2026-12 design options: layout, background, card, button, option and decoration styles.
+ * Built only from schema-validated values (hex colours, enums, base64 data URLs), so it cannot inject CSS.
+ */
+function designCss(theme: Theme): string {
+  const out: string[] = [];
+  /** Rules that use the theme's own colours: with colorScheme auto, dark-mode respondents get the built-in dark palette instead. */
+  const color: string[] = [];
+  const bg2 = theme.background2 ?? mix(theme.accent, theme.background, 0.14);
+  const accent2 = theme.accent2 ?? mix(theme.accent, '#ffffff', 0.6);
+  const width = { narrow: 600, standard: 720, wide: 960 }[theme.width ?? 'standard'];
+  out.push(`.zx-root .zx-shell{max-width:${width}px}`);
+  // Backgrounds.
+  switch (theme.backgroundStyle) {
+    case 'gradient':
+      color.push(`.zx-root{background:linear-gradient(135deg,${theme.background} 0%,${bg2} 100%) fixed}`);
+      break;
+    case 'mesh':
+      color.push(
+        `.zx-root{background:radial-gradient(60% 50% at 0% 0%,${alpha(theme.accent, 0.22)},transparent 70%),radial-gradient(50% 50% at 100% 10%,${alpha(accent2, 0.22)},transparent 70%),radial-gradient(70% 60% at 50% 110%,${alpha(bg2, 0.9)},transparent 70%),${theme.background};background-attachment:fixed}`,
+      );
+      break;
+    case 'pattern':
+      color.push(
+        `.zx-root{background-color:${theme.background};background-image:radial-gradient(${alpha(theme.text, 0.09)} 1.2px,transparent 1.2px);background-size:18px 18px}`,
+      );
+      break;
+    case 'image':
+      if (theme.backgroundImage)
+        color.push(
+          `.zx-root{background:linear-gradient(${alpha(theme.background, 0.55)},${alpha(theme.background, 0.75)}),url("${theme.backgroundImage}") center/cover fixed no-repeat,${theme.background}}`,
+        );
+      break;
+    default:
+      break;
+  }
+  // Decorations: soft shapes behind the content, never covering it, hidden for print.
+  const deco: Record<string, string> = {
+    orbs: `radial-gradient(circle at 12% 18%,${alpha(theme.accent, 0.28)} 0,transparent 22%),radial-gradient(circle at 88% 30%,${alpha(accent2, 0.26)} 0,transparent 20%),radial-gradient(circle at 70% 92%,${alpha(theme.accent, 0.18)} 0,transparent 24%)`,
+    waves: `radial-gradient(120% 60% at 50% 120%,${alpha(theme.accent, 0.16)} 0 40%,transparent 41%),radial-gradient(120% 60% at 30% 130%,${alpha(accent2, 0.14)} 0 45%,transparent 46%)`,
+    grid: `linear-gradient(${alpha(theme.accent, 0.08)} 1px,transparent 1px),linear-gradient(90deg,${alpha(theme.accent, 0.08)} 1px,transparent 1px)`,
+    dots: `radial-gradient(${alpha(theme.accent, 0.22)} 2px,transparent 2.5px),radial-gradient(${alpha(accent2, 0.2)} 2px,transparent 2.5px)`,
+    rings: `radial-gradient(circle at 85% 15%,transparent 0 90px,${alpha(theme.accent, 0.25)} 91px 92px,transparent 93px 140px,${alpha(theme.accent, 0.15)} 141px 142px,transparent 143px)`,
+    aurora: `radial-gradient(40% 35% at 20% 10%,${alpha(theme.accent, 0.35)},transparent 70%),radial-gradient(35% 40% at 80% 20%,${alpha(accent2, 0.32)},transparent 70%),radial-gradient(45% 35% at 50% 100%,${alpha(theme.accent, 0.22)},transparent 70%)`,
+  };
+  if (theme.decoration && theme.decoration !== 'none' && deco[theme.decoration]) {
+    const size =
+      theme.decoration === 'grid'
+        ? ';background-size:32px 32px'
+        : theme.decoration === 'dots'
+          ? ';background-size:46px 46px;background-position:0 0,23px 23px'
+          : '';
+    const anim =
+      theme.decoration === 'aurora' || theme.decoration === 'orbs' ? ';animation:zx-drift 18s ease-in-out infinite alternate' : '';
+    color.push(
+      `.zx-root{position:relative;isolation:isolate}.zx-root::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:${deco[theme.decoration]}${size}${anim}}@keyframes zx-drift{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(0,-2%,0) scale(1.06)}}@media print{.zx-root::before{display:none}}`,
+    );
+  }
+  // Cards.
+  const card = '.zx-root .zx-card';
+  switch (theme.cardStyle) {
+    case 'elevated':
+      color.push(
+        `${card}{border-color:transparent;box-shadow:0 1px 2px ${alpha('#000000', 0.06)},0 12px 32px -12px ${alpha(theme.text, 0.22)}}`,
+      );
+      break;
+    case 'flat':
+      color.push(`${card}{border-color:transparent;box-shadow:none;background:transparent}`);
+      break;
+    case 'glass':
+      color.push(
+        `${card}{background:${alpha(theme.surface, 0.62)};border:1px solid ${alpha('#ffffff', 0.45)};box-shadow:0 20px 50px -20px ${alpha(theme.text, 0.35)};-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4)}`,
+      );
+      break;
+    case 'soft':
+      color.push(
+        `${card}{border-color:transparent;box-shadow:12px 12px 28px ${alpha(mix(theme.background, '#000000', 0.82), 0.5)},-10px -10px 24px ${alpha('#ffffff', 0.7)}}.zx-root .zx-option{border-color:transparent;box-shadow:4px 4px 10px ${alpha(mix(theme.background, '#000000', 0.85), 0.45)},-4px -4px 10px ${alpha('#ffffff', 0.7)}}`,
+      );
+      break;
+    case 'depth':
+      color.push(
+        `${card}{border-color:transparent;box-shadow:0 2px 0 ${alpha(theme.accent, 0.25)},0 24px 48px -16px ${alpha(theme.accent, 0.45)};transform:perspective(1200px) rotateX(1deg)}.zx-root .zx-option{box-shadow:0 3px 0 ${alpha(theme.accent, 0.35)};transition:transform .15s ease,box-shadow .15s ease}.zx-root .zx-option:hover{transform:translateY(-2px);box-shadow:0 6px 0 ${alpha(theme.accent, 0.35)},0 12px 24px -12px ${alpha(theme.accent, 0.5)}}.zx-root .zx-option.zx-selected{transform:translateY(2px);box-shadow:0 1px 0 ${alpha(theme.accent, 0.5)}}.zx-root .zx-button{box-shadow:0 4px 0 ${mix(theme.accent, '#000000', 0.7)};transition:transform .1s ease,box-shadow .1s ease}.zx-root .zx-button:active{transform:translateY(3px);box-shadow:0 1px 0 ${mix(theme.accent, '#000000', 0.7)}}`,
+      );
+      break;
+    default:
+      break;
+  }
+  // Buttons.
+  if (theme.buttonShape === 'pill') out.push('.zx-root .zx-button{border-radius:999px;padding-left:28px;padding-right:28px}');
+  if (theme.buttonShape === 'square') out.push('.zx-root .zx-button{border-radius:0}');
+  if (theme.accent2)
+    color.push(
+      `.zx-root .zx-button:not(.zx-secondary){background:linear-gradient(135deg,${theme.accent},${mix(theme.accent, theme.accent2, 0.55)})}`,
+    );
+  // Options.
+  if (theme.optionStyle === 'filled')
+    color.push(
+      `.zx-root .zx-option.zx-selected{background:var(--zx-accent);color:var(--zx-on-accent);border-color:var(--zx-accent)}.zx-root .zx-option.zx-selected input{accent-color:var(--zx-on-accent)}`,
+    );
+  if (theme.optionStyle === 'tiles')
+    out.push(
+      '.zx-root .zx-options:not(.zx-image-options){display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}.zx-root .zx-options:not(.zx-image-options) .zx-option{min-height:64px;align-items:center;font-weight:500}',
+    );
+  // Text size.
+  if (theme.textSize === 'large') out.push('.zx-root .zx-text{font-size:1.35rem;line-height:1.35}.zx-root .zx-option{font-size:1.05rem}');
+  if (theme.textSize === 'small') out.push('.zx-root .zx-text{font-size:.98rem}.zx-root .zx-option{font-size:.92rem}');
+  // Layouts.
+  switch (theme.layout) {
+    case 'cards':
+      out.push(
+        `.zx-root .zx-card{background:transparent;border:0;box-shadow:none;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none;transform:none}.zx-root .zx-question{background:var(--zx-card);border:1px solid var(--zx-border);border-radius:var(--zx-radius);padding:22px;box-shadow:0 8px 24px -16px ${alpha(theme.text, 0.35)}}.zx-root .zx-actions,.zx-root .zx-progress,.zx-root .zx-logo,.zx-root .zx-header-text{margin-left:0;margin-right:0}`,
+      );
+      break;
+    case 'focus':
+      out.push(
+        '.zx-root .zx-shell{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding-top:32px;padding-bottom:32px}.zx-root .zx-page-focus .zx-text{font-size:1.45rem;line-height:1.3}.zx-root .zx-card{padding:32px}',
+      );
+      break;
+    case 'conversational':
+      color.push(
+        `.zx-root .zx-page-focus .zx-question>legend.zx-text,.zx-root .zx-page-focus .zx-question>.zx-text{display:inline-block;background:${alpha(theme.accent, 0.1)};border-radius:18px 18px 18px 4px;padding:12px 16px;margin-bottom:14px;max-width:90%}.zx-root .zx-page-focus .zx-options{margin-left:auto;max-width:92%}.zx-root .zx-page-focus .zx-option.zx-selected{border-radius:18px 18px 4px 18px}.zx-root .zx-chat-avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,${theme.accent},${accent2});display:inline-grid;place-items:center;color:var(--zx-on-accent);font-weight:700;margin-right:8px;vertical-align:middle}`,
+      );
+      break;
+    case 'fullscreen':
+      out.push(
+        '.zx-root .zx-shell{max-width:min(1100px,100%);min-height:100vh;padding:clamp(24px,5vw,64px)}.zx-root .zx-card{padding:clamp(24px,4vw,56px);min-height:calc(100vh - 2*clamp(24px,5vw,64px))}.zx-root .zx-text{font-size:clamp(1.2rem,2.2vw,1.7rem)}',
+      );
+      break;
+    case 'split':
+      color.push(
+        `@container zx (min-width:900px){.zx-root .zx-shell{max-width:1120px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;align-items:start}.zx-root .zx-side{position:sticky;top:24px;display:block;min-height:calc(100vh - 48px);border-radius:var(--zx-radius);padding:40px 32px;background:linear-gradient(160deg,${theme.accent},${mix(theme.accent, accent2, 0.5)});color:var(--zx-on-accent)}.zx-root .zx-side h2{font-size:1.9rem;line-height:1.15;margin:0 0 12px}.zx-root .zx-side p{opacity:.9;margin:0}}`,
+      );
+      break;
+    default:
+      break;
+  }
+  // Page transitions (only when motion is on; reduced motion turns them off below).
+  if (theme.motion !== 'none') {
+    const kf: Record<string, string> = {
+      rise: 'from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}',
+      fade: 'from{opacity:0}to{opacity:1}',
+      slide: 'from{opacity:0;transform:translateX(32px)}to{opacity:1;transform:none}',
+      zoom: 'from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}',
+    };
+    const k = kf[theme.transition ?? 'rise'] ?? kf.rise;
+    out.push(`@keyframes zx-step{${k}}.zx-root .zx-page-focus .zx-question{animation:zx-step .35s cubic-bezier(.2,.8,.2,1) both}`);
+  }
+  // Header and footer text, logo position.
+  out.push(
+    `.zx-root .zx-header-text{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--zx-muted);margin:0 0 10px;font-weight:600}.zx-root .zx-footer-text{font-size:.78rem;color:var(--zx-muted);text-align:center;margin:18px 0 0}.zx-root .zx-side{display:none}`,
+  );
+  if (theme.logoPosition === 'center') out.push('.zx-root .zx-logo{display:block;margin-left:auto;margin-right:auto}');
+  if (theme.logoPosition === 'right') out.push('.zx-root .zx-logo{display:block;margin-left:auto}');
+  const colors = color.join('\n');
+  return [...out, theme.colorScheme === 'light' || !colors ? colors : `@media not all and (prefers-color-scheme:dark){${colors}}`].join(
+    '\n',
+  );
+}
 
 function hexToRgb(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);
@@ -1753,7 +2065,13 @@ export function themeCss(theme: Theme, devices?: DeviceSettings): string {
     `.zx-root{font-family:${FONT_STACKS[theme.font]};--zx-radius:${theme.radius}px;--zx-option-radius:${Math.max(0, Math.round(theme.radius * 0.8))}px}`,
   ];
   // auto: the theme palette in light mode, the built-in dark palette for respondents in dark mode.
-  parts.push(theme.colorScheme === 'light' ? `.zx-root{${vars}}` : `@media not all and (prefers-color-scheme:dark){.zx-root{${vars}}}`);
+  // Native controls (radio buttons, date pickers) follow the palette, not the host page.
+  const scheme = luminance(theme.surface) < 0.2 ? 'dark' : 'light';
+  parts.push(
+    theme.colorScheme === 'light'
+      ? `.zx-root{${vars};color-scheme:${scheme}}`
+      : `.zx-root{color-scheme:dark}@media not all and (prefers-color-scheme:dark){.zx-root{${vars};color-scheme:${scheme}}}`,
+  );
   if (theme.density === 'compact') {
     parts.push('.zx-root .zx-page{gap:12px}.zx-root .zx-option{padding:8px 12px;min-height:40px}.zx-root .zx-card{padding:18px}');
   }
@@ -1775,6 +2093,7 @@ export function themeCss(theme: Theme, devices?: DeviceSettings): string {
   parts.push(
     '.zx-root .zx-option{border-radius:var(--zx-option-radius)}.zx-root .zx-input{border-radius:var(--zx-option-radius)}.zx-root .zx-button{border-radius:var(--zx-option-radius);color:var(--zx-on-accent,#fff)}.zx-root .zx-button.zx-secondary{color:var(--zx-accent)}',
   );
+  parts.push(designCss(theme));
   // Respondents who ask for less motion always get none, whatever the theme says.
   parts.push('@media (prefers-reduced-motion:reduce){.zx-root *{transition:none!important;animation:none!important}}');
   return parts.join('\n');
@@ -1786,6 +2105,7 @@ export function SurveyHeader({ theme, progress, progressLabel }: { theme?: Theme
   return (
     <>
       {theme?.logo ? <img className="zx-logo" src={theme.logo} alt={theme.logoAlt ?? ''} /> : null}
+      {theme?.headerText ? <p className="zx-header-text">{theme.headerText}</p> : null}
       {progress !== undefined && style === 'bar' ? (
         <div
           className="zx-progress"
@@ -1800,5 +2120,22 @@ export function SurveyHeader({ theme, progress, progressLabel }: { theme?: Theme
       ) : null}
       {progress !== undefined && style === 'percent' ? <p className="zx-progress-text">{progress}%</p> : null}
     </>
+  );
+}
+
+/** Small print under the survey (theme footer text). */
+export function SurveyFooter({ theme }: { theme?: Theme }) {
+  return theme?.footerText ? <p className="zx-footer-text">{theme.footerText}</p> : null;
+}
+
+/** Branded side panel of the split layout (shown next to the questions on wide screens only). */
+export function SurveySide({ theme, title, welcome }: { theme?: Theme; title: string; welcome?: string }) {
+  if (theme?.layout !== 'split') return null;
+  return (
+    <aside className="zx-side" aria-hidden="true">
+      {theme.logo ? <img className="zx-logo" src={theme.logo} alt="" /> : null}
+      <h2>{title}</h2>
+      {welcome ? <p>{welcome}</p> : theme.headerText ? <p>{theme.headerText}</p> : null}
+    </aside>
   );
 }

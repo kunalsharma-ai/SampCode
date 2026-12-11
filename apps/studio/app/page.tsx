@@ -3,6 +3,9 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
+  Archive,
+  FileJson,
+  Timer,
   ArrowRight,
   BarChart3,
   CheckCircle2,
@@ -42,7 +45,7 @@ type SurveyStatus = 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED';
 interface Summary {
   generatedAt: string;
   projects: number;
-  surveys: { total: number; byStatus: Record<SurveyStatus, number> };
+  surveys: { total: number; byStatus: Record<SurveyStatus, number>; published?: number; archived?: number };
   responses: {
     total: number;
     byStatus: Record<string, number>;
@@ -52,6 +55,7 @@ interface Summary {
     pendingReview: number;
     countries: number;
     topCountries: Array<{ code: string; count: number }>;
+    avgCompletionSeconds?: number | null;
   };
   trend: Array<{ date: string; starts: number; completes: number }>;
   qa: { surveysTested: number; surveysPassing: number; runs: number };
@@ -71,6 +75,15 @@ const fmt = (n: number) => n.toLocaleString();
 const compact = (n: number) =>
   n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 100_000 ? `${Math.round(n / 1000)}k` : n.toLocaleString();
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '–');
+/** 754 -> "12 min 34 s". */
+const duration = (s: number | null | undefined) =>
+  s == null
+    ? '–'
+    : s < 60
+      ? `${s} s`
+      : s < 3600
+        ? `${Math.floor(s / 60)} min ${s % 60} s`
+        : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
 
 function countryName(code: string) {
   try {
@@ -161,6 +174,8 @@ export default function DashboardPage() {
     { label: 'Create a new survey', icon: Plus, action: () => setDialog('blank') },
     { label: 'Draft a survey with AI', icon: Sparkles, action: () => setDialog('ai') },
     { label: 'Import & convert a questionnaire', icon: FileUp, action: () => setDialog('import') },
+    { label: 'Start from a template', icon: LayoutTemplate, action: () => setDialog('template') },
+    { label: 'Open a SampCode survey file', icon: FileJson, action: () => setDialog('file') },
     { label: 'Add or check logic', icon: Workflow, action: () => undefined, href: tabLink('build') },
     { label: 'Generate translations', icon: Languages, action: () => undefined, href: tabLink('languages') },
     { label: 'Run QA checks', icon: ClipboardCheck, action: () => undefined, href: tabLink('qa') },
@@ -194,6 +209,9 @@ export default function DashboardPage() {
                   </button>
                   <button className="nx-ghost" onClick={() => setDialog('import')}>
                     <FileUp size={16} aria-hidden="true" /> Import questionnaire
+                  </button>
+                  <button className="nx-ghost" onClick={() => setDialog('template')}>
+                    <LayoutTemplate size={16} aria-hidden="true" /> Use a template
                   </button>
                   <button className="nx-ghost" onClick={() => setDialog('ai')}>
                     <Sparkles size={16} aria-hidden="true" /> Describe it to AI
@@ -268,6 +286,22 @@ export default function DashboardPage() {
               sub={data ? `${pct(completes, finished)} of finished interviews` : ' '}
             />
             <Kpi
+              icon={Activity}
+              tone={0}
+              testId="kpi-completion-rate"
+              value={data ? pct(completes, r!.total) : '–'}
+              label="Completion rate"
+              sub={data ? `${fmt(completes)} completes of ${fmt(r!.total)} started` : ' '}
+            />
+            <Kpi
+              icon={Timer}
+              tone={1}
+              testId="kpi-avg-time"
+              value={data ? duration(r!.avgCompletionSeconds) : '–'}
+              label="Avg. completion time"
+              sub={data ? (r!.avgCompletionSeconds == null ? 'No completes yet' : 'Mean length of completed interviews') : ' '}
+            />
+            <Kpi
               icon={ShieldCheck}
               tone={4}
               testId="kpi-qa"
@@ -289,6 +323,32 @@ export default function DashboardPage() {
               label="Awaiting review"
               sub="Completes held for a quality check"
             />
+          </section>
+
+          {/* ---- Surveys by status ---- */}
+          <section className="panel nx-card sc-status-strip" aria-labelledby="status-title" data-testid="survey-status-strip">
+            <h2 id="status-title">Surveys by status</h2>
+            <div className="sc-status-cells">
+              {(
+                [
+                  ['All', data?.surveys.total, '/surveys'],
+                  ['Draft', data?.surveys.byStatus.DRAFT, '/surveys?status=DRAFT'],
+                  ['Published', data?.surveys.published, '/surveys'],
+                  ['Live', data?.surveys.byStatus.LIVE, '/surveys?status=LIVE'],
+                  ['Paused', data?.surveys.byStatus.PAUSED, '/surveys?status=PAUSED'],
+                  ['Closed', data?.surveys.byStatus.CLOSED, '/surveys?status=CLOSED'],
+                  ['Archived', data?.surveys.archived, '/surveys?archived=1'],
+                ] as const
+              ).map(([label, value, href]) => (
+                <Link key={label} href={href} className="sc-status-cell">
+                  <span className="sc-status-value">{data && value !== undefined ? fmt(value) : '–'}</span>
+                  <span className="sc-status-label">
+                    {label === 'Archived' ? <Archive size={13} aria-hidden="true" /> : null}
+                    {label}
+                  </span>
+                </Link>
+              ))}
+            </div>
           </section>
 
           {/* ---- Journey ---- */}

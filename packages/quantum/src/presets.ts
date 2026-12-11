@@ -1,6 +1,6 @@
 /**
- * The Quantum theme presets: 16 families (Neon AI, the default, the original ten, and five from the
- * SampCode blueprint's Theme Studio). Each preset is a colour family with a dark and a light scheme, so
+ * The Quantum theme presets: 19 families (Neon AI, the default, the original ten, five from the
+ * SampCode blueprint's Theme Studio, and three clean light themes from the 2026-12 revamp). Each preset is a colour family with a dark and a light scheme, so
  * the person's light/dark/system choice works with every preset. Only key colours are listed here:
  * the theme engine derives the remaining tokens and corrects anything that would miss WCAG contrast.
  */
@@ -22,6 +22,9 @@ export const PRESET_IDS = [
   'sunset-fusion',
   'obsidian-gold',
   'crimson-carbon',
+  'classic-blue',
+  'lavender-white',
+  'corporate-slate',
 ] as const;
 
 export type PresetId = (typeof PRESET_IDS)[number];
@@ -193,6 +196,34 @@ export const PRESETS: Record<PresetId, ThemePreset> = {
     accents: ['#ef4444', '#f43f5e', '#94a3b8'],
     dark: { bg: '#0b0a0b', surface: '#171415', text: '#f3eded' },
     light: { bg: '#f8f5f5', surface: '#ffffff', text: '#1f1416', accent: '#b91c1c' },
+  },
+  // ---- 2026-12 revamp: clean light themes ----
+  'classic-blue': {
+    id: 'classic-blue',
+    name: 'Classic Blue',
+    description: 'Crisp white with a confident blue: bright, simple and familiar.',
+    native: 'light',
+    accents: ['#2563eb', '#0ea5e9', '#6366f1'],
+    dark: { bg: '#0a1020', surface: '#111a2e', text: '#e7edf9', accent: '#60a5fa' },
+    light: { bg: '#f5f8fd', surface: '#ffffff', text: '#0f1a2e', accent: '#1d4ed8' },
+  },
+  'lavender-white': {
+    id: 'lavender-white',
+    name: 'Lavender White',
+    description: 'Soft white and lilac with a rich purple accent.',
+    native: 'light',
+    accents: ['#7c3aed', '#a855f7', '#ec4899'],
+    dark: { bg: '#110c1d', surface: '#1b142c', text: '#f1ecfb', accent: '#c4b5fd' },
+    light: { bg: '#f8f6fd', surface: '#ffffff', text: '#1d1530', accent: '#6d28d9' },
+  },
+  'corporate-slate': {
+    id: 'corporate-slate',
+    name: 'Corporate Slate',
+    description: 'Neutral greys and a navy accent for a formal, businesslike look.',
+    native: 'light',
+    accents: ['#1e3a8a', '#0f766e', '#64748b'],
+    dark: { bg: '#0d1117', surface: '#161b22', text: '#e6edf3', accent: '#7aa2f7' },
+    light: { bg: '#f3f4f6', surface: '#ffffff', text: '#111827', accent: '#1e3a8a' },
   },
 };
 
