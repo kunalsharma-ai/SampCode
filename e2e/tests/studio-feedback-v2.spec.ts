@@ -158,13 +158,19 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
   const dialog = page.getByTestId('published-dialog');
   // 2026-12 revamp: the permanent public link and test link, then each vendor's live link.
   await expect(dialog.getByLabel('Public survey link')).toHaveValue(new RegExp(`/s/${survey.id}$`));
-  await expect(dialog.getByLabel('Test link')).toHaveValue(/test=1&tk=[0-9a-f]{32}$/);
+  await expect(dialog.getByLabel('Test link', { exact: true })).toHaveValue(/\?test=[0-9a-f]{32}&uid=$/);
   await dialog.getByRole('tab', { name: 'Vendor links' }).click();
-  await expect(dialog.getByLabel('Live link for Panel')).toHaveValue(/\?vid=PN&uid=$/);
+  // 2026-12-11: each vendor's live and test link share one address; the test link adds &test=… before uid=.
+  const live = await dialog.getByLabel('Live link for Panel').inputValue();
+  expect(live).toMatch(/\?vid=PN&uid=$/);
+  await expect(dialog.getByLabel('Test link for Panel')).toHaveValue(
+    new RegExp(`^${live.replace(/[?.]/g, '\\$&').replace(/&uid=$/, '')}&test=[0-9a-f]{32}&uid=$`),
+  );
   await page.goto(`/projects/${project.id}`);
   const links = page.getByTestId('project-links');
-  await expect(links.getByLabel('Test link')).toHaveValue(/\/s\/.+\?test=1&tk=[0-9a-f]{32}$/);
+  await expect(links.getByLabel('Test link', { exact: true })).toHaveValue(/\/s\/.+\?test=[0-9a-f]{32}&uid=$/);
   await expect(links.getByLabel('Survey link')).toHaveValue(new RegExp(`/s/${survey.id}$`));
   await expect(links.getByLabel('Live link for Panel')).toHaveValue(/uid=$/);
+  await expect(links.getByLabel('Test link for Panel')).toHaveValue(/&test=[0-9a-f]{32}&uid=$/);
   await shot(page, 'fb2-06-project-links', links);
 });

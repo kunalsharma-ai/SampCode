@@ -194,6 +194,8 @@ quotas), `expiresInHours` (signed vendors). For vendors with `requireSignedEntry
 The respondent id is always the link's last parameter, and the `template` (the live link for the
 vendor) ends with an empty `uid=`, so the vendor's system appends the respondent id (the usual market
 research format). The entry rejects a link without a uid as a security reject.
+A vendor can name that last variable differently (`uidParam`, e.g. `pid`); its links then end with
+`&pid=` (ADR 0048).
 
 ### List a survey's live links
 
@@ -211,13 +213,16 @@ curl -s http://localhost:4000/api/surveys/$SURVEY/links -H "Authorization: Beare
       "vendor": "Sampledge",
       "code": "SE",
       "integration": "DIRECT",
-      "template": "http://localhost:5173/s/cmw39969y…?vid=SE&uid="
+      "idParam": "uid",
+      "template": "http://localhost:5173/s/cmw39969y…?vid=SE&uid=",
+      "testTemplate": "http://localhost:5173/s/cmw39969y…?vid=SE&test=<key>&uid="
     }
   ]
 }
 ```
 
-Every vendor of the survey's project with its live link. Nothing is issued, so nothing is audited.
+Every vendor of the survey's project with its live link and its test link (the same link with
+`&test=<key>` before the respondent id). Nothing is issued, so nothing is audited.
 Exit (redirect) links work the same way the other direction: a link that ends with an empty id
 parameter (`…/complete?uid=`) and has no `[UID]` placeholder gets the respondent id appended.
 
