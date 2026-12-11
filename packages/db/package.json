@@ -20,7 +20,7 @@
     "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
     "dotenv-cli": "8.0.0",
-    "prisma": "6.10.1",
+    "prisma": "7.10.1",
     "typescript": "5.8.3"
   },
   "prisma": {
