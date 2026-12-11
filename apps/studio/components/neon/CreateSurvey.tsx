@@ -78,7 +78,10 @@ export function CreateSurveyDialog({
 }: {
   open: boolean;
   mode: StartMode;
-  /** Preselected template (`t:<key>` or `l:<id>`). */
+  /**
+   * Template already chosen elsewhere (`t:<key>` or `l:<id>`), e.g. "Use this template" in the question bank.
+   * The choice is final: the dialog shows that template only, with no way to pick another start or template.
+   */
   template?: string;
   onClose: () => void;
 }) {
@@ -97,11 +100,12 @@ export function CreateSurveyDialog({
   const [file, setFile] = useState<{ name: string; definition: SurveyDefinition; presentation?: Presentation } | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const first = useRef<HTMLSelectElement>(null);
+  const locked = Boolean(initialTemplate);
 
   useEffect(() => {
     if (!open) return;
-    setMode(initialMode);
-    if (initialTemplate) setTemplate(initialTemplate);
+    setMode(initialTemplate ? 'template' : initialMode);
+    setTemplate(initialTemplate ?? '');
     setError(null);
     void api<ProjectOption[]>('/projects').then((p) => {
       setProjects(p);
@@ -114,6 +118,8 @@ export function CreateSurveyDialog({
   }, [open, initialMode, initialTemplate, onClose]);
 
   if (!open) return null;
+
+  const chosen = locked ? (templates ?? []).find((t) => t.value === template) : undefined;
 
   const categories = ['All', ...new Set((templates ?? []).map((t) => (t.saved ? 'Your organization' : t.category)))];
   const shownTemplates = (templates ?? []).filter((t) => {
@@ -202,16 +208,34 @@ export function CreateSurveyDialog({
           Survey title
           <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Brand satisfaction survey" />
         </label>
-        <div role="radiogroup" aria-label="How to start" className="nx-start-options">
-          {options.map(([k, label, hint, Icon]) => (
-            <button type="button" key={k} role="radio" aria-checked={mode === k} className="nx-start-option" onClick={() => setMode(k)}>
-              <Icon size={18} aria-hidden="true" />
-              <strong>{label}</strong>
-              <span className="muted small">{hint}</span>
-            </button>
-          ))}
-        </div>
-        {mode === 'template' ? (
+        {locked ? (
+          <section className="stack" style={{ gap: 6 }} aria-labelledby="chosen-template-title" data-testid="chosen-template">
+            <span id="chosen-template-title" className="muted small">
+              Template
+            </span>
+            <div className="nx-template nx-template-chosen">
+              {chosen ? (
+                <TemplateCardBody t={chosen} />
+              ) : templates === null ? (
+                <span className="muted small">Loading template…</span>
+              ) : (
+                <span className="error-text small">This template is no longer available.</span>
+              )}
+            </div>
+          </section>
+        ) : null}
+        {locked ? null : (
+          <div role="radiogroup" aria-label="How to start" className="nx-start-options">
+            {options.map(([k, label, hint, Icon]) => (
+              <button type="button" key={k} role="radio" aria-checked={mode === k} className="nx-start-option" onClick={() => setMode(k)}>
+                <Icon size={18} aria-hidden="true" />
+                <strong>{label}</strong>
+                <span className="muted small">{hint}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {mode === 'template' && !locked ? (
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <input
               type="search"
@@ -228,7 +252,7 @@ export function CreateSurveyDialog({
             </select>
           </div>
         ) : null}
-        {mode === 'template' ? (
+        {mode === 'template' && !locked ? (
           <div role="radiogroup" aria-label="Template" className="nx-template-list">
             {templates === null ? <p className="muted small">Loading templates…</p> : null}
             {templates && !shownTemplates.length ? <p className="muted small">No template matches.</p> : null}
@@ -241,31 +265,7 @@ export function CreateSurveyDialog({
                 className="nx-template"
                 onClick={() => setTemplate(t.value)}
               >
-                <span className="muted small sc-template-cat">
-                  {t.design && THEME_PRESETS[t.design] ? (
-                    <span
-                      className="sc-swatch"
-                      aria-hidden="true"
-                      style={{
-                        background: `linear-gradient(135deg, ${THEME_PRESETS[t.design]!.theme.background ?? '#fff'} 50%, ${THEME_PRESETS[t.design]!.theme.accent ?? '#2f5bea'} 50%)`,
-                      }}
-                    />
-                  ) : null}
-                  {t.saved ? 'Your organization · ' : ''}
-                  {t.category}
-                  {t.design && THEME_PRESETS[t.design] ? ` · ${THEME_PRESETS[t.design]!.name} design` : ''}
-                </span>
-                <strong>{t.name}</strong>
-                {t.description ? <span className="small">{t.description}</span> : null}
-                {t.features.length ? (
-                  <span className="nx-template-tags">
-                    {t.features.map((f) => (
-                      <span key={f} className="badge">
-                        {f}
-                      </span>
-                    ))}
-                  </span>
-                ) : null}
+                <TemplateCardBody t={t} />
               </button>
             ))}
           </div>
@@ -302,11 +302,47 @@ export function CreateSurveyDialog({
           <button type="button" onClick={onClose}>
             Cancel
           </button>
-          <button className="primary" disabled={busy || (mode === 'template' && !template) || (mode === 'file' && !file)}>
+          <button
+            className="primary"
+            disabled={busy || (mode === 'template' && !template) || (locked && !chosen) || (mode === 'file' && !file)}
+          >
             {busy ? 'Creating…' : 'Create survey'}
           </button>
         </div>
       </form>
     </div>
+  );
+}
+
+/** The category line, name, description and feature tags of one template card. */
+function TemplateCardBody({ t }: { t: TemplateOption }) {
+  return (
+    <>
+      <span className="muted small sc-template-cat">
+        {t.design && THEME_PRESETS[t.design] ? (
+          <span
+            className="sc-swatch"
+            aria-hidden="true"
+            style={{
+              background: `linear-gradient(135deg, ${THEME_PRESETS[t.design]!.theme.background ?? '#fff'} 50%, ${THEME_PRESETS[t.design]!.theme.accent ?? '#2f5bea'} 50%)`,
+            }}
+          />
+        ) : null}
+        {t.saved ? 'Your organization · ' : ''}
+        {t.category}
+        {t.design && THEME_PRESETS[t.design] ? ` · ${THEME_PRESETS[t.design]!.name} design` : ''}
+      </span>
+      <strong>{t.name}</strong>
+      {t.description ? <span className="small">{t.description}</span> : null}
+      {t.features.length ? (
+        <span className="nx-template-tags">
+          {t.features.map((f) => (
+            <span key={f} className="badge">
+              {f}
+            </span>
+          ))}
+        </span>
+      ) : null}
+    </>
   );
 }
