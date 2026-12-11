@@ -7,6 +7,13 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Prisma 7 has no MongoDB connector, so SampCode stays on Prisma 6.x (minor and patch updates still come).
+      # Prisma 8 (MongoDB in Early Access) is the way forward: move to it on purpose, not via Dependabot.
+      - dependency-name: prisma
+        update-types: [version-update:semver-major]
+      - dependency-name: '@prisma/client'
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
