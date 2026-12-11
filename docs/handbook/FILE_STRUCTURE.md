@@ -36,7 +36,7 @@ Sampledge-ZAPX/
 ├── .github/                    CI and CodeQL workflows (not running on this account), Dependabot, PR template, CODEOWNERS
 ├── .githooks/                  pre-commit and pre-push secret scan
 ├── Dockerfile                  one multi-stage build → api, migrate, worker, studio, runtime, capi images
-├── docker-compose.yml          the samp-intel-ai stack with build lines (docker-compose.prod.yml: the same, no build)
+├── docker-compose.yml          the samp-code stack with build lines (docker-compose.prod.yml: the same, no build)
 ├── .env.example                every setting with a safe local default (copy to .env)
 ├── package.json                root scripts: build, test, lint, check, db:migrate, db:seed, e2e
 ├── pnpm-workspace.yaml         which folders are workspace packages; security overrides
@@ -281,9 +281,9 @@ Unit tests sit next to the code as `*.test.ts` (Vitest).
 | `e2e/tests/*.spec.ts`                                    | one browser test per milestone/phase; `e2e/fixtures/` media files                                                            |
 | `infra/nginx/*.conf`                                     | runtime and CAPI static hosting, `/api` proxy, security headers                                                              |
 | `infra/scripts/backup.sh`, `restore.sh`                  | `mongodump` / `mongorestore` of the database                                                                                 |
-| `docker-compose.yml`, `docker-compose.prod.yml`          | the `samp-intel-ai` stack (ADR 0042, 0045): gateway, MongoDB with passwords, API, worker, apps, backups; prod = no `build:`  |
+| `docker-compose.yml`, `docker-compose.prod.yml`          | the `samp-code` stack (ADR 0042, 0045): gateway, MongoDB with passwords, API, worker, apps, backups; prod = no `build:`      |
 | `environment/*.env.example`, `infra/scripts/init-env.sh` | per-service settings; the script makes `environment/*.env` with new passwords                                                |
-| `infra/gateway/`                                         | the `samp-intel-ai` nginx gateway: the three domains, `/api/` to the API                                                     |
+| `infra/gateway/`                                         | the `samp-code` nginx gateway: the three domains, `/api/` to the API                                                         |
 | `infra/mongo/create-app-user.sh`                         | first start of MongoDB: the `readWrite` user the apps connect as                                                             |
 | `scripts/check.sh`                                       | `pnpm check`: the full local quality gate                                                                                    |
 | `scripts/secret-scan.mjs`                                | blocks secrets in commits (hooks and `pnpm check`)                                                                           |

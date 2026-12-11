@@ -6,7 +6,7 @@
  */
 import Link from 'next/link';
 import { CopyField, ErrorNote } from '@/components/Shell';
-import { linkState, useSurveyLinks } from '@/components/SurveyShare';
+import { VendorLinkPair, linkState, useSurveyLinks } from '@/components/SurveyShare';
 
 export function SurveyLinks({ surveyId, projectId }: { surveyId: string; projectId: string; canEdit?: boolean }) {
   const { links, error } = useSurveyLinks(surveyId);
@@ -34,18 +34,11 @@ export function SurveyLinks({ surveyId, projectId }: { surveyId: string; project
       </div>
       <div className="stack" style={{ gap: 4 }}>
         <span className="row" style={{ gap: 8 }}>
-          <strong className="small">Live link</strong>
-          <span className="muted small">give it to the sample vendor: they add the respondent id at the end, after uid=</span>
+          <strong className="small">Vendor links: live and test</strong>
+          <span className="muted small">same address; the test link adds &amp;test=…, and the respondent id is always last</span>
         </span>
         {links.live.length ? (
-          links.live.map((l) => (
-            <div key={l.vendorId} className="stack" style={{ gap: 2 }} data-testid="live-link">
-              <span className="small">
-                {l.vendor} <span className="mono muted">vid={l.code}</span>
-              </span>
-              <CopyField label={`Live link for ${l.vendor}`} value={l.template} />
-            </div>
-          ))
+          links.live.map((l) => <VendorLinkPair key={l.vendorId} link={l} />)
         ) : (
           <p className="muted small">
             No sample vendor yet. <Link href={`/projects/${projectId}`}>Add a vendor on the project page</Link> to get the live link.

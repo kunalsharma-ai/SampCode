@@ -10,7 +10,8 @@ import { createPortal } from 'react-dom';
 import { Eye, X } from 'lucide-react';
 import { catalogTypeOf, parseSurveyDefinition, type SurveyDefinition } from '@zapx/survey-schema';
 import { Preview } from './Preview';
-import { buildFromLibrary, MORE_TYPES, type NewTypeKey } from './QuestionLibrary';
+import { buildFromLibrary, MORE_TYPES, newTypeHelp, type NewTypeKey } from './QuestionLibrary';
+import { InfoTip } from './neon/InfoTip';
 import { newQuestion } from './newQuestion';
 import { previewable } from './PreviewTab';
 
@@ -123,4 +124,27 @@ export function QuestionPreviewButton({ def, questionId }: { def: SurveyDefiniti
       ) : null}
     </>
   );
+}
+
+/** The live demo inside a question type's info card: the sample question, run by the real renderer. */
+function TypeDemoPeek({ typeKey }: { typeKey: NewTypeKey }) {
+  const def = useMemo(() => demoSurvey(typeKey), [typeKey]);
+  return (
+    <div className="stack" style={{ gap: 6 }} data-testid="type-demo-peek">
+      <div className="nx-info-demo-head">
+        <Eye size={14} aria-hidden="true" />
+        <strong>Live demo</strong>
+        <span className="muted small">How respondents see it. Try it; nothing is saved.</span>
+      </div>
+      {def ? <Preview def={def} compact /> : <p className="muted small">No live demo for this type.</p>}
+    </div>
+  );
+}
+
+/**
+ * The (i) of a question type in the "add question" picker and the question library. Hover (mouse)
+ * or tap (touch) shows what the type is for, how to use it, and a working demo of it.
+ */
+export function QuestionTypeInfo({ typeKey }: { typeKey: NewTypeKey }) {
+  return <InfoTip {...newTypeHelp(typeKey)} demo={() => <TypeDemoPeek typeKey={typeKey} />} />;
 }

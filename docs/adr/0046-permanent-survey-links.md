@@ -18,7 +18,8 @@ get a link. The cause was in the design, not a single bug:
 - Every survey has a **permanent public URL** `<runtime>/s/<survey id>` and optionally a **custom URL
   ending** `<runtime>/s/<slug>` (`Survey.slug`, unique, 3-60 lowercase letters, digits, dashes; endings
   that look like survey IDs are refused). The ID-based URL keeps working when a slug is set or changed.
-- Every survey has a **permanent test link** `…/s/<id>?test=1&tk=<key>`, where the key is an HMAC of
+- Every survey has a **permanent test link** `…/s/<id>?test=1&tk=<key>` (since ADR 0048
+  `…/s/<id>?test=<key>&uid=`, matching the vendors' live links), where the key is an HMAC of
   the survey ID with the `test-link` signing key. Each visit starts a fresh `TEST-…` respondent. The
   old per-respondent test links still work. A test link with a wrong key is refused.
 - `Survey.access` (JSON) holds the **open link** settings: `open` (anyone with the link answers, each

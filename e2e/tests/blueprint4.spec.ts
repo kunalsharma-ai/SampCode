@@ -248,11 +248,15 @@ test('choice modelling, derived variables, assistant tables, suggested cases and
   await shot(page, 'p4-recodes', page.getByTestId('recode-0'));
   await page.getByRole('button', { name: 'Page 1', exact: true }).click();
   await page.getByRole('button', { name: 'Save page to question bank as a block' }).click();
-  const saveCard = page.locator('.flow-card').filter({ hasText: 'Save page P1 (2 questions) to the question bank' });
+  const saveCard = page.locator('.flow-card').filter({ hasText: 'Save Page 1 (2 questions) to the question bank' });
   await saveCard.getByLabel('Title in the bank').fill('Screener block');
   await saveCard.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved. Anyone in your organization')).toBeVisible();
-  await page.getByTestId('outline-page').last().hover();
+  await page
+    .getByTestId('outline-page')
+    .last()
+    .getByRole('button', { name: /^Expand Page/ })
+    .click();
   await page.getByRole('button', { name: '+ block from bank' }).last().click();
   await page
     .getByTestId('insert-block')

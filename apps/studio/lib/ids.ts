@@ -3,19 +3,9 @@
  * never fails to save because of a space. Page IDs allow letters, digits, _ and -; variable names
  * must start with a letter and allow letters, digits and _.
  */
-import type { SurveyDefinition } from '@zapx/survey-schema';
+import { PAGE_ID_RULE, repairIds, toPageId, type SurveyDefinition } from '@zapx/survey-schema';
 
-export const PAGE_ID_RULE = /^[A-Za-z0-9_-]{1,64}$/;
-
-/** "Page 1 – intro" -> "Page_1_intro". Keeps what the person typed as far as the rules allow. */
-export function toPageId(text: string): string {
-  return text
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/\s+/g, '_')
-    .replace(/[^A-Za-z0-9_-]/g, '')
-    .slice(0, 64);
-}
+export { PAGE_ID_RULE, toPageId };
 
 /** "q 5a" -> "q_5a"; a leading digit gets a Q in front ("5" -> "Q5"). */
 export function toVariableName(text: string): string {
@@ -28,28 +18,13 @@ export function toVariableName(text: string): string {
 }
 
 /**
- * Gives every page with an ID the rules don't allow (from an import, the JSON view or an older
- * draft) a safe, unique one, and updates loops and blocks that name it. Returns null when all are fine.
+ * Gives every page (and block, grid row) with an ID the rules don't allow (from an import, the JSON
+ * view or an older draft) a safe, unique one, and updates loops and blocks that name it. The API does
+ * the same on every save, so this only keeps the editor in step. Returns null when all are fine.
  */
 export function fixPageIds(def: SurveyDefinition): SurveyDefinition | null {
-  const used = new Set(def.pages.filter((p) => PAGE_ID_RULE.test(p.id)).map((p) => p.id.toLowerCase()));
-  const renamed = new Map<string, string>();
-  const pages = def.pages.map((p, i) => {
-    if (PAGE_ID_RULE.test(p.id)) return p;
-    let id = toPageId(p.id) || `P${i + 1}`;
-    for (let n = 2; used.has(id.toLowerCase()); n++) id = `${toPageId(p.id) || 'P'}_${n}`.slice(0, 64);
-    used.add(id.toLowerCase());
-    renamed.set(p.id, id);
-    return { ...p, id };
-  });
-  if (!renamed.size) return null;
-  const map = (ids: string[]) => ids.map((x) => renamed.get(x) ?? x);
-  return {
-    ...def,
-    pages,
-    loops: (def.loops ?? []).map((l) => ({ ...l, pages: map(l.pages) })),
-    blocks: (def.blocks ?? []).map((b) => ({ ...b, pages: map(b.pages) })),
-  };
+  const fixed = repairIds(def);
+  return fixed === def ? null : fixed;
 }
 
 /** "pages.0.questions.2.text" -> "Page 1 › question 3 › text", for error lists. */

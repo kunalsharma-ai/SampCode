@@ -249,7 +249,7 @@ describe('forgot password', () => {
   });
 });
 
-// The Docker Compose deployment (ADR 0042, ADR 0045): the samp-intel-ai gateway, no published port,
+// The Docker Compose deployment (ADR 0042, ADR 0045): the samp-code gateway, no published port,
 // a network per service, settings in environment/<service>.env and images from the Sampledge registry.
 describe('compose files', () => {
   const root = join(__dirname, '../../..');
@@ -268,12 +268,12 @@ describe('compose files', () => {
       .split(',')
       .map((v) => v.trim())
       .filter(Boolean);
-  const envFiles = ['samp-intel-ai', 'mongo', 'migrate', 'api', 'worker', 'backup'];
+  const envFiles = ['samp-code', 'mongo', 'migrate', 'api', 'worker', 'backup'];
   const example = (name: string) => read(`environment/${name}.env.example`);
 
-  it('has the samp-intel-ai gateway and the services SampCode needs', () => {
-    expect(compose).toMatch(/^name: samp-intel-ai$/m);
-    expect(names).toEqual(['samp-intel-ai', 'app-key', 'mongo', 'migrate', 'api', 'worker', 'studio', 'runtime', 'capi', 'backup']);
+  it('has the samp-code gateway and the services SampCode needs', () => {
+    expect(compose).toMatch(/^name: samp-code$/m);
+    expect(names).toEqual(['samp-code', 'app-key', 'mongo', 'migrate', 'api', 'worker', 'studio', 'runtime', 'capi', 'backup']);
   });
 
   it('keeps docker-compose.prod.yml the same as docker-compose.yml without the build lines', () => {
@@ -283,7 +283,7 @@ describe('compose files', () => {
   });
 
   it('runs every service from its own image in the Sampledge registry', () => {
-    for (const name of names) expect(service(name)).toContain(`\n    image: registry.sampledge.com/samp-intel-ai/${name}:1.0.0\n`);
+    for (const name of names) expect(service(name)).toContain(`\n    image: registry.sampledge.com/samp-code/${name}:1.0.0\n`);
   });
 
   it('publishes no port, not even from the gateway', () => {
@@ -293,13 +293,13 @@ describe('compose files', () => {
 
   it('reaches the gateway only through the external publicweb network, which it does not manage', () => {
     expect(networksBlock).toMatch(/\n {2}publicweb:\n {4}external: true\n {2}[a-z#]/);
-    for (const name of names) expect(listOf(service(name), 'networks').includes('publicweb')).toBe(name === 'samp-intel-ai');
+    for (const name of names) expect(listOf(service(name), 'networks').includes('publicweb')).toBe(name === 'samp-code');
   });
 
   it('names every other network after a service, and joins a service to the networks of those it calls', () => {
     for (const n of networks.filter((n) => n !== 'publicweb')) expect(names).toContain(n);
     const on = (name: string) => listOf(service(name), 'networks');
-    expect(on('samp-intel-ai')).toEqual(expect.arrayContaining(['api', 'studio', 'runtime', 'capi']));
+    expect(on('samp-code')).toEqual(expect.arrayContaining(['api', 'studio', 'runtime', 'capi']));
     for (const s of ['api', 'worker', 'migrate', 'backup']) expect(on(s)).toContain('mongo');
     for (const s of ['studio', 'runtime', 'capi']) expect(on(s)).toEqual([s, 'api']);
     expect(on('mongo')).toEqual(['mongo']);

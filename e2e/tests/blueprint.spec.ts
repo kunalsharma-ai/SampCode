@@ -44,8 +44,12 @@ test('template, question bank and programmer workspace', async ({ page }) => {
 
   // --- Insert it into the survey: the variable name is made unique ---
   await page.goto(surveyUrl);
-  // The outline shows a page's "+ ..." links when the pointer is on the page.
-  await page.getByTestId('outline-page').last().hover();
+  // The outline shows a page's "+ ..." links once its "+" opens it.
+  await page
+    .getByTestId('outline-page')
+    .last()
+    .getByRole('button', { name: /^Expand Page/ })
+    .click();
   await page.getByRole('button', { name: '+ from question bank' }).last().click();
   await page.getByRole('button', { name: /Age bands/ }).click();
   await expect(page.getByRole('button', { name: /^AGE_2\b/ })).toBeVisible();
