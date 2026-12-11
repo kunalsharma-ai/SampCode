@@ -82,10 +82,24 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
   await expect(outline.getByRole('button', { name: /^Page 1/ })).toBeVisible();
   await expect(outline.getByRole('button', { name: 'Page 3', exact: true })).toBeVisible();
   await expect(outline.getByRole('button', { name: 'P1', exact: true })).toHaveCount(0);
+  // Pages are collapsed: question labels only; "+" opens a page to show IDs, types and its links.
+  await shot(page, 'fb2-02-outline-collapsed', outline);
   await expect(outline.getByRole('button', { name: '+ question' }).first()).toBeHidden();
   await outline.getByTestId('outline-page').nth(1).hover();
+  await expect(outline.getByRole('button', { name: '+ question' }).first()).toBeHidden();
+  await expect(outline.locator('.outline-id').first()).toBeHidden();
+  await outline.getByRole('button', { name: 'Expand Page 2' }).click();
   await expect(outline.getByTestId('outline-page').nth(1).getByRole('button', { name: '+ question' })).toBeVisible();
-  await shot(page, 'fb2-02-outline-hover', outline);
+  await expect(outline.getByTestId('outline-page').nth(1).locator('.outline-id').first()).toBeVisible();
+  await expect(outline.getByTestId('outline-page').nth(0).getByRole('button', { name: '+ question' })).toBeHidden();
+  await shot(page, 'fb2-02-outline-open', outline);
+  await outline.getByRole('button', { name: 'Collapse Page 2' }).click();
+  await expect(outline.getByRole('button', { name: '+ question' }).first()).toBeHidden();
+  await outline.getByRole('button', { name: 'Expand all' }).click();
+  await expect(outline.getByRole('button', { name: '+ question' })).toHaveCount(3);
+  for (const b of await outline.getByRole('button', { name: '+ question' }).all()) await expect(b).toBeVisible();
+  await outline.getByRole('button', { name: 'Collapse all' }).click();
+  await expect(outline.getByRole('button', { name: '+ question' }).first()).toBeHidden();
   const label = outline.getByRole('button', { name: /^Page 1/ }).locator('.outline-label');
   expect(await label.evaluate((el) => getComputedStyle(el).textOverflow)).toBe('ellipsis');
 

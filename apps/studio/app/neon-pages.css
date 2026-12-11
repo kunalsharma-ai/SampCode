@@ -800,9 +800,37 @@ html.nx-full-page .nx-sticky-tabs {
 .outline .item.selected .outline-qtext {
   color: inherit;
 }
-/* The question type and the "+ question" links show when the pointer is on the page (or it is the
-   one being edited, or the keyboard is in it); touch screens, which have no hover, always show them. */
-.outline .outline-type {
+/* Collapsible outline: a page shows only its name and its question labels. The "+" next to the page
+   opens it to show question IDs, types, conditions and the page's "+ question" / bank links. */
+.outline-hint {
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.outline-page-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 6px;
+}
+.outline-page-head .item.page {
+  margin-top: 0;
+  flex: 1 1 auto;
+}
+.outline-toggle {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 6px;
+  font-weight: 700;
+  line-height: 1;
+}
+.outline .outline-type,
+.outline .outline-id,
+.outline-page:not(.open) .item.page .type {
   display: none;
 }
 .outline-actions {
@@ -812,23 +840,12 @@ html.nx-full-page .nx-sticky-tabs {
   flex-wrap: wrap;
   padding: 2px 0 4px;
 }
-.outline-page:hover .outline-actions,
-.outline-page:focus-within .outline-actions,
-.outline-page.current .outline-actions {
+.outline-page.open .outline-actions {
   display: flex;
 }
-.outline-page:hover .outline-type,
-.outline-page:focus-within .outline-type,
-.outline .item.selected .outline-type {
+.outline-page.open .outline-type,
+.outline-page.open .outline-id {
   display: inline;
-}
-@media (hover: none) {
-  .outline-actions {
-    display: flex;
-  }
-  .outline .outline-type {
-    display: inline;
-  }
 }
 
 /* Optional settings: "+ Add ..." until used, then the field with a × to remove it. */
