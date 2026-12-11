@@ -140,27 +140,30 @@ export function TrendChart({
           </div>
         ) : null}
       </div>
-      <table className="sr-only">
-        <caption>{caption}</caption>
-        <thead>
-          <tr>
-            <th>Date</th>
-            {series.map((s) => (
-              <th key={s.key}>{s.label}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((d) => (
-            <tr key={d.date}>
-              <td>{d.date}</td>
+      {/* Tables grow to fit their content whatever their width, so the clipped box is a wrapper (no sideways page scroll on phones). */}
+      <div className="sr-only">
+        <table>
+          <caption>{caption}</caption>
+          <thead>
+            <tr>
+              <th>Date</th>
               {series.map((s) => (
-                <td key={s.key}>{Number(d[s.key]) || 0}</td>
+                <th key={s.key}>{s.label}</th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.map((d) => (
+              <tr key={d.date}>
+                <td>{d.date}</td>
+                {series.map((s) => (
+                  <td key={s.key}>{Number(d[s.key]) || 0}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

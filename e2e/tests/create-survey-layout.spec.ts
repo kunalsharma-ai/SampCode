@@ -59,6 +59,7 @@ test('template cards in the create-survey dialog fit their content at every size
     [900, 600],
     [768, 1024],
     [390, 844],
+    [360, 640],
   ] as const) {
     await page.setViewportSize({ width, height });
     await page.goto('/');
