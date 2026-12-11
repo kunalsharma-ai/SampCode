@@ -876,6 +876,12 @@ html.nx-full-page .nx-sticky-tabs {
 .outline-page:not(.open) .item.page .type {
   display: none;
 }
+/* The ID and type ("single", "numeric") stay on one line; the question text gives way ("…") instead. */
+.outline .outline-type,
+.outline .outline-id {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
 .outline-actions {
   display: none;
   margin-left: 18px;
