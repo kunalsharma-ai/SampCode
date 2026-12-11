@@ -41,7 +41,7 @@
     "@types/node": "26.6.11",
     "@types/smtp-server": "3.5.13",
     "@types/supertest": "7.2.1",
-    "dotenv-cli": "8.0.0",
+    "dotenv-cli": "11.1.0",
     "smtp-server": "3.21.9",
     "supertest": "7.3.2",
     "typescript": "6.0.3",
