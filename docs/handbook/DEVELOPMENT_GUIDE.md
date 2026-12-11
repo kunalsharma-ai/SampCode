@@ -77,7 +77,7 @@ and starts; re-run it after a change. `pnpm dev` runs every package's `dev` scri
 Optional separate worker (like production): start the API with `JOB_WORKER=off CALLBACK_WORKER=off`
 and run `node apps/api/dist/worker.js`.
 
-The whole stack in containers (the `samp-intel-ai` project, as on the server): see
+The whole stack in containers (the `samp-code` project, as on the server): see
 [DEPLOYMENT.md section 3](DEPLOYMENT.md#3-running-the-stack-with-docker). It publishes no port, so it is
 not the way to develop.
 

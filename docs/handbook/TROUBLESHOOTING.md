@@ -23,10 +23,10 @@ which the studio, runtime and CAPI containers wait for.
 
 Where logs go:
 
-| Where you run it                             | API / worker logs                                                            | Studio / runtime / CAPI                       |
-| -------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------- |
-| `pnpm dev`                                   | the terminal (`Logger` in `apps/api/src/http/logger.ts`, context `SampCode`) | the terminal, plus the browser console        |
-| Docker (`docker-compose.yml` or `.prod.yml`) | `docker compose -f docker-compose.prod.yml logs -f api worker`               | the same with `studio samp-intel-ai`; browser |
+| Where you run it                             | API / worker logs                                                            | Studio / runtime / CAPI                   |
+| -------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------- |
+| `pnpm dev`                                   | the terminal (`Logger` in `apps/api/src/http/logger.ts`, context `SampCode`) | the terminal, plus the browser console    |
+| Docker (`docker-compose.yml` or `.prod.yml`) | `docker compose -f docker-compose.prod.yml logs -f api worker`               | the same with `studio samp-code`; browser |
 
 There is no request log; `LOG_LEVEL=debug` adds debug lines and `LOG_LEVEL=silent` turns logging off; the API logs startup, worker activity and errors.
 In the browser, open DevTools → Network and look at the failing `/api/...` call: its JSON body holds
@@ -485,15 +485,15 @@ For a clean local database: `mongosh "$DATABASE_URL" --eval 'db.dropDatabase()' 
 
 ### 10c. The production stack does not come up
 
-| What you see                                                     | Meaning and fix                                                                                                                                                                                 |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `env file .../environment/api.env not found`                     | the settings files are not made yet: `infra/scripts/init-env.sh` (environment/README.md)                                                                                                        |
-| `network publicweb declared as external, but could not be found` | the server's shared network is missing: `docker network create publicweb` (and the HTTPS proxy on it)                                                                                           |
-| `samp-intel-ai: set STUDIO_DOMAIN ...` and the gateway restarts  | a domain is empty in `environment/samp-intel-ai.env`                                                                                                                                            |
-| `mongo` stays `unhealthy`                                        | `docker compose -f docker-compose.prod.yml logs mongo`. `Authentication failed`: the passwords changed after the first start (they are only used on an empty volume)                            |
-| `migrate` exited 1                                               | `docker compose -f docker-compose.prod.yml logs migrate`; usually data that breaks a new unique rule (5b). The old API keeps running                                                            |
-| Browser shows a certificate error, or 502/404 from the proxy     | the HTTPS proxy on `publicweb` has no certificate or route for that domain, or does not forward it to `samp-intel-ai:80`; a 404 from the gateway means the domain is not in `samp-intel-ai.env` |
-| `MongoDB cannot start: Linux kernel versions 6.19 and newer`     | the `GLIBC_TUNABLES` line was removed from `infra/mongo/Dockerfile`; put it back                                                                                                                |
+| What you see                                                     | Meaning and fix                                                                                                                                                                         |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env file .../environment/api.env not found`                     | the settings files are not made yet: `infra/scripts/init-env.sh` (environment/README.md)                                                                                                |
+| `network publicweb declared as external, but could not be found` | the server's shared network is missing: `docker network create publicweb` (and the HTTPS proxy on it)                                                                                   |
+| `samp-code: set STUDIO_DOMAIN ...` and the gateway restarts      | a domain is empty in `environment/samp-code.env`                                                                                                                                        |
+| `mongo` stays `unhealthy`                                        | `docker compose -f docker-compose.prod.yml logs mongo`. `Authentication failed`: the passwords changed after the first start (they are only used on an empty volume)                    |
+| `migrate` exited 1                                               | `docker compose -f docker-compose.prod.yml logs migrate`; usually data that breaks a new unique rule (5b). The old API keeps running                                                    |
+| Browser shows a certificate error, or 502/404 from the proxy     | the HTTPS proxy on `publicweb` has no certificate or route for that domain, or does not forward it to `samp-code:80`; a 404 from the gateway means the domain is not in `samp-code.env` |
+| `MongoDB cannot start: Linux kernel versions 6.19 and newer`     | the `GLIBC_TUNABLES` line was removed from `infra/mongo/Dockerfile`; put it back                                                                                                        |
 
 More in [DEPLOYMENT.md](DEPLOYMENT.md).
 

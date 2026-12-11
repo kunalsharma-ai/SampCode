@@ -1,5 +1,5 @@
-# Boots the samp-intel-ai Docker Compose stack the way a server runs it (ADR 0045): the images built
-# from docker-compose.yml, run with docker-compose.prod.yml, no published port, the samp-intel-ai
+# Boots the samp-code Docker Compose stack the way a server runs it (ADR 0045): the images built
+# from docker-compose.yml, run with docker-compose.prod.yml, no published port, the samp-code
 # gateway reached over the external publicweb network by a stand-in for the server's HTTPS proxy,
 # MongoDB with passwords and a key file, and the backup service.
 name: deploy-smoke
@@ -37,12 +37,12 @@ jobs:
       - run: docker compose build
       - run: $DC up -d
       # Stands in for the server's HTTPS proxy: a container on publicweb that sends what that proxy
-      # sends (the Host of each domain and X-Forwarded-Proto: https) to samp-intel-ai:80.
+      # sends (the Host of each domain and X-Forwarded-Proto: https) to samp-code:80.
       - name: Start the stand-in proxy on publicweb
         run: docker run -d --name edge --network publicweb curlimages/curl:8.17.0 sleep infinity
       - name: Wait for the studio, respondent runtime and interviewer app through the gateway
         run: |
-          get() { docker exec edge curl -fsS -H "Host: $1" -H 'X-Forwarded-Proto: https' "http://samp-intel-ai$2"; }
+          get() { docker exec edge curl -fsS -H "Host: $1" -H 'X-Forwarded-Proto: https' "http://samp-code$2"; }
           for i in $(seq 1 60); do
             if get studio.localhost /api/health && get studio.localhost /login >/dev/null \
               && get survey.localhost / >/dev/null && get survey.localhost /api/health \
@@ -57,7 +57,7 @@ jobs:
           if docker ps --format '{{.Names}} {{.Ports}}' | grep -- '->'; then echo "a port is published"; exit 1; fi
           on=$(docker network inspect publicweb --format '{{range .Containers}}{{.Name}} {{end}}')
           echo "on publicweb: $on"
-          for c in $on; do case "$c" in edge|samp-intel-ai-samp-intel-ai-1) ;; *) echo "$c is on publicweb"; exit 1 ;; esac; done
+          for c in $on; do case "$c" in edge|samp-code-samp-code-1) ;; *) echo "$c is on publicweb"; exit 1 ;; esac; done
       - name: MongoDB has no route to the internet
         run: |
           if $DC exec -T mongo bash -c 'exec 3<>/dev/tcp/1.1.1.1/443' 2>/dev/null; then echo "mongo reached the internet"; exit 1; fi
@@ -71,7 +71,7 @@ jobs:
         run: |
           $DC exec -T api test -s /run/sampcode-key/secrets_key
           $DC restart api worker
-          for i in $(seq 1 30); do docker exec edge curl -fsS -H 'Host: studio.localhost' http://samp-intel-ai/api/health && exit 0; sleep 4; done
+          for i in $(seq 1 30); do docker exec edge curl -fsS -H 'Host: studio.localhost' http://samp-code/api/health && exit 0; sleep 4; done
           $DC logs --tail 60 api; exit 1
       - if: failure()
         run: $DC ps -a; $DC logs --tail 120

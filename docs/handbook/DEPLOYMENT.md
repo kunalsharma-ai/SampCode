@@ -59,18 +59,18 @@ your machine is the gate.
 
 ## 2. Building
 
-| What                     | Command                                   | Output                                                                                             |
-| ------------------------ | ----------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Everything               | `pnpm build`                              | `packages/*/dist`, `apps/api/dist`, `apps/studio/.next`, `apps/runtime/dist`, `apps/capi/dist`     |
-| One app and its packages | `pnpm --filter @zapx/api... build`        | same, for that app only (`...` includes its dependencies)                                          |
-| Docker images            | `docker compose build`                    | every image of `docker-compose.yml`, tagged `registry.sampledge.com/samp-intel-ai/<service>:1.0.0` |
-| One image                | `docker build --target api -t zapx-api .` | targets: `api`, `migrate`, `worker`, `studio`, `runtime`, `capi`                                   |
+| What                     | Command                                   | Output                                                                                         |
+| ------------------------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Everything               | `pnpm build`                              | `packages/*/dist`, `apps/api/dist`, `apps/studio/.next`, `apps/runtime/dist`, `apps/capi/dist` |
+| One app and its packages | `pnpm --filter @zapx/api... build`        | same, for that app only (`...` includes its dependencies)                                      |
+| Docker images            | `docker compose build`                    | every image of `docker-compose.yml`, tagged `registry.sampledge.com/samp-code/<service>:1.0.0` |
+| One image                | `docker build --target api -t zapx-api .` | targets: `api`, `migrate`, `worker`, `studio`, `runtime`, `capi`                               |
 
 `Dockerfile` facts: base `node:26-bookworm-slim` (nginx `1.31-alpine` for runtime and CAPI); `api`, `migrate`, `worker` and `studio` run as
 the unprivileged `node` user; `api` has a health check on `/api/health`; `migrate` runs
 `apps/api/dist/cli/migrate.js` and exits; `worker` runs `apps/api/dist/worker.js`; `runtime` and
 `capi` are static builds served by nginx with the headers in `infra/nginx/`. The other four images are
-built from `infra/` (`infra/<name>/Dockerfile`): `samp-intel-ai` (the nginx gateway), `mongo` (with the
+built from `infra/` (`infra/<name>/Dockerfile`): `samp-code` (the nginx gateway), `mongo` (with the
 app user script and the replica set key file), `backup` and `app-key`.
 
 ## 3. Running the stack with Docker
@@ -79,14 +79,14 @@ app user script and the replica set key file), `backup` and `app-key`.
 
 `docker-compose.yml` and `docker-compose.prod.yml` are the same stack (ADR 0045); the first builds the
 images, the second only pulls them. No container publishes a port, so a local run needs what the server
-has: the `publicweb` network and something on it that forwards to `samp-intel-ai:80`.
+has: the `publicweb` network and something on it that forwards to `samp-code:80`.
 
 ```bash
 infra/scripts/init-env.sh             # environment/*.env with random passwords, example.com domains
 docker network create publicweb       # once
-docker compose up -d --build          # samp-intel-ai, mongo, migrate (once), api, worker, studio, runtime, capi, backup
+docker compose up -d --build          # samp-code, mongo, migrate (once), api, worker, studio, runtime, capi, backup
 docker compose ps
-docker run --rm --network publicweb curlimages/curl -s -H 'Host: app.example.com' http://samp-intel-ai/api/health
+docker run --rm --network publicweb curlimages/curl -s -H 'Host: app.example.com' http://samp-code/api/health
 ```
 
 The `api` service has `JOB_WORKER=off` and `CALLBACK_WORKER=off` and the `worker` service does the
@@ -97,13 +97,13 @@ background work. For day-to-day development use `pnpm dev` with `scripts/dev-mon
 ### Implemented
 
 `docker-compose.prod.yml` ([ADR 0042](../adr/0042-docker-compose-deployment.md),
-[ADR 0045](../adr/0045-samp-intel-ai-gateway.md)) runs the `samp-intel-ai` project on one Linux server
-from the images in `registry.sampledge.com/samp-intel-ai/`:
+[ADR 0045](../adr/0045-samp-code-gateway.md)) runs the `samp-code` project on one Linux server
+from the images in `registry.sampledge.com/samp-code/`:
 
 ```mermaid
 flowchart LR
   I((Internet)) -->|443| X[server HTTPS proxy, not in this repo]
-  X -->|publicweb network| G[samp-intel-ai: nginx gateway]
+  X -->|publicweb network| G[samp-code: nginx gateway]
   G -->|studio domain| S[studio]
   G -->|survey domain| R[runtime]
   G -->|interviewer domain| P[capi]
@@ -114,9 +114,9 @@ flowchart LR
   B[backup: mongodump every 24 h] --> M
 ```
 
-- No container publishes a port. Only the `samp-intel-ai` gateway is on the external `publicweb`
+- No container publishes a port. Only the `samp-code` gateway is on the external `publicweb`
   network; the HTTPS proxy there holds the certificates for `STUDIO_DOMAIN`, `RUNTIME_DOMAIN` and
-  `CAPI_DOMAIN` and forwards them to `samp-intel-ai:80` (`infra/gateway/templates/default.conf.template`).
+  `CAPI_DOMAIN` and forwards them to `samp-code:80` (`infra/gateway/templates/default.conf.template`).
 - Each service has a network named after it; a service joins the networks of the services it calls.
   `mongo`, `studio`, `runtime` and `capi` are internal; `api` and `worker` reach the internet for the
   integrations.
@@ -206,7 +206,7 @@ Put the previous image tag back in `docker-compose.prod.yml` on the server, then
 docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d
 ```
 
-The old images stay in the registry (and on the server: `docker image ls 'registry.sampledge.com/samp-intel-ai/*'`)
+The old images stay in the registry (and on the server: `docker image ls 'registry.sampledge.com/samp-code/*'`)
 as long as each release has its own tag. **Data changes are not undone.** If a release changed documents in a way the old
 code cannot use, restore from backup or fix them with a forward script. Keep schema changes
 backward-compatible to avoid this.

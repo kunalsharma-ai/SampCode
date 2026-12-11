@@ -1,6 +1,6 @@
-# samp-intel-ai: SampCode on one Linux server with Docker Compose (ADR 0042, ADR 0045).
+# samp-code: SampCode on one Linux server with Docker Compose (ADR 0042, ADR 0045).
 #
-#   docker-compose.yml       builds every image and tags it registry.sampledge.com/samp-intel-ai/<service>:1.0.0
+#   docker-compose.yml       builds every image and tags it registry.sampledge.com/samp-code/<service>:1.0.0
 #   docker-compose.prod.yml  the same file without the build lines: the server only pulls those images
 #
 # Build and push (on a build machine):  docker compose build && docker compose push
@@ -8,9 +8,9 @@
 #
 # No service publishes a port. Each service has a network named after it, and a service joins the
 # network of every service it talks to (the API joins mongo, the gateway joins api, studio, runtime
-# and capi, ...). The only way in is the samp-intel-ai gateway (nginx), which serves every route of
+# and capi, ...). The only way in is the samp-code gateway (nginx), which serves every route of
 # the three domains and is attached to the external network publicweb. publicweb itself, and the proxy
-# on it that terminates HTTPS and forwards each domain to samp-intel-ai:80, are not managed here
+# on it that terminates HTTPS and forwards each domain to samp-code:80, are not managed here
 # (docs/operations/go-live.md).
 #
 # Settings are in environment/<service>.env (made from the .env.example files there by
@@ -21,7 +21,7 @@
 #
 # Keep docker-compose.prod.yml identical to this file minus the `build:` lines (a test checks it):
 #   grep -v '^    build: ' docker-compose.yml > docker-compose.prod.yml
-name: samp-intel-ai
+name: samp-code
 
 x-restart: &restart
   restart: unless-stopped
@@ -31,11 +31,11 @@ x-restart: &restart
 
 services:
   # The public entry point: routes each domain to its app and every /api/ request to the API.
-  samp-intel-ai:
+  samp-code:
     <<: *restart
     build: { context: ./infra, dockerfile: gateway/Dockerfile }
-    image: registry.sampledge.com/samp-intel-ai/samp-intel-ai:1.0.0
-    env_file: [environment/samp-intel-ai.env]
+    image: registry.sampledge.com/samp-code/samp-code:1.0.0
+    env_file: [environment/samp-code.env]
     networks: [publicweb, api, studio, runtime, capi]
     depends_on: [studio, runtime, capi]
 
@@ -44,7 +44,7 @@ services:
   # open the saved API keys.
   app-key:
     build: { context: ./infra, dockerfile: app-key/Dockerfile }
-    image: registry.sampledge.com/samp-intel-ai/app-key:1.0.0
+    image: registry.sampledge.com/samp-code/app-key:1.0.0
     network_mode: none
     volumes: [appkey:/key]
     restart: 'no'
@@ -55,7 +55,7 @@ services:
   mongo:
     <<: *restart
     build: { context: ./infra, dockerfile: mongo/Dockerfile }
-    image: registry.sampledge.com/samp-intel-ai/mongo:1.0.0
+    image: registry.sampledge.com/samp-code/mongo:1.0.0
     command: ['--replSet', 'rs0', '--bind_ip_all', '--keyFile', '/key/keyfile']
     env_file: [environment/mongo.env]
     networks: [mongo]
@@ -74,7 +74,7 @@ services:
   # Creates the collections and indexes, then exits. Runs on every `up`, before the API starts.
   migrate:
     build: { context: ., target: migrate }
-    image: registry.sampledge.com/samp-intel-ai/migrate:1.0.0
+    image: registry.sampledge.com/samp-code/migrate:1.0.0
     env_file: [environment/migrate.env]
     networks: [mongo]
     depends_on:
@@ -84,7 +84,7 @@ services:
   api:
     <<: *restart
     build: { context: ., target: api }
-    image: registry.sampledge.com/samp-intel-ai/api:1.0.0
+    image: registry.sampledge.com/samp-code/api:1.0.0
     env_file: [environment/api.env]
     networks: [api, mongo]
     volumes: [files:/data/files, 'appkey:/run/sampcode-key:ro']
@@ -96,7 +96,7 @@ services:
   worker:
     <<: *restart
     build: { context: ., target: worker }
-    image: registry.sampledge.com/samp-intel-ai/worker:1.0.0
+    image: registry.sampledge.com/samp-code/worker:1.0.0
     env_file: [environment/worker.env]
     networks: [worker, mongo]
     volumes: [files:/data/files, 'appkey:/run/sampcode-key:ro']
@@ -107,7 +107,7 @@ services:
   studio:
     <<: *restart
     build: { context: ., target: studio }
-    image: registry.sampledge.com/samp-intel-ai/studio:1.0.0
+    image: registry.sampledge.com/samp-code/studio:1.0.0
     networks: [studio, api]
     depends_on:
       api: { condition: service_healthy }
@@ -115,7 +115,7 @@ services:
   runtime:
     <<: *restart
     build: { context: ., target: runtime }
-    image: registry.sampledge.com/samp-intel-ai/runtime:1.0.0
+    image: registry.sampledge.com/samp-code/runtime:1.0.0
     networks: [runtime, api]
     depends_on:
       api: { condition: service_healthy }
@@ -123,7 +123,7 @@ services:
   capi:
     <<: *restart
     build: { context: ., target: capi }
-    image: registry.sampledge.com/samp-intel-ai/capi:1.0.0
+    image: registry.sampledge.com/samp-code/capi:1.0.0
     networks: [capi, api]
     depends_on:
       api: { condition: service_healthy }
@@ -133,7 +133,7 @@ services:
   backup:
     <<: *restart
     build: { context: ./infra, dockerfile: backup/Dockerfile }
-    image: registry.sampledge.com/samp-intel-ai/backup:1.0.0
+    image: registry.sampledge.com/samp-code/backup:1.0.0
     env_file: [environment/backup.env]
     networks: [mongo]
     volumes: ['./backups:/backups']
@@ -141,7 +141,7 @@ services:
       mongo: { condition: service_healthy }
 
 networks:
-  # Managed outside this file: the HTTPS proxy in front of the server forwards to samp-intel-ai:80 on it.
+  # Managed outside this file: the HTTPS proxy in front of the server forwards to samp-code:80 on it.
   publicweb:
     external: true
   # Not internal: the API calls Claude, IPinfo, Twilio, email and the other integrations.

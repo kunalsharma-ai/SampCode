@@ -5,8 +5,8 @@ Everything in SampCode that could be built and tested without real accounts is d
 the security fixes, webcam eye tracking, integrations in the CRM, the super admin console, the mobile
 app, Node 26, SampAudience, MongoDB and plain Express, ADRs 0040 and 0041). SampCode is deployed with
 **Docker Compose on one Linux server** (ADR 0042, ADR 0045): `docker-compose.prod.yml` runs the
-`samp-intel-ai` project: MongoDB, the API, the worker, the three apps, a backup service and the
-`samp-intel-ai` nginx gateway, from images in `registry.sampledge.com/samp-intel-ai/`. No container
+`samp-code` project: MongoDB, the API, the worker, the three apps, a backup service and the
+`samp-code` nginx gateway, from images in `registry.sampledge.com/samp-code/`. No container
 publishes a port; the server's own HTTPS proxy reaches the gateway over the external `publicweb` network. The steps below need a server, accounts
 or decisions that only the owner has. Do them on a **staging** server first, in this order.
 
@@ -33,11 +33,11 @@ registry:
 
 ```bash
 docker login registry.sampledge.com
-docker compose build     # docker-compose.yml: every image, tagged registry.sampledge.com/samp-intel-ai/<service>:1.0.0
+docker compose build     # docker-compose.yml: every image, tagged registry.sampledge.com/samp-code/<service>:1.0.0
 docker compose push
 ```
 
-The ten images are `samp-intel-ai` (the nginx gateway), `mongo`, `app-key`, `migrate`, `api`, `worker`,
+The ten images are `samp-code` (the nginx gateway), `mongo`, `app-key`, `migrate`, `api`, `worker`,
 `studio`, `runtime`, `capi` and `backup`. The first build takes about ten minutes.
 
 ### What the server needs first
@@ -46,12 +46,12 @@ These are the server's, not this project's, and the compose file does not create
 
 - The external Docker network: `docker network create publicweb` (once per server).
 - An HTTPS proxy attached to `publicweb` (nginx, Caddy, Traefik, ...) that holds a certificate for each
-  of the three domains and forwards each one to `http://samp-intel-ai:80`, keeping the `Host` header and
+  of the three domains and forwards each one to `http://samp-code:80`, keeping the `Host` header and
   setting `X-Forwarded-For` and `X-Forwarded-Proto: https`. With Caddy, for example:
 
   ```
   app.example.com, survey.example.com, capi.example.com {
-  	reverse_proxy samp-intel-ai:80
+  	reverse_proxy samp-code:80
   }
   ```
 
@@ -108,7 +108,7 @@ docker compose -f docker-compose.prod.yml run --rm app-key \
   to the server, then `docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d`.
   The migrate service runs again before the new API starts. Run `infra/scripts/init-env.sh` after an
   update that adds a service: it makes only the missing files.
-- **Logs:** `docker compose -f docker-compose.prod.yml logs -f api worker samp-intel-ai`.
+- **Logs:** `docker compose -f docker-compose.prod.yml logs -f api worker samp-code`.
   Each container keeps at most 100 MB of logs.
 - **Backups:** the `backup` service writes a `mongodump` archive to `./backups` every 24 hours and
   keeps 14 (`environment/backup.env`). That folder is on the same disk, so copy it elsewhere every day;
@@ -167,9 +167,9 @@ per project under Vendors.
 
 - **Survey links do not open (`ERR_SSL_UNRECOGNIZED_NAME_ALERT` or a certificate error).** The
   respondent domain has no certificate on the HTTPS proxy in front of the server, or is not routed. Set
-  `RUNTIME_DOMAIN` (for example `survey-zapx.sampledge.com`) in `environment/samp-intel-ai.env` and
+  `RUNTIME_DOMAIN` (for example `survey-zapx.sampledge.com`) in `environment/samp-code.env` and
   `RUNTIME_BASE_URL` in `environment/api.env` and `environment/worker.env`, point that name's DNS A record
-  at the server, add it to the HTTPS proxy on `publicweb` (forwarding to `samp-intel-ai:80`), and run
+  at the server, add it to the HTTPS proxy on `publicweb` (forwarding to `samp-code:80`), and run
   `docker compose -f docker-compose.prod.yml up -d`. The survey's Distribute tab and the panel shown after publishing run the same
   check (`GET /api/health/survey-links`) and say what is wrong.
 - **AI assistant says it is not set up.** The Claude key is missing or turned off. A super admin
@@ -187,7 +187,7 @@ up (steps 1 to 3) and rarely again:
   only), in `environment/mongo.env`; the app user is repeated as `DB_USER` / `DB_PASSWORD` in
   `api.env`, `worker.env`, `migrate.env` and `backup.env`. Set them before the first start: MongoDB
   creates both users only on an empty volume (`infra/scripts/init-env.sh` does it).
-- **Addresses:** `STUDIO_DOMAIN`, `RUNTIME_DOMAIN` and `CAPI_DOMAIN` in `environment/samp-intel-ai.env`
+- **Addresses:** `STUDIO_DOMAIN`, `RUNTIME_DOMAIN` and `CAPI_DOMAIN` in `environment/samp-code.env`
   (what the gateway routes), and the same names as `STUDIO_URL`, `RUNTIME_BASE_URL` and `CAPI_APP_URL`
   in `api.env` and `worker.env`. The certificates are the HTTPS proxy's on `publicweb`.
 - **The server:** its size, disk, firewall, SSH access and operating system updates, and where the

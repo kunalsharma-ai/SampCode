@@ -1,6 +1,8 @@
-# 0045: The samp-intel-ai gateway, no published ports and per-service settings
+# 0045: The samp-code gateway, no published ports and per-service settings
 
 Status: Accepted (2026-12-04). Amends ADR 0042 (Caddy and `.env.production` are replaced; the rest stands).
+Renamed 2026-12-07: the project, gateway service and registry path were first called `samp-intel-ai`;
+the product is SampCode, so they are `samp-code`.
 
 ## Context
 
@@ -13,12 +15,12 @@ images built on the server.
 
 ## Decision
 
-- **Project name `samp-intel-ai`.** The compose project is `samp-intel-ai`, and so is its gateway service:
+- **Project name `samp-code`.** The compose project is `samp-code`, and so is its gateway service:
   nginx (`infra/gateway`), which routes the three domains (`STUDIO_DOMAIN`, `RUNTIME_DOMAIN`, `CAPI_DOMAIN`)
   to the studio, the respondent runtime and the interviewer app, and every `/api/` request straight to the
   API. It listens on plain HTTP port 80 and is attached to `publicweb`, which is `external: true` and
   otherwise not described in the compose file: creating it, and the proxy on it that terminates HTTPS and
-  forwards each domain to `samp-intel-ai:80`, belong to the server, not to this repository.
+  forwards each domain to `samp-code:80`, belong to the server, not to this repository.
 - **No published ports**, on any service, the gateway included. Local development reaches MongoDB through
   `scripts/dev-mongo.sh`, a separate container, instead of the compose stack.
 - **A network per service, named after it.** A service joins the network of each service it calls: the API,
@@ -34,7 +36,7 @@ images built on the server.
   The apps connect with the `DB_*` parts (`apps/api/src/database-url.ts`), so the app password is a line
   of its own; the backup scripts build the same URL (`infra/scripts/db-url.sh`).
 - **Images from the registry.** Every service has its own image,
-  `registry.sampledge.com/samp-intel-ai/<service>:1.0.0`, including `mongo`, `backup`, `app-key` and the
+  `registry.sampledge.com/samp-code/<service>:1.0.0`, including `mongo`, `backup`, `app-key` and the
   gateway, which carry their scripts and configuration, so the server needs nothing from the repository
   but the compose file and the `environment/` folder. The replica set key file is now written by the
   `mongo` image's entrypoint, so the separate `mongo-keyfile` service is gone.
@@ -48,7 +50,7 @@ images built on the server.
 
 - HTTPS certificates are no longer this repository's concern: the server's proxy on `publicweb` must have
   a certificate for each domain and send `X-Forwarded-Proto: https` and `X-Forwarded-For`.
-- The compose project, and so its volume names, changed from `sampcode` to `samp-intel-ai`. No server ran
+- The compose project, and so its volume names, changed from `sampcode` to `samp-code`. No server ran
   the old file yet; a server that did would have to copy its volumes (`docker volume`) before switching.
 - `docker compose up` with `docker-compose.yml` is no longer a quick local trial with open ports: it needs
   `publicweb` and a proxy on it, like the server. Day-to-day development uses `pnpm dev` and

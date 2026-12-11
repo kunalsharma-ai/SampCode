@@ -104,7 +104,7 @@ in `pnpm-workspace.yaml`.
   refuses them too). Keep them `chmod 600` (`infra/scripts/init-env.sh` does), readable only by the
   deploying user, and never copy them into an image or a backup that leaves the server unencrypted.
   MongoDB requires a password, the apps use a user limited to `readWrite` on `zapx`, and no container
-  publishes a port: only the `samp-intel-ai` gateway is on the external `publicweb` network, and
+  publishes a port: only the `samp-code` gateway is on the external `publicweb` network, and
   MongoDB is on an internal network.
 
 ## Third-party lookups (Milestone 16 onwards)
