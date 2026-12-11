@@ -44,7 +44,7 @@
     "dotenv-cli": "8.0.0",
     "smtp-server": "3.21.9",
     "supertest": "7.3.2",
-    "typescript": "5.8.3",
+    "typescript": "6.0.3",
     "vitest": "5.1.2",
     "xml-crypto": "6.4.0"
   }
