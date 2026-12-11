@@ -21,7 +21,7 @@
     "@types/pg": "8.23.1",
     "dotenv-cli": "8.0.0",
     "prisma": "6.10.1",
-    "typescript": "5.8.3"
+    "typescript": "6.0.3"
   },
   "prisma": {
     "schema": "prisma/schema.prisma"

@@ -41,11 +41,11 @@ importers:
         specifier: 2.11.14
         version: 2.11.14
       typescript:
-        specifier: 5.8.3
-        version: 5.8.3
+        specifier: 6.0.3
+        version: 6.0.3
       typescript-eslint:
         specifier: 8.74.0
-        version: 8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@5.8.3)
+        version: 8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@6.0.3)
 
   apps/api:
     dependencies:
@@ -147,8 +147,8 @@ importers:
         specifier: 7.3.2
         version: 7.3.2
       typescript:
-        specifier: 5.8.3
-        version: 5.8.3
+        specifier: 6.0.3
+        version: 6.0.3
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.4.2))
@@ -184,8 +184,8 @@ importers:
         specifier: 6.3.1
         version: 6.3.1(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.4.2))
       typescript:
-        specifier: 5.8.3
-        version: 5.8.3
+        specifier: 6.0.3
+        version: 6.0.3
       vite:
         specifier: 8.4.1
         version: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.4.2)
@@ -218,8 +218,8 @@ importers:
         specifier: 6.3.1
         version: 6.3.1(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.4.2))
       typescript:
-        specifier: 5.8.3
-        version: 5.8.3
+        specifier: 6.0.3
+        version: 6.0.3
       vite:
         specifier: 8.4.1
         version: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.4.2)
@@ -300,8 +300,8 @@ importers:
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.3)
       typescript:
-        specifier: 5.8.3
-        version: 5.8.3
+        specifier: 6.0.3
+        version: 6.0.3
 
   e2e:
     devDependencies:
@@ -312,8 +312,8 @@ importers:
         specifier: 26.6.11
         version: 26.6.11
       typescript:
-        specifier: 5.8.3
-        version: 5.8.3
+        specifier: 6.0.3
+        version: 6.0.3
 
   packages/analysis-core:
     dependencies:
@@ -326,10 +326,10 @@ importers:
         version: 26.6.11
       tsup:
         specifier: 9.0.0
-        version: 9.0.0(jiti@2.4.2)(postcss@8.5.34)(typescript@5.8.3)
+        version: 9.0.0(jiti@2.4.2)(postcss@8.5.34)(typescript@6.0.3)
       typescript:
-        specifier: 5.8.3
-        version: 5.8.3
+        specifier: 6.0.3
+        version: 6.0.3
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.4.2))
@@ -338,7 +338,7 @@ importers:
     dependencies:
       '@prisma/client':
         specifier: 6.10.1
-        version: 6.10.1(prisma@6.10.1(typescript@5.8.3))(typescript@5.8.3)
+        version: 6.10.1(prisma@6.10.1(typescript@6.0.3))(typescript@6.0.3)
       bcryptjs:
         specifier: 3.0.3
         version: 3.0.3
@@ -357,10 +357,10 @@ importers:
         version: 8.0.0
       prisma:
         specifier: 6.10.1
-        version: 6.10.1(typescript@5.8.3)
+        version: 6.10.1(typescript@6.0.3)
       typescript:
-        specifier: 5.8.3
-        version: 5.8.3
+        specifier: 6.0.3
+        version: 6.0.3
 
   packages/logic-engine:
     dependencies:
@@ -373,10 +373,10 @@ importers:
         version: 26.6.11
       tsup:
         specifier: 9.0.0
-        version: 9.0.0(jiti@2.4.2)(postcss@8.5.34)(typescript@5.8.3)
+        version: 9.0.0(jiti@2.4.2)(postcss@8.5.34)(typescript@6.0.3)
       typescript:
-        specifier: 5.8.3
-        version: 5.8.3
+        specifier: 6.0.3
+        version: 6.0.3
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.4.2))
@@ -395,10 +395,10 @@ importers:
         version: 26.6.11
       tsup:
         specifier: 9.0.0
-        version: 9.0.0(jiti@2.4.2)(postcss@8.5.34)(typescript@5.8.3)
+        version: 9.0.0(jiti@2.4.2)(postcss@8.5.34)(typescript@6.0.3)
       typescript:
-        specifier: 5.8.3
-        version: 5.8.3
+        specifier: 6.0.3
+        version: 6.0.3
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.4.2))
@@ -410,10 +410,10 @@ importers:
         version: 26.6.11
       tsup:
         specifier: 9.0.0
-        version: 9.0.0(jiti@2.4.2)(postcss@8.5.34)(typescript@5.8.3)
+        version: 9.0.0(jiti@2.4.2)(postcss@8.5.34)(typescript@6.0.3)
       typescript:
-        specifier: 5.8.3
-        version: 5.8.3
+        specifier: 6.0.3
+        version: 6.0.3
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.4.2))
@@ -425,10 +425,10 @@ importers:
         version: 26.6.11
       tsup:
         specifier: 9.0.0
-        version: 9.0.0(jiti@2.4.2)(postcss@8.5.34)(typescript@5.8.3)
+        version: 9.0.0(jiti@2.4.2)(postcss@8.5.34)(typescript@6.0.3)
       typescript:
-        specifier: 5.8.3
-        version: 5.8.3
+        specifier: 6.0.3
+        version: 6.0.3
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.4.2))
@@ -450,10 +450,10 @@ importers:
         version: 19.3.1
       tsup:
         specifier: 9.0.0
-        version: 9.0.0(jiti@2.4.2)(postcss@8.5.34)(typescript@5.8.3)
+        version: 9.0.0(jiti@2.4.2)(postcss@8.5.34)(typescript@6.0.3)
       typescript:
-        specifier: 5.8.3
-        version: 5.8.3
+        specifier: 6.0.3
+        version: 6.0.3
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.4.2))
@@ -466,10 +466,10 @@ importers:
     devDependencies:
       tsup:
         specifier: 9.0.0
-        version: 9.0.0(jiti@2.4.2)(postcss@8.5.34)(typescript@5.8.3)
+        version: 9.0.0(jiti@2.4.2)(postcss@8.5.34)(typescript@6.0.3)
       typescript:
-        specifier: 5.8.3
-        version: 5.8.3
+        specifier: 6.0.3
+        version: 6.0.3
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.4.2))
@@ -3322,8 +3322,8 @@ packages:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
       typescript: '>=4.8.4 <6.1.0'
 
-  typescript@5.8.3:
-    resolution: {integrity: sha512-p1diW6TqL9L07nNxvRMM7hMMw4c5XOo/1ibL4aAIGmSAt9slTE1Xgw5KWuof2uTOvCg9BY7ZRi+GaF+7sfgPeQ==}
+  typescript@6.0.3:
+    resolution: {integrity: sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==}
     engines: {node: '>=14.17'}
     hasBin: true
 
@@ -4319,10 +4319,10 @@ snapshots:
     dependencies:
       playwright: 1.65.2
 
-  '@prisma/client@6.10.1(prisma@6.10.1(typescript@5.8.3))(typescript@5.8.3)':
+  '@prisma/client@6.10.1(prisma@6.10.1(typescript@6.0.3))(typescript@6.0.3)':
     optionalDependencies:
-      prisma: 6.10.1(typescript@5.8.3)
-      typescript: 5.8.3
+      prisma: 6.10.1(typescript@6.0.3)
+      typescript: 6.0.3
 
   '@prisma/config@6.10.1':
     dependencies:
@@ -4656,42 +4656,42 @@ snapshots:
     dependencies:
       '@types/node': 26.6.11
 
-  '@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@5.8.3))(eslint@10.16.0(jiti@2.4.2))(typescript@5.8.3)':
+  '@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@6.0.3))(eslint@10.16.0(jiti@2.4.2))(typescript@6.0.3)':
     dependencies:
       '@eslint-community/regexpp': 4.12.4
-      '@typescript-eslint/parser': 8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@5.8.3)
+      '@typescript-eslint/parser': 8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@6.0.3)
       '@typescript-eslint/scope-manager': 8.74.0
-      '@typescript-eslint/type-utils': 8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@5.8.3)
-      '@typescript-eslint/utils': 8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@5.8.3)
+      '@typescript-eslint/type-utils': 8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@6.0.3)
+      '@typescript-eslint/utils': 8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@6.0.3)
       '@typescript-eslint/visitor-keys': 8.74.0
       eslint: 10.16.0(jiti@2.4.2)
       ignore: 7.0.17
       natural-compare: 1.4.0
-      ts-api-utils: 2.5.0(typescript@5.8.3)
-      typescript: 5.8.3
+      ts-api-utils: 2.5.0(typescript@6.0.3)
+      typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
 
-  '@typescript-eslint/parser@8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@5.8.3)':
+  '@typescript-eslint/parser@8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@6.0.3)':
     dependencies:
       '@typescript-eslint/scope-manager': 8.74.0
       '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/typescript-estree': 8.74.0(typescript@5.8.3)
+      '@typescript-eslint/typescript-estree': 8.74.0(typescript@6.0.3)
       '@typescript-eslint/visitor-keys': 8.74.0
       debug: 4.4.3
       eslint: 10.16.0(jiti@2.4.2)
-      typescript: 5.8.3
+      typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
 
-  '@typescript-eslint/project-service@8.74.0(typescript@5.8.3)':
+  '@typescript-eslint/project-service@8.74.0(typescript@6.0.3)':
     dependencies:
-      '@typescript-eslint/tsconfig-utils': 8.74.0(typescript@5.8.3)
+      '@typescript-eslint/tsconfig-utils': 8.74.0(typescript@6.0.3)
       '@typescript-eslint/types': 8.74.0
       debug: 4.4.3
-      typescript: 5.8.3
+      typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
 
@@ -4700,48 +4700,48 @@ snapshots:
       '@typescript-eslint/types': 8.74.0
       '@typescript-eslint/visitor-keys': 8.74.0
 
-  '@typescript-eslint/tsconfig-utils@8.74.0(typescript@5.8.3)':
+  '@typescript-eslint/tsconfig-utils@8.74.0(typescript@6.0.3)':
     dependencies:
-      typescript: 5.8.3
+      typescript: 6.0.3
 
-  '@typescript-eslint/type-utils@8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@5.8.3)':
+  '@typescript-eslint/type-utils@8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@6.0.3)':
     dependencies:
       '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/typescript-estree': 8.74.0(typescript@5.8.3)
-      '@typescript-eslint/utils': 8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@5.8.3)
+      '@typescript-eslint/typescript-estree': 8.74.0(typescript@6.0.3)
+      '@typescript-eslint/utils': 8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@6.0.3)
       debug: 4.4.3
       eslint: 10.16.0(jiti@2.4.2)
-      ts-api-utils: 2.5.0(typescript@5.8.3)
-      typescript: 5.8.3
+      ts-api-utils: 2.5.0(typescript@6.0.3)
+      typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
 
   '@typescript-eslint/types@8.74.0': {}
 
-  '@typescript-eslint/typescript-estree@8.74.0(typescript@5.8.3)':
+  '@typescript-eslint/typescript-estree@8.74.0(typescript@6.0.3)':
     dependencies:
-      '@typescript-eslint/project-service': 8.74.0(typescript@5.8.3)
-      '@typescript-eslint/tsconfig-utils': 8.74.0(typescript@5.8.3)
+      '@typescript-eslint/project-service': 8.74.0(typescript@6.0.3)
+      '@typescript-eslint/tsconfig-utils': 8.74.0(typescript@6.0.3)
       '@typescript-eslint/types': 8.74.0
       '@typescript-eslint/visitor-keys': 8.74.0
       debug: 4.4.3
       minimatch: 11.0.11
       semver: 7.8.6
       tinyglobby: 0.2.17
-      ts-api-utils: 2.5.0(typescript@5.8.3)
-      typescript: 5.8.3
+      ts-api-utils: 2.5.0(typescript@6.0.3)
+      typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/utils@8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@5.8.3)':
+  '@typescript-eslint/utils@8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@6.0.3)':
     dependencies:
       '@eslint-community/eslint-utils': 4.10.1(eslint@10.16.0(jiti@2.4.2))
       '@typescript-eslint/scope-manager': 8.74.0
       '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/typescript-estree': 8.74.0(typescript@5.8.3)
+      '@typescript-eslint/typescript-estree': 8.74.0(typescript@6.0.3)
       eslint: 10.16.0(jiti@2.4.2)
-      typescript: 5.8.3
+      typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
@@ -5956,12 +5956,12 @@ snapshots:
 
   prettier@3.10.2: {}
 
-  prisma@6.10.1(typescript@5.8.3):
+  prisma@6.10.1(typescript@6.0.3):
     dependencies:
       '@prisma/config': 6.10.1
       '@prisma/engines': 6.10.1
     optionalDependencies:
-      typescript: 5.8.3
+      typescript: 6.0.3
 
   process-nextick-args@2.0.1: {}
 
@@ -6334,15 +6334,15 @@ snapshots:
 
   ts-algebra@2.0.0: {}
 
-  ts-api-utils@2.5.0(typescript@5.8.3):
+  ts-api-utils@2.5.0(typescript@6.0.3):
     dependencies:
-      typescript: 5.8.3
+      typescript: 6.0.3
 
   ts-interface-checker@0.1.13: {}
 
   tslib@2.9.1: {}
 
-  tsup@9.0.0(jiti@2.4.2)(postcss@8.5.34)(typescript@5.8.3):
+  tsup@9.0.0(jiti@2.4.2)(postcss@8.5.34)(typescript@6.0.3):
     dependencies:
       bundle-require: 5.1.0(esbuild@0.28.2)
       cac: 7.1.1
@@ -6363,7 +6363,7 @@ snapshots:
       tree-kill: 1.2.2
     optionalDependencies:
       postcss: 8.5.34
-      typescript: 5.8.3
+      typescript: 6.0.3
     transitivePeerDependencies:
       - jiti
       - tsx
@@ -6393,19 +6393,19 @@ snapshots:
       media-typer: 1.1.1
       mime-types: 3.0.2
 
-  typescript-eslint@8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@5.8.3):
+  typescript-eslint@8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@6.0.3):
     dependencies:
-      '@typescript-eslint/eslint-plugin': 8.74.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@5.8.3))(eslint@10.16.0(jiti@2.4.2))(typescript@5.8.3)
-      '@typescript-eslint/parser': 8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@5.8.3)
-      '@typescript-eslint/typescript-estree': 8.74.0(typescript@5.8.3)
-      '@typescript-eslint/utils': 8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@5.8.3)
+      '@typescript-eslint/eslint-plugin': 8.74.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@6.0.3))(eslint@10.16.0(jiti@2.4.2))(typescript@6.0.3)
+      '@typescript-eslint/parser': 8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@6.0.3)
+      '@typescript-eslint/typescript-estree': 8.74.0(typescript@6.0.3)
+      '@typescript-eslint/utils': 8.74.0(eslint@10.16.0(jiti@2.4.2))(typescript@6.0.3)
       eslint: 10.16.0(jiti@2.4.2)
-      typescript: 5.8.3
+      typescript: 6.0.3
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
 
-  typescript@5.8.3: {}
+  typescript@6.0.3: {}
 
   ufo@1.6.4: {}
 

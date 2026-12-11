@@ -236,7 +236,7 @@ describe('saved reports', () => {
     const file = await http.get(`/api/reports/${reportId}/export.xlsx`).set(viewer).buffer(true).parse(binary).expect(200);
     expect(file.headers['content-disposition']).toContain('Awareness_by_gender.xlsx');
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(file.body as Buffer);
+    await wb.xlsx.load(file.body as ArrayBuffer);
     const cells = wb.getWorksheet('Report')!.getSheetValues().flat().map(String);
     expect(cells).toContain('Awareness by gender');
     expect(cells).toContain('Man (A)');

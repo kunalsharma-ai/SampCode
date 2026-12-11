@@ -35,7 +35,7 @@ export class DeepgramProvider implements SpeechToTextProvider {
     const res = await fetch(`${this.base.replace(/\/$/, '')}/v1/listen?${q}`, {
       method: 'POST',
       headers: { Authorization: `Token ${this.key}`, 'Content-Type': contentType },
-      body: audio,
+      body: new Uint8Array(audio),
       signal,
     }).catch((e: Error) => {
       throw new TranscriptionError(`Could not reach Deepgram (${e.message})`);

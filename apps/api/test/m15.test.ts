@@ -142,7 +142,7 @@ describe('weighting', () => {
     expect(ran.weighting.converged).toBe(true);
     const xlsx = await http.get(`/api/reports/${r.id}/export.xlsx`).set(admin).buffer(true).parse(binary).expect(200);
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(xlsx.body as Buffer);
+    await wb.xlsx.load(xlsx.body as ArrayBuffer);
     const text = wb.worksheets[0]!.getSheetValues().flat().join(' ');
     expect(text).toContain('Weighted by GENDER');
     expect(text).toContain('Efficiency 75%');
