@@ -412,6 +412,18 @@ textarea:focus {
   gap: 8px;
   margin-top: 4px;
 }
+/* "Project created" acknowledgement (ProjectsSection.tsx) */
+.nx-project-created {
+  text-align: left;
+}
+.nx-success-icon {
+  color: var(--q-good, #16a34a);
+  background: color-mix(in srgb, var(--q-good, #16a34a) 14%, transparent);
+  box-shadow: 0 0 22px -6px var(--q-good, #16a34a);
+}
+.nx-setup-next {
+  border-left: 3px solid var(--q-accent-text);
+}
 button.nx-confirm-danger-btn {
   background: var(--q-bad);
   border-color: transparent;

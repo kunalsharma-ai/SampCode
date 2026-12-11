@@ -47,7 +47,9 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible();
   await page.getByLabel('Name').fill('Global panel');
   await page.getByRole('button', { name: 'Create project' }).click();
-  await page.getByRole('link', { name: 'Global panel' }).click();
+  // "Project created" acknowledgement, then the project's setup page.
+  await page.getByTestId('project-created-dialog').getByRole('button', { name: 'Set up project now' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Global panel' })).toBeVisible();
 
   // Project default for terminates
   const defaults = page.getByTestId('project-redirect-defaults');

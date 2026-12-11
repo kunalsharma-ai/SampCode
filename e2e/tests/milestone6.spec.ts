@@ -25,6 +25,8 @@ test('project access, API keys, webhooks and the audit log', async ({ page, brow
   for (const name of ['Alpha study', 'Beta study']) {
     await page.getByLabel('Name').fill(name);
     await page.getByRole('button', { name: 'Create project' }).click();
+    // Stay on the list instead of opening the new project's setup.
+    await page.getByTestId('project-created-dialog').getByRole('button', { name: 'Stay here' }).click();
     await expect(page.getByRole('link', { name })).toBeVisible();
   }
 

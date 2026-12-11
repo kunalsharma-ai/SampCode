@@ -19,7 +19,9 @@ test('large QA runs and exports run as background jobs', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
   await page.getByLabel('Name').fill('Jobs study');
   await page.getByRole('button', { name: 'Create project' }).click();
-  await page.getByRole('link', { name: 'Jobs study' }).click();
+  // "Project created" acknowledgement, then the project's setup page.
+  await page.getByTestId('project-created-dialog').getByRole('button', { name: 'Set up project now' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Jobs study' })).toBeVisible();
   await page.getByPlaceholder('New survey name').fill('Background survey');
   await page.getByRole('button', { name: 'Create survey' }).click();
   await expect(page.getByRole('heading', { name: 'Background survey' })).toBeVisible();

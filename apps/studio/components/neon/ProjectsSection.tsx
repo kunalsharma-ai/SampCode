@@ -1,7 +1,8 @@
 'use client';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FolderKanban, FolderPlus } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, FolderKanban, FolderPlus } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { ErrorNote } from '@/components/Shell';
@@ -53,6 +54,7 @@ export function ProjectsSection({ limit, heading, onCreated }: { limit?: number;
   const [tab, setTab] = useState<(typeof PROJECT_STATUS_TABS)[number][0]>('ALL');
   const [sort, setSort] = useState<Sort>('newest');
   const [error, setError] = useState<unknown>(null);
+  const [created, setCreated] = useState<{ id: string; name: string } | null>(null);
 
   const load = useCallback(() => api<Project[]>('/projects').then(setProjects).catch(setError), []);
   useEffect(() => {
@@ -62,14 +64,15 @@ export function ProjectsSection({ limit, heading, onCreated }: { limit?: number;
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const p = await api<{ id: string }>('/projects', { body: { name, client: client || undefined } });
+      const p = await api<{ id: string; name?: string }>('/projects', { body: { name, client: client || undefined } });
       const urls = Object.fromEntries(Object.entries(redirects).filter(([, v]) => v.trim()));
       if (Object.keys(urls).length)
         await api(`/projects/${p.id}/redirect-defaults`, { method: 'PUT', body: { urls, words: {}, countries: {} } });
+      setCreated({ id: p.id, name: p.name ?? name });
       setName('');
       setClient('');
       setRedirects({});
-      await load();
+      void load();
       onCreated?.();
     } catch (err) {
       setError(err);
@@ -219,6 +222,87 @@ export function ProjectsSection({ limit, heading, onCreated }: { limit?: number;
       ) : (
         <ErrorNote error={error} />
       )}
+      {created ? <ProjectCreatedDialog project={created} onStay={() => setCreated(null)} /> : null}
+    </div>
+  );
+}
+
+/** Seconds before the "Project created" dialog opens the new project on its own. */
+const SETUP_REDIRECT_SECONDS = 3;
+
+/**
+ * Centred acknowledgement shown after "Create project". It counts down and then opens the new
+ * project's setup page (`/projects/<id>?setup=1`), where the first survey and its questions are added.
+ * "Set up project now" goes straight away; "Stay here" (or Escape) closes it and keeps the list.
+ */
+function ProjectCreatedDialog({ project, onStay }: { project: { id: string; name: string }; onStay: () => void }) {
+  const router = useRouter();
+  const titleId = useId();
+  const bodyId = useId();
+  const goBtn = useRef<HTMLButtonElement>(null);
+  const [left, setLeft] = useState(SETUP_REDIRECT_SECONDS);
+  const href = `/projects/${project.id}?setup=1`;
+
+  useEffect(() => {
+    goBtn.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (left <= 0) {
+      router.push(href);
+      return;
+    }
+    const t = setTimeout(() => setLeft((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [left, href, router]);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      onStay();
+    }
+    // Two buttons only: keep Tab inside the dialog.
+    if (e.key === 'Tab') {
+      const btns = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button'));
+      const i = btns.indexOf(document.activeElement as HTMLElement);
+      e.preventDefault();
+      btns[(i + (e.shiftKey ? -1 : 1) + btns.length) % btns.length]?.focus();
+    }
+  };
+
+  return (
+    <div className="nx-modal-backdrop nx-confirm-backdrop">
+      <div
+        className="nx-modal nx-confirm nx-project-created panel stack"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={bodyId}
+        data-testid="project-created-dialog"
+        onKeyDown={onKeyDown}
+      >
+        <div className="nx-confirm-head">
+          <span className="nx-confirm-icon nx-success-icon" aria-hidden="true">
+            <CheckCircle2 size={22} />
+          </span>
+          <h2 id={titleId}>Project created</h2>
+        </div>
+        <div id={bodyId} className="nx-confirm-body">
+          <p style={{ margin: 0 }}>
+            <strong>{project.name}</strong> is ready. Next, add a survey and its questions.
+          </p>
+          <p className="muted small" style={{ margin: '8px 0 0' }} aria-live="polite">
+            Opening project setup in {Math.max(left, 0)}s…
+          </p>
+        </div>
+        <div className="nx-confirm-actions">
+          <button type="button" onClick={onStay}>
+            Stay here
+          </button>
+          <button ref={goBtn} type="button" className="primary" onClick={() => router.push(href)}>
+            Set up project now
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

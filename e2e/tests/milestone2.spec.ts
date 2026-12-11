@@ -27,7 +27,9 @@ test('import a questionnaire, review and apply it, then run QA', async ({ page }
   await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
   await page.getByLabel('Name').fill('Tracker');
   await page.getByRole('button', { name: 'Create project' }).click();
-  await page.getByRole('link', { name: 'Tracker' }).click();
+  // "Project created" acknowledgement, then the project's setup page.
+  await page.getByTestId('project-created-dialog').getByRole('button', { name: 'Set up project now' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Tracker' })).toBeVisible();
   await page.getByPlaceholder('New survey name').fill('Imported survey');
   await page.getByRole('button', { name: 'Create survey' }).click();
   await expect(page.getByRole('heading', { name: 'Imported survey' })).toBeVisible();

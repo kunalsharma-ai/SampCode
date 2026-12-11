@@ -41,7 +41,9 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible();
   await page.getByLabel('Name').fill('Field study');
   await page.getByRole('button', { name: 'Create project' }).click();
-  await page.getByRole('link', { name: 'Field study' }).click();
+  // "Project created" acknowledgement, then the project's setup page.
+  await page.getByTestId('project-created-dialog').getByRole('button', { name: 'Set up project now' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Field study' })).toBeVisible();
   await page.getByRole('button', { name: '+ Custom vendor' }).click();
   const editor = page.getByTestId('vendor-editor');
   await editor.getByLabel('Name').fill('Panel');
