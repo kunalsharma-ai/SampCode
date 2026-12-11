@@ -912,32 +912,111 @@ html.nx-full-page .nx-sticky-tabs {
   white-space: nowrap;
 }
 
-/* Top bar colour mode switch: light / dark / as per system */
-.nx-mode-toggle {
+/* Top bar page colours button: light (white) / dark / as per system, same setting as Appearance */
+.nx-mode-menu {
+  position: relative;
+  flex: none;
+}
+button.nx-mode-trigger {
   display: inline-flex;
-  gap: 2px;
-  padding: 2px;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 10px;
   border: 1px solid var(--q-border);
   border-radius: 999px;
   background: var(--q-surface-2);
-}
-.nx-mode-toggle button {
-  display: inline-grid;
-  place-items: center;
-  width: 30px;
-  height: 28px;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--q-text-muted);
+  color: var(--q-text);
+  font-size: var(--q-text-sm);
+  font-weight: 550;
+  white-space: nowrap;
   box-shadow: none;
 }
-.nx-mode-toggle button:hover {
-  color: var(--q-text);
+button.nx-mode-trigger:hover {
+  border-color: color-mix(in srgb, var(--q-accent) 45%, var(--q-border));
 }
-.nx-mode-toggle button.on {
+.nx-mode-chevron {
+  color: var(--q-text-muted);
+  transition: transform var(--q-dur-base) var(--q-ease);
+}
+button.nx-mode-trigger[aria-expanded='true'] .nx-mode-chevron {
+  transform: rotate(180deg);
+}
+.nx-mode-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 40;
+  width: 270px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border-radius: var(--radius);
+  border: 1px solid var(--q-border);
+  background: var(--q-surface);
+  box-shadow: var(--q-shadow-pop);
+}
+.nx-mode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+button.nx-mode-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--q-text);
+  text-align: left;
+  font-weight: 500;
+  box-shadow: none;
+}
+button.nx-mode-item:hover {
+  background: var(--q-surface-2);
+}
+button.nx-mode-item.on {
   background: var(--q-accent-soft);
   color: var(--q-accent-text);
+}
+.nx-mode-item-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+.nx-mode-more {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 8px 10px 4px;
+  border-top: 1px solid var(--q-border);
+  font-size: var(--q-text-sm);
+  font-weight: 550;
+}
+/* Phones: icon-only button; the panel spans the screen under the top bar. */
+@media (max-width: 640px) {
+  .nx-mode-trigger-name,
+  .nx-mode-chevron {
+    display: none;
+  }
+  button.nx-mode-trigger {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .nx-mode-panel {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: 60px;
+    width: auto;
+  }
 }
