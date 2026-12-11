@@ -45,7 +45,9 @@ test('program, publish, respond, redirect, export', async ({ page, context }) =>
 
   await page.getByLabel('Name').fill('Cardiology tracker');
   await page.getByRole('button', { name: 'Create project' }).click();
-  await page.getByRole('link', { name: 'Cardiology tracker' }).click();
+  // "Project created" acknowledgement, then the project's setup page.
+  await page.getByTestId('project-created-dialog').getByRole('button', { name: 'Set up project now' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Cardiology tracker' })).toBeVisible();
 
   // --- Vendor from the Sampledge preset ---
   await page.getByRole('button', { name: '+ Sampledge preset' }).click();

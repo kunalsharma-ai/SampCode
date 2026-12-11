@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { use, useCallback, useEffect, useState } from 'react';
+import { use, useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { ErrorNote, Shell } from '@/components/Shell';
 import { VendorEditor, emptyVendor, type Vendor, type VendorDraft } from '@/components/VendorEditor';
@@ -34,6 +34,9 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   const [defaults, setDefaults] = useState<Layer | null>(null);
   const [showDefaults, setShowDefaults] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  // Arrived from "Project created" (?setup=1): point at the first step, adding a survey.
+  const [setup, setSetup] = useState(false);
+  const surveyInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -50,6 +53,15 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('setup') === '1') setSetup(true);
+  }, []);
+  const hasProject = !!project;
+  useEffect(() => {
+    if (!setup || !hasProject) return;
+    surveyInput.current?.scrollIntoView({ block: 'center' });
+    surveyInput.current?.focus();
+  }, [setup, hasProject]);
 
   const createSurvey = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,6 +111,15 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
             {project.client ? `Client: ${project.client}` : 'No client set'} ·{' '}
             <span className={`badge project-${project.status.toLowerCase()}`}>{projectStatusLabel(project.status)}</span>
           </PageHeader>
+          {setup && project.surveys.length === 0 ? (
+            <section className="panel stack nx-setup-next" style={{ marginTop: 16 }} data-testid="project-setup-next" role="status">
+              <h2 style={{ margin: 0 }}>Next step: add your first survey</h2>
+              <p className="muted" style={{ margin: 0 }}>
+                Type a survey name under <strong>Surveys</strong> and click <strong>Create survey</strong>. The survey builder opens so you
+                can add questions. Vendors and redirect links can be added below at any time.
+              </p>
+            </section>
+          ) : null}
           {project.surveys.length ? (
             <section className="panel stack" style={{ marginTop: 16 }} data-testid="project-links">
               <h2 style={{ margin: 0 }}>
@@ -137,7 +158,13 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
                 </tbody>
               </table>
               <form className="row" onSubmit={createSurvey}>
-                <input required placeholder="New survey name" value={surveyName} onChange={(e) => setSurveyName(e.target.value)} />
+                <input
+                  ref={surveyInput}
+                  required
+                  placeholder="New survey name"
+                  value={surveyName}
+                  onChange={(e) => setSurveyName(e.target.value)}
+                />
                 <button className="primary">Create survey</button>
               </form>
             </section>
