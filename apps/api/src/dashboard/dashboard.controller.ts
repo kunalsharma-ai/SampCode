@@ -24,7 +24,14 @@ const SURVEY_STATUSES: SurveyStatus[] = ['DRAFT', 'LIVE', 'PAUSED', 'CLOSED'];
 export interface DashboardSummary {
   generatedAt: string;
   projects: number;
-  surveys: { total: number; byStatus: Record<SurveyStatus, number> };
+  surveys: {
+    total: number;
+    byStatus: Record<SurveyStatus, number>;
+    /** Surveys published at least once (they have a live version). */
+    published: number;
+    /** Archived surveys (counted in total and byStatus too). */
+    archived: number;
+  };
   responses: {
     total: number;
     byStatus: Record<ResponseStatus, number>;
@@ -36,6 +43,8 @@ export interface DashboardSummary {
     /** Distinct respondent countries, and the largest ones. */
     countries: number;
     topCountries: Array<{ code: string; count: number }>;
+    /** Mean interview length of completes in seconds (interviews over 24 hours left out); null when none. */
+    avgCompletionSeconds: number | null;
   };
   trend: Array<{ date: string; starts: number; completes: number }>;
   qa: { surveysTested: number; surveysPassing: number; runs: number };
@@ -86,10 +95,22 @@ export class DashboardController {
       this.prisma.project.count({ where: this.access.projects(user) }),
       this.prisma.survey.findMany({
         where: surveyWhere,
-        select: { id: true, name: true, status: true, projectId: true, updatedAt: true, project: { select: { name: true } } },
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          projectId: true,
+          updatedAt: true,
+          editedAt: true,
+          liveVersionId: true,
+          archivedAt: true,
+          project: { select: { name: true } },
+        },
         orderBy: { updatedAt: 'desc' },
       }),
     ]);
+    // Recently edited first: the last change to questions or design, else any change.
+    surveys.sort((a, b) => (b.editedAt ?? b.updatedAt).getTime() - (a.editedAt ?? a.updatedAt).getTime());
     const ids = surveys.map((s) => s.id);
     const byStatus = zeroes(SURVEY_STATUSES);
     for (const s of surveys) byStatus[s.status]++;
@@ -99,26 +120,46 @@ export class DashboardController {
     const since = new Date(Date.now() - (TREND_DAYS - 1) * 86_400_000);
     since.setUTCHours(0, 0, 0, 0);
 
-    const [statusRows, modeRows, deviceRows, countryRows, rejected, pending, perSurvey, starts, completes, qaRuns] = await Promise.all([
-      db.response.groupBy({ by: ['status'], where: real, _count: { _all: true } }),
-      db.response.groupBy({ by: ['mode'], where: real, _count: { _all: true } }),
-      db.response.groupBy({ by: ['device'], where: real, _count: { _all: true } }),
-      db.response.groupBy({ by: ['country'], where: { ...real, country: { not: null } }, _count: { _all: true } }),
-      db.response.count({ where: { ...real, status: 'COMPLETE', reviewState: 'REJECTED' } }),
-      db.response.count({ where: { ...real, status: 'COMPLETE', reviewState: 'PENDING' } }),
-      db.response.groupBy({
-        by: ['surveyId', 'status'],
-        where: { ...real, surveyId: { in: surveys.slice(0, 6).map((s) => s.id) } },
-        _count: { _all: true },
-      }),
-      this.daily(user.tenantId, ids, since, 'startedAt'),
-      this.daily(user.tenantId, ids, since, 'completedAt'),
-      this.prisma.qaRun.findMany({
-        where: { tenantId: user.tenantId, surveyId: { in: ids } },
-        select: { surveyId: true, passed: true, createdAt: true },
-        orderBy: { createdAt: 'desc' },
-      }),
-    ]);
+    const [statusRows, modeRows, deviceRows, countryRows, rejected, pending, perSurvey, starts, completes, qaRuns, avgRows] =
+      await Promise.all([
+        db.response.groupBy({ by: ['status'], where: real, _count: { _all: true } }),
+        db.response.groupBy({ by: ['mode'], where: real, _count: { _all: true } }),
+        db.response.groupBy({ by: ['device'], where: real, _count: { _all: true } }),
+        db.response.groupBy({ by: ['country'], where: { ...real, country: { not: null } }, _count: { _all: true } }),
+        db.response.count({ where: { ...real, status: 'COMPLETE', reviewState: 'REJECTED' } }),
+        db.response.count({ where: { ...real, status: 'COMPLETE', reviewState: 'PENDING' } }),
+        db.response.groupBy({
+          by: ['surveyId', 'status'],
+          where: { ...real, surveyId: { in: surveys.slice(0, 6).map((s) => s.id) } },
+          _count: { _all: true },
+        }),
+        this.daily(user.tenantId, ids, since, 'startedAt'),
+        this.daily(user.tenantId, ids, since, 'completedAt'),
+        this.prisma.qaRun.findMany({
+          where: { tenantId: user.tenantId, surveyId: { in: ids } },
+          select: { surveyId: true, passed: true, createdAt: true },
+          orderBy: { createdAt: 'desc' },
+        }),
+        ids.length
+          ? (this.prisma.response.aggregateRaw({
+              pipeline: [
+                {
+                  $match: {
+                    tenantId: user.tenantId,
+                    surveyId: { $in: ids },
+                    isTest: false,
+                    status: 'COMPLETE',
+                    startedAt: { $ne: null },
+                    completedAt: { $ne: null },
+                  },
+                },
+                { $project: { ms: { $subtract: ['$completedAt', '$startedAt'] } } },
+                { $match: { ms: { $gte: 0, $lte: 86_400_000 } } },
+                { $group: { _id: null, avg: { $avg: '$ms' }, n: { $sum: 1 } } },
+              ],
+            }) as unknown as Promise<Array<{ avg: number; n: number }>>)
+          : Promise.resolve([] as Array<{ avg: number; n: number }>),
+      ]);
 
     const responseStatus = zeroes(RESPONSE_STATUSES);
     for (const r of statusRows) responseStatus[r.status] = r._count._all;
@@ -163,7 +204,12 @@ export class DashboardController {
     return {
       generatedAt: new Date().toISOString(),
       projects,
-      surveys: { total: surveys.length, byStatus },
+      surveys: {
+        total: surveys.length,
+        byStatus,
+        published: surveys.filter((s) => s.liveVersionId).length,
+        archived: surveys.filter((s) => s.archivedAt).length,
+      },
       responses: {
         total: statusRows.reduce((n, r) => n + r._count._all, 0),
         byStatus: responseStatus,
@@ -173,6 +219,7 @@ export class DashboardController {
         pendingReview: pending,
         countries: countryList.length,
         topCountries: countryList.slice(0, 8),
+        avgCompletionSeconds: avgRows[0]?.n ? Math.round(Number(avgRows[0].avg) / 1000) : null,
       },
       trend: [...trend.values()],
       qa: { surveysTested: latest.size, surveysPassing: [...latest.values()].filter(Boolean).length, runs: qaRuns.length },
@@ -182,7 +229,7 @@ export class DashboardController {
         status: s.status,
         projectId: s.projectId,
         projectName: s.project.name,
-        updatedAt: s.updatedAt.toISOString(),
+        updatedAt: (s.editedAt ?? s.updatedAt).toISOString(),
         ...(counts.get(s.id) ?? { responses: 0, completes: 0 }),
       })),
     };

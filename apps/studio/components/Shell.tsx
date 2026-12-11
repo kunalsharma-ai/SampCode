@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
+  ClipboardList,
   FolderKanban,
   KeyRound,
   LayoutDashboard,
@@ -24,6 +25,8 @@ import { useMe } from '@/lib/useMe';
 import { BrandMark, BrandWordmark } from '@/components/neon/Brand';
 import { GlobalSearch } from '@/components/neon/GlobalSearch';
 import { NotificationBell } from '@/components/NotificationBell';
+import { ModeToggle } from '@/components/neon/ModeToggle';
+import { friendlyPath } from '@/lib/ids';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 
 interface NavItem {
@@ -46,7 +49,8 @@ function navFor(me: Me | null): NavItem[] {
   const items: NavItem[] = [];
   if (me.superAdmin) items.push({ href: '/super-admin', label: 'Super admin', icon: ShieldCheck });
   if (on('dashboard')) items.push({ href: '/', label: 'Dashboard', icon: LayoutDashboard });
-  if (on('projects')) items.push({ href: '/projects', label: 'Projects', icon: FolderKanban, match: ['/projects', '/surveys'] });
+  if (on('projects')) items.push({ href: '/surveys', label: 'All surveys', icon: ClipboardList, match: ['/surveys'] });
+  if (on('projects')) items.push({ href: '/projects', label: 'Projects', icon: FolderKanban });
   if (on('library')) items.push({ href: '/library', label: 'Question bank', icon: Library });
   if (me.role !== 'VIEWER' && (on('cati') || on('calls'))) items.push({ href: '/calls', label: 'Fieldwork calls', icon: PhoneCall });
   if (on('automation')) items.push({ href: '/automation', label: 'Automation', icon: Workflow });
@@ -118,10 +122,30 @@ export function Shell({ children, crumbs, forInterviewers }: { children: ReactNo
   const path = usePathname() ?? '/';
   const [navOpen, setNavOpen] = useState(false);
   useEffect(() => setNavOpen(false), [path]);
+  // While the window is resized across the phone/desktop breakpoint the drawer must not animate
+  // (it used to slide half-way into view); a wide window also closes it. Escape closes it too.
+  const [resizing, setResizing] = useState(false);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const onResize = () => {
+      setResizing(true);
+      clearTimeout(t);
+      t = setTimeout(() => setResizing(false), 200);
+      if (window.innerWidth >= 1024) setNavOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setNavOpen(false);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
   const items = navFor(me);
 
   return (
-    <div className={`nx-app${navOpen ? ' nav-open' : ''}`}>
+    <div className={`nx-app${navOpen ? ' nav-open' : ''}${resizing ? ' nx-resizing' : ''}`}>
       <aside className="nx-sidebar" aria-label="Main">
         <div className="nx-sidebar-head">
           <Link href="/" className="nx-logo" aria-label="SampCode home">
@@ -204,6 +228,7 @@ export function Shell({ children, crumbs, forInterviewers }: { children: ReactNo
           {me && me.role !== 'INTERVIEWER' ? <GlobalSearch /> : null}
           {crumbs ? <nav className="muted small nx-crumbs">{crumbs}</nav> : null}
           <div className="spacer" />
+          <ModeToggle />
           {me && me.role !== 'INTERVIEWER' ? <NotificationBell /> : null}
           {me ? (
             <div className="nx-user" title={`${me.name} · ${me.email}`}>
@@ -247,7 +272,7 @@ export function ErrorNote({ error }: { error: unknown }) {
         <ul>
           {e.body.issues.slice(0, 10).map((i, n) => (
             <li key={n}>
-              <span className="mono">{i.path || '(root)'}</span>: {i.message}
+              <span title={i.path}>{i.path ? friendlyPath(i.path) : '(root)'}</span>: {i.message}
             </li>
           ))}
         </ul>
@@ -256,11 +281,48 @@ export function ErrorNote({ error }: { error: unknown }) {
   );
 }
 
+/**
+ * Copy text to the clipboard. `navigator.clipboard` exists only on https (and localhost), so on a plain
+ * http address the hidden-textarea fallback does it; returns whether it worked.
+ */
+export async function copyText(value: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(value);
+      return true;
+    }
+  } catch {
+    // Fall through to the fallback.
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = value;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 export function CopyField({ value, label }: { value: string; label: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  useEffect(() => {
+    if (state === 'idle') return;
+    const t = setTimeout(() => setState('idle'), 1800);
+    return () => clearTimeout(t);
+  }, [state]);
   return (
     <div className="copy">
       <input readOnly value={value} aria-label={label} onFocus={(e) => e.currentTarget.select()} />
-      <button onClick={() => navigator.clipboard?.writeText(value)}>Copy</button>
+      <button type="button" onClick={async () => setState((await copyText(value)) ? 'copied' : 'failed')} aria-live="polite">
+        {state === 'copied' ? 'Copied' : state === 'failed' ? 'Select and copy' : 'Copy'}
+      </button>
     </div>
   );
 }

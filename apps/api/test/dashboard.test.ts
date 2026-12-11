@@ -74,6 +74,7 @@ describe('dashboard', () => {
     expect(d.responses.total).toBe(0);
     expect(d.trend).toHaveLength(30);
     expect(d.recentSurveys).toEqual([]);
+    expect(d.responses.avgCompletionSeconds).toBeNull();
   });
 
   it('counts surveys and real responses by outcome, device, mode and country, without test responses', async () => {
@@ -84,7 +85,14 @@ describe('dashboard', () => {
     versionId = (await http.post(`/api/surveys/${surveyId}/publish`).set(admin).expect(201)).body.version.id;
 
     const now = new Date();
-    await addResponse({ status: 'COMPLETE', completedAt: now, device: 'mobile', country: 'us', mode: 'CAWI' });
+    await addResponse({
+      status: 'COMPLETE',
+      startedAt: new Date(now.getTime() - 600_000),
+      completedAt: now,
+      device: 'mobile',
+      country: 'us',
+      mode: 'CAWI',
+    });
     await addResponse({ status: 'COMPLETE', completedAt: now, device: 'desktop', country: 'GB', mode: 'CAPI', reviewState: 'PENDING' });
     await addResponse({ status: 'COMPLETE', completedAt: now, device: 'desktop', country: 'GB', mode: 'CATI', reviewState: 'REJECTED' });
     await addResponse({ status: 'TERMINATE', completedAt: now, device: 'tablet', country: 'GB' });
@@ -93,7 +101,9 @@ describe('dashboard', () => {
 
     const d = (await http.get('/api/dashboard').set(admin).expect(200)).body;
     expect(d.projects).toBe(1);
-    expect(d.surveys).toEqual({ total: 2, byStatus: { DRAFT: 1, LIVE: 1, PAUSED: 0, CLOSED: 0 } });
+    expect(d.surveys).toEqual({ total: 2, byStatus: { DRAFT: 1, LIVE: 1, PAUSED: 0, CLOSED: 0 }, published: 1, archived: 0 });
+    // Interview length: only the complete with a real start time counts (others finish "before" they start here).
+    expect(d.responses.avgCompletionSeconds).toBe(600);
     expect(d.responses.total).toBe(5);
     expect(d.responses.byStatus).toMatchObject({ COMPLETE: 3, TERMINATE: 1, IN_PROGRESS: 1 });
     expect(d.responses.byDevice).toEqual({ desktop: 2, mobile: 1, tablet: 1, unknown: 1 });

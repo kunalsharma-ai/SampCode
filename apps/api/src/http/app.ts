@@ -71,12 +71,15 @@ export function createApp(options: CreateAppOptions = {}): ApiApp {
   app.disable('x-powered-by');
   app.set('trust proxy', config().TRUST_PROXY_HOPS);
   app.use(cookieParser());
-  // SCIM clients send application/scim+json (Milestone 8), so the parser reads both types (100 kB limit).
+  // SCIM clients send application/scim+json (Milestone 8), so the parser reads both types (6 MB limit, see below).
   // The Stripe webhook (Milestone 13) and SampAudience events are verified over the exact bytes received,
   // so those are kept for these paths.
   app.use(
     express.json({
       type: ['application/json', 'application/scim+json'],
+      // Survey drafts carry a logo (200 kB) and background picture (600 kB) as data; survey files and design
+      // imports go up to 5 MB.
+      limit: '6mb',
       verify: (req: { url?: string; rawBody?: Buffer }, _res: unknown, buf: Buffer) => {
         if (req.url?.startsWith('/api/billing/webhook') || req.url?.startsWith('/api/v1/sampleon/')) req.rawBody = buf;
       },

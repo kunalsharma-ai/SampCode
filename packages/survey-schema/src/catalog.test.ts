@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { CATALOG_CATEGORIES, QUESTION_CATALOG, buildCatalogQuestions, questionSchema } from './index.js';
 
 describe('question library', () => {
-  it('has the 77 types of the client list, each with a category and a description', () => {
-    expect(QUESTION_CATALOG).toHaveLength(77);
-    expect(new Set(QUESTION_CATALOG.map((t) => t.key)).size).toBe(77);
+  it('has the 77 types of the client list plus the 2026-12 additions, each with a category and a description', () => {
+    expect(QUESTION_CATALOG).toHaveLength(83);
+    expect(new Set(QUESTION_CATALOG.map((t) => t.key)).size).toBe(83);
     const cats = new Set(CATALOG_CATEGORIES.map((c) => c.key));
     for (const t of QUESTION_CATALOG) {
       expect(cats.has(t.category)).toBe(true);

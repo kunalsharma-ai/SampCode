@@ -1,11 +1,14 @@
 'use client';
 import Link from 'next/link';
-import { use, useCallback, useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeSurvey, translationStatus, type AnalysisReport } from '@zapx/logic-engine';
 import {
   defaultPresentation,
   parsePresentation,
   parseSurveyDefinition,
+  SURVEY_FILE_FORMAT,
+  TEMPLATE_CATEGORIES,
   type Presentation,
   type SurveyDefinition,
 } from '@zapx/survey-schema';
@@ -15,6 +18,10 @@ import { useThemeModule } from '@/lib/theme/ThemeProvider';
 import { CopyField, ErrorNote, Shell } from '@/components/Shell';
 import { VisualEditor } from '@/components/VisualEditor';
 import { Preview } from '@/components/Preview';
+import { previewable } from '@/components/PreviewTab';
+import { fixPageIds, friendlyPath } from '@/lib/ids';
+import { SurveyLinkBar, SurveyShare, useSurveyLinks, type SurveyLinkInfo } from '@/components/SurveyShare';
+import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { Programmer } from '@/components/Programmer';
 import { VoiceCommandButton } from '@/components/VoiceCommand';
 import { Assist } from '@/components/Assist';
@@ -46,7 +53,10 @@ import {
   Minimize2,
   Paintbrush,
   PencilRuler,
+  Redo2,
   Send,
+  Share2,
+  Undo2,
   ShieldCheck,
   Sparkles,
   Table2,
@@ -56,6 +66,7 @@ import {
 import { InfoTip } from '@/components/neon/InfoTip';
 
 const TAB_ICONS: Record<string, LucideIcon> = {
+  share: Share2,
   build: PencilRuler,
   json: Braces,
   code: Code2,
@@ -74,9 +85,13 @@ const TAB_ICONS: Record<string, LucideIcon> = {
 interface SurveyDetail {
   id: string;
   name: string;
+  description?: string | null;
   projectId: string;
   status: 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED';
   liveVersionId: string | null;
+  archivedAt?: string | null;
+  createdAt?: string;
+  firstPublishedAt?: string | null;
   versions: Array<{ id: string; version: number; status: string; publishedAt: string | null; updatedAt: string }>;
   responseCounts: Record<string, number>;
 }
@@ -90,6 +105,7 @@ interface DraftVersion {
 }
 
 const TABS = [
+  'share',
   'build',
   'json',
   'code',
@@ -133,6 +149,14 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { links, setLinks, reload: reloadLinks } = useSurveyLinks(id);
+  // Undo and redo of question and design edits (2026-12 revamp). Rapid edits (typing) count as one step.
+  const history = useRef<{ past: Snapshot[]; future: Snapshot[]; lastAt: number }>({ past: [], future: [], lastAt: 0 });
+  const [, setHistoryTick] = useState(0);
+  // Autosave: edits made while a save is running must stay unsaved afterwards.
+  const editSeq = useRef(0);
+  const saving = useRef<Promise<void> | null>(null);
+  const [autosave, setAutosave] = useState<'idle' | 'pending' | 'saving' | 'saved' | 'error'>('idle');
   // Client feedback 2026-11: a full-page builder. The menu and top bar can be hidden, and once you
   // scroll the header scrolls away and the section tabs stay on top.
   const [fullPage, setFullPage] = useState(false);
@@ -165,6 +189,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       setPres(p.ok ? p.presentation : defaultPresentation());
       setDirty(false);
       setPresDirty(false);
+      history.current = { past: [], future: [], lastAt: 0 };
+      setHistoryTick((t) => t + 1);
     } catch (e) {
       setError(e);
     }
@@ -202,33 +228,105 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   const publishable = report.schemaIssues.length === 0 && !!report.analysis?.ok && languageBlockers.length === 0;
   const unsaved = dirty || presDirty;
 
+  /** Remember the state before an edit, for undo. */
+  const remember = () => {
+    if (!def) return;
+    const h = history.current;
+    const now = Date.now();
+    if (now - h.lastAt > 800 || !h.past.length) {
+      h.past.push({ def, pres });
+      if (h.past.length > 100) h.past.shift();
+    }
+    h.lastAt = now;
+    h.future = [];
+    setHistoryTick((t) => t + 1);
+  };
+
   const editPres = (p: Presentation) => {
+    remember();
     setPres(p);
     setPresDirty(true);
+    editSeq.current += 1;
     setNotice(null);
   };
 
   const edit = (d: SurveyDefinition) => {
+    remember();
     setDef(d);
     setDirty(true);
+    editSeq.current += 1;
     setNotice(null);
   };
 
-  const save = async () => {
+  const travel = (dir: 'undo' | 'redo') => {
+    const h = history.current;
+    const from = dir === 'undo' ? h.past : h.future;
+    const to = dir === 'undo' ? h.future : h.past;
+    const snap = from.pop();
+    if (!snap || !def) return;
+    to.push({ def, pres });
+    h.lastAt = 0;
+    setDef(snap.def);
+    setPres(snap.pres);
+    setDirty(true);
+    setPresDirty(true);
+    editSeq.current += 1;
+    setHistoryTick((t) => t + 1);
+    setNotice(dir === 'undo' ? 'Undone.' : 'Redone.');
+  };
+  const canUndo = history.current.past.length > 0;
+  const canRedo = history.current.future.length > 0;
+
+  // Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and Ctrl/Cmd+Y; text boxes keep their own undo.
+  const travelRef = useRef(travel);
+  travelRef.current = travel;
+  useEffect(() => {
+    if (readOnly) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.closest('input, textarea, select, [contenteditable="true"]') || t.isContentEditable)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        travelRef.current('undo');
+      } else if ((k === 'z' && e.shiftKey) || k === 'y') {
+        e.preventDefault();
+        travelRef.current('redo');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [readOnly]);
+
+  const save = async (opts: { auto?: boolean } = {}): Promise<void> => {
     if (!def || !draft) return;
-    setBusy(true);
+    if (saving.current) {
+      // A save is running (autosave): a manual save waits for it, then saves anything newer.
+      if (opts.auto) return;
+      await saving.current;
+      return saveRef.current();
+    }
+    let done: () => void = () => undefined;
+    saving.current = new Promise<void>((r) => (done = r));
+    const seq = editSeq.current;
+    if (opts.auto) setAutosave('saving');
+    else setBusy(true);
     setError(null);
     try {
       let current = draft;
       if (dirty) {
+        // A page ID with a space or punctuation never stops the save: it is made safe here and by the API.
+        const fixed = fixPageIds(def);
+        if (fixed) setDef(fixed);
         current = (
           await api<{ version: DraftVersion }>(`/surveys/${id}/draft`, {
             method: 'PUT',
-            body: { definition: def, expectedUpdatedAt: current.updatedAt },
+            body: { definition: fixed ?? def, expectedUpdatedAt: current.updatedAt },
           })
         ).version;
         setDraft(current);
-        setDirty(false);
+        if (editSeq.current === seq) setDirty(false);
       }
       if (presDirty) {
         current = (
@@ -238,15 +336,29 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           })
         ).version;
         setDraft(current);
-        setPresDirty(false);
+        if (editSeq.current === seq) setPresDirty(false);
       }
-      setNotice(`Saved draft v${current.version}.`);
+      if (opts.auto) setAutosave('saved');
+      else setNotice(`Saved draft v${current.version}. Your survey link stays the same.`);
     } catch (e) {
       setError(e);
+      if (opts.auto) setAutosave('error');
     } finally {
-      setBusy(false);
+      saving.current = null;
+      done();
+      if (!opts.auto) setBusy(false);
     }
   };
+
+  // Autosave 2.5 seconds after the last edit (not for viewers, and never while another save runs).
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => {
+    if (readOnly || !(dirty || presDirty) || busy) return;
+    setAutosave('pending');
+    const t = setTimeout(() => void saveRef.current({ auto: true }), 2500);
+    return () => clearTimeout(t);
+  }, [def, pres, dirty, presDirty, readOnly, busy]);
 
   const publish = async () => {
     if (unsaved) await save();
@@ -256,19 +368,10 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       const r = await api<{ version: { version: number } }>(`/surveys/${id}/publish`, { method: 'POST' });
       setNotice(`Published version ${r.version.version}. Respondents now receive it.`);
       await load();
+      void reloadLinks();
       // Client feedback 2026-11: show the test and live links right away, then go on to the reports.
-      const links: PublishedLinks = { version: r.version.version, test: null, live: [] };
-      try {
-        links.test = (await api<{ url: string }>(`/surveys/${id}/links`, { body: { test: true } })).url;
-        const vendors = survey ? await api<Vendor[]>(`/projects/${survey.projectId}/vendors`) : [];
-        for (const v of vendors) {
-          const l = await api<{ url: string; template: string | null }>(`/surveys/${id}/links`, { body: { vendorId: v.id, uid: 'UID' } });
-          links.live.push({ vendor: `${v.name} (${v.code})`, url: l.template ?? l.url });
-        }
-      } catch {
-        // The links stay available on the Distribution tab.
-      }
-      setPublished(links);
+      // They stay on the project page under the project status too (Studio feedback V2).
+      setPublished({ version: r.version.version });
     } catch (e) {
       setError(e);
     } finally {
@@ -330,7 +433,29 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                     } else setNotice(`Heard “${heard}”, but that is not a command.`);
                   }}
                 />
-                <button onClick={save} disabled={busy || !unsaved}>
+                <span className="nx-undo" role="group" aria-label="Undo and redo">
+                  <button
+                    type="button"
+                    className="icon"
+                    onClick={() => travel('undo')}
+                    disabled={!canUndo}
+                    title="Undo (Ctrl+Z)"
+                    aria-label="Undo"
+                  >
+                    <Undo2 size={15} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon"
+                    onClick={() => travel('redo')}
+                    disabled={!canRedo}
+                    title="Redo (Ctrl+Shift+Z)"
+                    aria-label="Redo"
+                  >
+                    <Redo2 size={15} aria-hidden="true" />
+                  </button>
+                </span>
+                <button onClick={() => void save()} disabled={busy} title={unsaved ? 'Save now' : 'Everything is saved'}>
                   Save draft
                 </button>
                 <button
@@ -354,15 +479,33 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
             Editing draft v{draft.version}
             {draft.status !== 'DRAFT' ? ` (${draft.status.toLowerCase()})` : ''} · live version: {live ? `v${live.version}` : 'none'}
           </span>
-          {unsaved ? <span className="badge warn">unsaved changes</span> : null}
+          {survey.archivedAt ? <span className="badge">archived</span> : null}
+          <span className="sc-autosave small" aria-live="polite" data-testid="autosave-state">
+            {readOnly
+              ? null
+              : autosave === 'saving'
+                ? 'Saving…'
+                : unsaved
+                  ? 'Unsaved changes (saving automatically)'
+                  : autosave === 'error'
+                    ? 'Autosave failed: use Save draft'
+                    : autosave === 'saved'
+                      ? 'All changes saved'
+                      : null}
+          </span>
+          <span className="muted small mono" title="Survey ID">
+            ID {survey.id}
+          </span>
         </span>
       </PageHeader>
+      {links ? <SurveyLinkBar links={links} onShare={() => setTab('share')} /> : null}
       {notice ? <p className="ok-text">{notice}</p> : null}
       <ErrorNote error={error} />
 
       <div className="tabs nx-tabs nx-sticky-tabs" role="tablist" aria-label="Survey sections">
         {(
           [
+            ['share', 'Share & manage'],
             ['build', 'Build'],
             ['json', 'JSON'],
             ['code', 'Programmer'],
@@ -393,13 +536,29 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
 
       {published ? (
         <PublishedDialog
-          links={published}
+          published={published}
+          links={links}
+          onLinks={setLinks}
+          name={survey.name}
+          surveyId={id}
           projectId={survey.projectId}
           onReports={() => {
             setPublished(null);
             setTab('results');
           }}
           onClose={() => setPublished(null)}
+        />
+      ) : null}
+      {tab === 'share' ? (
+        <SurveyManage
+          survey={survey}
+          def={def}
+          presentation={pres}
+          links={links}
+          readOnly={readOnly}
+          onChanged={load}
+          onLinks={setLinks}
+          reloadLinks={reloadLinks}
         />
       ) : null}
       {tab === 'build' || tab === 'json' ? (
@@ -415,7 +574,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         </div>
       ) : null}
       {tab === 'code' ? <Programmer surveyId={id} def={def} onApply={edit} readOnly={readOnly} /> : null}
-      {tab === 'preview' ? <Preview key={JSON.stringify(def).length + draft.version} def={def} presentation={pres} /> : null}
+      {tab === 'preview' ? <SurveyPreview def={def} pres={pres} version={draft.version} /> : null}
       {tab === 'design' ? <DesignStudio def={def} presentation={pres} readOnly={readOnly} onChange={editPres} /> : null}
       {tab === 'languages' ? (
         <Languages
@@ -448,7 +607,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       {tab === 'qa' ? <QaLab surveyId={id} readOnly={readOnly} dirty={dirty} hasLive={!!survey.liveVersionId} /> : null}
       {tab === 'distribute' ? (
         <div className="stack">
-          <Distribute survey={survey} readOnly={readOnly} onChanged={load} />
+          <Distribute survey={survey} readOnly={readOnly} onChanged={() => void Promise.all([load(), reloadLinks()])} />
           <EmailInvitations surveyId={id} readOnly={readOnly} live={!!survey.liveVersionId} />
           <Sampleon surveyId={id} surveyName={survey.name} readOnly={readOnly} live={!!survey.liveVersionId} />
         </div>
@@ -541,7 +700,9 @@ function LogicReport({
           {schemaIssues.map((i, n) => (
             <div key={n} className="issue error">
               <div>{i.message}</div>
-              <div className="loc">{i.path}</div>
+              <div className="loc" title={i.path}>
+                {friendlyPath(i.path)}
+              </div>
             </div>
           ))}
         </>
@@ -596,18 +757,31 @@ function SurveyLinkCheck() {
 
 interface PublishedLinks {
   version: number;
-  test: string | null;
-  live: Array<{ vendor: string; url: string }>;
 }
 
-/** After publishing: the test link and each vendor's live link, then on to the reports to collect data. */
+/** The Preview tab: previews even when another part of the draft still has a mistake it can work around. */
+function SurveyPreview({ def, pres, version }: { def: SurveyDefinition; pres: Presentation; version: number }) {
+  const { def: shown, problem } = useMemo(() => previewable(def, null), [def]);
+  if (!shown) return <p className="error-text">{problem}</p>;
+  return <Preview key={JSON.stringify(shown).length + version} def={shown} presentation={pres} />;
+}
+
+/** After publishing: the survey's permanent links, then on to the reports to collect data. */
 function PublishedDialog({
+  published,
   links,
+  onLinks,
+  name,
+  surveyId,
   projectId,
   onReports,
   onClose,
 }: {
-  links: PublishedLinks;
+  published: PublishedLinks;
+  links: SurveyLinkInfo | null;
+  onLinks: (l: SurveyLinkInfo) => void;
+  name: string;
+  surveyId: string;
   projectId: string;
   onReports: () => void;
   onClose: () => void;
@@ -616,7 +790,7 @@ function PublishedDialog({
     <section className="panel stack nx-published" aria-labelledby="published-title" data-testid="published-dialog">
       <div className="row">
         <h2 id="published-title" style={{ margin: 0 }}>
-          Version {links.version} is published
+          Version {published.version} is published
         </h2>
         <div style={{ flex: 1 }} />
         <button className="icon" aria-label="Close" onClick={onClose}>
@@ -624,33 +798,10 @@ function PublishedDialog({
         </button>
       </div>
       <p className="muted small" style={{ margin: 0 }}>
-        Try it with the test link first; the live link is what you give the sample vendor (they put the respondent id in place of [UID] or
-        UID).
+        This is the survey&apos;s permanent link: it stays the same when you edit, save or publish again, and it is always at the top of
+        this page and in the <strong>Share &amp; manage</strong> tab.
       </p>
-      <h3 style={{ margin: '8px 0 0' }}>Test link</h3>
-      {links.test ? (
-        <>
-          <CopyField label="Published test link" value={links.test} />
-          <a href={links.test} target="_blank" rel="noreferrer">
-            Open the published test link
-          </a>
-        </>
-      ) : (
-        <p className="muted small">Create it on the Distribution tab.</p>
-      )}
-      <h3 style={{ margin: '8px 0 0' }}>Live link</h3>
-      {links.live.length ? (
-        links.live.map((l) => (
-          <div key={l.vendor} className="stack" style={{ gap: 4 }}>
-            <span className="small">{l.vendor}</span>
-            <CopyField label={`Published live link for ${l.vendor}`} value={l.url} />
-          </div>
-        ))
-      ) : (
-        <p className="muted small">
-          No sample vendor yet. <Link href={`/projects/${projectId}`}>Add a vendor on the project page</Link> to get the live link.
-        </p>
-      )}
+      <SurveyShare surveyId={surveyId} projectId={projectId} name={name} readOnly={false} links={links} onChanged={onLinks} />
       <div className="row" style={{ marginTop: 8 }}>
         <button className="primary" onClick={onReports} data-testid="go-to-reports">
           Go to reports to collect data
@@ -667,7 +818,6 @@ function Distribute({ survey, readOnly, onChanged }: { survey: SurveyDetail; rea
   const [uid, setUid] = useState('');
   const [country, setCountry] = useState('');
   const [link, setLink] = useState<{ url: string; template: string | null } | null>(null);
-  const [testLink, setTestLink] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
@@ -679,14 +829,13 @@ function Distribute({ survey, readOnly, onChanged }: { survey: SurveyDetail; rea
       .catch(setError);
   }, [survey.projectId]);
 
-  const make = async (test: boolean) => {
+  const make = async () => {
     setError(null);
     try {
       const r = await api<{ url: string; template: string | null }>(`/surveys/${survey.id}/links`, {
-        body: { vendorId: test ? undefined : vendorId, uid: uid || undefined, country: country || undefined, test },
+        body: { vendorId, uid: uid || undefined, country: country || undefined, test: false },
       });
-      if (test) setTestLink(r.url);
-      else setLink(r);
+      setLink(r);
     } catch (e) {
       setError(e);
     }
@@ -701,7 +850,12 @@ function Distribute({ survey, readOnly, onChanged }: { survey: SurveyDetail; rea
     }
   };
 
-  if (!survey.liveVersionId) return <p className="muted">Publish the survey to get links.</p>;
+  if (!survey.liveVersionId)
+    return (
+      <p className="muted">
+        Publish the survey to issue vendor links. Its public link and test link are in the <strong>Share &amp; manage</strong> tab.
+      </p>
+    );
   return (
     <>
       <SurveyLinkCheck />
@@ -738,7 +892,7 @@ function Distribute({ survey, readOnly, onChanged }: { survey: SurveyDetail; rea
                 </label>
               </div>
               <div>
-                <button onClick={() => make(false)} disabled={readOnly || !uid}>
+                <button onClick={() => void make()} disabled={readOnly || !uid}>
                   Generate link
                 </button>
               </div>
@@ -746,7 +900,7 @@ function Distribute({ survey, readOnly, onChanged }: { survey: SurveyDetail; rea
                 <>
                   {link.template ? (
                     <>
-                      <span className="small muted">Template to give the vendor (they replace [UID]):</span>
+                      <span className="small muted">Live link to give the vendor (they add the respondent id at the end, after uid=):</span>
                       <CopyField label="Vendor link template" value={link.template} />
                     </>
                   ) : null}
@@ -756,24 +910,6 @@ function Distribute({ survey, readOnly, onChanged }: { survey: SurveyDetail; rea
               ) : null}
             </>
           )}
-          <h2 style={{ marginTop: 12 }}>
-            Test link
-            <InfoTip k="section.testLink" />
-          </h2>
-          <p className="muted small">Test responses are flagged, excluded from quotas and exports by default, and never redirect.</p>
-          <div>
-            <button onClick={() => make(true)} disabled={readOnly}>
-              Create test link
-            </button>
-          </div>
-          {testLink ? (
-            <>
-              <CopyField label="Test link" value={testLink} />
-              <a href={testLink} target="_blank" rel="noreferrer" data-testid="open-test-link">
-                Open test link
-              </a>
-            </>
-          ) : null}
           <ErrorNote error={error} />
         </section>
         <section className="panel stack">
@@ -1012,6 +1148,289 @@ function Results({ surveyId, readOnly }: { surveyId: string; readOnly?: boolean 
           </table>
         )}
       </section>
+    </div>
+  );
+}
+
+interface Snapshot {
+  def: SurveyDefinition;
+  pres: Presentation;
+}
+
+/** Share & manage tab: the survey's links and sharing, its status and the survey-level actions. */
+/** Download the draft (questions, logic and design) as a SampCode survey file. */
+function downloadSurveyFile(name: string, def: SurveyDefinition, presentation: Presentation) {
+  const file = { format: SURVEY_FILE_FORMAT, version: 1, name, exportedAt: new Date().toISOString(), definition: def, presentation };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${name.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'survey'}.sampcode.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function SurveyManage({
+  survey,
+  def,
+  presentation,
+  links,
+  readOnly,
+  onChanged,
+  onLinks,
+  reloadLinks,
+}: {
+  survey: SurveyDetail;
+  def: SurveyDefinition | null;
+  presentation: Presentation;
+  links: SurveyLinkInfo | null;
+  readOnly: boolean;
+  onChanged: () => Promise<void> | void;
+  onLinks: (l: SurveyLinkInfo) => void;
+  reloadLinks: () => Promise<void>;
+}) {
+  const router = useRouter();
+  const confirm = useConfirm();
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const [name, setName] = useState(survey.name);
+  const [description, setDescription] = useState(survey.description ?? '');
+  const [saved, setSaved] = useState(false);
+  const [templateName, setTemplateName] = useState(survey.name);
+  const [templateCategory, setTemplateCategory] = useState<string>(TEMPLATE_CATEGORIES[0]);
+  const [templateSaved, setTemplateSaved] = useState(false);
+  const counts = survey.responseCounts ?? {};
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const complete = counts.COMPLETE ?? 0;
+
+  const act = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      await onChanged();
+      await reloadLinks();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const setStatus = (status: 'LIVE' | 'PAUSED' | 'CLOSED') => act(() => api(`/surveys/${survey.id}/status`, { body: { status } }));
+  const fmt = (d?: string | null) => (d ? new Date(d).toLocaleString() : '—');
+
+  return (
+    <div className="sc-manage">
+      <section className="panel stack">
+        <h2 style={{ margin: 0 }}>
+          <Share2 size={18} aria-hidden="true" /> Share the survey
+        </h2>
+        <SurveyShare
+          surveyId={survey.id}
+          projectId={survey.projectId}
+          name={survey.name}
+          readOnly={readOnly}
+          links={links}
+          onChanged={onLinks}
+        />
+      </section>
+      <div className="stack">
+        <section className="panel stack">
+          <h2 style={{ margin: 0 }}>Status</h2>
+          <dl className="sc-facts">
+            <dt>Status</dt>
+            <dd>
+              <span className={`badge ${survey.status.toLowerCase()}`}>{survey.status.toLowerCase()}</span>
+              {survey.archivedAt ? <span className="badge">archived</span> : null}
+            </dd>
+            <dt>Survey ID</dt>
+            <dd className="mono small">{survey.id}</dd>
+            <dt>Created</dt>
+            <dd>{fmt(survey.createdAt)}</dd>
+            <dt>First published</dt>
+            <dd>{fmt(survey.firstPublishedAt)}</dd>
+            <dt>Responses</dt>
+            <dd>
+              {total} ({complete} complete{total ? `, ${Math.round((complete / total) * 100)}% completion` : ''})
+            </dd>
+          </dl>
+          {!readOnly ? (
+            <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+              {survey.liveVersionId && survey.status !== 'LIVE' && !survey.archivedAt ? (
+                <button className="primary" disabled={busy} onClick={() => void setStatus('LIVE')}>
+                  {survey.status === 'PAUSED' ? 'Resume' : survey.status === 'CLOSED' ? 'Reopen' : 'Go live'}
+                </button>
+              ) : null}
+              {survey.status === 'LIVE' ? (
+                <button disabled={busy} onClick={() => void setStatus('PAUSED')}>
+                  Pause
+                </button>
+              ) : null}
+              {survey.status === 'LIVE' || survey.status === 'PAUSED' ? (
+                <button
+                  className="danger"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (
+                      await confirm({
+                        title: 'Close the survey?',
+                        message: 'New respondents are turned away. People already answering can finish. You can reopen it later.',
+                        confirmLabel: 'Close survey',
+                        tone: 'danger',
+                      })
+                    )
+                      void setStatus('CLOSED');
+                  }}
+                >
+                  Close
+                </button>
+              ) : null}
+              {!survey.liveVersionId ? (
+                <span className="muted small">Publish the survey (top right) to start collecting responses.</span>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+        <section className="panel stack">
+          <h2 style={{ margin: 0 }}>Details</h2>
+          <label className="field">
+            Name
+            <input value={name} onChange={(e) => setName(e.target.value)} disabled={readOnly} maxLength={200} />
+          </label>
+          <label className="field">
+            Description
+            <textarea value={description} onChange={(e) => setDescription(e.target.value)} disabled={readOnly} rows={2} maxLength={1000} />
+          </label>
+          {!readOnly ? (
+            <div className="row">
+              <button
+                disabled={busy || !name.trim() || (name === survey.name && description === (survey.description ?? ''))}
+                onClick={() =>
+                  void act(async () => {
+                    await api(`/surveys/${survey.id}`, { method: 'PATCH', body: { name: name.trim(), description } });
+                    setSaved(true);
+                  })
+                }
+              >
+                Save details
+              </button>
+              {saved ? <span className="ok-text small">Saved.</span> : null}
+            </div>
+          ) : null}
+        </section>
+        <section className="panel stack" data-testid="survey-template-file">
+          <h2 style={{ margin: 0 }}>Template and file</h2>
+          <p className="muted small" style={{ margin: 0 }}>
+            Save this survey with its design as a template for your organization, or download it as a SampCode survey file to open in
+            another workspace (All surveys › New survey › Open a SampCode file).
+          </p>
+          {!readOnly && def ? (
+            <div className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-end', gap: 8 }}>
+              <label className="field" style={{ flex: '1 1 180px' }}>
+                Template name
+                <input value={templateName} onChange={(e) => setTemplateName(e.target.value)} maxLength={200} />
+              </label>
+              <label className="field">
+                Category
+                <select value={templateCategory} onChange={(e) => setTemplateCategory(e.target.value)}>
+                  {TEMPLATE_CATEGORIES.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+              <button
+                disabled={busy || !templateName.trim()}
+                onClick={() =>
+                  void act(async () => {
+                    setTemplateSaved(false);
+                    await api('/library', {
+                      body: {
+                        kind: 'SURVEY',
+                        name: templateName.trim(),
+                        category: templateCategory,
+                        content: def,
+                        design: presentation.theme,
+                      },
+                    });
+                    setTemplateSaved(true);
+                  })
+                }
+              >
+                Save as template
+              </button>
+              {templateSaved ? <span className="ok-text small">Saved to your templates.</span> : null}
+            </div>
+          ) : null}
+          {def ? (
+            <div className="row">
+              <button onClick={() => downloadSurveyFile(survey.name, def, presentation)}>Download survey file (.json)</button>
+            </div>
+          ) : null}
+        </section>
+        <section className="panel stack">
+          <h2 style={{ margin: 0 }}>Actions</h2>
+          <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <a className="btn" href={`/api/surveys/${survey.id}/export?format=xlsx`}>
+              Export responses (Excel)
+            </a>
+            <a className="btn" href={`/api/surveys/${survey.id}/export?format=csv`}>
+              Export responses (CSV)
+            </a>
+            {!readOnly ? (
+              <>
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    void act(async () => {
+                      const copy = await api<{ id: string }>(`/surveys/${survey.id}/duplicate`, { body: {} });
+                      router.push(`/surveys/${copy.id}`);
+                    })
+                  }
+                >
+                  Duplicate
+                </button>
+                {survey.archivedAt ? (
+                  <button disabled={busy} onClick={() => void act(() => api(`/surveys/${survey.id}/restore`, { body: {} }))}>
+                    Restore from archive
+                  </button>
+                ) : (
+                  <button
+                    disabled={busy || survey.status === 'LIVE'}
+                    title={
+                      survey.status === 'LIVE' ? 'Pause or close the survey first' : 'Hide it from the lists; the link turns everyone away'
+                    }
+                    onClick={() => void act(() => api(`/surveys/${survey.id}/archive`, { body: {} }))}
+                  >
+                    Archive
+                  </button>
+                )}
+                <button
+                  className="danger"
+                  disabled={busy || survey.status === 'LIVE'}
+                  title={survey.status === 'LIVE' ? 'Pause or close the survey first' : undefined}
+                  onClick={async () => {
+                    if (
+                      !(await confirm({
+                        title: `Delete ${survey.name}?`,
+                        message: 'The survey disappears from SampCode and its link stops working. Its responses are kept for your records.',
+                        confirmLabel: 'Delete survey',
+                        tone: 'danger',
+                      }))
+                    )
+                      return;
+                    await act(async () => {
+                      await api(`/surveys/${survey.id}`, { method: 'DELETE' });
+                      router.push(`/projects/${survey.projectId}`);
+                    });
+                  }}
+                >
+                  Delete
+                </button>
+              </>
+            ) : null}
+          </div>
+          <ErrorNote error={error} />
+        </section>
+      </div>
     </div>
   );
 }

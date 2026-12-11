@@ -4,6 +4,7 @@
  * Used at every configuration level (vendor, project, organization).
  */
 import { useState } from 'react';
+import { exitLinkProblem } from '@/lib/links';
 
 export const STATUSES = [
   ['complete', 'Complete'],
@@ -85,6 +86,11 @@ export function StatusTable({
                   value={rules.urls[s] ?? ''}
                   onChange={(e) => onChange({ ...rules, urls: { ...rules.urls, [s]: e.target.value } })}
                 />
+                {exitLinkProblem(rules.urls[s] ?? '') ? (
+                  <span className="small warn-text" role="status" data-testid="exit-link-problem">
+                    {exitLinkProblem(rules.urls[s] ?? '')}
+                  </span>
+                ) : null}
               </td>
             )}
             <td>

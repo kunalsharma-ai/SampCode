@@ -35,6 +35,17 @@ test('dashboard: real numbers, create a survey from the hero, find it with searc
 
   await page.getByRole('link', { name: 'Dashboard' }).first().click();
   await expect(page.getByTestId('kpi-projects')).toContainText('1');
+  // Real counts by status; nothing invented for an organization without responses.
+  const strip = page.getByTestId('survey-status-strip');
+  await expect(strip.getByRole('link', { name: /^1\s*Draft$/ })).toBeVisible();
+  await expect(strip.getByRole('link', { name: /^0\s*Live$/ })).toBeVisible();
+  await expect(page.getByTestId('kpi-completion-rate')).toContainText('–');
+  await expect(page.getByTestId('kpi-avg-time')).toContainText('No completes yet');
+  await strip.getByRole('link', { name: /Draft/ }).click();
+  await expect(page.getByRole('tab', { name: 'Draft' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('survey-table')).toContainText('Neon wave 1');
+  await page.getByRole('link', { name: 'Dashboard' }).first().click();
+  await expect(page.getByTestId('survey-status-strip')).toBeVisible();
   await page.getByRole('combobox', { name: 'Search projects and surveys' }).fill('wave');
   await page.getByRole('option', { name: /Neon wave 1/ }).click();
   await expect(page.getByRole('heading', { name: 'Neon wave 1' })).toBeVisible();

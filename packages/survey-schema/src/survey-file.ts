@@ -1,0 +1,40 @@
+/**
+ * SampCode survey files (2026-12 revamp): a survey's questions, logic and design in one JSON file,
+ * for moving a survey between workspaces. Reading a file only parses JSON data; nothing in it runs.
+ */
+import { parsePresentation, parseSurveyDefinition, type Presentation, type SurveyDefinition } from './index.js';
+
+export const SURVEY_FILE_FORMAT = 'sampcode-survey';
+/** Largest survey file accepted, in bytes. */
+export const SURVEY_FILE_MAX_BYTES = 5_000_000;
+
+export type SurveyFileResult =
+  { ok: true; name: string; definition: SurveyDefinition; presentation?: Presentation } | { ok: false; error: string };
+
+/** Read a SampCode survey file, or a bare survey definition (the JSON tab's content). */
+export function readSurveyFile(text: string): SurveyFileResult {
+  if (text.length > SURVEY_FILE_MAX_BYTES) return { ok: false, error: 'The file is larger than 5 MB.' };
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { ok: false, error: 'This is not a JSON file.' };
+  }
+  if (!data || typeof data !== 'object') return { ok: false, error: 'This file does not contain a survey.' };
+  const o = data as Record<string, unknown>;
+  const wrapped = o.format === SURVEY_FILE_FORMAT;
+  if (!wrapped && !Array.isArray(o.pages)) return { ok: false, error: 'This file does not contain a SampCode survey.' };
+  const def = parseSurveyDefinition(wrapped ? o.definition : o);
+  if (!def.ok) {
+    const i = def.issues[0];
+    return { ok: false, error: `The survey in this file is not valid${i ? `: ${i.path} ${i.message}` : ''}.` };
+  }
+  let presentation: Presentation | undefined;
+  if (wrapped && o.presentation !== undefined) {
+    const p = parsePresentation(o.presentation);
+    if (!p.ok) return { ok: false, error: 'The design settings in this file are not valid.' };
+    presentation = p.presentation;
+  }
+  const name = (wrapped && typeof o.name === 'string' && o.name.trim()) || def.definition.title || 'Imported survey';
+  return { ok: true, name: name.slice(0, 200), definition: def.definition, presentation };
+}

@@ -19,8 +19,12 @@ import {
   validatePage,
 } from '@zapx/logic-engine';
 import {
+  SurveyFooter,
   SurveyHeader,
   SurveyPage,
+  SurveySide,
+  focusSteps,
+  isOneAtATime,
   answersToSubmit,
   defaultThemeCss,
   pendingMedia,
@@ -132,6 +136,9 @@ export function Preview({
   const [device, setDevice] = useState<Device>(compact ? 'mobile' : 'desktop');
   const [matrix, setMatrix] = useState(false);
   const [played, setPlayed] = useState<ReadonlySet<string>>(new Set());
+  /** One-question-at-a-time designs: the question of the page on screen. */
+  const [step, setStep] = useState(0);
+  const oneAtATime = isOneAtATime(presentation.theme);
   // Preview photos stay in this browser tab; nothing is uploaded.
   const [shots] = useState(() => new Map<string, string>());
   const photos: PhotoHandler = {
@@ -151,6 +158,7 @@ export function Preview({
     setPageAnswers({});
     setErrors({});
     setOutcome(null);
+    setStep(0);
   };
 
   const page = pageIndex >= 0 ? def.pages[pageIndex] : undefined;
@@ -165,7 +173,23 @@ export function Preview({
     if (!page) return;
     const submitted = answersToSubmit(questions, pageAnswers, answers);
     const r = validatePage(def, page, answers, submitted, msg);
-    if (!r.ok) return setErrors(Object.fromEntries(r.errors.map((e) => [e.questionId, e.message])));
+    const steps = oneAtATime ? focusSteps(questions, pageAnswers, answers) : [];
+    if (oneAtATime && step < steps.length - 1) {
+      // Check only the question on screen, then show the next one.
+      const cur = steps[step]!;
+      const err = r.errors.find((e) => e.questionId === cur.id);
+      if (err) return setErrors({ [cur.id]: err.message });
+      setErrors({});
+      return setStep(step + 1);
+    }
+    if (!r.ok) {
+      if (oneAtATime) {
+        const first = steps.findIndex((q) => r.errors.some((e) => e.questionId === q.id));
+        if (first >= 0) setStep(first);
+      }
+      return setErrors(Object.fromEntries(r.errors.map((e) => [e.questionId, e.message])));
+    }
+    setStep(0);
     const merged = { ...answers, ...r.answers };
     setAnswers(merged);
     setPageAnswers({});
@@ -191,6 +215,7 @@ export function Preview({
       <style>{defaultThemeCss}</style>
       <style>{themeCss(presentation.theme, presentation.devices)}</style>
       <div className="zx-shell">
+        {!isBlocked && !outcome && page ? <SurveySide theme={presentation.theme} title={def.title} welcome={def.welcome} /> : null}
         {isBlocked ? (
           <div className="zx-card">
             <p className="zx-help">Respondents on this device are screened out before the survey starts (see Design → Devices).</p>
@@ -219,8 +244,10 @@ export function Preview({
               progress={def.settings.showProgress ? progressPercent(def, pageIndex, seed) : undefined}
               progressLabel="Progress"
             />
+            {def.welcome && Object.keys(answers).length === 0 && step === 0 ? <p className="zx-welcome">{def.welcome}</p> : null}
             {page.title ? <h1 className="zx-title">{page.title}</h1> : null}
             <SurveyPage
+              focusIndex={oneAtATime ? step : undefined}
               questions={questions}
               answers={pageAnswers}
               context={answers}
@@ -239,9 +266,16 @@ export function Preview({
               <p className="zx-media-wait">{msg.playToEnd} (Preview: you can continue without playing it.)</p>
             ) : null}
             <div className="zx-actions">
-              <span />
+              {oneAtATime && step > 0 ? (
+                <button type="button" className="zx-button zx-secondary" onClick={() => setStep(step - 1)}>
+                  {msg.back}
+                </button>
+              ) : (
+                <span />
+              )}
               <button className="zx-button">{msg.next}</button>
             </div>
+            <SurveyFooter theme={presentation.theme} />
           </form>
         ) : (
           <div className="zx-card">No page can be shown. Check the logic report.</div>

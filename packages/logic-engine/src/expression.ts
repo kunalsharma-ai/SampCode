@@ -85,14 +85,23 @@ function tokenize(src: string): Token[] {
       continue;
     }
     const two = src.slice(i, i + 2);
-    if (['==', '!=', '<=', '>=', '&&', '||'].includes(two)) {
-      out.push({ t: 'op', v: two, p: start });
+    if (['==', '!=', '<=', '>=', '&&', '||', '<>', '=<', '=>'].includes(two)) {
+      // Plain-language forms researchers type: <> means "not equal"; =< and => are read as <= and >=.
+      const v = two === '<>' ? '!=' : two === '=<' ? '<=' : two === '=>' ? '>=' : two;
+      out.push({ t: 'op', v, p: start });
       i += 2;
       continue;
     }
+    // Typographic comparison signs, as pasted from Word or a questionnaire document.
+    const symbol = ({ '≠': '!=', '≤': '<=', '≥': '>=' } as Record<string, string>)[c];
+    if (symbol) {
+      out.push({ t: 'op', v: symbol, p: start });
+      i++;
+      continue;
+    }
     if ('<>+-*/%()[],!='.includes(c)) {
-      if (c === '=') throw new ExpressionError('Use == to compare values', start);
-      out.push({ t: 'op', v: c, p: start });
+      // A single = compares, like ==: "Q1 = 2" is how most researchers write it.
+      out.push({ t: 'op', v: c === '=' ? '==' : c, p: start });
       i++;
       continue;
     }
@@ -464,4 +473,40 @@ export function rewriteVariables(src: string, rename: (name: string) => string |
     last = t.p + t.v.length;
   }
   return out + src.slice(last);
+}
+
+/**
+ * Rewrites the plain-language comparison signs the parser also accepts (=, <>, =<, =>, ≠, ≤, ≥) to
+ * their standard form (==, !=, <=, >=), leaving quoted text alone. "Q1 = 2" becomes "Q1 == 2".
+ * Used by the editor so a saved survey reads the same in every tool.
+ */
+export function normalizeExpression(src: string): string {
+  let out = '';
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i]!;
+    if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < src.length && src[j] !== c) j += src[j] === '\\' ? 2 : 1;
+      out += src.slice(i, j + 1);
+      i = j + 1;
+      continue;
+    }
+    const two = src.slice(i, i + 2);
+    if (two === '==' || two === '!=' || two === '<=' || two === '>=') {
+      out += two;
+      i += 2;
+      continue;
+    }
+    const swap: Record<string, string> = { '<>': '!=', '=<': '<=', '=>': '>=' };
+    if (swap[two]) {
+      out += swap[two];
+      i += 2;
+      continue;
+    }
+    const one: Record<string, string> = { '=': '==', '≠': '!=', '≤': '<=', '≥': '>=' };
+    out += one[c] ?? c;
+    i++;
+  }
+  return out;
 }

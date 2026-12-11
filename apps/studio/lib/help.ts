@@ -238,6 +238,16 @@ const entries = {
   },
 
   // ---------------------------------------------------------------- survey tabs
+  'tab.share': {
+    title: 'Share & manage',
+    what: "The survey's permanent links and everything about who can answer: QR code, embed code, share buttons, password, schedule, response limit, plus status, duplicate, archive and delete.",
+    how: [
+      'Copy the public link or the test link: they never change when you edit, save or publish again.',
+      'Open "Access & schedule" to add a password, a custom URL ending, start and end dates or a response limit.',
+      'Use Pause, Resume and Close to control when new respondents are accepted.',
+    ],
+    where: 'Whenever you need the survey link, or want to change who can take the survey and when.',
+  },
   'tab.build': {
     title: 'Build',
     what: 'The visual questionnaire builder: pages, questions, answer options, logic, quotas and terminations, without writing code.',
@@ -570,6 +580,16 @@ const entries = {
     what: 'A link to the live survey for testing. Test responses are flagged, left out of quotas and exports, and never redirect.',
     how: ['Open it and take the survey.'],
     where: 'Use it right after publishing, and send it to the client for sign-off.',
+  },
+  'section.projectLinks': {
+    title: 'Test and live links',
+    what: 'Every published survey of this project with its test link and one live link per sample vendor, so they are always at hand after publishing.',
+    how: [
+      'Each vendor has a live link and a test link with the same address. The test link only adds &test=… before the respondent id.',
+      'Give each vendor its live link. It ends with uid= (or the name set on the vendor, such as pid=), where the vendor adds the respondent id.',
+      'Open a test link to try the survey along the vendor’s path; responses are flagged as tests and never redirect.',
+    ],
+    where: 'Use it on launch day and whenever a vendor or the client asks for the links again.',
   },
   'section.fieldStatus': {
     title: 'Field status',

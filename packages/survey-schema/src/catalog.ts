@@ -897,6 +897,119 @@ export const QUESTION_CATALOG: CatalogType[] = [
     note: 'Built as one entry per column, shown together on the page.',
     build: (id) => many(id, ['Product', 'Quantity', 'Price paid'], (q, t) => open(q, t, { maxLength: 200 })),
   },
+
+  // ---- 2026-12 revamp additions ----
+  {
+    key: 'searchable-dropdown',
+    no: 81,
+    category: 'basic',
+    name: 'Searchable Dropdown',
+    description: 'Type to find one option in a long list (countries, brands, job titles)',
+    build: (id) => [
+      single(
+        id,
+        'Which country do you live in?',
+        [
+          ...opts(
+            'Australia',
+            'Brazil',
+            'Canada',
+            'France',
+            'Germany',
+            'India',
+            'Japan',
+            'Mexico',
+            'Spain',
+            'United Kingdom',
+            'United States',
+          ),
+          { code: 98, label: 'Other', anchor: true },
+        ],
+        {
+          display: 'search',
+        },
+      ),
+    ],
+  },
+  {
+    key: 'emoji-rating',
+    no: 82,
+    category: 'rating',
+    name: 'Emoji Rating',
+    description: 'Rate with faces from unhappy to happy',
+    build: (id) => [
+      scale(id, 'How do you feel about your visit today?', {
+        min: 1,
+        max: 5,
+        display: 'emoji',
+        minLabel: 'Very unhappy',
+        maxLabel: 'Very happy',
+      }),
+    ],
+  },
+  {
+    key: 'picture-cards',
+    no: 83,
+    category: 'visual',
+    name: 'Picture Choice Cards',
+    description: 'Choose one large card, with or without a picture',
+    note: 'Upload a picture for each option, or leave the cards as text tiles.',
+    build: (id) => [
+      single(id, 'Which of these best describes you?', opts('Planner', 'Explorer', 'Bargain hunter', 'Loyalist'), { display: 'cards' }),
+    ],
+  },
+  {
+    key: 'multi-cards',
+    no: 84,
+    category: 'visual',
+    name: 'Multiple Choice Cards',
+    description: 'Choose several large cards',
+    build: (id) => [
+      multi(
+        id,
+        'Which of these do you use?',
+        [...opts('Email', 'Chat', 'Phone', 'Social media'), { code: 99, label: 'None of these', exclusive: true, anchor: true }],
+        {
+          display: 'cards',
+        },
+      ),
+    ],
+  },
+  {
+    key: 'consent',
+    no: 85,
+    category: 'special',
+    name: 'Consent',
+    description: 'Agree or decline to take part (add a termination for “No”)',
+    note: 'Add a termination rule such as CONSENT == 2 so people who decline leave the survey.',
+    build: (id) => [
+      single(
+        id,
+        'Do you agree to take part in this survey and for your answers to be used for research?',
+        opts('Yes, I agree', 'No, I do not agree'),
+        {
+          display: 'cards',
+          requiredMessage: 'Please choose whether you agree to take part.',
+        },
+      ),
+    ],
+  },
+  {
+    key: 'format-text',
+    no: 86,
+    category: 'special',
+    name: 'Text With Format Check',
+    description: 'Short text checked against a pattern (postcode, member number)',
+    note: 'Change the pattern and its message in the question settings.',
+    build: (id) => [
+      open(id, 'What is your membership number?', {
+        pattern: '^[A-Z]{2}[0-9]{6}$',
+        patternMessage: 'Use two capital letters and six digits, for example AB123456.',
+        placeholder: 'AB123456',
+        maxLength: 8,
+      }),
+    ],
+  },
 ];
 
 /** The library entry a question was created from, if any. */
