@@ -804,6 +804,9 @@ html.nx-full-page .nx-sticky-tabs {
    one being edited, or the keyboard is in it); touch screens, which have no hover, always show them. */
 .outline .outline-type {
   display: none;
+  /* The type ("single", "numeric") stays on one line; the question text gives way ("…") instead. */
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 .outline-actions {
   display: none;
