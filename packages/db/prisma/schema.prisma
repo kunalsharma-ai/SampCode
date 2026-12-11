@@ -1137,6 +1137,8 @@ enum LibraryItemKind {
   SURVEY
   /// Blueprint phase 4: one or more pages of questions, inserted together.
   BLOCK
+  /// 2026-12 design library: a saved survey design (theme) of the organization.
+  THEME
 }
 
 /// Blueprint phase 1: the organization's question bank. A QUESTION item holds one question (without
@@ -1149,6 +1151,8 @@ model LibraryItem {
   category    String          @default("General")
   tags        String[]        @default([])
   content     Json
+  /// SURVEY templates: the design (survey theme) that comes with the template, if saved with one.
+  design      Json?
   createdById String?
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt

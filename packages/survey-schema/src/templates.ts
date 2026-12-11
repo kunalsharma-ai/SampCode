@@ -4,14 +4,42 @@
  * Organizations add their own templates in the question bank.
  */
 import type { SurveyDefinitionInput } from './index.js';
+import { MORE_TEMPLATES } from './templates-more.js';
+
+/** Template library categories (2026-12 revamp), in picker order. */
+export const TEMPLATE_CATEGORIES = [
+  'Customer satisfaction',
+  'NPS',
+  'Customer experience',
+  'Market research',
+  'Product feedback',
+  'Concept testing',
+  'Brand awareness',
+  'Employee engagement',
+  'HR & recruitment',
+  'Healthcare',
+  'Patient & caregiver',
+  'B2B',
+  'B2C',
+  'Retail',
+  'Event',
+  'Website & app',
+  'UX research',
+  'Academic',
+  'Lead generation',
+  'Opinion poll',
+] as const;
+export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number];
 
 export interface SurveyTemplate {
   key: string;
   name: string;
-  category: 'Customer' | 'Brand' | 'Product' | 'Healthcare' | 'Employee' | 'UX';
+  category: TemplateCategory;
   description: string;
   /** Methods the template shows off, for the template picker. */
   features: string[];
+  /** Suggested design from the design library (THEME_PRESETS key); applied when the survey is created. */
+  design: string;
   definition: SurveyDefinitionInput;
 }
 
@@ -38,7 +66,8 @@ export const SURVEY_TEMPLATES: SurveyTemplate[] = [
   {
     key: 'customer-nps',
     name: 'Customer satisfaction & NPS',
-    category: 'Customer',
+    category: 'NPS',
+    design: 'zapx',
     description: 'Net Promoter Score with a follow-up for detractors and promoters, satisfaction drivers and an open comment.',
     features: ['NPS', 'Rating grid', 'Conditional follow-ups', 'Calculated segment'],
     definition: {
@@ -90,7 +119,8 @@ export const SURVEY_TEMPLATES: SurveyTemplate[] = [
   {
     key: 'brand-health',
     name: 'Brand health tracker',
-    category: 'Brand',
+    category: 'Brand awareness',
+    design: 'vivid',
     description: 'Awareness, then a loop that rates every brand the respondent knows, with age and gender quotas.',
     features: ['Loop over chosen brands', 'Dynamic answer list', 'Interlocking quotas', 'Termination'],
     definition: {
@@ -182,7 +212,8 @@ export const SURVEY_TEMPLATES: SurveyTemplate[] = [
   {
     key: 'concept-test',
     name: 'Concept test (monadic rotation)',
-    category: 'Product',
+    category: 'Concept testing',
+    design: 'editorial',
     description: 'Each respondent sees two of three concepts in a random order; purchase intent, appeal and a final preference.',
     features: ['Randomized block', 'Pick 2 of 3', 'Rating scales', 'Ranking'],
     definition: {
@@ -245,6 +276,7 @@ export const SURVEY_TEMPLATES: SurveyTemplate[] = [
     key: 'hcp-screener',
     name: 'Healthcare professional screener',
     category: 'Healthcare',
+    design: 'clinical',
     description: 'Specialty, practice and patient load screening with terminations and specialty quotas.',
     features: ['Screening logic', 'Numeric ranges', 'Quotas', 'Calculated variable'],
     definition: {
@@ -315,7 +347,8 @@ export const SURVEY_TEMPLATES: SurveyTemplate[] = [
   {
     key: 'employee-engagement',
     name: 'Employee engagement',
-    category: 'Employee',
+    category: 'Employee engagement',
+    design: 'warm',
     description: 'Engagement statements, employee NPS and open feedback, with an engagement index.',
     features: ['Agreement grid', 'eNPS', 'Calculated index'],
     definition: {
@@ -366,7 +399,8 @@ export const SURVEY_TEMPLATES: SurveyTemplate[] = [
   {
     key: 'ux-card-sort',
     name: 'Information architecture card sort',
-    category: 'UX',
+    category: 'UX research',
+    design: 'paper',
     description: 'A closed card sort to test where people expect to find content, with a confidence follow-up.',
     features: ['Card sort', 'Rating scale'],
     definition: {
@@ -414,6 +448,7 @@ export const SURVEY_TEMPLATES: SurveyTemplate[] = [
       ],
     },
   },
+  ...MORE_TEMPLATES,
 ];
 
 export function surveyTemplate(key: string): SurveyTemplate | undefined {

@@ -7,6 +7,8 @@ import {
   defaultPresentation,
   parsePresentation,
   parseSurveyDefinition,
+  SURVEY_FILE_FORMAT,
+  TEMPLATE_CATEGORIES,
   type Presentation,
   type SurveyDefinition,
 } from '@zapx/survey-schema';
@@ -548,7 +550,16 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         />
       ) : null}
       {tab === 'share' ? (
-        <SurveyManage survey={survey} links={links} readOnly={readOnly} onChanged={load} onLinks={setLinks} reloadLinks={reloadLinks} />
+        <SurveyManage
+          survey={survey}
+          def={def}
+          presentation={pres}
+          links={links}
+          readOnly={readOnly}
+          onChanged={load}
+          onLinks={setLinks}
+          reloadLinks={reloadLinks}
+        />
       ) : null}
       {tab === 'build' || tab === 'json' ? (
         <div className="editor" style={{ gridTemplateColumns: 'minmax(0,1fr) 320px' }}>
@@ -1160,8 +1171,21 @@ interface Snapshot {
 }
 
 /** Share & manage tab: the survey's links and sharing, its status and the survey-level actions. */
+/** Download the draft (questions, logic and design) as a SampCode survey file. */
+function downloadSurveyFile(name: string, def: SurveyDefinition, presentation: Presentation) {
+  const file = { format: SURVEY_FILE_FORMAT, version: 1, name, exportedAt: new Date().toISOString(), definition: def, presentation };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${name.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'survey'}.sampcode.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function SurveyManage({
   survey,
+  def,
+  presentation,
   links,
   readOnly,
   onChanged,
@@ -1169,6 +1193,8 @@ function SurveyManage({
   reloadLinks,
 }: {
   survey: SurveyDetail;
+  def: SurveyDefinition | null;
+  presentation: Presentation;
   links: SurveyLinkInfo | null;
   readOnly: boolean;
   onChanged: () => Promise<void> | void;
@@ -1182,6 +1208,9 @@ function SurveyManage({
   const [name, setName] = useState(survey.name);
   const [description, setDescription] = useState(survey.description ?? '');
   const [saved, setSaved] = useState(false);
+  const [templateName, setTemplateName] = useState(survey.name);
+  const [templateCategory, setTemplateCategory] = useState<string>(TEMPLATE_CATEGORIES[0]);
+  const [templateSaved, setTemplateSaved] = useState(false);
   const counts = survey.responseCounts ?? {};
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const complete = counts.COMPLETE ?? 0;
@@ -1298,6 +1327,55 @@ function SurveyManage({
                 Save details
               </button>
               {saved ? <span className="ok-text small">Saved.</span> : null}
+            </div>
+          ) : null}
+        </section>
+        <section className="panel stack" data-testid="survey-template-file">
+          <h2 style={{ margin: 0 }}>Template and file</h2>
+          <p className="muted small" style={{ margin: 0 }}>
+            Save this survey with its design as a template for your organization, or download it as a SampCode survey file to open in
+            another workspace (All surveys › New survey › Open a SampCode file).
+          </p>
+          {!readOnly && def ? (
+            <div className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-end', gap: 8 }}>
+              <label className="field" style={{ flex: '1 1 180px' }}>
+                Template name
+                <input value={templateName} onChange={(e) => setTemplateName(e.target.value)} maxLength={200} />
+              </label>
+              <label className="field">
+                Category
+                <select value={templateCategory} onChange={(e) => setTemplateCategory(e.target.value)}>
+                  {TEMPLATE_CATEGORIES.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+              <button
+                disabled={busy || !templateName.trim()}
+                onClick={() =>
+                  void act(async () => {
+                    setTemplateSaved(false);
+                    await api('/library', {
+                      body: {
+                        kind: 'SURVEY',
+                        name: templateName.trim(),
+                        category: templateCategory,
+                        content: def,
+                        design: presentation.theme,
+                      },
+                    });
+                    setTemplateSaved(true);
+                  })
+                }
+              >
+                Save as template
+              </button>
+              {templateSaved ? <span className="ok-text small">Saved to your templates.</span> : null}
+            </div>
+          ) : null}
+          {def ? (
+            <div className="row">
+              <button onClick={() => downloadSurveyFile(survey.name, def, presentation)}>Download survey file (.json)</button>
             </div>
           ) : null}
         </section>

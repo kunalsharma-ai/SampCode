@@ -8,10 +8,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Honeypot,
+  SurveyFooter,
   SurveyHeader,
   SurveyPage,
+  SurveySide,
   answersToSubmit,
   defaultThemeCss,
+  focusSteps,
+  isOneAtATime,
   pendingMedia,
   themeCss,
   usePageSignals,
@@ -101,6 +105,8 @@ export function App() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
   const [fatal, setFatal] = useState<string | null>(null);
+  /** One-question-at-a-time layouts: the question of the page on screen. */
+  const [step, setStep] = useState(0);
 
   const [look, setLook] = useState<Look | null>(null);
   /** Questions on this page whose video or audio has been played to the end. */
@@ -119,6 +125,7 @@ export function App() {
         document.documentElement.dir = textDirection(s.look.language);
       }
       if (s.state === 'in_progress') {
+        setStep(0);
         setAnswers(s.answers ?? {});
         setPlayed(new Set());
         resetSignals();
@@ -186,6 +193,20 @@ export function App() {
 
   const submit = async () => {
     if (!token || view?.state !== 'in_progress') return;
+    // One question at a time: go to the next question of the page first; the page is sent at its end.
+    if (isOneAtATime(view.look.theme)) {
+      const steps = focusSteps(view.page.questions, answers, view.context);
+      const cur = steps[Math.min(step, steps.length - 1)];
+      if (cur && cur.type !== 'info' && cur.required && isBlank(answers[cur.id])) {
+        setErrors((e) => ({ ...e, [cur.id]: cur.requiredMessage || view.look.ui.fixErrors }));
+        return;
+      }
+      if (step < steps.length - 1) {
+        setStep(step + 1);
+        window.scrollTo({ top: 0 });
+        return;
+      }
+    }
     setBusy(true);
     try {
       const payload = answersToSubmit(view.page.questions, answers, view.context);
@@ -195,6 +216,11 @@ export function App() {
       );
       if (status === 422 && data.errors) {
         setErrors(Object.fromEntries(data.errors.map((e) => [e.questionId, e.message])));
+        if (isOneAtATime(view.look.theme)) {
+          const steps = focusSteps(view.page.questions, answers, view.context);
+          const first = steps.findIndex((q) => data.errors!.some((e) => e.questionId === q.id));
+          if (first >= 0) setStep(first);
+        }
         requestAnimationFrame(() => document.querySelector<HTMLElement>('.zx-has-error input, .zx-has-error textarea')?.focus());
       } else if (status === 409) {
         const fresh = await api<State>(`/public/r/${token}`);
@@ -227,6 +253,10 @@ export function App() {
 
   const back = async () => {
     if (!token) return;
+    if (step > 0 && view?.state === 'in_progress' && isOneAtATime(view.look.theme)) {
+      setStep(step - 1);
+      return;
+    }
     setBusy(true);
     try {
       show((await api<State>(`/public/r/${token}/back`, {})).data);
@@ -253,6 +283,9 @@ export function App() {
       <style>{defaultThemeCss}</style>
       {look ? <style>{themeCss(look.theme, { allowed: ['desktop', 'tablet', 'mobile'], gridOnMobile: look.gridOnMobile })}</style> : null}
       <main className="zx-shell">
+        {view?.state === 'in_progress' ? (
+          <SurveySide theme={view.look.theme} title={view.survey.title} welcome={view.survey.welcome} />
+        ) : null}
         {fatal ? (
           <div className="zx-card" role="alert">
             <p>{fatal}</p>
@@ -325,7 +358,9 @@ export function App() {
               progress={view.survey.showProgress ? view.progress : undefined}
               progressLabel="Progress"
             />
-            {view.survey.welcome ? <p className="zx-welcome">{view.survey.welcome}</p> : null}
+            {view.survey.welcome && (!isOneAtATime(view.look.theme) || step === 0) ? (
+              <p className="zx-welcome">{view.survey.welcome}</p>
+            ) : null}
             {view.page.title ? <h1 className="zx-title">{view.page.title}</h1> : null}
             <SurveyPage
               questions={view.page.questions}
@@ -340,11 +375,12 @@ export function App() {
               messages={view.look.ui}
               photos={photos}
               eyeTracking={eyeTrackingHost}
+              focusIndex={isOneAtATime(view.look.theme) ? step : undefined}
             />
             <Honeypot inputRef={signals.honeypot} />
             {waiting ? <p className="zx-media-wait">{view.look.ui.playToEnd}</p> : null}
             <div className="zx-actions">
-              {view.survey.allowBack && !view.isFirstPage ? (
+              {(view.survey.allowBack && !view.isFirstPage) || (isOneAtATime(view.look.theme) && step > 0) ? (
                 <button type="button" className="zx-button zx-secondary" onClick={() => void back()} disabled={busy}>
                   {view.look.ui.back}
                 </button>
@@ -355,6 +391,7 @@ export function App() {
                 {busy ? view.look.ui.saving : view.look.ui.next}
               </button>
             </div>
+            <SurveyFooter theme={view.look.theme} />
           </form>
         )}
       </main>
@@ -402,4 +439,13 @@ function PasswordGate({ title, wrong, busy, onSubmit }: { title: string; wrong: 
       </div>
     </form>
   );
+}
+
+/** No answer given yet (for the one-question-at-a-time step check; the server checks again). */
+function isBlank(v: unknown): boolean {
+  if (v === null || v === undefined || v === '') return true;
+  if (Array.isArray(v)) return v.length === 0;
+  if (typeof v === 'string') return v.trim() === '';
+  if (typeof v === 'object') return Object.keys(v as object).length === 0;
+  return false;
 }

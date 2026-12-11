@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { FileUp, LayoutTemplate, PenLine, Sparkles, X } from 'lucide-react';
+import { FileJson, FileUp, LayoutTemplate, PenLine, Sparkles, X } from 'lucide-react';
+import { THEME_PRESETS, readSurveyFile, type Presentation, type SurveyDefinition } from '@zapx/survey-schema';
 import { api } from '@/lib/api';
 import { ErrorNote } from '@/components/Shell';
 
-export type StartMode = 'blank' | 'template' | 'ai' | 'import';
+export type StartMode = 'blank' | 'template' | 'ai' | 'import' | 'file';
 
 interface ProjectOption {
   id: string;
@@ -21,6 +22,10 @@ interface TemplateOption {
   category: string;
   description: string;
   features: string[];
+  /** Design from the design library the survey starts with. */
+  design?: string;
+  /** Saved by the organization (not built in). */
+  saved?: boolean;
 }
 
 export function useTemplates(active: boolean) {
@@ -28,16 +33,19 @@ export function useTemplates(active: boolean) {
   useEffect(() => {
     if (!active || templates) return;
     void Promise.all([
-      api<Array<{ key: string; name: string; category: string; description: string; features: string[] }>>('/library/templates'),
+      api<Array<{ key: string; name: string; category: string; description: string; features: string[]; design?: string }>>(
+        '/library/templates',
+      ),
       api<Array<{ id: string; name: string; category: string; tags: string[] }>>('/library?kind=SURVEY').catch(() => []),
     ]).then(([built, saved]) =>
       setTemplates([
         ...saved.map((s) => ({
           value: `l:${s.id}`,
           name: s.name,
-          category: `Your organization · ${s.category}`,
-          description: '',
+          category: s.category,
+          description: 'Saved by your organization',
           features: s.tags,
+          saved: true,
         })),
         ...built.map((t) => ({
           value: `t:${t.key}`,
@@ -45,6 +53,7 @@ export function useTemplates(active: boolean) {
           category: t.category,
           description: t.description,
           features: t.features,
+          design: t.design,
         })),
       ]),
     );
@@ -83,6 +92,10 @@ export function CreateSurveyDialog({
   const templates = useTemplates(open && mode === 'template');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [category, setCategory] = useState('All');
+  const [search, setSearch] = useState('');
+  const [file, setFile] = useState<{ name: string; definition: SurveyDefinition; presentation?: Presentation } | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
   const first = useRef<HTMLSelectElement>(null);
 
   useEffect(() => {
@@ -102,6 +115,23 @@ export function CreateSurveyDialog({
 
   if (!open) return null;
 
+  const categories = ['All', ...new Set((templates ?? []).map((t) => (t.saved ? 'Your organization' : t.category)))];
+  const shownTemplates = (templates ?? []).filter((t) => {
+    if (category !== 'All' && (t.saved ? 'Your organization' : t.category) !== category) return false;
+    const f = search.trim().toLowerCase();
+    return !f || `${t.name} ${t.category} ${t.description} ${t.features.join(' ')}`.toLowerCase().includes(f);
+  });
+
+  const onFile = async (f: File | undefined) => {
+    setFile(null);
+    setFileError(null);
+    if (!f) return;
+    const r = readSurveyFile(await f.text());
+    if (!r.ok) return setFileError(r.error);
+    setFile(r);
+    setTitle((t) => t || r.name);
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -110,7 +140,11 @@ export function CreateSurveyDialog({
       let pid = projectId;
       if (pid === NEW) pid = (await api<{ id: string }>('/projects', { body: { name: newProject.trim() } })).id;
       const s = await api<{ id: string }>(`/projects/${pid}/surveys`, {
-        body: { name: title.trim(), ...(mode === 'template' ? templateBody(template) : {}) },
+        body: {
+          name: title.trim(),
+          ...(mode === 'template' ? templateBody(template) : {}),
+          ...(mode === 'file' && file ? { definition: file.definition, presentation: file.presentation } : {}),
+        },
       });
       const params = new URLSearchParams();
       if (mode === 'ai' || mode === 'import') params.set('tab', 'assist');
@@ -128,6 +162,7 @@ export function CreateSurveyDialog({
     ['template', 'Use a template', 'Ready-made, tested surveys', LayoutTemplate],
     ['ai', 'Describe it to AI', 'The AI architect drafts it for your review', Sparkles],
     ['import', 'Import a questionnaire', 'Word, PDF, Excel or text file', FileUp],
+    ['file', 'Open a SampCode file', 'A survey file (.json) exported from SampCode', FileJson],
   ];
 
   return (
@@ -177,9 +212,27 @@ export function CreateSurveyDialog({
           ))}
         </div>
         {mode === 'template' ? (
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search templates"
+              aria-label="Search templates"
+              style={{ flex: '1 1 180px' }}
+            />
+            <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Template category">
+              {categories.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+        ) : null}
+        {mode === 'template' ? (
           <div role="radiogroup" aria-label="Template" className="nx-template-list">
             {templates === null ? <p className="muted small">Loading templates…</p> : null}
-            {(templates ?? []).map((t) => (
+            {templates && !shownTemplates.length ? <p className="muted small">No template matches.</p> : null}
+            {shownTemplates.map((t) => (
               <button
                 type="button"
                 key={t.value}
@@ -188,7 +241,20 @@ export function CreateSurveyDialog({
                 className="nx-template"
                 onClick={() => setTemplate(t.value)}
               >
-                <span className="muted small">{t.category}</span>
+                <span className="muted small sc-template-cat">
+                  {t.design && THEME_PRESETS[t.design] ? (
+                    <span
+                      className="sc-swatch"
+                      aria-hidden="true"
+                      style={{
+                        background: `linear-gradient(135deg, ${THEME_PRESETS[t.design]!.theme.background ?? '#fff'} 50%, ${THEME_PRESETS[t.design]!.theme.accent ?? '#2f5bea'} 50%)`,
+                      }}
+                    />
+                  ) : null}
+                  {t.saved ? 'Your organization · ' : ''}
+                  {t.category}
+                  {t.design && THEME_PRESETS[t.design] ? ` · ${THEME_PRESETS[t.design]!.name} design` : ''}
+                </span>
                 <strong>{t.name}</strong>
                 {t.description ? <span className="small">{t.description}</span> : null}
                 {t.features.length ? (
@@ -202,6 +268,22 @@ export function CreateSurveyDialog({
                 ) : null}
               </button>
             ))}
+          </div>
+        ) : null}
+        {mode === 'file' ? (
+          <div className="stack" style={{ gap: 6 }}>
+            <label className="field">
+              SampCode survey file
+              <input type="file" accept=".json,application/json" onChange={(e) => void onFile(e.target.files?.[0])} />
+            </label>
+            {fileError ? <p className="error-text small">{fileError}</p> : null}
+            {file ? (
+              <p className="ok-text small" role="status">
+                {file.name}: {file.definition.pages.length} page{file.definition.pages.length === 1 ? '' : 's'},{' '}
+                {file.definition.pages.reduce((n, p) => n + p.questions.length, 0)} questions
+                {file.presentation ? ', with its design' : ''}.
+              </p>
+            ) : null}
           </div>
         ) : null}
         {mode === 'ai' ? (
@@ -220,7 +302,7 @@ export function CreateSurveyDialog({
           <button type="button" onClick={onClose}>
             Cancel
           </button>
-          <button className="primary" disabled={busy || (mode === 'template' && !template)}>
+          <button className="primary" disabled={busy || (mode === 'template' && !template) || (mode === 'file' && !file)}>
             {busy ? 'Creating…' : 'Create survey'}
           </button>
         </div>

@@ -7,6 +7,7 @@ import {
   parsePresentation,
   parseSurveyDefinition,
   surveyTemplate,
+  THEME_PRESETS,
   type SchemaIssue,
   type SurveyDefinition,
 } from '@zapx/survey-schema';
@@ -56,10 +57,12 @@ export class SurveysService {
   ) {
     const project = await this.prisma.project.findFirst({ where: { id: projectId, ...this.access.projects(user) } });
     if (!project) throw new NotFoundException('Project not found');
-    const definition = await this.startingDefinition(user, name, from);
+    const { definition, design } = await this.startingDefinition(user, name, from);
     let presentation: Prisma.InputJsonValue | undefined;
-    if (from.presentation !== undefined) {
-      const p = parsePresentation(from.presentation);
+    // Imported design settings win; otherwise a template or saved survey brings its own design.
+    const startPresentation = from.presentation !== undefined ? from.presentation : design ? { theme: design } : undefined;
+    if (startPresentation !== undefined) {
+      const p = parsePresentation(startPresentation);
       if (!p.ok) throw new BadRequestException({ message: 'The design settings are not valid', issues: p.issues });
       presentation = p.presentation as unknown as Prisma.InputJsonValue;
     }
@@ -97,13 +100,17 @@ export class SurveysService {
     return survey;
   }
 
-  /** An empty survey, a built-in template, or a survey from the organization's question bank. */
+  /**
+   * An empty survey, a built-in template, or a survey from the organization's question bank, with
+   * the design (theme) the template or saved survey suggests.
+   */
   private async startingDefinition(
     user: AuthUser,
     name: string,
     from: { template?: string; libraryItemId?: string; definition?: unknown },
   ) {
     let base: unknown = emptySurvey(name);
+    let design: unknown;
     if (from.definition !== undefined) {
       const parsed = parseSurveyDefinition(from.definition);
       if (!parsed.ok) throw new BadRequestException({ message: 'The imported survey is not valid', issues: parsed.issues });
@@ -112,14 +119,17 @@ export class SurveysService {
       const t = surveyTemplate(from.template);
       if (!t) throw new BadRequestException('Unknown survey template');
       base = t.definition;
+      const preset = THEME_PRESETS[t.design];
+      if (preset) design = { ...preset.theme, preset: t.design };
     } else if (from.libraryItemId) {
       const item = await this.prisma.libraryItem.findFirst({ where: { id: from.libraryItemId, tenantId: user.tenantId, kind: 'SURVEY' } });
       if (!item) throw new NotFoundException('Saved survey not found');
       base = item.content;
+      if (item.design) design = item.design;
     }
     const parsed = parseSurveyDefinition(base);
     if (!parsed.ok) throw new BadRequestException('The template is not a valid survey');
-    return { ...parsed.definition, title: name };
+    return { definition: { ...parsed.definition, title: name }, design };
   }
 
   async detail(user: AuthUser, id: string) {

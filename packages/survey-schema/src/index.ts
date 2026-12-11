@@ -101,7 +101,22 @@ const baseQuestion = {
   html: z.string().max(20000).optional(),
   /** The question library type this question was created from (e.g. `likert`, `nps`); see QUESTION_CATALOG. */
   catalogType: z.string().max(60).optional(),
+  /** Custom message when a required question is left empty (instead of the standard one). */
+  requiredMessage: z.string().max(300).optional(),
 };
+
+/** A regular expression that compiles (checked when the survey is saved). */
+const regexSource = z
+  .string()
+  .max(300)
+  .refine((v) => {
+    try {
+      new RegExp(v);
+      return true;
+    } catch {
+      return false;
+    }
+  }, 'Not a valid regular expression');
 
 /** An answer outside the normal answers ("Don't know", "Prefer not to say"), stored as its own code. */
 export const dontKnowSchema = z.object({ code: z.number().int(), label: z.string().min(1).max(200) });
@@ -117,8 +132,11 @@ export const singleQuestionSchema = z.object({
   options: z.array(optionSchema).min(1),
   randomize: z.boolean().default(false),
   optionsFrom: optionsFromSchema.optional(),
-  /** list: radio buttons (default); dropdown: a select box. */
-  display: z.enum(['list', 'dropdown']).optional(),
+  /**
+   * list: radio buttons (default); dropdown: a select box; search: a dropdown you can type in to find
+   * an option (long lists such as countries or brands); cards: large picture or icon tiles.
+   */
+  display: z.enum(['list', 'dropdown', 'search', 'cards']).optional(),
 });
 
 export const multiQuestionSchema = z.object({
@@ -129,8 +147,8 @@ export const multiQuestionSchema = z.object({
   optionsFrom: optionsFromSchema.optional(),
   minSelected: z.number().int().min(0).optional(),
   maxSelected: z.number().int().min(1).optional(),
-  /** list: checkboxes (default); dropdown: a compact multi-select dropdown. */
-  display: z.enum(['list', 'dropdown']).optional(),
+  /** list: checkboxes (default); dropdown: a compact multi-select dropdown; cards: large tiles. */
+  display: z.enum(['list', 'dropdown', 'cards']).optional(),
 });
 
 export const openQuestionSchema = z.object({
@@ -140,6 +158,23 @@ export const openQuestionSchema = z.object({
   maxLength: z.number().int().min(1).max(10000).default(2000),
   /** What the box accepts: free text (default), an email address, a phone number, a date, a time or both. */
   format: z.enum(OPEN_FORMATS).optional(),
+  /** Fewest characters accepted (after trimming). */
+  minLength: z.number().int().min(1).max(10000).optional(),
+  /** The answer must match this regular expression (e.g. a postcode or a member number). */
+  pattern: regexSource.optional(),
+  /** Message shown when the answer does not match `pattern`. */
+  patternMessage: z.string().max(300).optional(),
+  /** Hint shown inside the empty box. */
+  placeholder: z.string().max(200).optional(),
+  /** Earliest and latest accepted date (format date or datetime), as YYYY-MM-DD. */
+  minDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  maxDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
   /** Exclusive answer instead of typing ("Don't know"), stored as its code. */
   dontKnow: dontKnowSchema.optional(),
 });
@@ -159,6 +194,8 @@ export const numericQuestionSchema = z.object({
   maxLabel: z.string().max(200).optional(),
   /** Exclusive answer instead of a number ("Don't know"), stored as its code (pick one outside min-max). */
   dontKnow: dontKnowSchema.optional(),
+  /** Hint shown inside the empty box. */
+  placeholder: z.string().max(200).optional(),
 });
 
 /** Rating scale or NPS: one whole number between min and max, shown as a row of buttons. */
@@ -173,8 +210,8 @@ export const scaleQuestionSchema = z.object({
   nps: z.boolean().default(false),
   /** An answer outside the scale, such as "Don't know", stored as its own code. */
   dontKnow: dontKnowSchema.optional(),
-  /** buttons: a row of numbered buttons (default); stars: star rating. */
-  display: z.enum(['buttons', 'stars']).optional(),
+  /** buttons: a row of numbered buttons (default); stars: star rating; emoji: faces from unhappy to happy. */
+  display: z.enum(['buttons', 'stars', 'emoji']).optional(),
 });
 
 /** Ranking: put the options in order. Stored as the codes in rank order (first = rank 1). */
@@ -919,8 +956,26 @@ const logoDataUrl = z
   .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/, 'Logo must be a PNG, JPEG or WebP image')
   .refine((v) => Math.floor(((v.length - v.indexOf(',') - 1) * 3) / 4) <= LOGO_MAX_BYTES, 'Logo must be 200 KB or smaller');
 
-export const THEME_FONTS = ['system', 'humanist', 'rounded', 'serif'] as const;
+export const THEME_FONTS = ['system', 'humanist', 'rounded', 'serif', 'geometric', 'slab', 'mono', 'condensed', 'elegant'] as const;
 export const THEME_MOTION = ['none', 'subtle', 'lively'] as const;
+/**
+ * How the respondent page is laid out (2026-12 design library):
+ * classic: one card with the page's questions; cards: each question on its own card; focus: one
+ * question at a time, large and centred; conversational: one question at a time as a chat; fullscreen:
+ * edge to edge, large type; split: a branded side panel next to the questions (stacked on phones).
+ */
+export const THEME_LAYOUTS = ['classic', 'cards', 'focus', 'conversational', 'fullscreen', 'split'] as const;
+export const THEME_BACKGROUNDS = ['solid', 'gradient', 'mesh', 'pattern', 'image'] as const;
+export const THEME_CARDS = ['outlined', 'elevated', 'flat', 'glass', 'soft', 'depth'] as const;
+export const THEME_DECORATIONS = ['none', 'orbs', 'waves', 'grid', 'dots', 'rings', 'aurora'] as const;
+export const THEME_TRANSITIONS = ['rise', 'fade', 'slide', 'zoom'] as const;
+
+/** Background pictures are embedded like logos (PNG, JPEG or WebP, at most 600 KB). */
+export const BACKGROUND_MAX_BYTES = 600_000;
+const backgroundDataUrl = z
+  .string()
+  .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/, 'Background must be a PNG, JPEG or WebP image')
+  .refine((v) => Math.floor(((v.length - v.indexOf(',') - 1) * 3) / 4) <= BACKGROUND_MAX_BYTES, 'Background must be 600 KB or smaller');
 
 export const themeSchema = z.object({
   preset: z.string().max(40).default('zapx'),
@@ -940,8 +995,34 @@ export const themeSchema = z.object({
   progress: z.enum(['bar', 'percent', 'none']).default('bar'),
   logo: logoDataUrl.optional(),
   logoAlt: z.string().max(120).optional(),
+  /** Where the logo sits in the header. */
+  logoPosition: z.enum(['left', 'center', 'right']).default('left'),
   nextLabel: z.string().max(40).optional(),
   backLabel: z.string().max(40).optional(),
+  // ---- 2026-12 design library ----
+  layout: z.enum(THEME_LAYOUTS).default('classic'),
+  /** Second brand colour (gradients, highlights). */
+  accent2: hexColor.optional(),
+  backgroundStyle: z.enum(THEME_BACKGROUNDS).default('solid'),
+  /** Second background colour for gradients and meshes. */
+  background2: hexColor.optional(),
+  backgroundImage: backgroundDataUrl.optional(),
+  cardStyle: z.enum(THEME_CARDS).default('outlined'),
+  buttonShape: z.enum(['rounded', 'pill', 'square']).default('rounded'),
+  /** How answer options look: outlined rows, filled when chosen, or large tiles. */
+  optionStyle: z.enum(['outlined', 'filled', 'tiles']).default('outlined'),
+  /** Decorative shapes behind the survey (CSS only, no files). */
+  decoration: z.enum(THEME_DECORATIONS).default('none'),
+  /** Page change animation (when motion is on). */
+  transition: z.enum(THEME_TRANSITIONS).default('rise'),
+  /** Width of the survey column. */
+  width: z.enum(['narrow', 'standard', 'wide']).default('standard'),
+  /** Text size of questions. */
+  textSize: z.enum(['small', 'medium', 'large']).default('medium'),
+  /** Short line shown above the questions (e.g. the brand or study name). */
+  headerText: z.string().max(200).optional(),
+  /** Small print under the survey (e.g. privacy note). */
+  footerText: z.string().max(400).optional(),
 });
 export type Theme = z.infer<typeof themeSchema>;
 
@@ -998,6 +1079,7 @@ export function defaultPresentation(): Presentation {
   return presentationSchema.parse({});
 }
 export * from './templates.js';
+export * from './designs.js';
 export * from './catalog.js';
 
 /** Languages written right to left (by primary subtag). */
@@ -1044,3 +1126,4 @@ export const qaTestCaseSchema = z.object({
 });
 export type QaTestCase = z.infer<typeof qaTestCaseSchema>;
 export type QaTestCaseInput = z.input<typeof qaTestCaseSchema>;
+export * from './survey-file.js';

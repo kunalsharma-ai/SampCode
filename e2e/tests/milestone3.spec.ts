@@ -37,10 +37,14 @@ test('theme, translation and device rules reach respondents', async ({ page, bro
 
   // --- Design: Warm preset, no phones ---
   await page.getByRole('tab', { name: 'Design' }).click();
-  await page.getByRole('button', { name: 'Warm' }).click();
-  await expect(page.getByLabel('Accent hex')).toHaveValue('#c2410c');
+  await page.getByTestId('design-library').locator('[data-design="warm"]').click();
+  // Previewed first, applied only on request.
   const previewButton = page.getByTestId('preview-frame').locator('.zx-button');
   await expect(previewButton).toHaveCSS('background-color', 'rgb(194, 65, 12)');
+  await page.getByRole('button', { name: 'Apply design' }).click();
+  await page.getByRole('tab', { name: 'Customize' }).click();
+  await expect(page.getByLabel('Accent hex', { exact: true })).toHaveValue('#c2410c');
+  await page.getByRole('tab', { name: 'Devices' }).click();
   await page.getByTestId('device-settings').getByLabel('Phone').uncheck();
   await page.getByRole('button', { name: 'Phone (375px)' }).click();
   await expect(page.getByTestId('preview-frame')).toContainText('screened out');
