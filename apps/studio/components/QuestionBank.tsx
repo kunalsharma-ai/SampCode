@@ -41,14 +41,14 @@ export function SaveQuestionToBank({ q }: { q: Question }) {
 }
 
 /** Blueprint phase 4: save a page with all its questions as a reusable block. */
-export function SavePageToBank({ page }: { page: Page }) {
+export function SavePageToBank({ page, number }: { page: Page; number: number }) {
   return (
     <SaveToBank
       kind="BLOCK"
       content={{ pages: [page] }}
-      what={`page ${page.id} (${page.questions.length} question${page.questions.length === 1 ? '' : 's'})`}
+      what={`Page ${number} (${page.questions.length} question${page.questions.length === 1 ? '' : 's'})`}
       button="Save page to question bank as a block"
-      defaultTitle={page.title || page.id}
+      defaultTitle={page.title || `Page ${number}`}
     />
   );
 }

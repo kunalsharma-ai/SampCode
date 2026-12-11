@@ -109,6 +109,16 @@ function Editor({
 }) {
   const [sel, setSel] = useState<Selection>({ kind: 'survey' });
   const [newType, setNewType] = useState<NewTypeKey>('lib:single');
+  // Outline pages are compact (page name + question labels) until "+" opens one to show IDs, types and its links.
+  const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
+  const toggleOpen = (pi: number) =>
+    setOpen((cur) => {
+      const next = new Set(cur);
+      if (next.has(pi)) next.delete(pi);
+      else next.add(pi);
+      return next;
+    });
+  const allOpen = def.pages.length > 0 && def.pages.every((_, i) => open.has(i));
   const build = (key: NewTypeKey = newType) => buildFromLibrary(def, key, (t, id) => newQuestion(id, t));
 
   const setPages = (pages: Page[]) => onChange({ ...def, pages });
@@ -189,43 +199,70 @@ function Editor({
         >
           <span className="outline-label">Survey settings</span>
         </button>
-        {!readOnly ? <p className="muted small outline-hint">Drag to reorder. Point at a page for more options.</p> : null}
-        {def.pages.map((p, pi) => (
-          <div key={pi} className={`outline-page${sel.kind !== 'survey' && sel.page === pi ? ' current' : ''}`} data-testid="outline-page">
+        <div className="row outline-hint">
+          <span className="muted small">{readOnly ? '+ shows details' : 'Drag to reorder'}</span>
+          {def.pages.length ? (
             <button
-              title={`Page ${pi + 1}${p.title ? ` · ${plainLabel(p.title)}` : ''} (ID ${p.id})${p.condition ? ` · shown only if ${p.condition}` : ''}`}
-              className={`item page ${sel.kind === 'page' && sel.page === pi ? 'selected' : ''}${dropAt === `p${pi}` ? ' drop-target' : ''}`}
-              onClick={() => setSel({ kind: 'page', page: pi })}
-              {...dndProps(`p${pi}`, { page: pi }, () => {
-                if (!drag) return;
-                if (drag.q === undefined) {
-                  setPages(move(def.pages, drag.page, pi));
-                  setSel({ kind: 'page', page: pi });
-                } else dropQuestion(pi, def.pages[pi]!.questions.length);
-              })}
+              className="link small outline-all"
+              aria-expanded={allOpen}
+              onClick={() => setOpen(allOpen ? new Set() : new Set(def.pages.map((_, i) => i)))}
             >
-              <span className="outline-label">
-                Page {pi + 1}
-                {p.title ? <span className="outline-sub"> · {plainLabel(p.title)}</span> : null}
-              </span>
-              {p.condition ? (
-                <span className="type" title={`Shown only if ${p.condition}`}>
-                  if
-                </span>
-              ) : null}
+              {allOpen ? 'Collapse all' : 'Expand all'}
             </button>
+          ) : null}
+        </div>
+        {def.pages.map((p, pi) => (
+          <div
+            key={pi}
+            className={`outline-page${sel.kind !== 'survey' && sel.page === pi ? ' current' : ''}${open.has(pi) ? ' open' : ''}`}
+            data-testid="outline-page"
+          >
+            <div className="outline-page-head">
+              <button
+                title={`Page ${pi + 1}${p.title ? ` · ${plainLabel(p.title)}` : ''} (ID ${p.id})${p.condition ? ` · shown only if ${p.condition}` : ''}`}
+                className={`item page ${sel.kind === 'page' && sel.page === pi ? 'selected' : ''}${dropAt === `p${pi}` ? ' drop-target' : ''}`}
+                onClick={() => setSel({ kind: 'page', page: pi })}
+                {...dndProps(`p${pi}`, { page: pi }, () => {
+                  if (!drag) return;
+                  if (drag.q === undefined) {
+                    setPages(move(def.pages, drag.page, pi));
+                    setSel({ kind: 'page', page: pi });
+                  } else dropQuestion(pi, def.pages[pi]!.questions.length);
+                })}
+              >
+                <span className="outline-label">
+                  Page {pi + 1}
+                  {p.title ? <span className="outline-sub"> · {plainLabel(p.title)}</span> : null}
+                </span>
+                {p.condition ? (
+                  <span className="type" title={`Shown only if ${p.condition}`}>
+                    if
+                  </span>
+                ) : null}
+              </button>
+              <button
+                className="outline-toggle"
+                aria-expanded={open.has(pi)}
+                aria-label={`${open.has(pi) ? 'Collapse' : 'Expand'} Page ${pi + 1}`}
+                title={open.has(pi) ? 'Hide question IDs, types and page links' : 'Show question IDs, types and page links'}
+                onClick={() => toggleOpen(pi)}
+              >
+                {open.has(pi) ? '−' : '+'}
+              </button>
+            </div>
             {p.questions.map((q, qi) => (
               <button
                 key={qi}
                 className={`item q ${sel.kind === 'question' && sel.page === pi && sel.q === qi ? 'selected' : ''}${dropAt === `q${pi}.${qi}` ? ' drop-target' : ''}`}
                 onClick={() => setSel({ kind: 'question', page: pi, q: qi })}
                 title={`${q.id} · ${plainLabel(q.text)} (${TYPE_LABELS[q.type]})${q.condition ? ` · shown only if ${q.condition}` : ''}`}
+                aria-label={`${q.id} ${plainLabel(q.text)}`}
                 {...dndProps(`q${pi}.${qi}`, { page: pi, q: qi }, () => {
                   if (drag?.q !== undefined) dropQuestion(pi, qi);
                 })}
               >
                 <span className="mono outline-id">{q.id}</span>
-                <span className="outline-label outline-qtext">{plainLabel(q.text)}</span>
+                <span className="outline-label outline-qtext">{plainLabel(q.text) || q.id}</span>
                 <span className="type outline-type">{q.type}</span>
               </button>
             ))}
@@ -300,7 +337,7 @@ function Editor({
               }
             />
           ) : null}
-          {sel.kind === 'page' && selected && !readOnly ? <SavePageToBank page={selected as Page} /> : null}
+          {sel.kind === 'page' && selected && !readOnly ? <SavePageToBank page={selected as Page} number={sel.page + 1} /> : null}
           {sel.kind === 'question' && selected ? (
             <QuestionForm
               key={`q-${sel.page}-${sel.q}`}
