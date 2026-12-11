@@ -14,6 +14,13 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: '@prisma/client'
         update-types: [version-update:semver-major]
+      # Later Prisma 6.x releases removed the $use middleware that packages/db/src/compat.ts needs (6.19 fails with
+      # "client.$use is not a function"), and 6.19 pulls in effect and deepmerge-ts with high-severity advisories.
+      # Hold Prisma at 6.10.1 until compat.ts moves to a $extends query extension.
+      - dependency-name: prisma
+        versions: ['>6.10.1']
+      - dependency-name: '@prisma/client'
+        versions: ['>6.10.1']
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }

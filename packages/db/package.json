@@ -12,7 +12,7 @@
     "seed": "dotenv -e ../../.env -- node dist/seed.js"
   },
   "dependencies": {
-    "@prisma/client": "6.19.3",
+    "@prisma/client": "6.10.1",
     "bcryptjs": "3.0.3",
     "pg": "8.23.1"
   },
@@ -20,7 +20,7 @@
     "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
     "dotenv-cli": "11.1.0",
-    "prisma": "6.19.3",
+    "prisma": "6.10.1",
     "typescript": "6.0.3"
   },
   "prisma": {
