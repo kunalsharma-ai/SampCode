@@ -72,7 +72,7 @@ async function call(base, path, { method, body, token, redirect = 'follow' } = {
     redirect,
   });
   const text = await res.text();
-  let data = {};
+  let data;
   try {
     data = text ? JSON.parse(text) : {};
   } catch {

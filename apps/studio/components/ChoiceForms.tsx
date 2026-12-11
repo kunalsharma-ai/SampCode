@@ -76,7 +76,7 @@ export function MaxDiffForm({
 export function ConjointForm({ q, onChange }: { q: ConjointQuestion; onChange: (q: Question) => void }) {
   const setAttr = (i: number, a: ConjointAttribute) => onChange({ ...q, attributes: q.attributes.map((x, j) => (j === i ? a : x)) });
   const combos = q.attributes.reduce((n, a) => n * a.levels.length, 1);
-  let balanced = true;
+  let balanced: boolean;
   try {
     const d = conjointDesign(q);
     balanced = q.attributes.every((a, ai) => {

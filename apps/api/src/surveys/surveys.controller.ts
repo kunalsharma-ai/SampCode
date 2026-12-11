@@ -322,7 +322,7 @@ export class SurveysController {
     const input = parseBody(linkSchema, body);
     const params: Record<string, string> = {};
     let template: string | null = null;
-    let issuedUid = '';
+    let issuedUid: string;
     const base = `${config().RUNTIME_BASE_URL.replace(/\/$/, '')}/s/${id}`;
     if (input.vendorId) {
       const vendor = await this.prisma.vendor.findFirst({

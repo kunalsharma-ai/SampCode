@@ -146,7 +146,7 @@ describe('Milestone 1 flow: create, check, publish, respond, redirect, quota, ex
     // a stale page submission is refused
     await answer(s.token, 'P2', { AWARE: [1] }, 409);
 
-    st = await answer(s.token, 'P3', { RATE: { a: 4, c: 2 } });
+    await answer(s.token, 'P3', { RATE: { a: 4, c: 2 } });
     st = await answer(s.token, 'P4', { COMMENTS: '=HYPERLINK("http://x")' });
     expect(st).toMatchObject({ state: 'finished', status: 'complete' });
     expect(st.redirectUrl).toBe('https://platform.sampledge.com/response/status?status=complete&uid=RESP-1');
@@ -189,7 +189,7 @@ describe('Milestone 1 flow: create, check, publish, respond, redirect, quota, ex
     expect(s.isTest).toBe(true);
     let st = await answer(s.token, 'P1', { AGE: 30, GENDER: 1 }); // men quota is full, but tests ignore quotas
     expect(st.page.id).toBe('P2');
-    st = await answer(st.page && s.token, 'P2', { AWARE: [99] });
+    await answer(st.page && s.token, 'P2', { AWARE: [99] });
     st = await answer(s.token, 'P4', {});
     expect(st).toMatchObject({ state: 'finished', status: 'complete', redirectUrl: null, isTest: true });
     // a forged test signature is rejected

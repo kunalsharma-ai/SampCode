@@ -34,7 +34,7 @@ export async function loadInstallationSecrets(env: NodeJS.ProcessEnv = process.e
     try {
       env.SECRETS_KEY = readFileSync(env.SECRETS_KEY_FILE, 'utf8').trim();
     } catch (e) {
-      throw new Error(`SECRETS_KEY_FILE (${env.SECRETS_KEY_FILE}) cannot be read: ${(e as Error).message}`);
+      throw new Error(`SECRETS_KEY_FILE (${env.SECRETS_KEY_FILE}) cannot be read: ${(e as Error).message}`, { cause: e });
     }
   }
   const needed = GENERATED_SECRETS.filter((n) => !env[n]);
