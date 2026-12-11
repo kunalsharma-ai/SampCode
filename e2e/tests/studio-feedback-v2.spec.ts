@@ -57,14 +57,26 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
   await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
 
   // --- 1. Colour mode in the top bar ---
+  // A "Page colours" button opens Light / Dark / As per system; the Appearance page shows the same choice.
   const modes = page.getByTestId('mode-toggle');
-  await modes.getByRole('radio', { name: 'Light mode' }).click();
+  const pick = async (name: string) => {
+    if ((await modes.getByRole('dialog').count()) === 0) await modes.getByRole('button', { name: /^Page colours/ }).click();
+    await modes.getByRole('radio', { name, exact: true }).click();
+  };
+  await pick('Light');
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
-  await modes.getByRole('radio', { name: 'Dark mode' }).click();
+  await pick('Dark');
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
-  await expect(modes.getByRole('radio', { name: 'Dark mode' })).toHaveAttribute('aria-checked', 'true');
+  await expect(modes.getByRole('radio', { name: 'Dark', exact: true })).toHaveAttribute('aria-checked', 'true');
   await shot(page, 'fb2-01-mode-toggle', page.locator('.nx-topbar'));
-  await modes.getByRole('radio', { name: 'Light mode' }).click();
+  await modes.getByTestId('mode-appearance-link').click();
+  await expect(page.getByRole('heading', { name: 'Appearance', level: 1 })).toBeVisible();
+  await expect(modes.getByRole('button', { name: 'Page colours: Dark' })).toBeVisible();
+  await pick('Light');
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
+  await page.keyboard.press('Escape');
+  await expect(modes.getByRole('dialog')).toHaveCount(0);
+  await page.goto('/');
 
   const headers = { 'x-zapx-csrf': '1' };
   const call = async (path: string, data: unknown, method: 'post' | 'put' = 'post') => {
