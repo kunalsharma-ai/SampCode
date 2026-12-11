@@ -516,6 +516,49 @@ button.nx-info:focus-visible {
     transform: translateY(4px);
   }
 }
+/* Question type info card with a live demo (add-question picker, question library) */
+.nx-info-body,
+.nx-info-text {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.nx-info-split {
+  display: grid;
+  gap: 14px;
+}
+.nx-info-card.with-demo {
+  width: min(780px, calc(100vw - 24px));
+  max-height: calc(100vh - 16px);
+}
+.nx-info-card.with-demo .nx-info-split {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  align-items: start;
+}
+.nx-info-demo {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--q-border);
+  border-radius: 12px;
+  background: var(--q-surface-2);
+}
+.nx-info-demo-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.nx-info-demo .preview-compact .preview-frame {
+  max-height: 380px;
+}
+@media (max-width: 820px) {
+  .nx-info-card.with-demo .nx-info-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nx-info-card.with-demo .nx-info-demo {
+    order: -1;
+  }
+}
 [data-q-motion='off'] .nx-info-card {
   animation: none;
 }

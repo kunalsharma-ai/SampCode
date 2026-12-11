@@ -16,9 +16,8 @@ import {
   type SurveyDefinition,
 } from '@zapx/survey-schema';
 import { Library, X } from 'lucide-react';
-import { InfoTip } from '@/components/neon/InfoTip';
 import { catalogHelp, qtypeHelp, type HelpEntry } from '@/lib/help';
-import { QuestionDemoButton } from './QuestionDemo';
+import { QuestionDemoButton, QuestionTypeInfo } from './QuestionDemo';
 
 /** Core types the library has no entry for, offered under "More types". */
 export const MORE_TYPES: Array<{ type: QuestionType; name: string; description: string }> = [
@@ -110,6 +109,10 @@ export function QuestionLibraryButton({ onPick }: { onPick: (k: NewTypeKey) => v
     const f = filter.trim().toLowerCase();
     return f ? QUESTION_CATALOG.filter((t) => `${t.name} ${t.description}`.toLowerCase().includes(f)) : QUESTION_CATALOG;
   }, [filter]);
+  const more = useMemo(() => {
+    const f = filter.trim().toLowerCase();
+    return f ? MORE_TYPES.filter((t) => `${t.name} ${t.description}`.toLowerCase().includes(f)) : MORE_TYPES;
+  }, [filter]);
   return (
     <>
       <button type="button" className="link small" onClick={() => setOpen(true)}>
@@ -162,7 +165,7 @@ export function QuestionLibraryButton({ onPick }: { onPick: (k: NewTypeKey) => v
                             </td>
                             <td>
                               <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
-                                <InfoTip entry={newTypeHelp(`lib:${t.key}`).entry} />
+                                <QuestionTypeInfo typeKey={`lib:${t.key}`} />
                                 <QuestionDemoButton typeKey={`lib:${t.key}`} />
                                 <button
                                   type="button"
@@ -184,6 +187,49 @@ export function QuestionLibraryButton({ onPick }: { onPick: (k: NewTypeKey) => v
                   </section>
                 );
               })}
+              {more.length ? (
+                <section>
+                  <h3>More types</h3>
+                  <table className="data">
+                    <thead>
+                      <tr>
+                        <th style={{ width: 48 }}>No.</th>
+                        <th>Question type</th>
+                        <th>Description</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {more.map((t) => (
+                        <tr key={t.type}>
+                          <td>–</td>
+                          <td>
+                            <strong>{t.name}</strong>
+                          </td>
+                          <td>{t.description}</td>
+                          <td>
+                            <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
+                              <QuestionTypeInfo typeKey={`core:${t.type}`} />
+                              <QuestionDemoButton typeKey={`core:${t.type}`} />
+                              <button
+                                type="button"
+                                className="small"
+                                aria-label={`Add ${t.name}`}
+                                onClick={() => {
+                                  onPick(`core:${t.type}`);
+                                  setOpen(false);
+                                }}
+                              >
+                                Add
+                              </button>
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              ) : null}
             </div>
           </div>
         </div>

@@ -22,12 +22,12 @@ import {
 } from './FlowEditor';
 import { InsertBlockFromBank, InsertFromBank, SavePageToBank, SaveQuestionToBank } from './QuestionBank';
 import { InfoTip } from '@/components/neon/InfoTip';
-import { buildFromLibrary, newTypeHelp, questionHelp, QuestionLibraryButton, TypeSelect, type NewTypeKey } from './QuestionLibrary';
+import { buildFromLibrary, questionHelp, QuestionLibraryButton, TypeSelect, type NewTypeKey } from './QuestionLibrary';
 import { catalogTypeOf } from '@zapx/survey-schema';
 import { sanitizeQuestionHtml, textToHtml } from '@zapx/survey-renderer';
 import { openPreviewTab, syncPreviewTab } from './PreviewTab';
 import { ConditionBuilder, subjectsBefore } from './ConditionBuilder';
-import { QuestionDemoButton, QuestionPreviewButton } from './QuestionDemo';
+import { QuestionDemoButton, QuestionPreviewButton, QuestionTypeInfo } from './QuestionDemo';
 import { newQuestion } from './newQuestion';
 import { toPageId, toVariableName } from '@/lib/ids';
 
@@ -298,7 +298,7 @@ function Editor({
                 <TypeSelect value={newType} onChange={setNewType} />
               </label>
               <span className="row" style={{ paddingBottom: 8, gap: 4, flexWrap: 'nowrap' }}>
-                <InfoTip key={newType} {...newTypeHelp(newType)} />
+                <QuestionTypeInfo key={newType} typeKey={newType} />
                 <QuestionDemoButton typeKey={newType} />
               </span>
             </div>

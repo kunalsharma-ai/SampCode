@@ -1,7 +1,7 @@
 'use client';
 
 import { Info, Lightbulb, MapPin, Target, Wrench } from 'lucide-react';
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { HELP, type HelpEntry, type HelpKey } from '@/lib/help';
 
@@ -16,18 +16,26 @@ import { HELP, type HelpEntry, type HelpKey } from '@/lib/help';
  * changes how tests or screen readers find the heading or button it sits next to. The card is
  * rendered in a portal with fixed positioning, so panels with `overflow: hidden` never clip it.
  * Escape, a click outside or the close of the page closes it; focus goes back to the button.
+ *
+ * `demo` adds a live demo beside the text (question types: how the type looks to respondents). It is
+ * only built while the card is open. The card always stays inside the screen: it opens below or above
+ * the icon, whichever fits, and scrolls inside itself when the screen is too short. Clicking or
+ * tapping inside a hover card pins it, so the demo can be tried without it closing.
  */
 export function InfoTip({
   k,
   entry: custom,
   label,
   size = 15,
+  demo,
 }: {
   k?: HelpKey;
   /** Text to show instead of a `lib/help.ts` entry (e.g. a question library type's description). */
   entry?: HelpEntry;
   /** Visible text after the icon. */ label?: string;
   size?: number;
+  /** A live demo shown next to the text (built only while open). */
+  demo?: () => ReactNode;
 }) {
   const entry = custom ?? (k ? HELP[k] : undefined);
   const id = useId();
@@ -35,21 +43,46 @@ export function InfoTip({
   const card = useRef<HTMLDivElement>(null);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [open, setOpen] = useState<false | 'hover' | 'pinned'>(false);
-  const [pos, setPos] = useState<{ top: number; left: number; above: boolean } | null>(null);
+
+  const body = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; above: boolean; maxHeight: number } | null>(null);
+  const wide = !!demo;
 
   const place = useCallback(() => {
     const b = btn.current?.getBoundingClientRect();
     if (!b) return;
-    const w = Math.min(360, window.innerWidth - 24);
-    const h = card.current?.offsetHeight ?? 260;
-    const left = Math.max(12, Math.min(b.left + b.width / 2 - w / 2, window.innerWidth - w - 12));
-    const below = b.bottom + 10;
-    const above = below + h > window.innerHeight - 8 && b.top - h - 10 > 8;
-    setPos({ top: above ? b.top - h - 10 : below, left, above });
-  }, []);
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const gap = 10;
+    const edge = 8;
+    const w = Math.min(wide ? 780 : 360, vw - 24);
+    const cap = wide ? vh - 2 * edge : Math.min(vh * 0.7, 520);
+    const h = Math.min(card.current?.scrollHeight ?? 260, cap);
+    const left = Math.max(12, Math.min(b.left + b.width / 2 - w / 2, vw - w - 12));
+    const below = vh - b.bottom - gap - edge;
+    const above = b.top - gap - edge;
+    if (h <= below) setPos({ top: b.bottom + gap, left, above: false, maxHeight: below });
+    else if (h <= above) setPos({ top: b.top - gap - h, left, above: true, maxHeight: above });
+    else if (Math.max(below, above) >= 320) {
+      // Neither side fits the whole card: use the roomier side and scroll inside the card.
+      if (below >= above) setPos({ top: b.bottom + gap, left, above: false, maxHeight: below });
+      else setPos({ top: edge, left, above: true, maxHeight: above });
+    } else {
+      // A very short screen: cover the icon rather than leave the screen.
+      setPos({ top: Math.max(edge, vh - edge - h), left, above: false, maxHeight: vh - 2 * edge });
+    }
+  }, [wide]);
 
   useLayoutEffect(() => {
     if (open) place();
+  }, [open, place]);
+
+  // The demo changes size as it is used (next page, errors): keep the card on the screen.
+  useEffect(() => {
+    if (!open || !body.current || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => place());
+    ro.observe(body.current);
+    return () => ro.disconnect();
   }, [open, place]);
 
   useEffect(() => {
@@ -121,52 +154,60 @@ export function InfoTip({
               role="dialog"
               aria-modal="false"
               aria-labelledby={`${id}-t`}
-              className={`nx-info-card${pos?.above ? ' above' : ''}`}
-              style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999 }}
+              className={`nx-info-card${pos?.above ? ' above' : ''}${wide ? ' with-demo' : ''}`}
+              style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, maxHeight: pos?.maxHeight }}
               onPointerEnter={hoverIn}
               onPointerLeave={hoverOut}
+              onPointerDown={() => setOpen((o) => (o === 'hover' ? 'pinned' : o))}
             >
-              <div className="nx-info-title" id={`${id}-t`}>
-                <span className="nx-info-badge" aria-hidden="true">
-                  <Info size={14} />
-                </span>
-                {entry.title}
-              </div>
-              <div className="nx-info-row">
-                <Target size={14} aria-hidden="true" />
-                <div>
-                  <strong>What it is for</strong>
-                  <p>{entry.what}</p>
+              <div className="nx-info-body" ref={body}>
+                <div className="nx-info-title" id={`${id}-t`}>
+                  <span className="nx-info-badge" aria-hidden="true">
+                    <Info size={14} />
+                  </span>
+                  {entry.title}
+                </div>
+                <div className="nx-info-split">
+                  <div className="nx-info-text">
+                    <div className="nx-info-row">
+                      <Target size={14} aria-hidden="true" />
+                      <div>
+                        <strong>What it is for</strong>
+                        <p>{entry.what}</p>
+                      </div>
+                    </div>
+                    <div className="nx-info-row">
+                      <Wrench size={14} aria-hidden="true" />
+                      <div>
+                        <strong>How to use it</strong>
+                        {entry.how.length === 1 ? (
+                          <p>{entry.how[0]}</p>
+                        ) : (
+                          <ol>
+                            {entry.how.map((s) => (
+                              <li key={s}>{s}</li>
+                            ))}
+                          </ol>
+                        )}
+                      </div>
+                    </div>
+                    <div className="nx-info-row">
+                      <MapPin size={14} aria-hidden="true" />
+                      <div>
+                        <strong>Where and when to use it</strong>
+                        <p>{entry.where}</p>
+                      </div>
+                    </div>
+                    {entry.tip ? (
+                      <div className="nx-info-row tip">
+                        <Lightbulb size={14} aria-hidden="true" />
+                        <p>{entry.tip}</p>
+                      </div>
+                    ) : null}
+                  </div>
+                  {demo ? <div className="nx-info-demo">{demo()}</div> : null}
                 </div>
               </div>
-              <div className="nx-info-row">
-                <Wrench size={14} aria-hidden="true" />
-                <div>
-                  <strong>How to use it</strong>
-                  {entry.how.length === 1 ? (
-                    <p>{entry.how[0]}</p>
-                  ) : (
-                    <ol>
-                      {entry.how.map((s) => (
-                        <li key={s}>{s}</li>
-                      ))}
-                    </ol>
-                  )}
-                </div>
-              </div>
-              <div className="nx-info-row">
-                <MapPin size={14} aria-hidden="true" />
-                <div>
-                  <strong>Where and when to use it</strong>
-                  <p>{entry.where}</p>
-                </div>
-              </div>
-              {entry.tip ? (
-                <div className="nx-info-row tip">
-                  <Lightbulb size={14} aria-hidden="true" />
-                  <p>{entry.tip}</p>
-                </div>
-              ) : null}
             </div>,
             document.body,
           )
