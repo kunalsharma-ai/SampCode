@@ -227,7 +227,7 @@ export class SampleonService {
       throw new BadGatewayException(`SampAudience could not be reached: ${(e as Error).message}`.slice(0, 300));
     }
     const raw = await res.text();
-    let parsed: unknown = null;
+    let parsed: unknown;
     try {
       parsed = raw ? JSON.parse(raw) : null;
     } catch {

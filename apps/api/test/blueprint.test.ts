@@ -126,8 +126,8 @@ describe('a live interview with a loop and a dynamic list', () => {
     await http.post(`/api/surveys/${surveyId}/publish`).set(admin).expect(201);
     const s = await start('LOOP-1');
     expect(s.page.id).toBe('S1');
-    let st = await answer(s.token, 'S1', { AGE: 1, GENDER: 1 });
-    st = await answer(s.token, 'A1', { AWARE: [3, 1] });
+    await answer(s.token, 'S1', { AGE: 1, GENDER: 1 });
+    let st = await answer(s.token, 'A1', { AWARE: [3, 1] });
     expect(st.page.id).toBe('L1_1');
     expect(st.page.questions[0].renderedText).toBe('Overall, how would you rate Northwind?');
     st = await answer(s.token, 'L1_1', { RATING_1: 8, CONSIDER_1: 3 });

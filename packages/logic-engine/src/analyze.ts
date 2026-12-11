@@ -496,7 +496,7 @@ export function analyzeSurvey(source: SurveyDefinition): AnalysisReport {
       ];
       for (const e of exprs) {
         if (!e) continue;
-        let refs: string[] = [];
+        let refs: string[];
         try {
           refs = references(parse(e)).map((r) => r.name);
         } catch {
