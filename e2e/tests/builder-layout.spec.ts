@@ -93,12 +93,14 @@ test('the builder fits its boxes at every width', async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`/surveys/${survey.id}`);
     await page.getByRole('tab', { name: 'Build' }).click();
+    const expand = page.getByRole('button', { name: 'Expand Page 1' });
+    if (await expand.isVisible()) await expand.click();
     await page.getByRole('button', { name: /^Q1 / }).click();
     await expect(page.getByLabel('Variable name')).toHaveValue('Q1');
     await expect(page.getByTestId('logic-report')).toBeVisible();
     expect(await layoutProblems(page), `question card at ${width}px`).toEqual([]);
 
-    // The question type in the outline is one line ("single", never "sing" over "le").
+    // With Page 1 open, the question type in the outline is one line ("single", never "sing" over "le").
     const type = page.locator('.outline .item.selected .outline-type');
     await expect(type).toBeVisible();
     await expect(type).toHaveText('single');
