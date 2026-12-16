@@ -12,6 +12,8 @@
  * - `responseLimit`: stop accepting new respondents after this many completes.
  * - `onePerDevice`: a device that already finished the survey through the open link is turned away.
  * - `completeRedirectUrl`: where open-link respondents go after completing (http/https only).
+ * - `endParam`: custom variable the survey link ends with (`?pid=`), to fetch the respondent's id
+ *   (Kunal, 2026-12-16). Its value is saved in every response as a variable of the same name.
  */
 import { randomBytes, scryptSync, timingSafeEqual, createHmac } from 'node:crypto';
 import { z } from 'zod';
@@ -25,6 +27,7 @@ export interface SurveyAccess {
   responseLimit?: number;
   onePerDevice?: boolean;
   completeRedirectUrl?: string;
+  endParam?: string;
 }
 
 /** What the studio sees: never the password hash. */
@@ -36,7 +39,14 @@ export interface PublicAccess {
   responseLimit: number | null;
   onePerDevice: boolean;
   completeRedirectUrl: string | null;
+  /** Custom end variable of the survey link (`pid` gives `…?pid=`), or null for the default `uid=`. */
+  endParam: string | null;
 }
+
+/** Link parameters SampCode reads itself: an end variable cannot use them. */
+export const RESERVED_END_PARAMS = ['vid', 'uid', 'cc', 'sig', 'exp', 'test', 'tsig', 'tk', 'lang', 'rurl'];
+/** End variable name: also the name of the variable it creates, so it follows variable naming rules. */
+export const END_PARAM_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 
 /** Custom URL ending: lowercase letters, digits and dashes, 3-60 characters. */
 export const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,58})[a-z0-9]$/;
@@ -63,6 +73,20 @@ export const accessUpdateSchema = z.object({
     .optional(),
   /** Custom URL ending; null or '' removes it. */
   slug: z.string().max(60).nullable().optional(),
+  /** Custom end variable (`pid`); null or '' goes back to the default `uid=`. */
+  endParam: z
+    .union([
+      z
+        .string()
+        .regex(END_PARAM_PATTERN, 'Start with a letter and use only letters, digits or _ (up to 40)')
+        .refine(
+          (p) => !RESERVED_END_PARAMS.includes(p.toLowerCase()),
+          'This name is used by SampCode links; choose another one such as pid',
+        ),
+      z.literal(''),
+    ])
+    .nullable()
+    .optional(),
 });
 export type AccessUpdate = z.infer<typeof accessUpdateSchema>;
 
@@ -78,6 +102,7 @@ export function readAccess(raw: unknown): SurveyAccess {
   if (a.onePerDevice === true) out.onePerDevice = true;
   if (typeof a.completeRedirectUrl === 'string' && /^https?:\/\//i.test(a.completeRedirectUrl))
     out.completeRedirectUrl = a.completeRedirectUrl;
+  if (typeof a.endParam === 'string' && END_PARAM_PATTERN.test(a.endParam)) out.endParam = a.endParam;
   return out;
 }
 
@@ -90,6 +115,7 @@ export function publicAccess(a: SurveyAccess): PublicAccess {
     responseLimit: a.responseLimit ?? null,
     onePerDevice: !!a.onePerDevice,
     completeRedirectUrl: a.completeRedirectUrl ?? null,
+    endParam: a.endParam ?? null,
   };
 }
 
@@ -121,7 +147,28 @@ export function applyAccessUpdate(current: SurveyAccess, u: AccessUpdate): Surve
     if (u.completeRedirectUrl) next.completeRedirectUrl = u.completeRedirectUrl;
     else delete next.completeRedirectUrl;
   }
+  if (u.endParam !== undefined) {
+    if (u.endParam) next.endParam = u.endParam;
+    else delete next.endParam;
+  }
   return next;
+}
+
+/**
+ * The survey definition with the link's custom end variable as a URL variable, so its value is saved
+ * from the first respondent on, also before the next publish adds it to the questionnaire itself.
+ */
+export function withEndVariable<T extends { urlVariables?: Array<{ id: string; param: string; label?: string; numeric: boolean }> }>(
+  def: T,
+  endParam: string | undefined,
+): T {
+  if (!endParam) return def;
+  const vars = def.urlVariables ?? [];
+  if (vars.some((v) => v.param === endParam || v.id.toLowerCase() === endParam.toLowerCase())) return def;
+  return {
+    ...def,
+    urlVariables: [...vars, { id: endParam, param: endParam, label: `Respondent ID from the survey link (${endParam}=)`, numeric: false }],
+  };
 }
 
 /** Problem with a custom URL ending, or null when it can be used. */

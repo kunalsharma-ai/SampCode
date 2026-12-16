@@ -22,14 +22,19 @@ import { accessUpdateSchema, applyAccessUpdate, publicAccess, readAccess, slugPr
 function runtimeBase() {
   return config().RUNTIME_BASE_URL.replace(/\/$/, '');
 }
-export function surveyUrls(survey: { id: string; slug: string | null }) {
+export function surveyUrls(survey: { id: string; slug: string | null; access?: unknown }) {
   const base = runtimeBase();
   const publicUrl = `${base}/s/${survey.id}`;
+  const customUrl = survey.slug ? `${base}/s/${survey.slug}` : null;
+  // Custom end variable (2026-12-16): the link ends with `?pid=` and the respondent id is appended.
+  const endParam = readAccess(survey.access).endParam ?? null;
   return {
     publicUrl,
-    customUrl: survey.slug ? `${base}/s/${survey.slug}` : null,
+    customUrl,
+    /** The survey link with the custom end variable last (`…?pid=`), or null when none is set. */
+    idUrl: endParam ? `${customUrl ?? publicUrl}?${endParam}=` : null,
     // Same address as the live links, plus the test key; the respondent id stays last (2026-12-11).
-    testUrl: `${publicUrl}?test=${testLinkKey(survey.id)}&uid=`,
+    testUrl: `${publicUrl}?test=${testLinkKey(survey.id)}&${endParam ?? 'uid'}=`,
   };
 }
 
@@ -216,6 +221,7 @@ export class SurveysController {
       password: !!next.passwordHash,
       slug: updated.slug,
       responseLimit: next.responseLimit ?? null,
+      endParam: next.endParam ?? null,
     });
     return this.linkTemplates(user, id);
   }

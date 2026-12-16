@@ -22,12 +22,13 @@ import {
 } from './FlowEditor';
 import { InsertBlockFromBank, InsertFromBank, SavePageToBank, SaveQuestionToBank } from './QuestionBank';
 import { InfoTip } from '@/components/neon/InfoTip';
-import { buildFromLibrary, questionHelp, QuestionLibraryButton, TypeSelect, type NewTypeKey } from './QuestionLibrary';
+import { buildFromLibrary, questionHelp, QuestionPicker, type NewTypeKey } from './QuestionLibrary';
 import { catalogTypeOf } from '@zapx/survey-schema';
 import { sanitizeQuestionHtml, textToHtml } from '@zapx/survey-renderer';
 import { openPreviewTab, syncPreviewTab } from './PreviewTab';
 import { ConditionBuilder, subjectsBefore } from './ConditionBuilder';
-import { QuestionDemoButton, QuestionPreviewButton, QuestionTypeInfo } from './QuestionDemo';
+import { QuestionPreviewButton } from './QuestionDemo';
+import { FilePlus2, Plus } from 'lucide-react';
 import { newQuestion } from './newQuestion';
 import { toPageId, toVariableName } from '@/lib/ids';
 
@@ -108,7 +109,8 @@ function Editor({
   surveyId?: string;
 }) {
   const [sel, setSel] = useState<Selection>({ kind: 'survey' });
-  const [newType, setNewType] = useState<NewTypeKey>('lib:single');
+  // The question type picker (Kunal, 2026-12-16): for a new question on a page, or the first question of a new page.
+  const [picker, setPicker] = useState<{ mode: 'question'; page: number } | { mode: 'page' } | null>(null);
   // Outline pages are compact (page name + question labels) until "+" opens one to show IDs, types and its links.
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
   const toggleOpen = (pi: number) =>
@@ -119,25 +121,27 @@ function Editor({
       return next;
     });
   const allOpen = def.pages.length > 0 && def.pages.every((_, i) => open.has(i));
-  const build = (key: NewTypeKey = newType) => buildFromLibrary(def, key, (t, id) => newQuestion(id, t));
+  const build = (key: NewTypeKey) => buildFromLibrary(def, key, (t, id) => newQuestion(id, t));
 
   const setPages = (pages: Page[]) => onChange({ ...def, pages });
   const setPage = (pi: number, page: Page) => setPages(def.pages.map((p, i) => (i === pi ? page : p)));
   const setQuestion = (pi: number, qi: number, q: Question) =>
     setPage(pi, { ...def.pages[pi]!, questions: def.pages[pi]!.questions.map((x, i) => (i === qi ? q : x)) });
 
-  const addPage = () => {
+  const addPage = (key: NewTypeKey) => {
     const ids = new Set(def.pages.map((p) => p.id));
     let n = def.pages.length + 1;
     while (ids.has(`P${n}`)) n++;
-    setPages([...def.pages, { id: `P${n}`, questions: build() }]);
+    setPages([...def.pages, { id: `P${n}`, questions: build(key) }]);
     setSel({ kind: 'question', page: def.pages.length, q: 0 });
+    setOpen((cur) => new Set(cur).add(def.pages.length));
   };
-  const addQuestion = (pi: number, key: NewTypeKey = newType) => {
+  const addQuestion = (pi: number, key: NewTypeKey) => {
     const page = def.pages[pi]!;
     setPage(pi, { ...page, questions: [...page.questions, ...build(key)] });
     setSel({ kind: 'question', page: pi, q: page.questions.length });
   };
+  const pageLabels = def.pages.map((p, i) => `Page ${i + 1}${p.title ? ` · ${plainLabel(p.title)}` : ''}`);
   /** The page a new question goes on: the selected one, else the last. */
   const currentPage = sel.kind === 'survey' ? def.pages.length - 1 : sel.page;
 
@@ -199,6 +203,21 @@ function Editor({
         >
           <span className="outline-label">Survey settings</span>
         </button>
+        {!readOnly ? (
+          <div className="outline-pane outline-new-question" data-testid="new-question-pane">
+            <button
+              type="button"
+              className="primary outline-add-btn"
+              onClick={() => setPicker({ mode: 'question', page: Math.max(0, currentPage) })}
+              data-testid="new-question"
+            >
+              <Plus size={16} aria-hidden="true" /> New question
+            </button>
+            <span className="muted small">
+              Opens the list of question types. Adds to {pageLabels[Math.max(0, currentPage)] ?? 'the last page'}.
+            </span>
+          </div>
+        ) : null}
         <div className="row outline-hint">
           <span className="muted small">{readOnly ? '+ shows details' : 'Drag to reorder'}</span>
           {def.pages.length ? (
@@ -268,7 +287,7 @@ function Editor({
             ))}
             {!readOnly ? (
               <div className="row outline-actions">
-                <button className="link small" onClick={() => addQuestion(pi)}>
+                <button className="link small" onClick={() => setPicker({ mode: 'question', page: pi })}>
                   + question
                 </button>
                 <InsertFromBank
@@ -291,25 +310,27 @@ function Editor({
           </div>
         ))}
         {!readOnly ? (
-          <div className="stack" style={{ marginTop: 12 }}>
-            <div className="row" style={{ alignItems: 'flex-end', gap: 6, flexWrap: 'nowrap' }}>
-              <label className="field" style={{ flex: 1, minWidth: 0 }}>
-                New question type
-                <TypeSelect value={newType} onChange={setNewType} />
-              </label>
-              <span className="row" style={{ paddingBottom: 8, gap: 4, flexWrap: 'nowrap' }}>
-                <QuestionTypeInfo key={newType} typeKey={newType} />
-                <QuestionDemoButton typeKey={newType} />
-              </span>
-            </div>
-            <QuestionLibraryButton
-              onPick={(k) => {
-                setNewType(k);
-                addQuestion(currentPage, k);
-              }}
-            />
-            <button onClick={addPage}>+ Add page</button>
+          <div className="outline-pane outline-new-page" data-testid="new-page-pane">
+            <span className="outline-pane-title">Pages</span>
+            <button type="button" className="outline-add-btn" onClick={() => setPicker({ mode: 'page' })} data-testid="new-page">
+              <FilePlus2 size={16} aria-hidden="true" /> New page
+            </button>
+            <span className="muted small">A page is one screen. Respondents see its questions together, then click Next.</span>
           </div>
+        ) : null}
+        {picker ? (
+          <QuestionPicker
+            forNewPage={picker.mode === 'page'}
+            pages={picker.mode === 'question' ? pageLabels : undefined}
+            page={picker.mode === 'question' ? picker.page : undefined}
+            onPage={(i) => setPicker({ mode: 'question', page: i })}
+            onPick={(k) => {
+              if (picker.mode === 'page') addPage(k);
+              else addQuestion(picker.page, k);
+              setPicker(null);
+            }}
+            onClose={() => setPicker(null)}
+          />
         ) : null}
       </nav>
 

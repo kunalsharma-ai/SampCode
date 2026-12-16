@@ -58,13 +58,16 @@ export const UNLOCK_CONFIRM = {
   title: 'Edit the questions of a live survey?',
   message: (
     <>
-      <p style={{ margin: 0 }}>
-        This survey is live. Your edits go into a draft: respondents keep getting the live version until you publish again.
-      </p>
-      <p style={{ margin: '8px 0 0' }}>
-        Changing or deleting a question that respondents already answered can make the data collected so far hard to compare. Adding new
-        questions is safe.
-      </p>
+      <p style={{ margin: 0 }}>This study is already live and collecting responses. Your edits go into a draft first.</p>
+      <ul style={{ margin: '8px 0 0', paddingLeft: 18 }}>
+        <li>Respondents keep getting the live version until you publish again.</li>
+        <li>
+          Data already collected stays as it is: people who answered before will not have answers to new questions, so their new columns
+          stay empty, and their earlier answers are not shown under changed wording.
+        </li>
+        <li>Changing or deleting a question that respondents already answered can make the data collected so far hard to compare.</li>
+        <li>Adding new questions is safe. A message lists every live question you change until you publish.</li>
+      </ul>
     </>
   ),
   confirmLabel: 'Yes, edit questions',

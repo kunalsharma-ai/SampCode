@@ -4,7 +4,7 @@
  * description, to pick the type of a new question. Library types are built from the engine's core
  * types (see QUESTION_CATALOG in @zapx/survey-schema).
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CATALOG_CATEGORIES,
   QUESTION_CATALOG,
@@ -15,7 +15,7 @@ import {
   type QuestionType,
   type SurveyDefinition,
 } from '@zapx/survey-schema';
-import { Library, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { catalogHelp, qtypeHelp, type HelpEntry } from '@/lib/help';
 import { QuestionDemoButton, QuestionTypeInfo } from './QuestionDemo';
 
@@ -101,9 +101,28 @@ export function TypeSelect({ value, onChange }: { value: NewTypeKey; onChange: (
   );
 }
 
-/** The whole library as a categorized table; "Add" puts the type's question(s) on the page. */
-export function QuestionLibraryButton({ onPick }: { onPick: (k: NewTypeKey) => void }) {
-  const [open, setOpen] = useState(false);
+/**
+ * The question type picker (Kunal, 2026-12-16): a dialog in the middle of the screen with every type as a
+ * card, grouped by category, with search. Clicking a card adds that question to the chosen page. The same
+ * dialog picks the first question of a new page (`forNewPage`).
+ */
+export function QuestionPicker({
+  pages,
+  page,
+  onPage,
+  forNewPage,
+  onPick,
+  onClose,
+}: {
+  /** Page labels in order ("Page 1 · Intro"), for the "Add to" choice. Left out for a new page. */
+  pages?: string[];
+  page?: number;
+  onPage?: (i: number) => void;
+  /** Choosing the first question of a new page. */
+  forNewPage?: boolean;
+  onPick: (k: NewTypeKey) => void;
+  onClose: () => void;
+}) {
   const [filter, setFilter] = useState('');
   const shown = useMemo(() => {
     const f = filter.trim().toLowerCase();
@@ -113,127 +132,90 @@ export function QuestionLibraryButton({ onPick }: { onPick: (k: NewTypeKey) => v
     const f = filter.trim().toLowerCase();
     return f ? MORE_TYPES.filter((t) => `${t.name} ${t.description}`.toLowerCase().includes(f)) : MORE_TYPES;
   }, [filter]);
-  return (
-    <>
-      <button type="button" className="link small" onClick={() => setOpen(true)}>
-        <Library size={13} aria-hidden="true" /> Question library
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // A help card or demo open above the picker closes first (they handle Escape themselves).
+      if (e.key === 'Escape' && document.querySelectorAll('[role="dialog"]').length <= 1) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  const title = forNewPage ? 'New page: choose its first question' : 'New question';
+  const card = (key: NewTypeKey, name: string, description: string, note?: string, no?: number) => (
+    <div key={key} className="q-pick-card" data-testid="question-type-card">
+      <button type="button" className="q-pick-main" aria-label={`Add ${name}`} onClick={() => onPick(key)}>
+        <span className="q-pick-name">
+          {no ? <span className="muted">{no}. </span> : null}
+          {name}
+        </span>
+        <span className="q-pick-desc muted small">{description}</span>
+        {note ? <span className="q-pick-desc muted small">{note}</span> : null}
       </button>
-      {open ? (
-        <div className="nx-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
-          <div className="nx-modal panel stack q-library" role="dialog" aria-modal="true" aria-labelledby="q-library-title">
-            <div className="row">
-              <h2 id="q-library-title" style={{ margin: 0 }}>
-                Question library
-              </h2>
-              <div style={{ flex: 1 }} />
-              <button type="button" className="icon" aria-label="Close" onClick={() => setOpen(false)}>
-                <X size={16} />
-              </button>
-            </div>
+      <span className="q-pick-help row" style={{ gap: 4, flexWrap: 'nowrap' }}>
+        <QuestionTypeInfo typeKey={key} />
+        <QuestionDemoButton typeKey={key} />
+      </span>
+    </div>
+  );
+  return (
+    <div className="nx-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="nx-modal panel stack q-library q-picker" role="dialog" aria-modal="true" aria-labelledby="q-picker-title">
+        <div className="row">
+          <h2 id="q-picker-title" style={{ margin: 0 }}>
+            {title}
+          </h2>
+          <div style={{ flex: 1 }} />
+          <button type="button" className="icon" aria-label="Close" onClick={onClose}>
+            <X size={16} />
+          </button>
+        </div>
+        <div className="row q-picker-tools" style={{ gap: 8, alignItems: 'flex-end' }}>
+          <label className="field" style={{ flex: '2 1 240px', margin: 0 }}>
+            Search
             <input
-              placeholder="Search question types"
+              autoFocus
+              placeholder="Search question types, e.g. rating, grid, NPS"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               aria-label="Search question types"
             />
-            <div className="q-library-scroll">
-              {CATALOG_CATEGORIES.map((c) => {
-                const types = shown.filter((t) => t.category === c.key);
-                if (!types.length) return null;
-                return (
-                  <section key={c.key}>
-                    <h3>{c.name}</h3>
-                    <table className="data">
-                      <thead>
-                        <tr>
-                          <th style={{ width: 48 }}>No.</th>
-                          <th>Question type</th>
-                          <th>Description</th>
-                          <th />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {types.map((t) => (
-                          <tr key={t.key}>
-                            <td>{t.no}</td>
-                            <td>
-                              <strong>{t.name}</strong>
-                            </td>
-                            <td>
-                              {t.description}
-                              {t.note ? <div className="muted small">{t.note}</div> : null}
-                            </td>
-                            <td>
-                              <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
-                                <QuestionTypeInfo typeKey={`lib:${t.key}`} />
-                                <QuestionDemoButton typeKey={`lib:${t.key}`} />
-                                <button
-                                  type="button"
-                                  className="small"
-                                  aria-label={`Add ${t.name}`}
-                                  onClick={() => {
-                                    onPick(`lib:${t.key}`);
-                                    setOpen(false);
-                                  }}
-                                >
-                                  Add
-                                </button>
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </section>
-                );
-              })}
-              {more.length ? (
-                <section>
-                  <h3>More types</h3>
-                  <table className="data">
-                    <thead>
-                      <tr>
-                        <th style={{ width: 48 }}>No.</th>
-                        <th>Question type</th>
-                        <th>Description</th>
-                        <th />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {more.map((t) => (
-                        <tr key={t.type}>
-                          <td>–</td>
-                          <td>
-                            <strong>{t.name}</strong>
-                          </td>
-                          <td>{t.description}</td>
-                          <td>
-                            <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
-                              <QuestionTypeInfo typeKey={`core:${t.type}`} />
-                              <QuestionDemoButton typeKey={`core:${t.type}`} />
-                              <button
-                                type="button"
-                                className="small"
-                                aria-label={`Add ${t.name}`}
-                                onClick={() => {
-                                  onPick(`core:${t.type}`);
-                                  setOpen(false);
-                                }}
-                              >
-                                Add
-                              </button>
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </section>
-              ) : null}
-            </div>
-          </div>
+          </label>
+          {pages && pages.length && onPage && page !== undefined ? (
+            <label className="field" style={{ flex: '1 1 180px', margin: 0 }}>
+              Add to
+              <select value={page} onChange={(e) => onPage(Number(e.target.value))} aria-label="Add the question to">
+                {pages.map((label, i) => (
+                  <option key={i} value={i}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
         </div>
-      ) : null}
-    </>
+        <p className="muted small" style={{ margin: 0 }}>
+          Click a question type to add it{forNewPage ? ' as the first question of the new page' : ''}. The (i) explains it with a live demo.
+        </p>
+        <div className="q-library-scroll">
+          {CATALOG_CATEGORIES.map((c) => {
+            const types = shown.filter((t) => t.category === c.key);
+            if (!types.length) return null;
+            return (
+              <section key={c.key}>
+                <h3>{c.name}</h3>
+                <div className="q-pick-grid">{types.map((t) => card(`lib:${t.key}`, t.name, t.description, t.note, t.no))}</div>
+              </section>
+            );
+          })}
+          {more.length ? (
+            <section>
+              <h3>More types</h3>
+              <div className="q-pick-grid">{more.map((t) => card(`core:${t.type}`, t.name, t.description))}</div>
+            </section>
+          ) : null}
+          {!shown.length && !more.length ? <p className="muted">No question type matches “{filter}”.</p> : null}
+        </div>
+      </div>
+    </div>
   );
 }

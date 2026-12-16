@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, FolderKanban, FolderPlus } from 'lucide-react';
+import { CheckCircle2, FolderKanban, FolderOpen, FolderPlus } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { ErrorNote } from '@/components/Shell';
@@ -49,7 +49,19 @@ interface Project {
   status?: ProjectStatus;
   /** One of its surveys has been published: only then can the project be Live or on Hold. */
   published?: boolean;
+  /** The survey the project link opens (its most recently changed one). Older servers leave it out. */
+  openSurvey?: { id: string; published: boolean } | null;
   _count: { surveys: number; vendors: number };
+}
+
+/**
+ * Where a project's name leads (Kunal, 2026-12-16): straight into its survey's question list while the
+ * survey is a draft, to its survey link page once it is live (the questions are view only there), and
+ * to the project page when it has no survey yet.
+ */
+export function projectOpenHref(p: Pick<Project, 'id' | 'openSurvey'>): string {
+  if (!p.openSurvey) return `/projects/${p.id}`;
+  return `/surveys/${p.openSurvey.id}?tab=${p.openSurvey.published ? 'share' : 'build'}`;
 }
 
 type Sort = 'newest' | 'oldest' | 'updated' | 'name';
@@ -196,7 +208,31 @@ export function ProjectsSection({ limit, heading, onCreated }: { limit?: number;
                 {shown!.map((p) => (
                   <tr key={p.id}>
                     <td>
-                      <Link href={`/projects/${p.id}`}>{p.name}</Link>
+                      <span className="row nx-project-name" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                        <Link
+                          href={projectOpenHref(p)}
+                          title={
+                            !p.openSurvey
+                              ? 'Open the project to add its first survey'
+                              : p.openSurvey.published
+                                ? 'Live: opens the survey link page (questions are view only)'
+                                : 'Draft: opens the question list'
+                          }
+                          data-testid="project-open-link"
+                        >
+                          {p.name}
+                        </Link>
+                        {p.openSurvey ? (
+                          <Link
+                            href={`/projects/${p.id}`}
+                            className="icon-link muted"
+                            aria-label={`Project page of ${p.name}`}
+                            title="Project page: surveys, vendors, redirects and status"
+                          >
+                            <FolderOpen size={14} aria-hidden="true" />
+                          </Link>
+                        ) : null}
+                      </span>
                     </td>
                     <td>{p.client ?? '—'}</td>
                     <td>

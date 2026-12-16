@@ -54,7 +54,7 @@ import { type CaptureService } from '../captures/capture.service';
 import type { BrowserSignals } from '@zapx/quality-core';
 import { type PlanService } from '../plans/plan.service';
 import { signingKey } from '../common/signing-keys';
-import { checkPassword, entryBlocked, readAccess, validTestLinkKey } from '../surveys/survey-access';
+import { checkPassword, entryBlocked, readAccess, validTestLinkKey, withEndVariable } from '../surveys/survey-access';
 
 /** Messages for the public link settings (shown when a visitor is turned away). */
 const ACCESS_MESSAGE = {
@@ -373,6 +373,12 @@ export class InterviewService {
       if (idParam !== 'uid' && params[idParam]) params.uid = params[idParam];
     }
 
+    // Custom end variable of the survey link (`…?pid=`, 2026-12-16): its value is kept as a variable of
+    // the same name. On a test link it is also the respondent id, as uid= would be.
+    const endParam = access.endParam;
+    const endValue = endParam ? params[endParam] : undefined;
+    if (endParam && endValue && !vendor && !params.uid) params.uid = endValue;
+
     // The survey's permanent test link starts a fresh test respondent at each visit. Since 2026-12-11 it is
     // the live link plus `test=<key>` (before the respondent id); `test=1&tk=<key>` links still work.
     const permanentTest = validTestLinkKey(surveyId, params.test === '1' ? params.tk : params.test);
@@ -485,7 +491,9 @@ export class InterviewService {
     // The response id also seeds this respondent's randomized block order, so it is chosen here.
     const responseId = randomUUID();
     const orderSeed = await this.orderSeedFor(surveyId, def, responseId, isTest);
-    const urlAnswers = urlVariableAnswers(def, entryParams);
+    const urlAnswers = urlVariableAnswers(withEndVariable(def, endParam), entryParams);
+    // On a vendor link the end variable gets the vendor's respondent id (uid=, pid=…) when it has no value of its own.
+    if (endParam && vendor && urlAnswers[endParam] === undefined) urlAnswers[endParam] = uid.slice(0, 500);
     const firstPage = nextPageIndex(def, urlAnswers, -1, orderSeed);
     try {
       const response = await this.prisma.response.create({
