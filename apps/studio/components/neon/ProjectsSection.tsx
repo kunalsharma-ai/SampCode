@@ -22,10 +22,11 @@ export const projectStatusLabel = (s: string) => PROJECT_STATUS_TABS.find(([k]) 
 
 /**
  * Quick status changes allowed straight from the project list (Kunal, 2026-12-16): a draft project can
- * only go Live; a live project can go on Hold and back. Every other change is made inside the project,
- * where a confirmation pops up first.
+ * only go Live, and only once one of its surveys is published; a live project can go on Hold and back.
+ * Every other change is made inside the project, where a confirmation pops up first.
  */
-export function quickStatusChoices(status: string): Array<[ProjectStatus, string]> {
+export function quickStatusChoices(status: string, published = false): Array<[ProjectStatus, string]> {
+  if (status === 'DRAFT' && !published) return [];
   if (status === 'DRAFT')
     return [
       ['DRAFT', 'Draft'],
@@ -46,6 +47,8 @@ interface Project {
   createdAt: string;
   updatedAt?: string;
   status?: ProjectStatus;
+  /** One of its surveys has been published: only then can the project be Live or on Hold. */
+  published?: boolean;
   _count: { surveys: number; vendors: number };
 }
 
@@ -197,7 +200,7 @@ export function ProjectsSection({ limit, heading, onCreated }: { limit?: number;
                     </td>
                     <td>{p.client ?? '—'}</td>
                     <td>
-                      {canCreate && quickStatusChoices(p.status ?? 'DRAFT').length ? (
+                      {canCreate && quickStatusChoices(p.status ?? 'DRAFT', p.published).length ? (
                         <select
                           className={`nx-quick-status project-${(p.status ?? 'DRAFT').toLowerCase()}`}
                           value={p.status ?? 'DRAFT'}
@@ -206,7 +209,7 @@ export function ProjectsSection({ limit, heading, onCreated }: { limit?: number;
                           data-testid="project-quick-status"
                           onChange={(e) => void quickStatus(p, e.target.value as ProjectStatus)}
                         >
-                          {quickStatusChoices(p.status ?? 'DRAFT').map(([k, label]) => (
+                          {quickStatusChoices(p.status ?? 'DRAFT', p.published).map(([k, label]) => (
                             <option key={k} value={k}>
                               {label}
                             </option>
@@ -215,7 +218,13 @@ export function ProjectsSection({ limit, heading, onCreated }: { limit?: number;
                       ) : (
                         <span
                           className={`badge project-${(p.status ?? 'DRAFT').toLowerCase()}`}
-                          title={canCreate ? 'Open the project to change this status' : undefined}
+                          title={
+                            !canCreate
+                              ? undefined
+                              : (p.status ?? 'DRAFT') === 'DRAFT' && !p.published
+                                ? 'The project goes Live when one of its surveys is published'
+                                : 'Open the project to change this status'
+                          }
                         >
                           {projectStatusLabel(p.status ?? 'DRAFT')}
                         </span>

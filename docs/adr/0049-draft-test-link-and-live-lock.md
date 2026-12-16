@@ -35,3 +35,9 @@ pop-up.
 - The lock is a studio safeguard: the API still accepts draft saves of a live survey (drafts never
   reach respondents until published).
 - Project status stays a label; setting a project Live or Hold does not publish or pause its surveys.
+
+## Update (2026-12-16, later)
+
+Kunal: a project is Live only from the moment a survey is published; until then it shows Draft.
+`projectStatus` ignores a team-set Live or Hold while no survey of the project has been published,
+`PUT /projects/:id/status` refuses them then (409), and the project list and page do not offer them.

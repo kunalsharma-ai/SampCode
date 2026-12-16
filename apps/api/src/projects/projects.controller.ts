@@ -20,7 +20,12 @@ const statusSchema = z.object({ status: z.enum(PROJECT_STATUSES).nullable() });
  * makes the project running, then paused or completed, unless the team set one of those itself;
  * before field work the team's draft / under approval / approved applies (draft when unset).
  */
+/** A survey that left DRAFT has been published at least once. */
+export const hasPublishedSurvey = (surveys: Array<{ status: string }>) => surveys.some((s) => s.status !== 'DRAFT');
+
 export function projectStatus(set: ProjectStatusName | null | undefined, surveys: Array<{ status: string }>): ProjectStatusName {
+  // Kunal (2026-12-16): a project is Live (or on Hold) only once a survey is published; until then it is Draft.
+  if ((set === 'RUNNING' || set === 'PAUSED') && !hasPublishedSurvey(surveys)) set = null;
   const derived: ProjectStatusName | null = surveys.some((s) => s.status === 'LIVE')
     ? 'RUNNING'
     : surveys.some((s) => s.status === 'PAUSED')
@@ -52,6 +57,7 @@ export class ProjectsController {
       ...p,
       statusSet: p.status ?? null,
       status: projectStatus(p.status, surveys),
+      published: hasPublishedSurvey(surveys),
       // Last change to the project or its surveys, for "recently updated" sorting.
       updatedAt: new Date(Math.max(p.createdAt.getTime(), ...surveys.map((x) => x.updatedAt.getTime()))).toISOString(),
     }));
@@ -59,8 +65,13 @@ export class ProjectsController {
 
   async setStatus(user: AuthUser, id: string, body: unknown) {
     const { status } = parseBody(statusSchema, body);
-    const project = await this.prisma.project.findFirst({ where: { id, ...this.access.projects(user) } });
+    const project = await this.prisma.project.findFirst({
+      where: { id, ...this.access.projects(user) },
+      include: { surveys: { where: { deletedAt: null }, select: { status: true } } },
+    });
     if (!project) throw new NotFoundException('Project not found');
+    if ((status === 'RUNNING' || status === 'PAUSED') && !hasPublishedSurvey(project.surveys))
+      throw new ConflictException('A project goes Live when one of its surveys is published. Publish a survey first.');
     await this.prisma.project.update({ where: { id }, data: { status } });
     await this.audit.record(user, 'project.status', 'project', id, { before: project.status ?? null, after: status });
     return this.get(user, id);
@@ -93,7 +104,12 @@ export class ProjectsController {
       },
     });
     if (!project) throw new NotFoundException('Project not found');
-    return { ...project, statusSet: project.status ?? null, status: projectStatus(project.status, project.surveys) };
+    return {
+      ...project,
+      statusSet: project.status ?? null,
+      status: projectStatus(project.status, project.surveys),
+      published: hasPublishedSurvey(project.surveys),
+    };
   }
 
   /**

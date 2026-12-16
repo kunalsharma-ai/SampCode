@@ -3,7 +3,7 @@
  * - The test link opens the questions before the first publish (no more "This survey is not available").
  * - Once published, the Build tab is a view-only list of questions; "Edit questions" asks first, and
  *   edits to questions that are live are called out until the next publish.
- * - The project list changes status only Draft -> Live and Live <-> Hold; other changes are made in the
+ * - The project list changes status only Draft -> Live (once a survey is published) and Live <-> Hold; other changes are made in the
  *   project, after a confirmation.
  */
 import { expect, test } from '@playwright/test';
@@ -77,11 +77,14 @@ test('test link before publish, live lock, and quick project status', async ({ p
 
   const draftProject = await (await page.request.post('/api/projects', { data: { name: `Draft ${run}` }, headers: csrf })).json();
   await page.reload();
-  const draftStatus = page.getByRole('row', { name: new RegExp(`Draft ${run}`) }).getByTestId('project-quick-status');
-  await expect(draftStatus.locator('option')).toHaveText(['Draft', 'Live']);
+  // Nothing published in it yet: it stays Draft, with no Live choice (2026-12-16).
+  const draftRow = page.getByRole('row', { name: new RegExp(`Draft ${run}`) });
+  await expect(draftRow.getByTestId('project-quick-status')).toHaveCount(0);
+  await expect(draftRow).toContainText('Draft');
 
   // 5. Inside the project any status can be chosen, after a confirmation.
   await page.goto(`/projects/${draftProject.id}`);
+  await expect(page.getByLabel('Project status').locator('option[value="RUNNING"]')).toBeDisabled();
   await page.getByLabel('Project status').selectOption('APPROVED');
   await expect(dialog).toContainText('Change project status to Approved?');
   await dialog.getByRole('button', { name: 'Change status' }).click();
