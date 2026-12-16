@@ -3,7 +3,7 @@
  * case saved from the Programmer debugger and run in the QA lab.
  */
 import { expect, test } from '@playwright/test';
-import { autoConfirm, publishForFieldworkTabs } from './confirm-helper';
+import { autoConfirm } from './confirm-helper';
 
 const run = `p${Date.now().toString(36)}`;
 
@@ -48,7 +48,6 @@ test('right-to-left translation, glossary and saved test cases', async ({ page }
   await page.getByRole('tab', { name: 'Debugger' }).click();
   await page.getByRole('button', { name: 'Save as test case' }).click();
   await expect(page.getByText('Saved. Run it any time from the QA lab.')).toBeVisible();
-  await publishForFieldworkTabs(page);
   await page.getByRole('tab', { name: 'QA lab' }).click();
   await expect(page.getByTestId('test-cases')).toContainText('Default route');
   await page.getByRole('button', { name: 'Run test cases' }).click();

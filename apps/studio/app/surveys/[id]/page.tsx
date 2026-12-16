@@ -136,11 +136,10 @@ const TABS = [
 type Tab = (typeof TABS)[number];
 /**
  * Tabs that work on fieldwork and collected data (Kunal, 2026-12-16): shown once the survey is published
- * (live). While it is a draft, logic is checked in Preview and with RDG (random data) in the header.
+ * (live). QA lab stays available in draft to test the logic (Kunal's follow-up), as do Preview and RDG.
  */
-const AFTER_PUBLISH: readonly Tab[] = ['qa', 'distribute', 'capi', 'quality', 'results', 'analysis'];
+const AFTER_PUBLISH: readonly Tab[] = ['distribute', 'capi', 'quality', 'results', 'analysis'];
 const TAB_LABEL: Partial<Record<Tab, string>> = {
-  qa: 'QA lab',
   distribute: 'Distribution',
   capi: 'Interviewers',
   quality: 'Quality & fieldwork',
@@ -685,7 +684,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           focusImport={linkParams.get('focus') === 'import'}
         />
       ) : null}
-      {tab === 'qa' && isLive ? <QaLab surveyId={id} readOnly={readOnly} dirty={dirty} hasLive={!!survey.liveVersionId} /> : null}
+      {tab === 'qa' ? <QaLab surveyId={id} readOnly={readOnly} dirty={dirty} hasLive={!!survey.liveVersionId} /> : null}
       {tab === 'distribute' && isLive ? (
         <div className="stack">
           <Distribute survey={survey} readOnly={readOnly} onChanged={() => void Promise.all([load(), reloadLinks()])} />
@@ -705,8 +704,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       {tab === 'results' && isLive ? <Results surveyId={id} readOnly={readOnly} /> : null}
       {!isLive && AFTER_PUBLISH.includes(tab) ? (
         <p className="panel muted" data-testid="tab-after-publish">
-          {TAB_LABEL[tab]} opens once the survey is published and live. While it is a draft, check the logic in <strong>Preview</strong> and
-          with <strong>RDG</strong> (random data that follows the survey&apos;s logic, as an Excel or CSV download).
+          {TAB_LABEL[tab]} opens once the survey is published and live. While it is a draft, check the logic in <strong>QA lab</strong>,{' '}
+          <strong>Preview</strong> and with <strong>RDG</strong> (random data that follows the survey&apos;s logic, as an Excel or CSV
+          download).
         </p>
       ) : null}
       {tab === 'analysis' && isLive ? (

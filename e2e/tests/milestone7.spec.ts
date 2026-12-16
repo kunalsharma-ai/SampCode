@@ -28,7 +28,6 @@ test('large QA runs and exports run as background jobs', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Background survey' })).toBeVisible();
 
   // --- QA lab: 3,000 respondents goes to the worker ---
-  await publishForFieldworkTabs(page);
   await page.getByRole('tab', { name: 'QA lab' }).click();
   await page.getByLabel('Respondents').fill('3000');
   await page.getByLabel('Seed (optional)').fill('e2e');
@@ -37,7 +36,8 @@ test('large QA runs and exports run as background jobs', async ({ page }) => {
   await expect(page.getByTestId('qa-verdict')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('button', { name: /v\d+ · 3000 resp/ })).toBeVisible();
 
-  // --- Background export ---
+  // --- Background export (Quotas & data shows once the survey is published) ---
+  await publishForFieldworkTabs(page);
   await page.getByRole('tab', { name: 'Quotas & data' }).click();
   const exportsPanel = page.getByTestId('export-jobs');
   await exportsPanel.getByRole('button', { name: 'Background CSV' }).click();

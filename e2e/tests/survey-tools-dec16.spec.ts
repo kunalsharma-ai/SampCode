@@ -82,8 +82,10 @@ test('more options, welcome image, RDG, analysis after publish and dashboard wit
   await page.goto(`/surveys/${survey.id}`);
   await expect(page.getByRole('tab', { name: 'Build' })).toBeVisible();
   // Fieldwork and data tabs only once the survey is live (Kunal, 2026-12-16).
-  for (const name of ['QA lab', 'Distribution', 'Interviewers', 'Quality & fieldwork', 'Quotas & data', 'Analysis'])
+  for (const name of ['Distribution', 'Interviewers', 'Quality & fieldwork', 'Quotas & data', 'Analysis'])
     await expect(page.getByRole('tab', { name })).toHaveCount(0);
+  // QA lab stays in draft so the logic can be tested before launch.
+  await expect(page.getByRole('tab', { name: 'QA lab' })).toBeVisible();
   await shot(page, 'draft-tabs', page.getByRole('tablist', { name: 'Survey sections' }));
   const more = page.getByTestId('more-options');
   await expect(more).toBeVisible();
@@ -144,7 +146,7 @@ test('more options, welcome image, RDG, analysis after publish and dashboard wit
   const dialog = page.getByRole('dialog').filter({ hasText: /published/i });
   if (await dialog.count()) await page.keyboard.press('Escape');
   await page.reload();
-  for (const name of ['QA lab', 'Distribution', 'Interviewers', 'Quality & fieldwork', 'Quotas & data'])
+  for (const name of ['Distribution', 'Interviewers', 'Quality & fieldwork', 'Quotas & data'])
     await expect(page.getByRole('tab', { name })).toBeVisible();
   await page.getByRole('tab', { name: 'Analysis' }).click();
   await expect(page.getByTestId('analysis-results')).toContainText('0 interviews');

@@ -26,9 +26,10 @@ Kunal asked (2026-12-16) for six changes after reviewing the studio:
   library) is shown above the welcome text by the shared `SurveyWelcome` renderer in the runtime and the studio
   preview. It is included in `mediaIdsOf` (publish checks it exists), the XML format and the change diff. The
   header logo stays in the Design tab.
-- **Tabs after publish.** QA lab, Distribution, Interviewers, Quality & fieldwork, Quotas & data and Analysis
+- **Tabs after publish.** Distribution, Interviewers, Quality & fieldwork, Quotas & data and Analysis
   appear only once the survey has a live version (Kunal's follow-up, same day); a deep link to one of them
-  on a draft shows a short note. Draft logic is checked in Preview and with RDG.
+  on a draft shows a short note. QA lab stays visible in draft (Kunal's second follow-up) so the logic can
+  be tested before launch, together with Preview and RDG.
 - **Analysis.** The tab is hidden until the survey has a live version. `Report.isDefault` (optional boolean,
   one per survey, set with `isDefault: true` on create/update) marks the view the tab opens with; without one
   it opens with frequencies of every question. The Dashboard type is no longer offered in the studio; saved

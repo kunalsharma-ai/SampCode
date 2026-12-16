@@ -24,7 +24,7 @@ export async function unlockLiveQuestions(page: Page): Promise<void> {
 }
 
 /**
- * QA lab, Distribution, Interviewers, Quality & fieldwork, Quotas & data and Analysis show once the survey
+ * Distribution, Interviewers, Quality & fieldwork, Quotas & data and Analysis show once the survey
  * is published (Kunal, 2026-12-16). Specs that use them on a new survey save the draft, publish it through
  * the API and reload the survey page.
  */
@@ -36,5 +36,5 @@ export async function publishForFieldworkTabs(page: Page): Promise<void> {
   const res = await page.request.post(`/api/surveys/${id}/publish`, { headers: { 'x-zapx-csrf': '1' } });
   if (!res.ok()) throw new Error(`Publishing ${id} failed: ${res.status()} ${await res.text()}`);
   await page.reload();
-  await page.getByRole('tab', { name: 'QA lab' }).waitFor();
+  await page.getByRole('tab', { name: 'Distribution' }).waitFor();
 }
