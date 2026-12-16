@@ -114,7 +114,11 @@ export function QuestionPicker({
   onPick,
   onClose,
 }: {
-  /** Page labels in order ("Page 1 · Intro"), for the "Add to" choice. Left out for a new page. */
+  /**
+   * Every question of the survey in order ("Q3 · How old are you? (Page 2)"), for the "Next to" choice: the
+   * new question goes right after the chosen one (Kunal, 2026-12-16: the last question unless changed).
+   * Left out for a new page.
+   */
   pages?: string[];
   page?: number;
   onPage?: (i: number) => void;
@@ -189,12 +193,18 @@ export function QuestionPicker({
             />
           </label>
           {pages && pages.length && onPage && page !== undefined ? (
-            <label className="field" style={{ flex: '1 1 180px', margin: 0 }}>
-              Add to
-              <select value={page} onChange={(e) => onPage(Number(e.target.value))} aria-label="Add the question to">
+            <label className="field" style={{ flex: '1 1 260px', minWidth: 0, margin: 0 }}>
+              Next to
+              <select
+                value={page}
+                onChange={(e) => onPage(Number(e.target.value))}
+                aria-label="Add the new question next to"
+                data-testid="picker-next-to"
+                style={{ maxWidth: '100%' }}
+              >
                 {pages.map((label, i) => (
                   <option key={i} value={i}>
-                    {label}
+                    After {label}
                   </option>
                 ))}
               </select>

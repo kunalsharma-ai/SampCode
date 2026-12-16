@@ -50,7 +50,11 @@ test('dashboard link, new question picker, new page pane, live lock and end vari
   await outline.getByTestId('new-question').click();
   const picker = page.getByRole('dialog', { name: 'New question' });
   await expect(picker).toBeVisible();
-  await expect(picker.getByLabel('Add the question to')).toHaveValue('0');
+  // "Next to" lists every question; the new one goes after the last question unless another is chosen.
+  const nextTo = picker.getByTestId('picker-next-to');
+  await expect(nextTo).toHaveValue(String(before - 1));
+  await expect(nextTo.locator('option')).toHaveCount(before);
+  await expect(nextTo.locator('option').first()).toHaveText(/^After Q1 · /);
   const box = await picker.boundingBox();
   const vp = page.viewportSize()!;
   expect(Math.abs(box!.x + box!.width / 2 - vp.width / 2)).toBeLessThan(40);
@@ -61,20 +65,30 @@ test('dashboard link, new question picker, new page pane, live lock and end vari
   await picker.getByTestId('question-type-card').first().getByRole('button', { name: /^Add / }).click();
   await expect(picker).toBeHidden();
   await expect(outline.locator('button.item.q')).toHaveCount(before + 1);
+  await expect(outline.locator('button.item.q').last()).toHaveAttribute('aria-label', /^Q2 /);
+
+  // Choosing "After Q1" puts the new question between Q1 and Q2.
+  await outline.getByTestId('new-question').click();
+  await nextTo.selectOption({ index: 0 });
+  await shot(page, 'builder-02c-next-to', picker);
+  await picker.getByRole('button', { name: 'Add Text Entry' }).click();
+  await expect(outline.locator('button.item.q')).toHaveCount(before + 2);
+  await expect(outline.locator('button.item.q').nth(1)).toHaveAttribute('aria-label', /^Q3 /);
+  await expect(outline.locator('button.item.q').last()).toHaveAttribute('aria-label', /^Q2 /);
 
   // Escape closes the picker without adding anything.
   await outline.getByTestId('new-question').click();
   await expect(picker).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(picker).toBeHidden();
-  await expect(outline.locator('button.item.q')).toHaveCount(before + 1);
+  await expect(outline.locator('button.item.q')).toHaveCount(before + 2);
 
   // 3. "New page" is its own pane: it adds a page and asks for its first question.
   const pages = await outline.getByTestId('outline-page').count();
   await outline.getByTestId('new-page').click();
   const pagePicker = page.getByRole('dialog', { name: 'New page: choose its first question' });
   await expect(pagePicker).toBeVisible();
-  await expect(pagePicker.getByLabel('Add the question to')).toHaveCount(0);
+  await expect(pagePicker.getByTestId('picker-next-to')).toHaveCount(0);
   await pagePicker.getByRole('button', { name: 'Add Information text' }).click();
   await expect(outline.getByTestId('outline-page')).toHaveCount(pages + 1);
   await expect(outline.getByTestId('outline-page').last()).toContainText(`Page ${pages + 1}`);

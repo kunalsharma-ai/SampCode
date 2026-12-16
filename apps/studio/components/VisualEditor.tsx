@@ -110,7 +110,8 @@ function Editor({
 }) {
   const [sel, setSel] = useState<Selection>({ kind: 'survey' });
   // The question type picker (Kunal, 2026-12-16): for a new question on a page, or the first question of a new page.
-  const [picker, setPicker] = useState<{ mode: 'question'; page: number } | { mode: 'page' } | null>(null);
+  // A new question goes right after the question chosen under "Next to" (`at`, an index into `slots`).
+  const [picker, setPicker] = useState<{ mode: 'question'; at: number } | { mode: 'page' } | null>(null);
   // Outline pages are compact (page name + question labels) until "+" opens one to show IDs, types and its links.
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
   const toggleOpen = (pi: number) =>
@@ -136,14 +137,25 @@ function Editor({
     setSel({ kind: 'question', page: def.pages.length, q: 0 });
     setOpen((cur) => new Set(cur).add(def.pages.length));
   };
-  const addQuestion = (pi: number, key: NewTypeKey) => {
+  /** Adds the question(s) of a type right after question `qi` of page `pi` (at the end of the page by default). */
+  const addQuestion = (pi: number, key: NewTypeKey, qi = def.pages[pi]!.questions.length - 1) => {
     const page = def.pages[pi]!;
-    setPage(pi, { ...page, questions: [...page.questions, ...build(key)] });
-    setSel({ kind: 'question', page: pi, q: page.questions.length });
+    const questions = [...page.questions];
+    questions.splice(qi + 1, 0, ...build(key));
+    setPage(pi, { ...page, questions });
+    setSel({ kind: 'question', page: pi, q: qi + 1 });
   };
-  const pageLabels = def.pages.map((p, i) => `Page ${i + 1}${p.title ? ` · ${plainLabel(p.title)}` : ''}`);
-  /** The page a new question goes on: the selected one, else the last. */
-  const currentPage = sel.kind === 'survey' ? def.pages.length - 1 : sel.page;
+  /** Every question in order: where a new question can go ("Next to", Kunal 2026-12-16). */
+  const slots = def.pages.flatMap((p, pi) =>
+    p.questions.map((q, qi) => ({ page: pi, q: qi, label: `${q.id} · ${plainLabel(q.text).slice(0, 60) || q.id} (Page ${pi + 1})` })),
+  );
+  /** The slot of the last question of a page (the last question of the survey when left out). */
+  const lastSlot = (pi?: number) => {
+    if (pi === undefined) return Math.max(0, slots.length - 1);
+    let i = slots.length - 1;
+    while (i > 0 && slots[i]!.page !== pi) i--;
+    return Math.max(0, i);
+  };
 
   const selected = sel.kind === 'question' ? def.pages[sel.page]?.questions[sel.q] : sel.kind === 'page' ? def.pages[sel.page] : undefined;
 
@@ -208,13 +220,13 @@ function Editor({
             <button
               type="button"
               className="primary outline-add-btn"
-              onClick={() => setPicker({ mode: 'question', page: Math.max(0, currentPage) })}
+              onClick={() => setPicker({ mode: 'question', at: lastSlot() })}
               data-testid="new-question"
             >
               <Plus size={16} aria-hidden="true" /> New question
             </button>
             <span className="muted small">
-              Opens the list of question types. Adds to {pageLabels[Math.max(0, currentPage)] ?? 'the last page'}.
+              Opens the list of question types. The new question goes after the last question; you can choose another place.
             </span>
           </div>
         ) : null}
@@ -287,7 +299,7 @@ function Editor({
             ))}
             {!readOnly ? (
               <div className="row outline-actions">
-                <button className="link small" onClick={() => setPicker({ mode: 'question', page: pi })}>
+                <button className="link small" onClick={() => setPicker({ mode: 'question', at: lastSlot(pi) })}>
                   + question
                 </button>
                 <InsertFromBank
@@ -321,12 +333,13 @@ function Editor({
         {picker ? (
           <QuestionPicker
             forNewPage={picker.mode === 'page'}
-            pages={picker.mode === 'question' ? pageLabels : undefined}
-            page={picker.mode === 'question' ? picker.page : undefined}
-            onPage={(i) => setPicker({ mode: 'question', page: i })}
+            pages={picker.mode === 'question' ? slots.map((x) => x.label) : undefined}
+            page={picker.mode === 'question' ? picker.at : undefined}
+            onPage={(i) => setPicker({ mode: 'question', at: i })}
             onPick={(k) => {
-              if (picker.mode === 'page') addPage(k);
-              else addQuestion(picker.page, k);
+              const slot = picker.mode === 'question' ? slots[picker.at] : undefined;
+              if (picker.mode === 'page' || !slot) addPage(k);
+              else addQuestion(slot.page, k, slot.q);
               setPicker(null);
             }}
             onClose={() => setPicker(null)}
