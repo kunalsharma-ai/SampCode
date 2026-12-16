@@ -332,7 +332,19 @@ export class InterviewService {
       (/^[a-z0-9-]{3,60}$/.test(surveyIdOrSlug)
         ? await this.prisma.survey.findFirst({ where: { slug: surveyIdOrSlug, deletedAt: null } })
         : null);
-    if (!survey || !survey.liveVersionId) return { state: 'unavailable', message: 'This survey is not available.' };
+    if (!survey) return { state: 'unavailable', message: 'This survey is not available.' };
+    // Respondents get the published version. Before the first publish there is none: the test link
+    // then runs the current draft, so a survey can be tried as soon as it has questions (2026-12-16).
+    const versionId =
+      survey.liveVersionId ??
+      (
+        await this.prisma.surveyVersion.findFirst({
+          where: { surveyId: survey.id },
+          orderBy: { version: 'desc' },
+          select: { id: true },
+        })
+      )?.id;
+    if (!versionId) return { state: 'unavailable', message: 'This survey is not available.' };
     const surveyId = survey.id;
     const access = readAccess(survey.access);
 
@@ -341,7 +353,7 @@ export class InterviewService {
       if (typeof v === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(k)) params[k] = v.slice(0, MAX_PARAM_LENGTH);
     }
 
-    const version = await this.prisma.surveyVersion.findUniqueOrThrow({ where: { id: survey.liveVersionId } });
+    const version = await this.prisma.surveyVersion.findUniqueOrThrow({ where: { id: versionId } });
     const sourceDef = version.definition as unknown as SurveyDefinition;
     const sourcePresentation = parsePresentation(version.presentation);
     const offered = sourcePresentation.ok ? sourcePresentation.presentation.languages.filter((l) => l.enabled).map((l) => l.tag) : [];
@@ -373,6 +385,8 @@ export class InterviewService {
 
     // A test link whose key or signature does not match is refused, not let in as a real respondent.
     if (params.test !== undefined && !isTest) return { state: 'unavailable', message: ctx.msg.outcomeSecurityReject };
+    // Only a test may run an unpublished draft. Real respondents wait for the first publish.
+    if (!survey.liveVersionId && !isTest) return { state: 'unavailable', message: 'This survey is not live yet.' };
 
     /** Entered through the survey's open public link (no vendor, not a test). */
     let openLink = false;

@@ -91,8 +91,18 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
                   value={project.statusSet ?? ''}
                   disabled={me?.role === 'VIEWER'}
                   onChange={async (e) => {
+                    const next = e.target.value || null;
+                    const nextLabel = next ? projectStatusLabel(next) : `Automatic (worked out from the surveys)`;
+                    if (
+                      !(await confirm({
+                        title: `Change project status to ${nextLabel}?`,
+                        message: `The project is ${projectStatusLabel(project.status)} now. Everyone in your team sees the new status on the dashboard and project list.`,
+                        confirmLabel: 'Change status',
+                      }))
+                    )
+                      return;
                     try {
-                      setProject(await api<Project>(`/projects/${id}/status`, { method: 'PUT', body: { status: e.target.value || null } }));
+                      setProject(await api<Project>(`/projects/${id}/status`, { method: 'PUT', body: { status: next } }));
                     } catch (err) {
                       setError(err);
                     }

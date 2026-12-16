@@ -6,6 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
+import { unlockLiveQuestions } from './confirm-helper';
 
 const run = `p5${Date.now().toString(36)}`;
 const shot = async (p: import('@playwright/test').Page, name: string, el?: import('@playwright/test').Locator) => {
@@ -125,6 +126,7 @@ test('cleaning, segments, dashboards, automation, governance, SMS channel and ar
 
   // --- Cleaning rules in the editor ---
   await page.getByRole('tab', { name: 'Build' }).click();
+  await unlockLiveQuestions(page);
   await expect(page.getByTestId('cleaning-0').getByLabel('Cleaning condition')).toHaveValue('AGE > 99');
 
   // --- Automation: a rule made in the studio, and one that notifies on publish ---

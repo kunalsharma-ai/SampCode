@@ -53,5 +53,6 @@ they are accepted; a later record supersedes an earlier one.
 | [0046](0046-permanent-survey-links.md)           | Permanent survey links, custom URL endings and open-link access settings   | Accepted                                               |
 | [0047](0047-survey-builder-v2.md)                | Survey builder v2: design library, templates, design import, survey files  | Accepted                                               |
 | [0048](0048-matching-test-and-live-links.md)     | Matching test and live links, respondent id variable name per vendor       | Accepted                                               |
+| [0049](0049-draft-test-link-and-live-lock.md)    | Test link before publishing, live question lock, quick project status      | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.
