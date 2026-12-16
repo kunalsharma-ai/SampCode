@@ -14,11 +14,16 @@ import { AiError, type AiProvider } from '../ai/ai-provider';
 import { notConfigured } from '../ai/claude.provider';
 import { type AiGateway } from '../ai/ai-gateway';
 import { type SurveysService } from './surveys.service';
+import { integration } from '../platform/integrations';
+import { config } from '../config';
+import { googleTranslate } from './google-translate';
 
 const translateSchema = z.object({
   language: z.string().min(2).max(35),
   /** Which texts to translate: everything missing or outdated (default), or the listed keys. */
   keys: z.array(z.string().max(200)).max(2000).optional(),
+  /** Who translates: Claude (default, through the AI gateway) or Google Translate (2026-12-16). */
+  engine: z.enum(['ai', 'google']).optional(),
 });
 
 /** Texts per model request; keeps answers well under the output limit. */
@@ -37,9 +42,40 @@ export class TranslateController {
     private readonly audit: AuditService,
   ) {}
 
+  /** Which automatic translators this installation and organization can use. */
+  async engines(user: AuthUser) {
+    const blocked = await this.blocksExternal(user.tenantId);
+    return {
+      ai: this.gateway.configured,
+      google: integration('googletranslate').enabled && !blocked,
+      googleBlocked: integration('googletranslate').enabled && blocked,
+    };
+  }
+
+  private async blocksExternal(tenantId: string) {
+    const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { blockExternalProcessors: true } });
+    return !!t?.blockExternalProcessors;
+  }
+
   async translate(user: AuthUser, id: string, body: unknown) {
     const input = parseBody(translateSchema, body);
-    if (!this.gateway.configured) throw toHttp(notConfigured());
+    const engine = input.engine ?? 'ai';
+    if (engine === 'google') {
+      if (!integration('googletranslate').enabled)
+        throw new HttpException(
+          {
+            message:
+              'Google Translate is not connected yet. An administrator adds the API key in Settings > Integrations > Google Translate.',
+            code: 'google_not_configured',
+          },
+          503,
+        );
+      if (await this.blocksExternal(user.tenantId))
+        throw new HttpException(
+          { message: 'Your organization blocks processors outside this deployment (Settings > Data governance).', code: 'blocked' },
+          403,
+        );
+    } else if (!this.gateway.configured) throw toHttp(notConfigured());
     const draft = await this.surveys.draft(user, id);
     const def = parseSurveyDefinition(draft.definition);
     const pres = parsePresentation(draft.presentation);
@@ -54,15 +90,23 @@ export class TranslateController {
           const e = lang.texts[k.key];
           return !e || !e.text.trim() || e.source !== k.source;
         });
+    const results: Record<string, { text: string; source: string }> = {};
+    let model = engine === 'google' ? 'Google Translate' : this.gateway.modelFor('translate');
+    if (engine === 'google') {
+      const done = await googleTranslate(integration('googletranslate').values.apiKey!, config().GOOGLE_TRANSLATE_API_BASE, {
+        from: def.definition.language,
+        to: lang.tag,
+        items: wanted.map((k) => ({ key: k.key, text: k.source })),
+      });
+      for (const k of wanted) if (done[k.key]) results[k.key] = { text: done[k.key]!, source: k.source };
+    }
     const terms = (await this.prisma.glossaryTerm.findMany({ where: { tenantId: user.tenantId, language: lang.tag } })).map((t) => ({
       source: t.source,
       target: t.target,
       ...(t.note ? { note: t.note } : {}),
     }));
-    const results: Record<string, { text: string; source: string }> = {};
-    let model = this.gateway.modelFor('translate');
     const actor = { tenantId: user.tenantId, userId: user.id };
-    for (let i = 0; i < wanted.length; i += BATCH) {
+    for (let i = 0; engine === 'ai' && i < wanted.length; i += BATCH) {
       const batch = wanted.slice(i, i + BATCH);
       // Survey texts are the product being translated, so they are not redacted.
       const r = await this.gateway
@@ -107,7 +151,7 @@ export class TranslateController {
       for (const [key, v] of Object.entries(results)) target.texts[key] = { ...v, status: 'machine' };
       return tx.surveyVersion.update({ where: { id: draft.id }, data: { presentation: next as unknown as Prisma.InputJsonValue } });
     });
-    await this.audit.record(user, 'survey.translate.ai', 'survey', id, {
+    await this.audit.record(user, engine === 'google' ? 'survey.translate.google' : 'survey.translate.ai', 'survey', id, {
       language: lang.tag,
       requested: wanted.length,
       translated: Object.keys(results).length,
@@ -130,6 +174,10 @@ function toHttp(e: unknown): unknown {
 
 /** Express routes of TranslateController (mounted by src/http/app.ts). */
 export function translateControllerRoutes(r: Router, c: TranslateController, kit: RouteKit) {
+  r.get(
+    '/api/surveys/:id/translate/engines',
+    ...kit.route({ controller: 'TranslateController', handler: 'engines', method: 'get' }, (req) => c.engines(req.user as AuthUser)),
+  );
   r.post(
     '/api/surveys/:id/translate',
     ...kit.route(

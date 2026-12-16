@@ -51,7 +51,7 @@ export function LatestSurveyPreview({ survey }: { survey: { id: string; name: st
       ) : (
         <>
           <p className="small muted" style={{ margin: '0 0 8px' }}>
-            <Link href={`/surveys/${survey.id}?tab=preview`}>{survey.name}</Link> · nothing is recorded
+            <Link href={`/surveys/${survey.id}?tab=design`}>{survey.name}</Link> · nothing is recorded
           </p>
           <Preview key={survey.id} def={state.def} presentation={state.pres} compact />
         </>

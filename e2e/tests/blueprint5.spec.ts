@@ -196,7 +196,7 @@ test('cleaning, segments, dashboards, automation, governance, SMS channel and ar
   await shot(page, 'p5-sms-wave', inv);
 
   // --- A theme for the Analysis area, saved as a workspace preset ---
-  await page.goto('/appearance');
+  await page.goto('/settings/appearance');
   await page.getByLabel('Theme for Analysis').selectOption('arctic-glass');
   await page.getByLabel('Preset name').fill('Research team');
   await page.getByTestId('save-preset').click();

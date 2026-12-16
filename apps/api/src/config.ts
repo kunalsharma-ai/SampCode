@@ -90,6 +90,8 @@ const schema = z
     /** Only for tests: an IPinfo-compatible stand-in. VPN and proxy checks are set up in Settings > Integrations. */
     IPINFO_API_BASE: z.string().url().default('https://ipinfo.io'),
     NETWORK_REPUTATION_TIMEOUT_MS: z.coerce.number().int().min(100).max(10_000).default(2_000),
+    /** Only for tests: a Google Cloud Translation-compatible stand-in. The key is set up in Settings > Integrations. */
+    GOOGLE_TRANSLATE_API_BASE: z.string().url().default('https://translation.googleapis.com'),
     /** Only for tests: a Deepgram-compatible stand-in. Transcription is set up in Settings > Integrations. */
     DEEPGRAM_API_BASE: z.string().url().default('https://api.deepgram.com'),
     TRANSCRIPTION_TIMEOUT_S: z.coerce.number().int().min(10).max(3600).default(600),

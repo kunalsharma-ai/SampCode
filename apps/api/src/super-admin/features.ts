@@ -239,7 +239,7 @@ const RULES: RouteRule[] = [
   { pattern: /^surveys\/:id\/(ai\/propose|jobs\/ai)$/, feature: 'ai_assist' },
   { pattern: /^surveys\/:id\/(qa|test-cases|jobs\/qa|check)(\/|$)/, feature: 'qa' },
   { pattern: /^qa\/runs/, feature: 'qa' },
-  { pattern: /^surveys\/:id\/(translate|translation-memory|translation-qa)$/, feature: 'translations' },
+  { pattern: /^surveys\/:id\/(translate|translate\/engines|translation-memory|translation-qa)$/, feature: 'translations' },
   { pattern: /^surveys\/:id\/quality/, feature: 'review_queue' },
   { pattern: /^(quality\/blocks|captures)(\/|$)/, feature: 'quality' },
   { pattern: /^surveys\/:id\/captures/, feature: 'quality' },

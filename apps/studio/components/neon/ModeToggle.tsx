@@ -116,8 +116,8 @@ export function ModeToggle() {
               );
             })}
           </div>
-          <Link href="/appearance" className="nx-mode-more" onClick={() => setOpen(false)} data-testid="mode-appearance-link">
-            <Settings2 size={14} aria-hidden /> More appearance settings
+          <Link href="/settings/appearance" className="nx-mode-more" onClick={() => setOpen(false)} data-testid="mode-appearance-link">
+            <Settings2 size={14} aria-hidden /> Application view settings
           </Link>
         </div>
       ) : null}

@@ -31,7 +31,7 @@ test('appearance settings apply live, follow the member and fall back to the org
 
   await page.getByTestId('theme-menu').click();
   await page.getByTestId('appearance-link').click();
-  await expect(page.getByRole('heading', { name: 'Appearance' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Application view settings', level: 1 })).toBeVisible();
   const html = page.locator('html');
 
   // Live, no reload: the page keeps its identity while the theme changes.

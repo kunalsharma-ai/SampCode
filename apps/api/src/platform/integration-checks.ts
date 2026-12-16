@@ -48,6 +48,18 @@ const CHECKS: Record<IntegrationKey, Checker> = {
     return { ok: true, message: `Connected. Model${models.length > 1 ? 's' : ''} ${models.join(', ')} available.` };
   },
 
+  async googletranslate(v) {
+    const r = await call(`${base(config().GOOGLE_TRANSLATE_API_BASE)}/language/translate/v2/languages?target=en`, {
+      headers: { 'X-Goog-Api-Key': v.apiKey!, Accept: 'application/json' },
+    });
+    if (r.status !== 200) {
+      const why = errorText(r.body);
+      return { ok: false, message: `${refused('Google Translate', r.status)}${why ? ` ${why}` : ''}` };
+    }
+    const n = ((r.body.data as { languages?: unknown[] } | undefined)?.languages ?? []).length;
+    return { ok: true, message: `Connected. ${n} languages available.` };
+  },
+
   async ipinfo(v) {
     // A well-known public address; the answer is thrown away.
     const r = await call(`${base(config().IPINFO_API_BASE)}/8.8.8.8/privacy`, {

@@ -116,15 +116,18 @@ export function Preview({
   presentation = defaultPresentation(),
   compact = false,
   fullPage = false,
+  language: startLanguage,
 }: {
   def: SurveyDefinition;
   presentation?: Presentation;
   compact?: boolean;
   /** The question preview tab: the whole width, no device matrix or answers panel. */
   fullPage?: boolean;
+  /** Language to show first (a tag of the survey's languages); the survey's own language by default. */
+  language?: string;
 }) {
   const [seed, setSeed] = useState(() => Math.random().toString(36).slice(2));
-  const [language, setLanguage] = useState(sourceDef.language);
+  const [language, setLanguage] = useState(startLanguage ?? sourceDef.language);
   const lang = presentation.languages.find((l) => l.tag === language);
   const def = useMemo(() => prepareSurvey(localizeDefinition(sourceDef, lang)), [sourceDef, lang]);
   const msg = useMemo(() => localizeMessages(presentation, lang), [presentation, lang]);
