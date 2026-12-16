@@ -4,9 +4,9 @@
  * this editor are two views of the same object.
  */
 import { ConjointForm, MaxDiffForm } from './ChoiceForms';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Option, Page, Question, QuestionType, SurveyDefinition } from '@zapx/survey-schema';
-import { MediaLibraryProvider, OptionImagePicker, QuestionMediaEditor, useHasMediaLibrary } from './MediaLibrary';
+import { MediaLibraryProvider, OptionImagePicker, QuestionMediaEditor, useHasMediaLibrary, WelcomeImageEditor } from './MediaLibrary';
 import {
   BlocksEditor,
   CardSortForm,
@@ -31,6 +31,7 @@ import { QuestionPreviewButton } from './QuestionDemo';
 import { FilePlus2, Plus } from 'lucide-react';
 import { newQuestion } from './newQuestion';
 import { toPageId, toVariableName } from '@/lib/ids';
+import type { HelpKey } from '@/lib/help';
 
 /** Question text without HTML or piping braces, for one-line labels. */
 const plainLabel = (text: string) =>
@@ -532,6 +533,29 @@ function IdField({
 
 const CONDITION_HELP = 'Logic, e.g. Q1 = 2 and AGE >= 18 · selected(Q3, 1, 2) · Q5.r1 >= 4 · RANK.2 == 1 · answered(Q2)';
 
+/**
+ * One optional survey setting (terminations, quotas, variables…) folded behind a + sign, so the
+ * survey settings stay short. It opens by itself only when asked; the badge counts what is set.
+ */
+function MoreOption({ title, help, count, children }: { title: string; help: HelpKey; count: number; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className={`nx-more-option${open ? ' open' : ''}`} data-testid={`more-${title.toLowerCase().replace(/\s+/g, '-')}`}>
+      <div className="nx-more-head">
+        <button type="button" className="nx-more-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <span className="nx-more-sign" aria-hidden="true">
+            {open ? '−' : '+'}
+          </span>
+          <span>{title}</span>
+          {count ? <span className="badge small">{count}</span> : null}
+        </button>
+        <InfoTip k={help} />
+      </div>
+      {open ? <div className="nx-more-body stack">{children}</div> : null}
+    </section>
+  );
+}
+
 function SurveySettings({ def, onChange }: { def: SurveyDefinition; onChange: (d: SurveyDefinition) => void }) {
   return (
     <>
@@ -541,6 +565,7 @@ function SurveySettings({ def, onChange }: { def: SurveyDefinition; onChange: (d
       </h2>
       <Text label="Title" value={def.title} onChange={(v) => onChange({ ...def, title: v ?? '' })} />
       <Text label="Welcome text (first page)" area value={def.welcome} onChange={(v) => onChange({ ...def, welcome: v })} />
+      <WelcomeImageEditor image={def.welcomeImage} onChange={(welcomeImage) => onChange({ ...def, welcomeImage })} />
       <Text label="Thank-you text (completes)" area value={def.thankYou} onChange={(v) => onChange({ ...def, thankYou: v })} />
       <div className="row">
         <Check
@@ -555,185 +580,203 @@ function SurveySettings({ def, onChange }: { def: SurveyDefinition; onChange: (d
         />
       </div>
       <h2 style={{ marginTop: 12 }}>
-        Terminations
-        <InfoTip k="section.terminations" />
+        More options
+        <InfoTip k="section.moreOptions" />
       </h2>
-      <p className="muted small">Checked after every page. The first matching rule ends the interview. {CONDITION_HELP}</p>
-      <table className="data list-editor">
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Condition</th>
-            <th>Status</th>
-            <th>Label</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {def.terminations.map((t, i) => (
-            <tr key={i}>
-              <td>
-                <input
-                  className="mono"
-                  value={t.id}
-                  onChange={(e) =>
-                    onChange({ ...def, terminations: def.terminations.map((x, j) => (j === i ? { ...x, id: e.target.value } : x)) })
-                  }
-                />
-              </td>
-              <td>
-                <input
-                  className="mono"
-                  value={t.condition}
-                  onChange={(e) =>
-                    onChange({ ...def, terminations: def.terminations.map((x, j) => (j === i ? { ...x, condition: e.target.value } : x)) })
-                  }
-                />
-              </td>
-              <td>
-                <select
-                  value={t.status}
-                  onChange={(e) =>
-                    onChange({
-                      ...def,
-                      terminations: def.terminations.map((x, j) => (j === i ? { ...x, status: e.target.value as 'terminate' } : x)),
-                    })
-                  }
-                >
-                  <option value="terminate">terminate</option>
-                  <option value="quality_fail">quality fail</option>
-                </select>
-              </td>
-              <td>
-                <input
-                  value={t.label ?? ''}
-                  onChange={(e) =>
-                    onChange({
-                      ...def,
-                      terminations: def.terminations.map((x, j) => (j === i ? { ...x, label: e.target.value || undefined } : x)),
-                    })
-                  }
-                />
-              </td>
-              <td>
-                <button
-                  className="link danger"
-                  onClick={() => onChange({ ...def, terminations: def.terminations.filter((_, j) => j !== i) })}
-                >
-                  Remove
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div>
-        <button
-          onClick={() =>
-            onChange({
-              ...def,
-              terminations: [...def.terminations, { id: `T${def.terminations.length + 1}`, condition: 'Q1 == 1', status: 'terminate' }],
-            })
-          }
-        >
-          + Termination
-        </button>
+      <p className="muted small">Add only what this survey needs: press + to open an option.</p>
+      <div className="nx-more-options" data-testid="more-options">
+        <MoreOption title="Terminations" help="section.terminations" count={def.terminations.length}>
+          <p className="muted small">Checked after every page. The first matching rule ends the interview. {CONDITION_HELP}</p>
+          <table className="data list-editor">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Condition</th>
+                <th>Status</th>
+                <th>Label</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {def.terminations.map((t, i) => (
+                <tr key={i}>
+                  <td>
+                    <input
+                      className="mono"
+                      value={t.id}
+                      onChange={(e) =>
+                        onChange({ ...def, terminations: def.terminations.map((x, j) => (j === i ? { ...x, id: e.target.value } : x)) })
+                      }
+                    />
+                  </td>
+                  <td>
+                    <input
+                      className="mono"
+                      value={t.condition}
+                      onChange={(e) =>
+                        onChange({
+                          ...def,
+                          terminations: def.terminations.map((x, j) => (j === i ? { ...x, condition: e.target.value } : x)),
+                        })
+                      }
+                    />
+                  </td>
+                  <td>
+                    <select
+                      value={t.status}
+                      onChange={(e) =>
+                        onChange({
+                          ...def,
+                          terminations: def.terminations.map((x, j) => (j === i ? { ...x, status: e.target.value as 'terminate' } : x)),
+                        })
+                      }
+                    >
+                      <option value="terminate">terminate</option>
+                      <option value="quality_fail">quality fail</option>
+                    </select>
+                  </td>
+                  <td>
+                    <input
+                      value={t.label ?? ''}
+                      onChange={(e) =>
+                        onChange({
+                          ...def,
+                          terminations: def.terminations.map((x, j) => (j === i ? { ...x, label: e.target.value || undefined } : x)),
+                        })
+                      }
+                    />
+                  </td>
+                  <td>
+                    <button
+                      className="link danger"
+                      onClick={() => onChange({ ...def, terminations: def.terminations.filter((_, j) => j !== i) })}
+                    >
+                      Remove
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div>
+            <button
+              onClick={() =>
+                onChange({
+                  ...def,
+                  terminations: [...def.terminations, { id: `T${def.terminations.length + 1}`, condition: 'Q1 == 1', status: 'terminate' }],
+                })
+              }
+            >
+              + Termination
+            </button>
+          </div>
+        </MoreOption>
+        <MoreOption title="Quotas" help="section.quotas" count={def.quotas.length}>
+          <p className="muted small">
+            Respondents matching the condition count toward the target when they complete. Over-target respondents get the quota-full
+            redirect. Quotas with the same least-fill group are alternatives: someone who matches several (aware of three brands, say)
+            counts toward only the least filled one, and is over quota only when all of them are full.
+          </p>
+          <table className="data list-editor">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Label</th>
+                <th>Condition</th>
+                <th>Target</th>
+                <th>Least-fill group</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {def.quotas.map((q, i) => (
+                <tr key={i}>
+                  <td>
+                    <input
+                      className="mono"
+                      value={q.id}
+                      onChange={(e) => onChange({ ...def, quotas: def.quotas.map((x, j) => (j === i ? { ...x, id: e.target.value } : x)) })}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      value={q.label ?? ''}
+                      onChange={(e) =>
+                        onChange({ ...def, quotas: def.quotas.map((x, j) => (j === i ? { ...x, label: e.target.value || undefined } : x)) })
+                      }
+                    />
+                  </td>
+                  <td>
+                    <input
+                      className="mono"
+                      value={q.condition}
+                      onChange={(e) =>
+                        onChange({ ...def, quotas: def.quotas.map((x, j) => (j === i ? { ...x, condition: e.target.value } : x)) })
+                      }
+                    />
+                  </td>
+                  <td>
+                    <input
+                      type="number"
+                      min={0}
+                      value={q.target}
+                      style={{ width: 90 }}
+                      onChange={(e) =>
+                        onChange({ ...def, quotas: def.quotas.map((x, j) => (j === i ? { ...x, target: Number(e.target.value) } : x)) })
+                      }
+                    />
+                  </td>
+                  <td>
+                    <input
+                      className="mono"
+                      aria-label={`Least-fill group of ${q.id}`}
+                      value={q.group ?? ''}
+                      placeholder="none"
+                      style={{ width: 110 }}
+                      onChange={(e) =>
+                        onChange({ ...def, quotas: def.quotas.map((x, j) => (j === i ? { ...x, group: e.target.value || undefined } : x)) })
+                      }
+                    />
+                  </td>
+                  <td>
+                    <button className="link danger" onClick={() => onChange({ ...def, quotas: def.quotas.filter((_, j) => j !== i) })}>
+                      Remove
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div>
+            <button
+              onClick={() =>
+                onChange({ ...def, quotas: [...def.quotas, { id: `QT${def.quotas.length + 1}`, condition: 'Q1 == 1', target: 100 }] })
+              }
+            >
+              + Quota
+            </button>
+          </div>
+          <QuotaTableBuilder def={def} onChange={onChange} />
+        </MoreOption>
+        <MoreOption title="URL variables" help="section.urlVariables" count={def.urlVariables?.length ?? 0}>
+          <UrlVariablesEditor def={def} onChange={onChange} />
+        </MoreOption>
+        <MoreOption title="Calculated variables" help="section.variables" count={def.variables?.length ?? 0}>
+          <VariablesEditor def={def} onChange={onChange} />
+        </MoreOption>
+        <MoreOption title="Recodes" help="section.recodes" count={def.recodes?.length ?? 0}>
+          <RecodesEditor def={def} onChange={onChange} />
+        </MoreOption>
+        <MoreOption title="Cleaning rules" help="section.cleaning" count={def.cleaning?.length ?? 0}>
+          <CleaningEditor def={def} onChange={onChange} />
+        </MoreOption>
+        <MoreOption title="Loops" help="section.loops" count={def.loops?.length ?? 0}>
+          <LoopsEditor def={def} onChange={onChange} />
+        </MoreOption>
+        <MoreOption title="Randomized blocks" help="section.blocks" count={def.blocks?.length ?? 0}>
+          <BlocksEditor def={def} onChange={onChange} />
+        </MoreOption>
       </div>
-      <h2 style={{ marginTop: 12 }}>
-        Quotas
-        <InfoTip k="section.quotas" />
-      </h2>
-      <p className="muted small">
-        Respondents matching the condition count toward the target when they complete. Over-target respondents get the quota-full redirect.
-        Quotas with the same least-fill group are alternatives: someone who matches several (aware of three brands, say) counts toward only
-        the least filled one, and is over quota only when all of them are full.
-      </p>
-      <table className="data list-editor">
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Label</th>
-            <th>Condition</th>
-            <th>Target</th>
-            <th>Least-fill group</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {def.quotas.map((q, i) => (
-            <tr key={i}>
-              <td>
-                <input
-                  className="mono"
-                  value={q.id}
-                  onChange={(e) => onChange({ ...def, quotas: def.quotas.map((x, j) => (j === i ? { ...x, id: e.target.value } : x)) })}
-                />
-              </td>
-              <td>
-                <input
-                  value={q.label ?? ''}
-                  onChange={(e) =>
-                    onChange({ ...def, quotas: def.quotas.map((x, j) => (j === i ? { ...x, label: e.target.value || undefined } : x)) })
-                  }
-                />
-              </td>
-              <td>
-                <input
-                  className="mono"
-                  value={q.condition}
-                  onChange={(e) =>
-                    onChange({ ...def, quotas: def.quotas.map((x, j) => (j === i ? { ...x, condition: e.target.value } : x)) })
-                  }
-                />
-              </td>
-              <td>
-                <input
-                  type="number"
-                  min={0}
-                  value={q.target}
-                  style={{ width: 90 }}
-                  onChange={(e) =>
-                    onChange({ ...def, quotas: def.quotas.map((x, j) => (j === i ? { ...x, target: Number(e.target.value) } : x)) })
-                  }
-                />
-              </td>
-              <td>
-                <input
-                  className="mono"
-                  aria-label={`Least-fill group of ${q.id}`}
-                  value={q.group ?? ''}
-                  placeholder="none"
-                  style={{ width: 110 }}
-                  onChange={(e) =>
-                    onChange({ ...def, quotas: def.quotas.map((x, j) => (j === i ? { ...x, group: e.target.value || undefined } : x)) })
-                  }
-                />
-              </td>
-              <td>
-                <button className="link danger" onClick={() => onChange({ ...def, quotas: def.quotas.filter((_, j) => j !== i) })}>
-                  Remove
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div>
-        <button
-          onClick={() =>
-            onChange({ ...def, quotas: [...def.quotas, { id: `QT${def.quotas.length + 1}`, condition: 'Q1 == 1', target: 100 }] })
-          }
-        >
-          + Quota
-        </button>
-      </div>
-      <QuotaTableBuilder def={def} onChange={onChange} />
-      <UrlVariablesEditor def={def} onChange={onChange} />
-      <VariablesEditor def={def} onChange={onChange} />
-      <RecodesEditor def={def} onChange={onChange} />
-      <CleaningEditor def={def} onChange={onChange} />
-      <LoopsEditor def={def} onChange={onChange} />
-      <BlocksEditor def={def} onChange={onChange} />
     </>
   );
 }

@@ -244,6 +244,10 @@ test('choice modelling, derived variables, assistant tables, suggested cases and
   // --- Build: recode and quota group editors; a page saved as a bank block and inserted again ---
   await page.getByRole('tab', { name: 'Build' }).click();
   await unlockLiveQuestions(page);
+  // Optional survey settings are folded behind a + sign (2026-12-16).
+  await expect(page.getByTestId('more-recodes').getByText('1', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /^Recodes/ }).click();
+  await page.getByRole('button', { name: /^Quotas/ }).click();
   await expect(page.getByLabel('Recode id')).toHaveValue('AGEGRP');
   await expect(page.getByLabel('Groups')).toHaveValue('1 | Under 35 | ..34\n2 | 35 plus | 35..');
   await expect(page.getByLabel('Least-fill group of QB1')).toHaveValue('BRAND');

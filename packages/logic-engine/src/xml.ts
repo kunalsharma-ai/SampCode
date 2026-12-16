@@ -243,6 +243,7 @@ function questionXml(q: Question, ind: string): string {
 export function toZapxXml(def: SurveyDefinition): string {
   let out = `<?xml version="1.0" encoding="UTF-8"?>\n<survey${attr('schemaVersion', def.schemaVersion)}${attr('title', def.title)}${attr('language', def.language)}>\n`;
   out += textEl('welcome', def.welcome, '  ');
+  if (def.welcomeImage) out += `  <welcomeImage${scalarAttrs(def.welcomeImage as unknown as Record<string, unknown>, [])}/>\n`;
   out += textEl('thankYou', def.thankYou, '  ');
   const st = def.settings;
   out += `  <settings${attr('allowBack', st.allowBack)}${attr('showProgress', st.showProgress)}>\n`;
@@ -433,6 +434,9 @@ export function fromZapxXml(src: string): XmlReadResult {
       case 'welcome':
       case 'thankYou':
         def[el.name] = textOf(el);
+        break;
+      case 'welcomeImage':
+        def.welcomeImage = attrsTo(el, new Set(['kind', 'id', 'alt', 'caption']));
         break;
       case 'settings': {
         const settings = attrsTo(el, new Set(['allowBack', 'showProgress']));

@@ -58,6 +58,8 @@ const vendorSchema = z
     partnerSecret: z.string().min(8).max(500).nullable().optional(),
     partnerS2s: z.boolean().default(true),
     presetId: z.string().optional(),
+    /** The vendor company (Companies page) this vendor was added from. */
+    companyId: z.string().min(1).max(64).nullish(),
   })
   .superRefine((v, ctx) => {
     if (v.uidParam !== 'uid' && RESERVED_PARAMS.includes(v.uidParam))
@@ -165,6 +167,12 @@ export class VendorsController {
     const project = await this.prisma.project.findFirst({ where: { id: projectId, ...this.access.projects(user) } });
     if (!project) throw new NotFoundException('Project not found');
     const data = this.toData(parseBody(vendorSchema, body));
+    if (data.companyId) {
+      const company = await this.prisma.company.findFirst({
+        where: { id: data.companyId, tenantId: user.tenantId, kind: 'VENDOR', deletedAt: null },
+      });
+      if (!company) throw new NotFoundException('That vendor is not in your company list');
+    }
     const taken = await this.prisma.vendor.findUnique({ where: { projectId_code: { projectId, code: data.code } } });
     if (taken) {
       throw new ConflictException(
@@ -186,7 +194,8 @@ export class VendorsController {
 
   async update(user: AuthUser, id: string, body: unknown) {
     const before = await this.own(user, id);
-    const data = this.toData(parseBody(vendorSchema, body));
+    // The company link is set when the vendor is added and does not change afterwards.
+    const { companyId: _companyId, ...data } = this.toData(parseBody(vendorSchema, body));
     if (data.code !== before.code) {
       const taken = await this.prisma.vendor.findUnique({ where: { projectId_code: { projectId: before.projectId, code: data.code } } });
       if (taken) throw new ConflictException('That vendor ID is already used in this project');

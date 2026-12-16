@@ -111,22 +111,23 @@ test('cleaning, segments, dashboards, automation, governance, SMS channel and ar
   await expect(page.getByTestId('analysis-results')).toContainText('8 interviews');
   await shot(page, 'p5-segment', page.getByTestId('analysis-results'));
 
-  await page.getByRole('radio', { name: 'Dashboard' }).click();
-  for (const v of ['GENDER', 'AWARE', 'SAT', 'AGE'])
-    await page.locator('.var-picker label', { hasText: v }).first().getByRole('checkbox').check();
-  await page.getByLabel('Chart for SAT').selectOption('column');
-  await page.getByRole('button', { name: 'Run', exact: true }).click();
-  const tiles = page.getByTestId('dashboard-tiles');
-  await expect(tiles.getByTestId('tile-GENDER')).toContainText('Man');
-  await expect(tiles.getByTestId('tile-AGE')).toContainText('mean');
-  await shot(page, 'p5-dashboard', page.getByTestId('analysis-results'));
-  await page.getByLabel('Report name').fill('Tracker dashboard');
-  await page.getByRole('button', { name: 'Save report' }).click();
-  await expect(page.getByTestId('saved-reports')).toContainText('Dashboard');
+  // Dashboard is no longer offered in Analysis (2026-12-16). The view on screen becomes the default view instead.
+  await expect(page.getByRole('radio', { name: 'Dashboard' })).toHaveCount(0);
+  for (const v of ['GENDER', 'AGE']) await page.locator('.var-picker label', { hasText: v }).first().getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Save as default view' }).click();
+  await expect(page.getByRole('status')).toContainText('Saved as the default view');
+  await expect(page.getByTestId('saved-reports')).toContainText('default view');
+  await page.reload();
+  await page.getByRole('tab', { name: 'Analysis' }).click();
+  // Opens with the default view without pressing Run: only the chosen questions, segment kept.
+  await expect(page.getByTestId('freq-GENDER')).toBeVisible();
+  await expect(page.getByTestId('segment-note')).toContainText('AWARE is Brand 1');
+  await expect(page.getByTestId('freq-SAT')).toHaveCount(0);
 
   // --- Cleaning rules in the editor ---
   await page.getByRole('tab', { name: 'Build' }).click();
   await unlockLiveQuestions(page);
+  await page.getByRole('button', { name: /^Cleaning rules/ }).click();
   await expect(page.getByTestId('cleaning-0').getByLabel('Cleaning condition')).toHaveValue('AGE > 99');
 
   // --- Automation: a rule made in the studio, and one that notifies on publish ---

@@ -41,15 +41,37 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await expect(page.getByTestId('ai-settings').getByLabel('Requests per minute')).toHaveValue('5');
   await expect(page.getByTestId('ai-usage-total')).toContainText('0 calls');
 
-  // --- Project, survey ---
+  // --- Companies: a client with details and a vendor with redirect end links (2026-12-16) ---
+  await page.getByRole('link', { name: 'Companies' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /Companies/ })).toBeVisible();
+  await page.getByRole('button', { name: '+ Add client' }).click();
+  let company = page.getByTestId('company-editor');
+  await company.getByLabel('Client name').fill('Acme Pharma');
+  await company.getByLabel('Contact person').fill('Asha Rao');
+  await company.getByLabel('Email').fill('asha@acme.test');
+  await company.getByRole('button', { name: 'Save client' }).click();
+  await expect(page.getByTestId('companies-client')).toContainText('Acme Pharma');
+  await expect(page.getByTestId('companies-client')).toContainText('asha@acme.test');
+  await page.getByRole('radio', { name: /^Vendors/ }).click();
+  await page.getByRole('button', { name: '+ Add vendor' }).click();
+  company = page.getByTestId('company-editor');
+  await company.getByLabel('Vendor name').fill('Panel');
+  await company.getByLabel('Vendor ID (on links as vid=…)').fill('PN');
+  await company.getByLabel('Complete URL', { exact: true }).fill('https://panel.test/c?u=[UID]');
+  await company.getByRole('button', { name: 'Save vendor' }).click();
+  await expect(page.getByTestId('companies-vendor')).toContainText('Panel');
+
+  // --- Project (client picked from the list), survey ---
   await page.getByRole('link', { name: 'Projects' }).click();
   // Wait for the projects page: "Name" also matches the settings page's "Member name" field.
   await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible();
   await page.getByLabel('Name').fill('Global panel');
+  await page.getByTestId('new-project-client').selectOption({ label: 'Acme Pharma' });
   await page.getByRole('button', { name: 'Create project' }).click();
   // "Project created" acknowledgement, then the project's setup page.
   await page.getByTestId('project-created-dialog').getByRole('button', { name: 'Set up project now' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Global panel' })).toBeVisible();
+  await expect(page.getByLabel('Project client')).toHaveValue(/.+/);
 
   // Project default for terminates
   const defaults = page.getByTestId('project-redirect-defaults');
@@ -59,9 +81,13 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await defaults.getByRole('button', { name: 'Save defaults' }).click();
   await expect(defaults.getByText('Saved')).toBeVisible();
 
-  // --- Direct vendor with a German override and callbacks ---
-  await page.getByRole('button', { name: '+ Custom vendor' }).click();
+  // --- Direct vendor from the company list, with a German override and callbacks ---
+  await page.getByLabel('Vendor to add').selectOption({ label: 'Panel (vid=PN)' });
+  await page.getByRole('button', { name: '+ Add vendor' }).click();
   const editor = page.getByTestId('vendor-editor');
+  // Name, vendor ID and end links come from the Companies page.
+  await expect(editor.getByLabel('Vendor ID on links (vid)')).toHaveValue('PN');
+  await expect(editor.getByLabel('Complete URL', { exact: true })).toHaveValue('https://panel.test/c?u=[UID]');
   await editor.getByLabel('Name').fill('Panel');
   await editor.getByLabel('Vendor ID on links (vid)').fill('PN');
   await editor.getByLabel('Complete URL', { exact: true }).fill('https://panel.test/c?u=[UID]');
@@ -129,7 +155,8 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
 
   // --- PROJEXA vendor form ---
   await page.getByRole('button', { name: 'Close' }).click();
-  await page.getByRole('button', { name: '+ SampTrek' }).click();
+  await page.getByLabel('Vendor to add').selectOption('preset:samptrek');
+  await page.getByRole('button', { name: '+ Add vendor' }).click();
   const px = page.getByTestId('projexa-settings');
   await expect(px).toContainText('has not been tested against a running SampTrek yet');
   await page.getByRole('button', { name: 'Save vendor' }).click();

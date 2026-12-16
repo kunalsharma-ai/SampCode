@@ -3,6 +3,7 @@
  * review the proposal (diff, confidence), apply it, then run the QA Laboratory on the draft.
  * The server in this test has no AI key, so the AI panel must say so instead of pretending to work.
  */
+import { publishForFieldworkTabs } from './confirm-helper';
 import { expect, test } from '@playwright/test';
 
 const run = `m2${Date.now().toString(36)}`;
@@ -57,6 +58,7 @@ test('import a questionnaire, review and apply it, then run QA', async ({ page }
   await expect(page.getByRole('button', { name: /GENDER/ }).first()).toBeVisible();
 
   // --- QA lab ---
+  await publishForFieldworkTabs(page);
   await page.getByRole('tab', { name: 'QA lab' }).click();
   await page.getByLabel('Respondents').fill('200');
   await page.getByLabel('Seed (optional)').fill('e2e');

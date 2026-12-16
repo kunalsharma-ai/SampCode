@@ -23,7 +23,12 @@ const crosstabSchema = z.object({
   stubs: z.array(z.string().max(100)).min(1).max(200),
   confidence: z.union([z.literal(0.9), z.literal(0.95), z.literal(0.99)]).default(0.95),
 });
-const reportSchema = z.object({ name: z.string().trim().min(1).max(120), config: reportConfigSchema });
+const reportSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  config: reportConfigSchema,
+  /** Make this the view the Analysis tab opens with (clears it on the survey's other reports). */
+  isDefault: z.boolean().optional(),
+});
 
 /** Analysis and saved reports (Milestone 10). Viewers can run and download; programmers save. */
 export class AnalysisController {
@@ -92,7 +97,7 @@ export class AnalysisController {
 
   create(user: AuthUser, id: string, body: unknown) {
     const input = parseBody(reportSchema, body);
-    return this.analysis.saveReport(user, id, input.name, input.config);
+    return this.analysis.saveReport(user, id, input.name, input.config, undefined, input.isDefault);
   }
 
   get(user: AuthUser, id: string) {
@@ -102,7 +107,7 @@ export class AnalysisController {
   async update(user: AuthUser, id: string, body: unknown) {
     const input = parseBody(reportSchema, body);
     const r = await this.analysis.report(user, id);
-    return this.analysis.saveReport(user, r.surveyId, input.name, input.config, id);
+    return this.analysis.saveReport(user, r.surveyId, input.name, input.config, id, input.isDefault);
   }
 
   remove(user: AuthUser, id: string) {

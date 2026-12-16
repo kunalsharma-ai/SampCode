@@ -65,8 +65,20 @@ export function diffSurveys(before: SurveyDefinition, after: SurveyDefinition): 
   let affectsData = false;
 
   const meta = changedFields(
-    { title: before.title, language: before.language, welcome: before.welcome, thankYou: before.thankYou },
-    { title: after.title, language: after.language, welcome: after.welcome, thankYou: after.thankYou },
+    {
+      title: before.title,
+      language: before.language,
+      welcome: before.welcome,
+      welcomeImage: before.welcomeImage?.id,
+      thankYou: before.thankYou,
+    },
+    {
+      title: after.title,
+      language: after.language,
+      welcome: after.welcome,
+      welcomeImage: after.welcomeImage?.id,
+      thankYou: after.thankYou,
+    },
   );
   if (meta.length)
     items.push({ change: 'changed', entity: 'survey', id: 'survey', fields: meta, summary: `Survey ${meta.join(', ')} changed` });

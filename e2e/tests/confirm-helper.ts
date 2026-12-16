@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /**
  * The studio asks before destructive actions with its own confirm dialog
@@ -21,4 +21,20 @@ export async function unlockLiveQuestions(page: Page): Promise<void> {
   await page.getByTestId('unlock-questions').click();
   await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Yes, edit questions' }).click();
   await page.getByTestId('live-lock-banner').waitFor({ state: 'detached' });
+}
+
+/**
+ * QA lab, Distribution, Interviewers, Quality & fieldwork, Quotas & data and Analysis show once the survey
+ * is published (Kunal, 2026-12-16). Specs that use them on a new survey save the draft, publish it through
+ * the API and reload the survey page.
+ */
+export async function publishForFieldworkTabs(page: Page): Promise<void> {
+  const save = page.getByRole('button', { name: 'Save draft' });
+  if (await save.isVisible()) await save.click();
+  await expect(page.getByTestId('autosave-state')).not.toHaveText(/Unsaved|Saving/);
+  const id = new URL(page.url()).pathname.split('/')[2];
+  const res = await page.request.post(`/api/surveys/${id}/publish`, { headers: { 'x-zapx-csrf': '1' } });
+  if (!res.ok()) throw new Error(`Publishing ${id} failed: ${res.status()} ${await res.text()}`);
+  await page.reload();
+  await page.getByRole('tab', { name: 'QA lab' }).waitFor();
 }

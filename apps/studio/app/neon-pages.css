@@ -1194,3 +1194,69 @@ button.nx-mode-item.on {
 .sc-live-questions button {
   white-space: nowrap;
 }
+
+/* Survey settings: optional parts (terminations, quotas…) folded behind a + sign. */
+.nx-more-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.nx-more-option {
+  border: 1px solid var(--q-border);
+  border-radius: 10px;
+  background: var(--q-surface);
+}
+.nx-more-option.open {
+  border-color: var(--q-accent);
+}
+.nx-more-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 8px;
+}
+.nx-more-toggle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  font-weight: 600;
+  padding: 10px 12px;
+}
+.nx-more-sign {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--q-accent);
+  color: #fff;
+  font-size: 16px;
+  line-height: 1;
+}
+.nx-more-body {
+  padding: 0 12px 12px;
+  min-width: 0;
+  overflow-x: auto;
+}
+/* The option's own heading repeats the + row's title, so it is hidden there (it still names its section). */
+.nx-more-body > section > h2:first-child {
+  display: none;
+}
+
+/* Companies page */
+.sc-company-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 14px;
+}
+.sc-table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
