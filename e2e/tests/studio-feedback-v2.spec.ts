@@ -70,7 +70,7 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
   await expect(modes.getByRole('radio', { name: 'Dark', exact: true })).toHaveAttribute('aria-checked', 'true');
   await shot(page, 'fb2-01-mode-toggle', page.locator('.nx-topbar'));
   await modes.getByTestId('mode-appearance-link').click();
-  await expect(page.getByRole('heading', { name: 'Appearance', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Application view settings', level: 1 })).toBeVisible();
   await expect(modes.getByRole('button', { name: 'Page colours: Dark' })).toBeVisible();
   await pick('Light');
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');

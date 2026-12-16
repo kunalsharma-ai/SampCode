@@ -1,0 +1,34 @@
+'use client';
+/**
+ * Sub-sections of Settings (Kunal, 2026-12-16): the organization's settings, "Application view
+ * settings" (themes and appearance, for every member), integrations and the audit log. Each member sees
+ * only the sections their role can open.
+ */
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { KeyRound, Monitor, Plug, ScrollText, Settings } from 'lucide-react';
+import { hasFeature } from '@/lib/api';
+import { useMe } from '@/lib/useMe';
+
+export function SettingsNav() {
+  const me = useMe();
+  const path = usePathname() ?? '';
+  if (!me) return null;
+  const on = (key: string) => hasFeature(me, key);
+  const items: Array<{ href: string; label: string; icon: typeof Settings }> = [];
+  if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings', label: 'Organization', icon: Settings });
+  if (me.role === 'PROGRAMMER' && on('api_keys')) items.push({ href: '/settings', label: 'API keys', icon: KeyRound });
+  items.push({ href: '/settings/appearance', label: 'Application view settings', icon: Monitor });
+  if (me.canManageIntegrations) items.push({ href: '/settings/integrations', label: 'Integrations', icon: Plug });
+  if (me.role === 'ADMIN' && on('audit_log')) items.push({ href: '/settings/audit', label: 'Audit log', icon: ScrollText });
+  return (
+    <nav className="tabs nx-tabs sc-settings-nav" aria-label="Settings sections" data-testid="settings-nav">
+      {items.map(({ href, label, icon: Icon }) => (
+        <Link key={href} href={href} aria-current={path === href ? 'page' : undefined} className={path === href ? 'is-active' : undefined}>
+          <Icon size={15} aria-hidden="true" />
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}

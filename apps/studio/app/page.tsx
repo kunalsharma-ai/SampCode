@@ -161,7 +161,7 @@ export default function DashboardPage() {
     { label: 'Logic & validation', hint: 'Live logic check', icon: Workflow, href: tabLink('build') },
     { label: 'Themes & design', hint: 'Brand the respondent view', icon: Palette, href: tabLink('design') },
     { label: 'Translations', hint: 'AI drafts, human review', icon: Languages, href: tabLink('languages') },
-    { label: 'Device preview', hint: 'Desktop, tablet, phone', icon: Smartphone, href: tabLink('preview') },
+    { label: 'Device preview', hint: 'Desktop, tablet, phone', icon: Smartphone, href: tabLink('design') },
     { label: 'QA lab', hint: 'Synthetic respondents', icon: FlaskConical, href: tabLink('qa') },
     { label: 'Launch & links', hint: 'Vendors, redirects, status', icon: Rocket, href: tabLink('distribute') },
     { label: 'Quality & fraud', hint: 'Scores, review queue', icon: ShieldCheck, href: tabLink('quality') },

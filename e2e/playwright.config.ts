@@ -17,6 +17,8 @@ const env = {
   SSO_ALLOW_INSECURE_ISSUER: 'true',
   DEEPGRAM_API_BASE: 'http://127.0.0.1:5191',
   TWILIO_API_BASE: 'http://127.0.0.1:5192',
+  // Google Translate (2026-12-16): a stand-in the translation-workspace spec runs on port 5195.
+  GOOGLE_TRANSLATE_API_BASE: 'http://127.0.0.1:5195',
 } as Record<string, string>;
 export default defineConfig({
   testDir: './tests',

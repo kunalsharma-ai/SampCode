@@ -61,15 +61,17 @@ test('theme, translation and device rules reach respondents', async ({ page, bro
   await expect(page.getByRole('button', { name: 'Publish' })).toBeDisabled();
 
   const grid = page.getByTestId('translation-grid');
-  const rows = grid.locator('tbody tr');
+  // The workspace lists every question and answer, question by question (2026-12-16).
+  const rows = grid.locator('tr.lang-row');
   const count = await rows.count();
   expect(count).toBeGreaterThan(30);
-  // Fill from the last row up: filled rows leave the "Needs attention" list.
+  // Translate every text by hand.
   for (let i = count - 1; i >= 0; i--) {
     const row = rows.nth(i);
     const source = (await row.locator('td').first().locator('div').first().innerText()).trim();
     await row.locator('textarea').fill(`FR ${source}`);
   }
+  await page.getByLabel('Needs attention').check();
   await expect(grid).toContainText('Every text is translated and reviewed.');
   await expect(page.getByTestId('language-summary')).toContainText(`${count} of ${count} translated · ${count} reviewed`);
 
