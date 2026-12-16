@@ -145,6 +145,6 @@ function TypeDemoPeek({ typeKey }: { typeKey: NewTypeKey }) {
  * The (i) of a question type in the "add question" picker and the question library. Hover (mouse)
  * or tap (touch) shows what the type is for, how to use it, and a working demo of it.
  */
-export function QuestionTypeInfo({ typeKey }: { typeKey: NewTypeKey }) {
-  return <InfoTip {...newTypeHelp(typeKey)} demo={() => <TypeDemoPeek typeKey={typeKey} />} />;
+export function QuestionTypeInfo({ typeKey, trigger }: { typeKey: NewTypeKey; trigger?: Parameters<typeof InfoTip>[0]['trigger'] }) {
+  return <InfoTip {...newTypeHelp(typeKey)} trigger={trigger} demo={() => <TypeDemoPeek typeKey={typeKey} />} />;
 }

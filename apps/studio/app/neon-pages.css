@@ -1186,11 +1186,6 @@ button.nx-mode-item.on {
 .q-pick-desc {
   overflow-wrap: anywhere;
 }
-.q-pick-help {
-  flex: 0 0 auto;
-  align-self: flex-start;
-  padding: 0 10px 8px;
-}
 .sc-live-questions button {
   white-space: nowrap;
 }
@@ -1259,4 +1254,111 @@ button.nx-mode-item.on {
 .sc-table-scroll {
   overflow-x: auto;
   max-width: 100%;
+}
+
+/* Question number (position 1, 2, 3…) in the outline; the ID stays separate (Kunal, 2026-12-16). */
+.outline .outline-num {
+  flex: 0 0 auto;
+  min-width: 1.6em;
+  font-variant-numeric: tabular-nums;
+  color: var(--q-text-muted);
+  font-size: 12.5px;
+}
+
+/* Answer options table (Kunal, 2026-12-16): headers never wrap letter by letter, the label takes the room,
+   "−" removes an answer and "+" adds an optional picture. */
+.options-editor {
+  width: 100%;
+}
+.options-editor th {
+  white-space: nowrap;
+}
+.options-editor .opt-code {
+  width: 76px;
+}
+.options-editor .opt-code input,
+.options-editor td:first-child input {
+  width: 68px;
+}
+.options-editor td.opt-label input {
+  width: 100%;
+  min-width: 96px;
+}
+/* A fieldset grows to its widest content by default; in the builder it must stay in its box (the table scrolls). */
+.editor fieldset {
+  min-inline-size: 0;
+}
+.options-editor .opt-narrow {
+  width: 1%;
+  white-space: nowrap;
+  text-align: center;
+}
+.opt-icon-btn {
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 8px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-grid;
+  place-items: center;
+}
+.opt-icon-btn.danger {
+  color: var(--q-danger, #e5484d);
+}
+.opt-picture {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.opt-picture-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 200px;
+  max-height: 260px;
+  overflow: auto;
+  padding: 6px;
+  text-align: left;
+}
+.opt-picture-menu button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+.options-editor .special-options,
+.options-editor .special-options > .row {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.options-editor .special-options .field {
+  min-width: 0;
+  flex: 1 1 150px;
+}
+@media (max-width: 600px) {
+  .options-editor th,
+  .options-editor td {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .options-editor .opt-code,
+  .options-editor td:first-child input {
+    width: 48px;
+  }
+  .options-editor td.opt-label input {
+    min-width: 72px;
+  }
+  .options-editor th.opt-narrow {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
 }

@@ -451,8 +451,11 @@ const entries = {
   'section.newQuestionType': {
     title: 'New question',
     what: '"New question" opens every question type as a list in the middle of the screen.',
-    how: ['Choose the page under "Add to", then click a question type. Use the "i" on a type to learn about it with a live demo.'],
-    where: 'The top of the outline; "+ question" under an opened page adds to that page.',
+    how: [
+      'Under "Next to", keep the last question or choose the question the new one should follow, then click a question type.',
+      'Rest the mouse on a type to see what it is for, with a live demo.',
+    ],
+    where: 'The top of the outline; "+ question" under an opened page starts after that page\'s last question.',
   },
   'section.loops': {
     title: 'Loops',

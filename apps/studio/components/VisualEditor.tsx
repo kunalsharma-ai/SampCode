@@ -6,7 +6,7 @@
 import { ConjointForm, MaxDiffForm } from './ChoiceForms';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Option, Page, Question, QuestionType, SurveyDefinition } from '@zapx/survey-schema';
-import { MediaLibraryProvider, OptionImagePicker, QuestionMediaEditor, useHasMediaLibrary, WelcomeImageEditor } from './MediaLibrary';
+import { MediaLibraryProvider, OptionPictureCell, QuestionMediaEditor, useHasMediaLibrary, WelcomeImageEditor } from './MediaLibrary';
 import {
   BlocksEditor,
   CardSortForm,
@@ -32,6 +32,17 @@ import { FilePlus2, Plus } from 'lucide-react';
 import { newQuestion } from './newQuestion';
 import { toPageId, toVariableName } from '@/lib/ids';
 import type { HelpKey } from '@/lib/help';
+
+/** Position number (1, 2, 3…) of question `qi` on page `pi` in the survey's current order. */
+export function questionNumbers(def: SurveyDefinition): (pi: number, qi: number) => number {
+  const start: number[] = [];
+  let n = 0;
+  for (const p of def.pages) {
+    start.push(n);
+    n += p.questions.length;
+  }
+  return (pi, qi) => (start[pi] ?? 0) + qi + 1;
+}
 
 /** Question text without HTML or piping braces, for one-line labels. */
 const plainLabel = (text: string) =>
@@ -111,7 +122,8 @@ function Editor({
 }) {
   const [sel, setSel] = useState<Selection>({ kind: 'survey' });
   // The question type picker (Kunal, 2026-12-16): for a new question on a page, or the first question of a new page.
-  const [picker, setPicker] = useState<{ mode: 'question'; page: number } | { mode: 'page' } | null>(null);
+  // A new question goes right after the question chosen under "Next to" (`at`, an index into `slots`).
+  const [picker, setPicker] = useState<{ mode: 'question'; at: number } | { mode: 'page' } | null>(null);
   // Outline pages are compact (page name + question labels) until "+" opens one to show IDs, types and its links.
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
   const toggleOpen = (pi: number) =>
@@ -137,14 +149,34 @@ function Editor({
     setSel({ kind: 'question', page: def.pages.length, q: 0 });
     setOpen((cur) => new Set(cur).add(def.pages.length));
   };
-  const addQuestion = (pi: number, key: NewTypeKey) => {
+  /** Adds the question(s) of a type right after question `qi` of page `pi` (at the end of the page by default). */
+  const addQuestion = (pi: number, key: NewTypeKey, qi = def.pages[pi]!.questions.length - 1) => {
     const page = def.pages[pi]!;
-    setPage(pi, { ...page, questions: [...page.questions, ...build(key)] });
-    setSel({ kind: 'question', page: pi, q: page.questions.length });
+    const questions = [...page.questions];
+    questions.splice(qi + 1, 0, ...build(key));
+    setPage(pi, { ...page, questions });
+    setSel({ kind: 'question', page: pi, q: qi + 1 });
   };
-  const pageLabels = def.pages.map((p, i) => `Page ${i + 1}${p.title ? ` · ${plainLabel(p.title)}` : ''}`);
-  /** The page a new question goes on: the selected one, else the last. */
-  const currentPage = sel.kind === 'survey' ? def.pages.length - 1 : sel.page;
+  /**
+   * Question numbers (Kunal, 2026-12-16): the position of each question in the current order, 1, 2, 3…
+   * It is not the question ID: IDs (Q1, AGE…) never change by themselves, because answers and logic use them.
+   */
+  const numberOf = questionNumbers(def);
+  /** Every question in order: where a new question can go ("Next to", Kunal 2026-12-16). */
+  const slots = def.pages.flatMap((p, pi) =>
+    p.questions.map((q, qi) => ({
+      page: pi,
+      q: qi,
+      label: `${numberOf(pi, qi)}. ${plainLabel(q.text).slice(0, 60) || q.id} (ID ${q.id}, Page ${pi + 1})`,
+    })),
+  );
+  /** The slot of the last question of a page (the last question of the survey when left out). */
+  const lastSlot = (pi?: number) => {
+    if (pi === undefined) return Math.max(0, slots.length - 1);
+    let i = slots.length - 1;
+    while (i > 0 && slots[i]!.page !== pi) i--;
+    return Math.max(0, i);
+  };
 
   const selected = sel.kind === 'question' ? def.pages[sel.page]?.questions[sel.q] : sel.kind === 'page' ? def.pages[sel.page] : undefined;
 
@@ -209,13 +241,13 @@ function Editor({
             <button
               type="button"
               className="primary outline-add-btn"
-              onClick={() => setPicker({ mode: 'question', page: Math.max(0, currentPage) })}
+              onClick={() => setPicker({ mode: 'question', at: lastSlot() })}
               data-testid="new-question"
             >
               <Plus size={16} aria-hidden="true" /> New question
             </button>
             <span className="muted small">
-              Opens the list of question types. Adds to {pageLabels[Math.max(0, currentPage)] ?? 'the last page'}.
+              Opens the list of question types. The new question goes after the last question; you can choose another place.
             </span>
           </div>
         ) : null}
@@ -275,12 +307,15 @@ function Editor({
                 key={qi}
                 className={`item q ${sel.kind === 'question' && sel.page === pi && sel.q === qi ? 'selected' : ''}${dropAt === `q${pi}.${qi}` ? ' drop-target' : ''}`}
                 onClick={() => setSel({ kind: 'question', page: pi, q: qi })}
-                title={`${q.id} · ${plainLabel(q.text)} (${TYPE_LABELS[q.type]})${q.condition ? ` · shown only if ${q.condition}` : ''}`}
+                title={`Question ${numberOf(pi, qi)} · ID ${q.id} · ${plainLabel(q.text)} (${TYPE_LABELS[q.type]})${q.condition ? ` · shown only if ${q.condition}` : ''}`}
                 aria-label={`${q.id} ${plainLabel(q.text)}`}
                 {...dndProps(`q${pi}.${qi}`, { page: pi, q: qi }, () => {
                   if (drag?.q !== undefined) dropQuestion(pi, qi);
                 })}
               >
+                <span className="outline-num" aria-hidden="true">
+                  {numberOf(pi, qi)}.
+                </span>
                 <span className="mono outline-id">{q.id}</span>
                 <span className="outline-label outline-qtext">{plainLabel(q.text) || q.id}</span>
                 <span className="type outline-type">{q.type}</span>
@@ -288,7 +323,7 @@ function Editor({
             ))}
             {!readOnly ? (
               <div className="row outline-actions">
-                <button className="link small" onClick={() => setPicker({ mode: 'question', page: pi })}>
+                <button className="link small" onClick={() => setPicker({ mode: 'question', at: lastSlot(pi) })}>
                   + question
                 </button>
                 <InsertFromBank
@@ -322,12 +357,13 @@ function Editor({
         {picker ? (
           <QuestionPicker
             forNewPage={picker.mode === 'page'}
-            pages={picker.mode === 'question' ? pageLabels : undefined}
-            page={picker.mode === 'question' ? picker.page : undefined}
-            onPage={(i) => setPicker({ mode: 'question', page: i })}
+            pages={picker.mode === 'question' ? slots.map((x) => x.label) : undefined}
+            page={picker.mode === 'question' ? picker.at : undefined}
+            onPage={(i) => setPicker({ mode: 'question', at: i })}
             onPick={(k) => {
-              if (picker.mode === 'page') addPage(k);
-              else addQuestion(picker.page, k);
+              const slot = picker.mode === 'question' ? slots[picker.at] : undefined;
+              if (picker.mode === 'page' || !slot) addPage(k);
+              else addQuestion(slot.page, k, slot.q);
               setPicker(null);
             }}
             onClose={() => setPicker(null)}
@@ -366,6 +402,7 @@ function Editor({
               q={selected as Question}
               def={def}
               at={{ page: sel.page, question: sel.q }}
+              number={numberOf(sel.page, sel.q)}
               canSave={!readOnly}
               surveyId={surveyId}
               onChange={(q) => setQuestion(sel.page, sel.q, q)}
@@ -991,91 +1028,108 @@ function OptionsEditor({
   const set = (i: number, o: Option) => onChange(options.map((x, j) => (j === i ? o : x)));
   const withImages = useHasMediaLibrary() && images;
   return (
-    <table className="data list-editor">
-      <thead>
-        <tr>
-          <th style={{ width: 80 }}>Code</th>
-          <th>Label</th>
-          {withImages ? <th>Picture</th> : null}
-          {anchors ? <th>Anchor</th> : null}
-          {multi ? <th>Exclusive</th> : null}
-          <th />
-        </tr>
-      </thead>
-      <tbody>
-        {options.map((o, i) => (
-          <tr key={i}>
-            <td>
-              <input
-                type="number"
-                value={o.code}
-                style={{ width: 70 }}
-                onChange={(e) => set(i, { ...o, code: Number(e.target.value) })}
-                aria-label="Answer code"
-              />
-            </td>
-            <td>
-              <input
-                value={o.label}
-                style={{ minWidth: 160 }}
-                onChange={(e) => set(i, { ...o, label: e.target.value })}
-                aria-label="Answer label"
-              />
-            </td>
+    // Kunal (2026-12-16): tidy columns that never wrap letter by letter, "−" to remove, "+" for an optional picture.
+    <div className="scroll-x">
+      <table className="data list-editor options-editor">
+        <thead>
+          <tr>
+            <th className="opt-code">Code</th>
+            <th className="opt-label">Label</th>
             {withImages ? (
-              <td>
-                <OptionImagePicker image={o.image} label={o.label} onChange={(image) => set(i, { ...o, image })} />
-              </td>
+              <th className="opt-narrow" title="Optional picture shown with the answer">
+                Picture
+              </th>
             ) : null}
             {anchors ? (
-              <td>
-                <input
-                  type="checkbox"
-                  checked={!!o.anchor}
-                  onChange={(e) => set(i, { ...o, anchor: e.target.checked || undefined })}
-                  aria-label="Keep in place when randomizing"
-                />
-              </td>
+              <th className="opt-narrow" title="Anchor: keep this answer in place when the answers are shown in random order">
+                Anchor
+              </th>
             ) : null}
             {multi ? (
+              <th className="opt-narrow" title="Exclusive: choosing it clears the other answers (e.g. None of these)">
+                Exclusive
+              </th>
+            ) : null}
+            <th className="opt-narrow" aria-label="Remove" />
+          </tr>
+        </thead>
+        <tbody>
+          {options.map((o, i) => (
+            <tr key={i}>
               <td>
                 <input
-                  type="checkbox"
-                  checked={!!o.exclusive}
-                  onChange={(e) => set(i, { ...o, exclusive: e.target.checked || undefined })}
-                  aria-label="Exclusive"
+                  type="number"
+                  value={o.code}
+                  onChange={(e) => set(i, { ...o, code: Number(e.target.value) })}
+                  aria-label="Answer code"
                 />
               </td>
-            ) : null}
-            <td>
-              <button className="link danger" onClick={() => onChange(options.filter((_, j) => j !== i))} disabled={options.length <= 1}>
-                Remove
-              </button>
+              <td className="opt-label">
+                <input value={o.label} onChange={(e) => set(i, { ...o, label: e.target.value })} aria-label="Answer label" />
+              </td>
+              {withImages ? (
+                <td className="opt-narrow">
+                  <OptionPictureCell image={o.image} label={o.label || `answer ${o.code}`} onChange={(image) => set(i, { ...o, image })} />
+                </td>
+              ) : null}
+              {anchors ? (
+                <td className="opt-narrow">
+                  <input
+                    type="checkbox"
+                    checked={!!o.anchor}
+                    onChange={(e) => set(i, { ...o, anchor: e.target.checked || undefined })}
+                    aria-label="Keep in place when randomizing"
+                  />
+                </td>
+              ) : null}
+              {multi ? (
+                <td className="opt-narrow">
+                  <input
+                    type="checkbox"
+                    checked={!!o.exclusive}
+                    onChange={(e) => set(i, { ...o, exclusive: e.target.checked || undefined })}
+                    aria-label="Exclusive"
+                  />
+                </td>
+              ) : null}
+              <td className="opt-narrow">
+                <button
+                  type="button"
+                  className="icon opt-icon-btn danger"
+                  aria-label={`Remove answer ${o.label || o.code}`}
+                  title="Remove this answer"
+                  onClick={() => onChange(options.filter((_, j) => j !== i))}
+                  disabled={options.length <= 1}
+                >
+                  −
+                </button>
+              </td>
+            </tr>
+          ))}
+          <tr>
+            <td colSpan={6}>
+              <div className="row">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const code = Math.max(0, ...options.filter((o) => o.code < 90).map((o) => o.code)) + 1;
+                    onChange([...options, { code, label: `Option ${code}` }]);
+                  }}
+                >
+                  + Option
+                </button>
+                <PasteOptions options={options} onChange={onChange} />
+              </div>
             </td>
           </tr>
-        ))}
-        <tr>
-          <td colSpan={6}>
-            <div className="row">
-              <button
-                onClick={() => {
-                  const code = Math.max(0, ...options.filter((o) => o.code < 90).map((o) => o.code)) + 1;
-                  onChange([...options, { code, label: `Option ${code}` }]);
-                }}
-              >
-                + Option
-              </button>
-              <PasteOptions options={options} onChange={onChange} />
-            </div>
-          </td>
-        </tr>
-        <tr>
-          <td colSpan={6}>
-            <SpecialOptions options={options} onChange={onChange} multi={multi} onAddOpenEnd={onAddOpenEnd} />
-          </td>
-        </tr>
-      </tbody>
-    </table>
+          <tr>
+            <td colSpan={6}>
+              <SpecialOptions options={options} onChange={onChange} multi={multi} onAddOpenEnd={onAddOpenEnd} />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -1083,6 +1137,7 @@ function QuestionForm({
   q,
   def,
   at,
+  number,
   onChange,
   onMove,
   onDelete,
@@ -1094,6 +1149,8 @@ function QuestionForm({
   def: SurveyDefinition;
   /** Where the question is: conditions may only use questions before it. */
   at: { page: number; question: number };
+  /** Position of the question in the survey (1, 2, 3…), not its ID. */
+  number?: number;
   /** Offer "Save to question bank". */
   canSave?: boolean;
   surveyId?: string;
@@ -1127,7 +1184,8 @@ function QuestionForm({
     <>
       <div className="row q-head">
         <h2 style={{ margin: 0 }}>
-          <span className="mono">{q.id}</span> <span className="badge">{libType ? libType.name : TYPE_LABELS[q.type]}</span>
+          {number ? <span data-testid="question-number">Question {number}</span> : null} <span className="mono muted">ID {q.id}</span>{' '}
+          <span className="badge">{libType ? libType.name : TYPE_LABELS[q.type]}</span>
           <InfoTip key={`${q.type}-${q.catalogType}`} {...questionHelp(q)} />
         </h2>
         <div style={{ flex: 1 }} />

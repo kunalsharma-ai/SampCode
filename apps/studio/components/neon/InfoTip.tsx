@@ -28,6 +28,7 @@ export function InfoTip({
   label,
   size = 15,
   demo,
+  trigger,
 }: {
   k?: HelpKey;
   /** Text to show instead of a `lib/help.ts` entry (e.g. a question library type's description). */
@@ -36,6 +37,11 @@ export function InfoTip({
   size?: number;
   /** A live demo shown next to the text (built only while open). */
   demo?: () => ReactNode;
+  /**
+   * Use this button instead of the "i" (Kunal, 2026-12-16: the question type cards of the "New question"
+   * picker). Resting the mouse on it shows the card; clicking it does its own action.
+   */
+  trigger?: { className?: string; ariaLabel: string; onClick: () => void; children: ReactNode; testId?: string };
 }) {
   const entry = custom ?? (k ? HELP[k] : undefined);
   const id = useId();
@@ -116,7 +122,8 @@ export function InfoTip({
   const hoverIn = (e: React.PointerEvent) => {
     if (e.pointerType !== 'mouse') return;
     clearTimeout(hoverTimer.current);
-    hoverTimer.current = setTimeout(() => setOpen((o) => o || 'hover'), 180);
+    // On a big trigger (a whole card) wait a little longer, so moving the mouse across cards does not flash cards.
+    hoverTimer.current = setTimeout(() => setOpen((o) => o || 'hover'), trigger ? 400 : 180);
   };
   const hoverOut = (e: React.PointerEvent) => {
     if (e.pointerType !== 'mouse') return;
@@ -126,26 +133,48 @@ export function InfoTip({
 
   return (
     <>
-      <button
-        ref={btn}
-        type="button"
-        className={`nx-info${label ? ' with-label' : ''}`}
-        aria-label={label ? undefined : 'Help'}
-        aria-description={`About ${entry.title}`}
-        aria-expanded={!!open}
-        aria-controls={open ? id : undefined}
-        data-help={k ?? 'custom'}
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          setOpen((o) => (o === 'pinned' ? false : 'pinned'));
-        }}
-        onPointerEnter={hoverIn}
-        onPointerLeave={hoverOut}
-      >
-        <Info size={size} aria-hidden="true" />
-        {label ? <span>{label}</span> : null}
-      </button>
+      {trigger ? (
+        <button
+          ref={btn}
+          type="button"
+          className={trigger.className}
+          aria-label={trigger.ariaLabel}
+          aria-description={`Rest the mouse here to see what ${entry.title} is, with a live demo`}
+          aria-expanded={!!open}
+          aria-controls={open ? id : undefined}
+          data-testid={trigger.testId}
+          onClick={() => {
+            clearTimeout(hoverTimer.current);
+            setOpen(false);
+            trigger.onClick();
+          }}
+          onPointerEnter={hoverIn}
+          onPointerLeave={hoverOut}
+        >
+          {trigger.children}
+        </button>
+      ) : (
+        <button
+          ref={btn}
+          type="button"
+          className={`nx-info${label ? ' with-label' : ''}`}
+          aria-label={label ? undefined : 'Help'}
+          aria-description={`About ${entry.title}`}
+          aria-expanded={!!open}
+          aria-controls={open ? id : undefined}
+          data-help={k ?? 'custom'}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setOpen((o) => (o === 'pinned' ? false : 'pinned'));
+          }}
+          onPointerEnter={hoverIn}
+          onPointerLeave={hoverOut}
+        >
+          <Info size={size} aria-hidden="true" />
+          {label ? <span>{label}</span> : null}
+        </button>
+      )}
       {open && typeof document !== 'undefined'
         ? createPortal(
             <div
