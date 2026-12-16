@@ -1186,11 +1186,6 @@ button.nx-mode-item.on {
 .q-pick-desc {
   overflow-wrap: anywhere;
 }
-.q-pick-help {
-  flex: 0 0 auto;
-  align-self: flex-start;
-  padding: 0 10px 8px;
-}
 .sc-live-questions button {
   white-space: nowrap;
 }

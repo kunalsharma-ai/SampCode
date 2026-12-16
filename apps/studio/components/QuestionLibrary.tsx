@@ -17,7 +17,7 @@ import {
 } from '@zapx/survey-schema';
 import { X } from 'lucide-react';
 import { catalogHelp, qtypeHelp, type HelpEntry } from '@/lib/help';
-import { QuestionDemoButton, QuestionTypeInfo } from './QuestionDemo';
+import { QuestionTypeInfo } from './QuestionDemo';
 
 /** Core types the library has no entry for, offered under "More types". */
 export const MORE_TYPES: Array<{ type: QuestionType; name: string; description: string }> = [
@@ -141,20 +141,28 @@ export function QuestionPicker({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   const title = forNewPage ? 'New page: choose its first question' : 'New question';
+  // One card per type (Kunal, 2026-12-16): no (i) or Demo buttons. Resting the mouse on a card shows what the
+  // type is for with a live demo; clicking it adds the question.
   const card = (key: NewTypeKey, name: string, description: string, note?: string, no?: number) => (
     <div key={key} className="q-pick-card" data-testid="question-type-card">
-      <button type="button" className="q-pick-main" aria-label={`Add ${name}`} onClick={() => onPick(key)}>
-        <span className="q-pick-name">
-          {no ? <span className="muted">{no}. </span> : null}
-          {name}
-        </span>
-        <span className="q-pick-desc muted small">{description}</span>
-        {note ? <span className="q-pick-desc muted small">{note}</span> : null}
-      </button>
-      <span className="q-pick-help row" style={{ gap: 4, flexWrap: 'nowrap' }}>
-        <QuestionTypeInfo typeKey={key} />
-        <QuestionDemoButton typeKey={key} />
-      </span>
+      <QuestionTypeInfo
+        typeKey={key}
+        trigger={{
+          className: 'q-pick-main',
+          ariaLabel: `Add ${name}`,
+          onClick: () => onPick(key),
+          children: (
+            <>
+              <span className="q-pick-name">
+                {no ? <span className="muted">{no}. </span> : null}
+                {name}
+              </span>
+              <span className="q-pick-desc muted small">{description}</span>
+              {note ? <span className="q-pick-desc muted small">{note}</span> : null}
+            </>
+          ),
+        }}
+      />
     </div>
   );
   return (
@@ -194,7 +202,8 @@ export function QuestionPicker({
           ) : null}
         </div>
         <p className="muted small" style={{ margin: 0 }}>
-          Click a question type to add it{forNewPage ? ' as the first question of the new page' : ''}. The (i) explains it with a live demo.
+          Click a question type to add it{forNewPage ? ' as the first question of the new page' : ''}. Rest the mouse on a type to see what
+          it is, with a live demo.
         </p>
         <div className="q-library-scroll">
           {CATALOG_CATEGORIES.map((c) => {

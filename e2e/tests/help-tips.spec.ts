@@ -62,41 +62,43 @@ test('help cards explain pages, sections, tabs and question types', async ({ pag
   await expect(page.getByRole('dialog', { name: 'Build' })).toContainText('visual questionnaire builder');
   await page.keyboard.press('Escape');
 
-  // Question types: "New question" opens every type as a card in the middle of the screen, each with its (i).
+  // Question types: "New question" opens every type as a card in the middle of the screen. There is no
+  // (i) or Demo button on the cards (Kunal, 2026-12-16): resting the mouse on a card shows its help and a live demo.
   await page.getByTestId('new-question').click();
   const library = page.getByRole('dialog', { name: 'New question' });
   await expect(library.getByRole('heading', { name: 'More types' })).toBeVisible();
   const rows = library.getByTestId('question-type-card');
-  expect(await library.getByRole('button', { name: 'Help' }).count()).toBe(await rows.count());
-  const maxdiff = rows.filter({ hasText: 'Best-Worst Scaling (MaxDiff)' });
-  await maxdiff.getByRole('button', { name: 'Help' }).click();
+  expect(await rows.count()).toBeGreaterThan(20);
+  await expect(library.getByRole('button', { name: 'Help' })).toHaveCount(0);
+  await expect(library.getByRole('button', { name: /^Demo of / })).toHaveCount(0);
+  await page.mouse.move(2, 2);
+  await library.getByRole('button', { name: 'Add Best-Worst Scaling (MaxDiff)' }).hover();
   const typeCard = page.getByRole('dialog', { name: '31. Best-Worst Scaling (MaxDiff)' });
   await expect(typeCard).toContainText('Select best and worst options');
 
   // ... with a live demo of the type, run by the real survey renderer, that can be tried in the card.
   await expect(typeCard.getByTestId('type-demo-peek').locator('.zx-card')).toBeVisible();
   await expect(typeCard.getByTestId('type-demo-peek')).toContainText('Most important');
-  await shot(page, 'type-demo-01-picker', typeCard);
+  await expectOnScreen(page, typeCard);
+  await shot(page, 'type-demo-01-picker');
   await page.keyboard.press('Escape');
   await expect(typeCard).toBeHidden();
   // Escape closed only the help card; the picker stays open.
   await expect(library).toBeVisible();
 
-  // Mouse hover alone opens it, and the card stays inside the screen; the "More types" too.
-  const cardSort = rows.filter({ hasText: 'Card sort' });
+  // Moving the mouse away closes it; the "More types" have one too.
   await page.mouse.move(2, 2);
-  await cardSort.getByRole('button', { name: 'Help' }).hover();
+  await library.getByRole('button', { name: 'Add Card sort' }).hover();
   const sortCard = page.getByRole('dialog', { name: 'Card sort' });
   await expect(sortCard.getByTestId('type-demo-peek').locator('.zx-card')).toBeVisible();
   await expectOnScreen(page, sortCard);
   await shot(page, 'type-demo-02-library');
-
-  // Touch screens (a tap is a click; hover is ignored for touch): it opens, sized to the phone.
   await page.mouse.move(2, 2);
-  await page.setViewportSize({ width: 390, height: 760 });
-  await rows.first().getByRole('button', { name: 'Help' }).click();
-  const tapCard = page.getByRole('dialog').filter({ has: page.getByTestId('type-demo-peek') });
-  await expect(tapCard.getByTestId('type-demo-peek').locator('.zx-card')).toBeVisible();
-  await expectOnScreen(page, tapCard);
-  await shot(page, 'type-demo-03-phone');
+  await expect(sortCard).toBeHidden();
+
+  // A click adds the question straight away, without waiting for the help.
+  const before = await page.getByRole('navigation', { name: 'Survey outline' }).locator('button.item.q').count();
+  await library.getByRole('button', { name: 'Add Card sort' }).click();
+  await expect(library).toBeHidden();
+  await expect(page.getByRole('navigation', { name: 'Survey outline' }).locator('button.item.q')).toHaveCount(before + 1);
 });
