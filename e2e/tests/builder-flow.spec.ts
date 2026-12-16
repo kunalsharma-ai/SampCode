@@ -6,6 +6,7 @@
  *   screen, and a separate "New page" pane.
  * - The survey link can end with a custom variable (?pid=) that is created in the questionnaire.
  */
+import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const run = `bf${Date.now().toString(36)}`;
@@ -86,6 +87,37 @@ test('dashboard link, new question picker, new page pane, live lock and end vari
   await page.keyboard.press('Escape');
   await expect(picker).toBeHidden();
   await expect(outline.locator('button.item.q')).toHaveCount(before + 2);
+
+  // Answer options: tidy columns, "−" removes an answer, "+" adds an optional picture (2026-12-16).
+  await outline.locator('button.item.q').first().click();
+  const opts = page.locator('.options-editor');
+  for (const width of [1366, 1024, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    // Headers stay on one line (no "AN / CH / OR").
+    for (const th of await opts.locator('thead th').all()) expect((await th.boundingBox())!.height).toBeLessThan(48);
+    await shot(page, `builder-07-options-${width}`, opts);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const firstRow = opts.locator('tbody tr').first();
+  await expect(firstRow.getByRole('button', { name: /^Remove answer / })).toHaveText('−');
+  await expect(firstRow.getByRole('combobox')).toHaveCount(0);
+  await expect(firstRow.getByRole('button', { name: /^Add a picture to / })).toHaveText('+');
+  await firstRow.getByLabel('Upload (file)').setInputFiles(join(__dirname, '../fixtures', 'pack-blue.png'));
+  await expect(firstRow.locator('img.option-thumb')).toBeVisible();
+  await firstRow.getByRole('button', { name: /^Remove the picture of / }).click();
+  await expect(firstRow.locator('img.option-thumb')).toHaveCount(0);
+  // With a picture in the survey, "+" offers it or a new upload.
+  await firstRow.getByRole('button', { name: /^Add a picture to / }).click();
+  await expect(firstRow.getByRole('menuitem', { name: 'Upload a picture…' })).toBeVisible();
+  await firstRow.getByRole('menuitem', { name: /pack-blue/ }).click();
+  await expect(firstRow.locator('img.option-thumb')).toBeVisible();
+  const count = await opts.locator('tbody tr').count();
+  await opts
+    .locator('tbody tr')
+    .nth(1)
+    .getByRole('button', { name: /^Remove answer / })
+    .click();
+  await expect(opts.locator('tbody tr')).toHaveCount(count - 1);
 
   // 3. "New page" is its own pane: it adds a page and asks for its first question.
   const pages = await outline.getByTestId('outline-page').count();

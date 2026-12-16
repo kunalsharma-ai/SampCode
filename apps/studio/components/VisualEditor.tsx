@@ -6,7 +6,7 @@
 import { ConjointForm, MaxDiffForm } from './ChoiceForms';
 import { useEffect, useState } from 'react';
 import type { Option, Page, Question, QuestionType, SurveyDefinition } from '@zapx/survey-schema';
-import { MediaLibraryProvider, OptionImagePicker, QuestionMediaEditor, useHasMediaLibrary } from './MediaLibrary';
+import { MediaLibraryProvider, OptionPictureCell, QuestionMediaEditor, useHasMediaLibrary } from './MediaLibrary';
 import {
   BlocksEditor,
   CardSortForm,
@@ -985,91 +985,108 @@ function OptionsEditor({
   const set = (i: number, o: Option) => onChange(options.map((x, j) => (j === i ? o : x)));
   const withImages = useHasMediaLibrary() && images;
   return (
-    <table className="data list-editor">
-      <thead>
-        <tr>
-          <th style={{ width: 80 }}>Code</th>
-          <th>Label</th>
-          {withImages ? <th>Picture</th> : null}
-          {anchors ? <th>Anchor</th> : null}
-          {multi ? <th>Exclusive</th> : null}
-          <th />
-        </tr>
-      </thead>
-      <tbody>
-        {options.map((o, i) => (
-          <tr key={i}>
-            <td>
-              <input
-                type="number"
-                value={o.code}
-                style={{ width: 70 }}
-                onChange={(e) => set(i, { ...o, code: Number(e.target.value) })}
-                aria-label="Answer code"
-              />
-            </td>
-            <td>
-              <input
-                value={o.label}
-                style={{ minWidth: 160 }}
-                onChange={(e) => set(i, { ...o, label: e.target.value })}
-                aria-label="Answer label"
-              />
-            </td>
+    // Kunal (2026-12-16): tidy columns that never wrap letter by letter, "−" to remove, "+" for an optional picture.
+    <div className="scroll-x">
+      <table className="data list-editor options-editor">
+        <thead>
+          <tr>
+            <th className="opt-code">Code</th>
+            <th className="opt-label">Label</th>
             {withImages ? (
-              <td>
-                <OptionImagePicker image={o.image} label={o.label} onChange={(image) => set(i, { ...o, image })} />
-              </td>
+              <th className="opt-narrow" title="Optional picture shown with the answer">
+                Picture
+              </th>
             ) : null}
             {anchors ? (
-              <td>
-                <input
-                  type="checkbox"
-                  checked={!!o.anchor}
-                  onChange={(e) => set(i, { ...o, anchor: e.target.checked || undefined })}
-                  aria-label="Keep in place when randomizing"
-                />
-              </td>
+              <th className="opt-narrow" title="Anchor: keep this answer in place when the answers are shown in random order">
+                Anchor
+              </th>
             ) : null}
             {multi ? (
+              <th className="opt-narrow" title="Exclusive: choosing it clears the other answers (e.g. None of these)">
+                Exclusive
+              </th>
+            ) : null}
+            <th className="opt-narrow" aria-label="Remove" />
+          </tr>
+        </thead>
+        <tbody>
+          {options.map((o, i) => (
+            <tr key={i}>
               <td>
                 <input
-                  type="checkbox"
-                  checked={!!o.exclusive}
-                  onChange={(e) => set(i, { ...o, exclusive: e.target.checked || undefined })}
-                  aria-label="Exclusive"
+                  type="number"
+                  value={o.code}
+                  onChange={(e) => set(i, { ...o, code: Number(e.target.value) })}
+                  aria-label="Answer code"
                 />
               </td>
-            ) : null}
-            <td>
-              <button className="link danger" onClick={() => onChange(options.filter((_, j) => j !== i))} disabled={options.length <= 1}>
-                Remove
-              </button>
+              <td className="opt-label">
+                <input value={o.label} onChange={(e) => set(i, { ...o, label: e.target.value })} aria-label="Answer label" />
+              </td>
+              {withImages ? (
+                <td className="opt-narrow">
+                  <OptionPictureCell image={o.image} label={o.label || `answer ${o.code}`} onChange={(image) => set(i, { ...o, image })} />
+                </td>
+              ) : null}
+              {anchors ? (
+                <td className="opt-narrow">
+                  <input
+                    type="checkbox"
+                    checked={!!o.anchor}
+                    onChange={(e) => set(i, { ...o, anchor: e.target.checked || undefined })}
+                    aria-label="Keep in place when randomizing"
+                  />
+                </td>
+              ) : null}
+              {multi ? (
+                <td className="opt-narrow">
+                  <input
+                    type="checkbox"
+                    checked={!!o.exclusive}
+                    onChange={(e) => set(i, { ...o, exclusive: e.target.checked || undefined })}
+                    aria-label="Exclusive"
+                  />
+                </td>
+              ) : null}
+              <td className="opt-narrow">
+                <button
+                  type="button"
+                  className="icon opt-icon-btn danger"
+                  aria-label={`Remove answer ${o.label || o.code}`}
+                  title="Remove this answer"
+                  onClick={() => onChange(options.filter((_, j) => j !== i))}
+                  disabled={options.length <= 1}
+                >
+                  −
+                </button>
+              </td>
+            </tr>
+          ))}
+          <tr>
+            <td colSpan={6}>
+              <div className="row">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const code = Math.max(0, ...options.filter((o) => o.code < 90).map((o) => o.code)) + 1;
+                    onChange([...options, { code, label: `Option ${code}` }]);
+                  }}
+                >
+                  + Option
+                </button>
+                <PasteOptions options={options} onChange={onChange} />
+              </div>
             </td>
           </tr>
-        ))}
-        <tr>
-          <td colSpan={6}>
-            <div className="row">
-              <button
-                onClick={() => {
-                  const code = Math.max(0, ...options.filter((o) => o.code < 90).map((o) => o.code)) + 1;
-                  onChange([...options, { code, label: `Option ${code}` }]);
-                }}
-              >
-                + Option
-              </button>
-              <PasteOptions options={options} onChange={onChange} />
-            </div>
-          </td>
-        </tr>
-        <tr>
-          <td colSpan={6}>
-            <SpecialOptions options={options} onChange={onChange} multi={multi} onAddOpenEnd={onAddOpenEnd} />
-          </td>
-        </tr>
-      </tbody>
-    </table>
+          <tr>
+            <td colSpan={6}>
+              <SpecialOptions options={options} onChange={onChange} multi={multi} onAddOpenEnd={onAddOpenEnd} />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   );
 }
 
