@@ -213,6 +213,121 @@ export function OptionImagePicker({
   );
 }
 
+/**
+ * Picture of an answer option, compact (Kunal, 2026-12-16): only a "+" until a picture is wanted.
+ * "+" uploads a picture, or picks one already in the survey's media; with a picture, its thumbnail
+ * and a "−" to take it off.
+ */
+export function OptionPictureCell({
+  image,
+  label,
+  onChange,
+}: {
+  image: string | undefined;
+  label: string;
+  onChange: (id: string | undefined) => void;
+}) {
+  const lib = useContext(LibraryContext);
+  const input = useRef<HTMLInputElement>(null);
+  const [menu, setMenu] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: PointerEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !box.current?.contains(e.target as Node)) setMenu(false);
+    };
+    window.addEventListener('pointerdown', close);
+    window.addEventListener('keydown', close);
+    return () => {
+      window.removeEventListener('pointerdown', close);
+      window.removeEventListener('keydown', close);
+    };
+  }, [menu]);
+  if (!lib) return null;
+  const images = lib.files.filter((f) => f.kind === 'image');
+  return (
+    <span className="opt-picture" ref={box}>
+      <input
+        ref={input}
+        type="file"
+        accept={ACCEPT.image}
+        hidden
+        aria-label="Upload (file)"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (!file) return;
+          setMenu(false);
+          setBusy(true);
+          setError(null);
+          try {
+            const form = new FormData();
+            form.append('file', file);
+            const f = await upload<MediaFile>(`/surveys/${lib.surveyId}/media`, form);
+            lib.add(f);
+            onChange(f.id);
+          } catch (err) {
+            setError(err);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+      {image ? (
+        <>
+          <img className="option-thumb" src={mediaSrc(image)} alt="" />
+          {!lib.readOnly ? (
+            <button
+              type="button"
+              className="icon opt-icon-btn"
+              aria-label={`Remove the picture of ${label}`}
+              title="Remove the picture"
+              onClick={() => onChange(undefined)}
+            >
+              −
+            </button>
+          ) : null}
+        </>
+      ) : !lib.readOnly ? (
+        <button
+          type="button"
+          className="icon opt-icon-btn"
+          aria-label={`Add a picture to ${label}`}
+          aria-expanded={menu}
+          title="Add a picture (optional)"
+          disabled={busy}
+          onClick={() => (images.length ? setMenu((m) => !m) : input.current?.click())}
+        >
+          {busy ? '…' : '+'}
+        </button>
+      ) : null}
+      {menu ? (
+        <span className="opt-picture-menu panel" role="menu">
+          <button type="button" role="menuitem" onClick={() => input.current?.click()}>
+            Upload a picture…
+          </button>
+          {images.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                onChange(f.id);
+                setMenu(false);
+              }}
+            >
+              <img className="option-thumb" src={mediaSrc(f.id)} alt="" /> <span className="small">{f.name}</span>
+            </button>
+          ))}
+        </span>
+      ) : null}
+      <ErrorNote error={error} />
+    </span>
+  );
+}
+
 /** Whether pickers are available (inside a MediaLibraryProvider). */
 export function useHasMediaLibrary() {
   return !!useContext(LibraryContext);
