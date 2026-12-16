@@ -12,3 +12,13 @@ export async function autoConfirm(page: Page): Promise<void> {
     await d.locator('.nx-confirm-actions button').last().click();
   });
 }
+
+/**
+ * A published survey's Build tab is a view-only question list (2026-12-16). Specs that edit a live
+ * survey's questions click "Edit questions" and confirm, as a person would.
+ */
+export async function unlockLiveQuestions(page: Page): Promise<void> {
+  await page.getByTestId('unlock-questions').click();
+  await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Yes, edit questions' }).click();
+  await page.getByTestId('live-lock-banner').waitFor({ state: 'detached' });
+}

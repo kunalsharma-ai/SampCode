@@ -7,6 +7,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
+import { unlockLiveQuestions } from './confirm-helper';
 
 const run = `p4${Date.now().toString(36)}`;
 /** Set SHOTS to a folder to keep screenshots of the new screens (used for the pull request). */
@@ -242,6 +243,7 @@ test('choice modelling, derived variables, assistant tables, suggested cases and
 
   // --- Build: recode and quota group editors; a page saved as a bank block and inserted again ---
   await page.getByRole('tab', { name: 'Build' }).click();
+  await unlockLiveQuestions(page);
   await expect(page.getByLabel('Recode id')).toHaveValue('AGEGRP');
   await expect(page.getByLabel('Groups')).toHaveValue('1 | Under 35 | ..34\n2 | 35 plus | 35..');
   await expect(page.getByLabel('Least-fill group of QB1')).toHaveValue('BRAND');

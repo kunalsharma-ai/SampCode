@@ -13,12 +13,31 @@ export const PROJECT_STATUS_TABS = [
   ['DRAFT', 'Draft'],
   ['UNDER_APPROVAL', 'Under approval'],
   ['APPROVED', 'Approved'],
-  ['RUNNING', 'Running'],
-  ['PAUSED', 'Paused'],
+  ['RUNNING', 'Live'],
+  ['PAUSED', 'Hold'],
   ['COMPLETED', 'Completed'],
 ] as const;
 export type ProjectStatus = Exclude<(typeof PROJECT_STATUS_TABS)[number][0], 'ALL'>;
 export const projectStatusLabel = (s: string) => PROJECT_STATUS_TABS.find(([k]) => k === s)?.[1] ?? s;
+
+/**
+ * Quick status changes allowed straight from the project list (Kunal, 2026-12-16): a draft project can
+ * only go Live; a live project can go on Hold and back. Every other change is made inside the project,
+ * where a confirmation pops up first.
+ */
+export function quickStatusChoices(status: string): Array<[ProjectStatus, string]> {
+  if (status === 'DRAFT')
+    return [
+      ['DRAFT', 'Draft'],
+      ['RUNNING', 'Live'],
+    ];
+  if (status === 'RUNNING' || status === 'PAUSED')
+    return [
+      ['RUNNING', 'Live'],
+      ['PAUSED', 'Hold'],
+    ];
+  return [];
+}
 
 interface Project {
   id: string;
@@ -102,6 +121,17 @@ export function ProjectsSection({ limit, heading, onCreated }: { limit?: number;
   const shown = sorted && limit ? sorted.slice(0, limit) : sorted;
   const canCreate = me?.role !== 'VIEWER';
 
+  const quickStatus = async (p: Project, status: ProjectStatus) => {
+    if (status === (p.status ?? 'DRAFT')) return;
+    setError(null);
+    try {
+      await api(`/projects/${p.id}/status`, { method: 'PUT', body: { status } });
+      await load();
+    } catch (err) {
+      setError(err);
+    }
+  };
+
   return (
     <div className="nx-projects">
       <section className="panel nx-card">
@@ -167,9 +197,29 @@ export function ProjectsSection({ limit, heading, onCreated }: { limit?: number;
                     </td>
                     <td>{p.client ?? '—'}</td>
                     <td>
-                      <span className={`badge project-${(p.status ?? 'DRAFT').toLowerCase()}`}>
-                        {projectStatusLabel(p.status ?? 'DRAFT')}
-                      </span>
+                      {canCreate && quickStatusChoices(p.status ?? 'DRAFT').length ? (
+                        <select
+                          className={`nx-quick-status project-${(p.status ?? 'DRAFT').toLowerCase()}`}
+                          value={p.status ?? 'DRAFT'}
+                          aria-label={`Status of ${p.name}`}
+                          title="Draft projects can go Live; live projects can go on Hold and back. Open the project for other changes."
+                          data-testid="project-quick-status"
+                          onChange={(e) => void quickStatus(p, e.target.value as ProjectStatus)}
+                        >
+                          {quickStatusChoices(p.status ?? 'DRAFT').map(([k, label]) => (
+                            <option key={k} value={k}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span
+                          className={`badge project-${(p.status ?? 'DRAFT').toLowerCase()}`}
+                          title={canCreate ? 'Open the project to change this status' : undefined}
+                        >
+                          {projectStatusLabel(p.status ?? 'DRAFT')}
+                        </span>
+                      )}
                     </td>
                     <td className="num">{p._count.surveys}</td>
                     <td className="num">{p._count.vendors}</td>

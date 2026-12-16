@@ -22,6 +22,15 @@ import { previewable } from '@/components/PreviewTab';
 import { fixPageIds, friendlyPath } from '@/lib/ids';
 import { SurveyLinkBar, SurveyShare, useSurveyLinks, type SurveyLinkInfo } from '@/components/SurveyShare';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
+import {
+  describeLiveChanges,
+  hasLiveChanges,
+  LiveChangesNotice,
+  LiveLockBanner,
+  LiveQuestionList,
+  liveQuestionChanges,
+  UNLOCK_CONFIRM,
+} from '@/components/LiveLock';
 import { Programmer } from '@/components/Programmer';
 import { VoiceCommandButton } from '@/components/VoiceCommand';
 import { Assist } from '@/components/Assist';
@@ -126,6 +135,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   const { id } = use(params);
   const me = useMe();
   const readOnly = me?.role === 'VIEWER';
+  const confirm = useConfirm();
   const [survey, setSurvey] = useState<SurveyDetail | null>(null);
   const [draft, setDraft] = useState<DraftVersion | null>(null);
   const [def, setDef] = useState<SurveyDefinition | null>(null);
@@ -161,6 +171,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   // scroll the header scrolls away and the section tabs stay on top.
   const [fullPage, setFullPage] = useState(false);
   const [published, setPublished] = useState<PublishedLinks | null>(null);
+  // Live lock (2026-12-16): once published, questions are view only until "Edit questions" is confirmed.
+  const [unlocked, setUnlocked] = useState(false);
+  const [liveDef, setLiveDef] = useState<SurveyDefinition | null>(null);
   useEffect(() => {
     try {
       setFullPage(localStorage.getItem('sampcode-full-page') === '1');
@@ -183,6 +196,12 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       const [s, d] = await Promise.all([api<SurveyDetail>(`/surveys/${id}`), api<{ version: DraftVersion }>(`/surveys/${id}/draft`)]);
       setSurvey(s);
       setDraft(d.version);
+      const liveV = s.versions.find((v) => v.id === s.liveVersionId);
+      if (liveV) {
+        const lv = await api<{ definition: unknown }>(`/surveys/${id}/versions/${liveV.version}`);
+        const lp = parseSurveyDefinition(lv.definition);
+        setLiveDef(lp.ok ? lp.definition : (lv.definition as SurveyDefinition));
+      } else setLiveDef(null);
       const parsed = parseSurveyDefinition(d.version.definition);
       setDef(parsed.ok ? parsed.definition : (d.version.definition as SurveyDefinition));
       const p = parsePresentation(d.version.presentation);
@@ -360,13 +379,35 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
     return () => clearTimeout(t);
   }, [def, pres, dirty, presDirty, readOnly, busy]);
 
+  const liveChanges = useMemo(() => (def ? liveQuestionChanges(liveDef, def) : { changed: [], deleted: [] }), [liveDef, def]);
+  const isLive = !!survey?.liveVersionId;
+  const locked = isLive && !unlocked;
+  /** Read only for the tabs that edit questions: viewers always, everyone while a live survey is locked. */
+  const questionsReadOnly = readOnly || locked;
+  const unlock = async () => {
+    if (await confirm(UNLOCK_CONFIRM)) setUnlocked(true);
+  };
+
   const publish = async () => {
+    if (
+      isLive &&
+      hasLiveChanges(liveChanges) &&
+      !(await confirm({
+        title: 'Publish changes to live questions?',
+        message: `This version ${describeLiveChanges(liveChanges)}. Respondents get the new wording from now on, and the data collected so far keeps the old version.`,
+        confirmLabel: 'Publish anyway',
+        tone: 'danger',
+      }))
+    )
+      return;
     if (unsaved) await save();
     setBusy(true);
     setError(null);
     try {
       const r = await api<{ version: { version: number } }>(`/surveys/${id}/publish`, { method: 'POST' });
       setNotice(`Published version ${r.version.version}. Respondents now receive it.`);
+      // Published: the questions are locked again until the next confirmed edit.
+      setUnlocked(false);
       await load();
       void reloadLinks();
       // Client feedback 2026-11: show the test and live links right away, then go on to the reports.
@@ -501,6 +542,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       {links ? <SurveyLinkBar links={links} onShare={() => setTab('share')} /> : null}
       {notice ? <p className="ok-text">{notice}</p> : null}
       <ErrorNote error={error} />
+      {isLive && !locked ? <LiveChangesNotice changes={liveChanges} /> : null}
 
       <div className="tabs nx-tabs nx-sticky-tabs" role="tablist" aria-label="Survey sections">
         {(
@@ -561,19 +603,26 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           reloadLinks={reloadLinks}
         />
       ) : null}
+      {locked && ['build', 'json', 'code', 'assist'].includes(tab) ? (
+        <LiveLockBanner canEdit={!readOnly} onUnlock={() => void unlock()} />
+      ) : null}
       {tab === 'build' || tab === 'json' ? (
         <div className="editor" style={{ gridTemplateColumns: 'minmax(0,1fr) 320px' }}>
           <div>
             {tab === 'build' ? (
-              <VisualEditor def={def} onChange={edit} readOnly={readOnly} surveyId={id} />
+              locked ? (
+                <LiveQuestionList def={def} />
+              ) : (
+                <VisualEditor def={def} onChange={edit} readOnly={readOnly} surveyId={id} />
+              )
             ) : (
-              <JsonEditor def={def} onApply={edit} readOnly={readOnly} />
+              <JsonEditor def={def} onApply={edit} readOnly={questionsReadOnly} />
             )}
           </div>
           <LogicReport schemaIssues={report.schemaIssues} analysis={report.analysis} languageBlockers={languageBlockers} />
         </div>
       ) : null}
-      {tab === 'code' ? <Programmer surveyId={id} def={def} onApply={edit} readOnly={readOnly} /> : null}
+      {tab === 'code' ? <Programmer surveyId={id} def={def} onApply={edit} readOnly={questionsReadOnly} /> : null}
       {tab === 'preview' ? <SurveyPreview def={def} pres={pres} version={draft.version} /> : null}
       {tab === 'design' ? <DesignStudio def={def} presentation={pres} readOnly={readOnly} onChange={editPres} /> : null}
       {tab === 'languages' ? (
@@ -597,7 +646,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           key={voiceInstruction?.n ?? 0}
           surveyId={id}
           language={def.language}
-          readOnly={readOnly}
+          readOnly={questionsReadOnly}
           dirty={unsaved}
           onApplied={load}
           initialInstruction={voiceInstruction?.text ?? linkParams.get('prompt') ?? ''}
