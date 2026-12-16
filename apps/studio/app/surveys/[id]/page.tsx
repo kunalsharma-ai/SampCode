@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeSurvey, translationStatus, type AnalysisReport } from '@zapx/logic-engine';
 import {
@@ -58,9 +58,12 @@ import {
   Eye,
   FlaskConical,
   Languages as LanguagesIcon,
+  ListChecks,
+  Lock,
   Maximize2,
   Minimize2,
   Paintbrush,
+  PencilLine,
   PencilRuler,
   Redo2,
   Send,
@@ -149,9 +152,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   // An edit spoken as a voice command, handed to the AI architect.
   const [voiceInstruction, setVoiceInstruction] = useState<{ text: string; n: number } | null>(null);
   // Deep links from the dashboard: ?tab=assist&prompt=… or ?tab=qa.
-  const [linkParams] = useState(() =>
-    typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search),
-  );
+  // Read from the router, not window.location: after a client-side link the address bar changes only once this page has rendered.
+  const searchParams = useSearchParams();
+  const [linkParams] = useState(() => new URLSearchParams(searchParams?.toString() ?? ''));
   useEffect(() => {
     const t = linkParams.get('tab');
     if (t && (TABS as readonly string[]).includes(t)) setTab(t as Tab);
@@ -595,6 +598,17 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         <SurveyManage
           survey={survey}
           def={def}
+          locked={locked}
+          onViewQuestions={() => setTab('build')}
+          onEditQuestions={() =>
+            void (async () => {
+              if (!locked || (await confirm(UNLOCK_CONFIRM))) {
+                setUnlocked(true);
+                setTab('build');
+              }
+            })()
+          }
+          onEndVariable={(param, previous) => def && edit(withEndVariableInDef(def, param, previous))}
           presentation={pres}
           links={links}
           readOnly={readOnly}
@@ -1218,9 +1232,41 @@ function downloadSurveyFile(name: string, def: SurveyDefinition, presentation: P
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** Label of the URL variable made for the survey link's end variable, to know it again when removing it. */
+const END_VARIABLE_LABEL = 'Respondent ID from the survey link';
+
+/**
+ * The questionnaire with the survey link's end variable as a URL variable (Kunal, 2026-12-16), so it
+ * shows under Survey settings, in data and exports and can be used in logic and piping. Removing the
+ * end variable removes only the variable it created.
+ */
+export function withEndVariableInDef(def: SurveyDefinition, param: string | null, previous: string | null): SurveyDefinition {
+  let vars = def.urlVariables ?? [];
+  if (previous && previous !== param)
+    vars = vars.filter((v) => !(v.id === previous && v.param === previous && (v.label ?? '').startsWith(END_VARIABLE_LABEL)));
+  if (param && !vars.some((v) => v.param === param))
+    vars = [...vars, { id: param, param, label: `${END_VARIABLE_LABEL} (${param}=)`, numeric: false }];
+  return vars === def.urlVariables ? def : { ...def, urlVariables: vars };
+}
+
+/** Question, variable and loop names an end variable may not reuse (a URL variable reading the same parameter is fine). */
+function namesInUse(def: SurveyDefinition | null): string[] {
+  if (!def) return [];
+  return [
+    ...def.pages.flatMap((p) => p.questions.map((q) => q.id)),
+    ...(def.variables ?? []).map((v) => v.id),
+    ...(def.loops ?? []).map((l) => l.id),
+    ...(def.urlVariables ?? []).filter((v) => v.id !== v.param).map((v) => v.id),
+  ];
+}
+
 function SurveyManage({
   survey,
   def,
+  locked,
+  onViewQuestions,
+  onEditQuestions,
+  onEndVariable,
   presentation,
   links,
   readOnly,
@@ -1230,6 +1276,11 @@ function SurveyManage({
 }: {
   survey: SurveyDetail;
   def: SurveyDefinition | null;
+  /** Published and its questions are view only (live lock). */
+  locked: boolean;
+  onViewQuestions: () => void;
+  onEditQuestions: () => void;
+  onEndVariable: (param: string | null, previous: string | null) => void;
   presentation: Presentation;
   links: SurveyLinkInfo | null;
   readOnly: boolean;
@@ -1269,6 +1320,30 @@ function SurveyManage({
 
   return (
     <div className="sc-manage">
+      {survey.liveVersionId ? (
+        <div
+          className="issue warning row sc-live-questions"
+          role="status"
+          data-testid="live-questions-bar"
+          style={{ gridColumn: '1 / -1' }}
+        >
+          <Lock size={16} aria-hidden="true" />
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <strong>This survey is live.</strong>{' '}
+            {locked
+              ? 'Its question list is locked (view only). To change anything in the running study, click Edit questions.'
+              : 'You are editing its questions: respondents keep the live version until you publish again.'}
+          </span>
+          <button type="button" onClick={onViewQuestions} data-testid="view-live-questions">
+            <ListChecks size={15} aria-hidden="true" /> {locked ? 'View question list (locked)' : 'Open question list'}
+          </button>
+          {locked && !readOnly ? (
+            <button type="button" onClick={onEditQuestions} data-testid="edit-live-questions">
+              <PencilLine size={15} aria-hidden="true" /> Edit questions
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <section className="panel stack">
         <h2 style={{ margin: 0 }}>
           <Share2 size={18} aria-hidden="true" /> Share the survey
@@ -1279,7 +1354,13 @@ function SurveyManage({
           name={survey.name}
           readOnly={readOnly}
           links={links}
-          onChanged={onLinks}
+          onChanged={(l) => {
+            const previous = links?.access.endParam ?? null;
+            const next = l.access.endParam ?? null;
+            onLinks(l);
+            if (previous !== next) onEndVariable(next, previous);
+          }}
+          takenNames={namesInUse(def)}
         />
       </section>
       <div className="stack">

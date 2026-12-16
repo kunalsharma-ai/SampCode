@@ -37,6 +37,12 @@ export function projectStatus(set: ProjectStatusName | null | undefined, surveys
   return derived ?? set ?? 'DRAFT';
 }
 
+/** The survey a project link opens: the most recently changed one, and whether it has been published. */
+export function openSurvey(surveys: Array<{ id: string; updatedAt: Date; liveVersionId: string | null }>) {
+  const s = [...surveys].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0];
+  return s ? { id: s.id, published: !!s.liveVersionId } : null;
+}
+
 export class ProjectsController {
   constructor(
     private readonly prisma: PrismaService,
@@ -50,7 +56,7 @@ export class ProjectsController {
       orderBy: { createdAt: 'desc' },
       include: {
         _count: { select: { surveys: { where: { deletedAt: null } }, vendors: { where: { deletedAt: null } } } },
-        surveys: { where: { deletedAt: null }, select: { status: true, updatedAt: true } },
+        surveys: { where: { deletedAt: null }, select: { id: true, status: true, updatedAt: true, liveVersionId: true } },
       },
     });
     return projects.map(({ surveys, ...p }) => ({
@@ -60,6 +66,9 @@ export class ProjectsController {
       published: hasPublishedSurvey(surveys),
       // Last change to the project or its surveys, for "recently updated" sorting.
       updatedAt: new Date(Math.max(p.createdAt.getTime(), ...surveys.map((x) => x.updatedAt.getTime()))).toISOString(),
+      // Kunal (2026-12-16): the project link on the dashboard opens its survey straight away: the question
+      // list while it is a draft, its links once it is live. The most recently changed survey is the one.
+      openSurvey: openSurvey(surveys),
     }));
   }
 

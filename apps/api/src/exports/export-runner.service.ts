@@ -1,3 +1,4 @@
+import { readAccess, withEndVariable } from '../surveys/survey-access';
 import { NotFoundException, PayloadTooLargeException } from '../http/errors';
 import { type PrismaService } from '../common/prisma.service';
 import { type AuditService } from '../common/audit.service';
@@ -103,7 +104,14 @@ export class ExportRunner {
         applied!.set(r.id, res.applied[i]!);
       });
     }
-    const columns = this.exporter.columns(versions);
+    // The survey link's custom end variable is a column too, also before a publish adds it to the questionnaire.
+    const endParam = readAccess(survey.access).endParam;
+    const columns = this.exporter.columns(
+      versions.map((v) => ({
+        ...v,
+        definition: withEndVariable(v.definition as unknown as SurveyDefinition, endParam) as unknown as Prisma.JsonValue,
+      })),
+    );
     if (applied)
       columns.push({
         key: 'cleaning_rules',

@@ -161,12 +161,18 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
   await expect(page.getByText(/Saved draft v/)).toBeVisible();
 
   // --- 2. Demo of a question type, and 7. the question preview pop-up ---
-  await page.getByRole('button', { name: /^Demo of / }).click();
-  const demo = page.getByTestId('question-demo');
-  await expect(demo).toBeVisible();
-  await expect(demo.locator('.zx-card')).toBeVisible();
-  await shot(page, 'fb2-05-type-demo', demo);
-  await demo.getByRole('button', { name: 'Close' }).click();
+  // The demo shows when the mouse rests on a type in the "New question" picker (2026-12-16).
+  await outline.getByTestId('new-question').click();
+  const picker = page.getByRole('dialog', { name: 'New question' });
+  await page.mouse.move(2, 2);
+  await picker.getByTestId('question-type-card').first().getByRole('button').hover();
+  const peek = page.getByTestId('type-demo-peek');
+  await expect(peek.locator('.zx-card')).toBeVisible();
+  await shot(page, 'fb2-05-type-demo');
+  await page.mouse.move(2, 2);
+  await expect(peek).toBeHidden();
+  await picker.getByRole('button', { name: 'Close' }).click();
+  await expect(picker).toBeHidden();
   await outline.getByRole('button', { name: /^Q1/ }).click();
   await page.getByTestId('question-preview').click();
   await expect(page.getByTestId('question-demo').getByText('Which of these best describes')).toBeVisible();

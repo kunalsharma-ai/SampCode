@@ -1112,3 +1112,186 @@ button.nx-mode-item.on {
 .nx-quick-status.project-paused {
   background: color-mix(in srgb, #f59e0b 22%, transparent);
 }
+
+/* Builder outline (Kunal, 2026-12-16): a clear "New question" pane on top and a separate "New page"
+   pane under the pages, instead of one combined block of type list + buttons. */
+.outline-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--q-border);
+}
+.outline-new-page {
+  margin-top: 14px;
+  border-style: dashed;
+}
+.outline-pane-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--q-text-muted);
+}
+.outline-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  font-weight: 600;
+}
+
+/* Question type picker: cards in the middle of the screen */
+.q-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+.q-pick-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--q-border);
+  border-radius: 10px;
+  background: var(--q-surface);
+}
+.q-pick-card:hover,
+.q-pick-card:focus-within {
+  border-color: var(--q-accent);
+}
+.q-pick-main {
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  white-space: normal;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.q-pick-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.q-pick-desc {
+  overflow-wrap: anywhere;
+}
+.sc-live-questions button {
+  white-space: nowrap;
+}
+/* Question number (position 1, 2, 3…) in the outline; the ID stays separate (Kunal, 2026-12-16). */
+.outline .outline-num {
+  flex: 0 0 auto;
+  min-width: 1.6em;
+  font-variant-numeric: tabular-nums;
+  color: var(--q-text-muted);
+  font-size: 12.5px;
+}
+
+/* Answer options table (Kunal, 2026-12-16): headers never wrap letter by letter, the label takes the room,
+   "−" removes an answer and "+" adds an optional picture. */
+.options-editor {
+  width: 100%;
+}
+.options-editor th {
+  white-space: nowrap;
+}
+.options-editor .opt-code {
+  width: 76px;
+}
+.options-editor .opt-code input,
+.options-editor td:first-child input {
+  width: 68px;
+}
+.options-editor td.opt-label input {
+  width: 100%;
+  min-width: 96px;
+}
+/* A fieldset grows to its widest content by default; in the builder it must stay in its box (the table scrolls). */
+.editor fieldset {
+  min-inline-size: 0;
+}
+.options-editor .opt-narrow {
+  width: 1%;
+  white-space: nowrap;
+  text-align: center;
+}
+.opt-icon-btn {
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 8px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-grid;
+  place-items: center;
+}
+.opt-icon-btn.danger {
+  color: var(--q-danger, #e5484d);
+}
+.opt-picture {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.opt-picture-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 200px;
+  max-height: 260px;
+  overflow: auto;
+  padding: 6px;
+  text-align: left;
+}
+.opt-picture-menu button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+.options-editor .special-options,
+.options-editor .special-options > .row {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.options-editor .special-options .field {
+  min-width: 0;
+  flex: 1 1 150px;
+}
+@media (max-width: 600px) {
+  .options-editor th,
+  .options-editor td {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .options-editor .opt-code,
+  .options-editor td:first-child input {
+    width: 48px;
+  }
+  .options-editor td.opt-label input {
+    min-width: 72px;
+  }
+  .options-editor th.opt-narrow {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+}

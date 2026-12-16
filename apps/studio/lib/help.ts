@@ -252,7 +252,8 @@ const entries = {
     title: 'Build',
     what: 'The visual questionnaire builder: pages, questions, answer options, logic, quotas and terminations, without writing code.',
     how: [
-      'Pick a question type under "New question type", then "+ question" or "+ Add page".',
+      'Click "New question" at the top of the outline and choose a question type in the list that opens.',
+      'Click "New page" under the pages to start a new screen; you choose its first question the same way.',
       'Click any item in the outline on the left to edit it on the right.',
       'Drag pages and questions to reorder them.',
       'Click "Survey settings" at the top of the outline for loops, variables, quotas and more.',
@@ -404,10 +405,13 @@ const entries = {
     where: 'Every question in the outline opens here.',
   },
   'section.newQuestionType': {
-    title: 'New question type',
-    what: 'The type of question that "+ question" and "+ Add page" create.',
-    how: ['Pick a type, then click "+ question" under a page. Use the "i" next to the list to learn about the chosen type.'],
-    where: 'Change it before adding each question.',
+    title: 'New question',
+    what: '"New question" opens every question type as a list in the middle of the screen.',
+    how: [
+      'Under "Next to", keep the last question or choose the question the new one should follow, then click a question type.',
+      'Rest the mouse on a type to see what it is for, with a live demo.',
+    ],
+    where: 'The top of the outline; "+ question" under an opened page starts after that page\'s last question.',
   },
   'section.loops': {
     title: 'Loops',

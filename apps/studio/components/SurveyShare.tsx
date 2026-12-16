@@ -20,6 +20,8 @@ export interface SurveyLinkInfo {
   archived: boolean;
   publicUrl: string;
   customUrl: string | null;
+  /** The survey link ending with the custom end variable (`…?pid=`); null when none is set. Older servers leave it out. */
+  idUrl?: string | null;
   testUrl: string;
   slug: string | null;
   embedHtml: string;
@@ -31,6 +33,8 @@ export interface SurveyLinkInfo {
     responseLimit: number | null;
     onePerDevice: boolean;
     completeRedirectUrl: string | null;
+    /** Custom end variable of the survey link (`pid`). Older servers leave it out. */
+    endParam?: string | null;
   };
   live: Array<{
     vendorId: string;
@@ -107,7 +111,8 @@ export function linkState(l: SurveyLinkInfo): { tone: 'ok' | 'warn' | 'off'; tex
 
 /** Compact bar with the survey's permanent link, shown at the top of the survey workspace. */
 export function SurveyLinkBar({ links, onShare }: { links: SurveyLinkInfo; onShare: () => void }) {
-  const url = links.customUrl ?? links.publicUrl;
+  // With a custom end variable the link ends with it (…?pid=), ready for the respondent's id.
+  const url = links.idUrl ?? links.customUrl ?? links.publicUrl;
   const [copied, setCopied] = useState<string | null>(null);
   const st = linkState(links);
   const copy = async (what: string, v: string) => {
@@ -347,6 +352,117 @@ function AccessSettings({ links, readOnly, onSaved }: { links: SurveyLinkInfo; r
   );
 }
 
+/** Link parameters SampCode reads itself (same list as the API): an end variable cannot use them. */
+const RESERVED_END_PARAMS = ['vid', 'uid', 'cc', 'sig', 'exp', 'test', 'tsig', 'tk', 'lang', 'rurl'];
+
+/** Why a typed end variable name cannot be used, or null. `taken` are the survey's question and variable names. */
+export function endParamProblem(name: string, taken: string[] = []): string | null {
+  if (!name) return 'Type a name, for example pid';
+  if (!/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(name)) return 'Start with a letter and use only letters, digits or _ (up to 40)';
+  if (RESERVED_END_PARAMS.includes(name.toLowerCase())) return `${name} is used by SampCode links; choose another name such as pid`;
+  if (taken.some((t) => t.toLowerCase() === name.toLowerCase())) return `${name} is already a question or variable in this survey`;
+  return null;
+}
+
+/**
+ * Custom end variable of the survey link (Kunal, 2026-12-16). Typing `pid` makes the link end with
+ * `?pid=`, where the panel or CRM appends the respondent's id, and creates the variable `pid` that holds
+ * it in every response (data, exports, piping with {{pid}}, logic).
+ */
+function EndVariable({
+  links,
+  readOnly,
+  taken,
+  onSaved,
+}: {
+  links: SurveyLinkInfo;
+  readOnly: boolean;
+  taken: string[];
+  onSaved: (l: SurveyLinkInfo) => void;
+}) {
+  const current = links.access.endParam ?? null;
+  const [name, setName] = useState(current ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const problem = name.trim() && name.trim() !== current ? endParamProblem(name.trim(), taken) : null;
+  const put = async (endParam: string | null) => {
+    setBusy(true);
+    setError(null);
+    setSaved(null);
+    try {
+      const out = await api<SurveyLinkInfo>(`/surveys/${links.surveyId}/access`, { method: 'PUT', body: { endParam } });
+      onSaved(out);
+      setName(endParam ?? '');
+      setSaved(endParam ? `Variable ${endParam} created: the link now ends with ?${endParam}=` : 'Removed: the link has no end variable.');
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const url = links.customUrl ?? links.publicUrl;
+  return (
+    <div className="stack sc-end-variable" style={{ gap: 6 }} data-testid="end-variable">
+      <strong className="small">Respondent ID at the end of the link (optional)</strong>
+      <span className="muted small">
+        Name the variable your panel or CRM fills in, such as <span className="mono">pid</span> or <span className="mono">user_id</span>.
+        The link then ends with <span className="mono">?{current ?? 'pid'}=</span>, a variable of the same name is created, and each
+        respondent&apos;s ID is saved in it during the survey (shown in the data and exports, usable in logic and piping).
+      </span>
+      {!readOnly ? (
+        <form
+          className="row"
+          style={{ gap: 6, alignItems: 'flex-start' }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const n = name.trim();
+            if (!n || problem) return;
+            void put(n);
+          }}
+        >
+          <label className="field" style={{ flex: '1 1 160px', minWidth: 0, margin: 0 }}>
+            <span className="sr-only">End variable name</span>
+            <input
+              className="mono"
+              value={name}
+              onChange={(e) => setName(e.target.value.replace(/\s+/g, '_'))}
+              placeholder="pid"
+              maxLength={40}
+              aria-label="End variable name"
+              aria-invalid={!!problem}
+              data-testid="end-variable-input"
+            />
+          </label>
+          <button type="submit" className="primary" disabled={busy || !name.trim() || !!problem || name.trim() === current}>
+            {current ? 'Change variable' : 'Add variable'}
+          </button>
+          {current ? (
+            <button type="button" className="link danger" disabled={busy} onClick={() => void put(null)}>
+              Remove
+            </button>
+          ) : null}
+        </form>
+      ) : null}
+      {problem ? <span className="error small">{problem}</span> : null}
+      {saved ? (
+        <span className="ok-text small" role="status">
+          {saved}
+        </span>
+      ) : null}
+      {current && links.idUrl ? (
+        <div className="stack" style={{ gap: 2 }}>
+          <span className="muted small">
+            Survey link with the respondent ID last: add each person&apos;s ID after <span className="mono">{current}=</span>
+          </span>
+          <CopyField label="Survey link with respondent ID" value={links.idUrl ?? `${url}?${current}=`} />
+        </div>
+      ) : null}
+      <ErrorNote error={error} />
+    </div>
+  );
+}
+
 /** Full sharing panel: links, QR code, embed code, share buttons, access settings and vendor links. */
 export function SurveyShare({
   surveyId,
@@ -355,6 +471,7 @@ export function SurveyShare({
   readOnly,
   links: given,
   onChanged,
+  takenNames,
 }: {
   surveyId: string;
   projectId: string;
@@ -362,6 +479,8 @@ export function SurveyShare({
   readOnly: boolean;
   links?: SurveyLinkInfo | null;
   onChanged?: (l: SurveyLinkInfo) => void;
+  /** Question and variable names of the survey, which an end variable cannot reuse. */
+  takenNames?: string[];
 }) {
   const own = useSurveyLinks(surveyId);
   const links = given ?? own.links;
@@ -409,6 +528,15 @@ export function SurveyShare({
             </span>
             <CopyField label="Test link" value={links.testUrl} />
           </div>
+          <EndVariable
+            links={links}
+            readOnly={readOnly}
+            taken={takenNames ?? []}
+            onSaved={(l) => {
+              own.setLinks(l);
+              onChanged?.(l);
+            }}
+          />
           <div className="stack" style={{ gap: 6 }}>
             <strong className="small">Share</strong>
             <div className="sc-share-buttons">

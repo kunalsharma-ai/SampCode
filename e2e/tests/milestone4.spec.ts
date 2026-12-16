@@ -115,7 +115,8 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
 
   // --- Vendor logs: the redirect, and the queued callback ---
   await page.goto('/');
-  await page.getByRole('link', { name: 'Global panel' }).click();
+  // The project name opens its survey; the folder icon next to it opens the project page (2026-12-16).
+  await page.getByRole('link', { name: 'Project page of Global panel' }).click();
   await page
     .getByRole('row', { name: /Panel vid=PN/ })
     .getByRole('button', { name: 'Edit' })
