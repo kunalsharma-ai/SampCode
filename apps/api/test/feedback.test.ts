@@ -48,6 +48,10 @@ describe('project status', () => {
     expect(projectStatus(null, [{ status: 'PAUSED' }])).toBe('PAUSED');
     expect(projectStatus(null, [{ status: 'CLOSED' }, { status: 'CLOSED' }])).toBe('COMPLETED');
     expect(projectStatus('COMPLETED', [{ status: 'LIVE' }])).toBe('COMPLETED');
+    // Live or on hold only once a survey is published (2026-12-16); until then Draft.
+    expect(projectStatus('RUNNING', [{ status: 'DRAFT' }])).toBe('DRAFT');
+    expect(projectStatus('PAUSED', [])).toBe('DRAFT');
+    expect(projectStatus('PAUSED', [{ status: 'LIVE' }])).toBe('PAUSED');
   });
 
   it('is listed with each project and can be set', async () => {
@@ -65,6 +69,9 @@ describe('project status', () => {
     list = (await http.get('/api/projects').set(auth).expect(200)).body;
     expect(list.find((x) => x.id === p.id)?.status).toBe('UNDER_APPROVAL');
     await http.put(`/api/projects/${p.id}/status`).set(auth).send({ status: 'NOPE' }).expect(400);
+    // No published survey yet: the project cannot be set Live or on Hold.
+    await http.put(`/api/projects/${p.id}/status`).set(auth).send({ status: 'RUNNING' }).expect(409);
+    await http.put(`/api/projects/${p.id}/status`).set(auth).send({ status: 'PAUSED' }).expect(409);
     await http.put(`/api/projects/${p.id}/status`).set(auth).send({ status: null }).expect(200);
   });
 

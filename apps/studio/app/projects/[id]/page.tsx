@@ -20,6 +20,8 @@ interface Project {
   client: string | null;
   status: string;
   statusSet: string | null;
+  /** One of its surveys has been published: only then can the project be Live or on Hold. */
+  published?: boolean;
   surveys: Array<{ id: string; name: string; status: string; updatedAt: string }>;
 }
 
@@ -109,11 +111,15 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
                   }}
                 >
                   <option value="">Automatic ({projectStatusLabel(project.status)})</option>
-                  {PROJECT_STATUS_TABS.filter(([k]) => k !== 'ALL').map(([k, label]) => (
-                    <option key={k} value={k}>
-                      {label}
-                    </option>
-                  ))}
+                  {PROJECT_STATUS_TABS.filter(([k]) => k !== 'ALL').map(([k, label]) => {
+                    // Live and Hold only once a survey is published (Kunal, 2026-12-16).
+                    const needsPublish = (k === 'RUNNING' || k === 'PAUSED') && !project.published;
+                    return (
+                      <option key={k} value={k} disabled={needsPublish}>
+                        {needsPublish ? `${label} (after a survey is published)` : label}
+                      </option>
+                    );
+                  })}
                 </select>
               </label>
             }
