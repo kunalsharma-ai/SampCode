@@ -54,7 +54,7 @@ test('dashboard link, new question picker, new page pane, live lock and end vari
   const nextTo = picker.getByTestId('picker-next-to');
   await expect(nextTo).toHaveValue(String(before - 1));
   await expect(nextTo.locator('option')).toHaveCount(before);
-  await expect(nextTo.locator('option').first()).toHaveText(/^After Q1 · /);
+  await expect(nextTo.locator('option').first()).toHaveText(/^After 1\. .*\(ID Q1, Page 1\)$/);
   const box = await picker.boundingBox();
   const vp = page.viewportSize()!;
   expect(Math.abs(box!.x + box!.width / 2 - vp.width / 2)).toBeLessThan(40);
@@ -75,6 +75,10 @@ test('dashboard link, new question picker, new page pane, live lock and end vari
   await expect(outline.locator('button.item.q')).toHaveCount(before + 2);
   await expect(outline.locator('button.item.q').nth(1)).toHaveAttribute('aria-label', /^Q3 /);
   await expect(outline.locator('button.item.q').last()).toHaveAttribute('aria-label', /^Q2 /);
+  // IDs stay as they are; the question number follows the order (2. is Q3 now, 3. is Q2).
+  await expect(outline.locator('button.item.q .outline-num')).toHaveText(['1.', '2.', '3.']);
+  await expect(page.getByTestId('question-number')).toHaveText('Question 2');
+  await shot(page, 'builder-02d-numbers-and-ids', outline);
 
   // Escape closes the picker without adding anything.
   await outline.getByTestId('new-question').click();

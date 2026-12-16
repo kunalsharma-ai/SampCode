@@ -111,9 +111,12 @@ export function LiveQuestionList({ def }: { def: SurveyDefinition }) {
             {p.condition ? <span className="muted small"> · shown only if {p.condition}</span> : null}
           </h3>
           <ol className="live-question-items" style={{ margin: 0, paddingLeft: 0, listStyle: 'none' }}>
-            {p.questions.map((q) => (
+            {p.questions.map((q, qi) => (
               <li key={q.id} className="row" style={{ gap: 8, flexWrap: 'nowrap', alignItems: 'baseline', padding: '4px 0' }}>
-                <span className="mono" style={{ minWidth: 48 }}>
+                <span style={{ minWidth: 28 }} title="Question number (its position in the survey)">
+                  {def.pages.slice(0, pi).reduce((n, x) => n + x.questions.length, 0) + qi + 1}.
+                </span>
+                <span className="mono muted" style={{ minWidth: 48 }} title="Question ID (used in answers and logic)">
                   {q.id}
                 </span>
                 <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{plainLabel(q.text) || q.id}</span>

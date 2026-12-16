@@ -32,6 +32,17 @@ import { FilePlus2, Plus } from 'lucide-react';
 import { newQuestion } from './newQuestion';
 import { toPageId, toVariableName } from '@/lib/ids';
 
+/** Position number (1, 2, 3…) of question `qi` on page `pi` in the survey's current order. */
+export function questionNumbers(def: SurveyDefinition): (pi: number, qi: number) => number {
+  const start: number[] = [];
+  let n = 0;
+  for (const p of def.pages) {
+    start.push(n);
+    n += p.questions.length;
+  }
+  return (pi, qi) => (start[pi] ?? 0) + qi + 1;
+}
+
 /** Question text without HTML or piping braces, for one-line labels. */
 const plainLabel = (text: string) =>
   text
@@ -145,9 +156,18 @@ function Editor({
     setPage(pi, { ...page, questions });
     setSel({ kind: 'question', page: pi, q: qi + 1 });
   };
+  /**
+   * Question numbers (Kunal, 2026-12-16): the position of each question in the current order, 1, 2, 3…
+   * It is not the question ID: IDs (Q1, AGE…) never change by themselves, because answers and logic use them.
+   */
+  const numberOf = questionNumbers(def);
   /** Every question in order: where a new question can go ("Next to", Kunal 2026-12-16). */
   const slots = def.pages.flatMap((p, pi) =>
-    p.questions.map((q, qi) => ({ page: pi, q: qi, label: `${q.id} · ${plainLabel(q.text).slice(0, 60) || q.id} (Page ${pi + 1})` })),
+    p.questions.map((q, qi) => ({
+      page: pi,
+      q: qi,
+      label: `${numberOf(pi, qi)}. ${plainLabel(q.text).slice(0, 60) || q.id} (ID ${q.id}, Page ${pi + 1})`,
+    })),
   );
   /** The slot of the last question of a page (the last question of the survey when left out). */
   const lastSlot = (pi?: number) => {
@@ -286,12 +306,15 @@ function Editor({
                 key={qi}
                 className={`item q ${sel.kind === 'question' && sel.page === pi && sel.q === qi ? 'selected' : ''}${dropAt === `q${pi}.${qi}` ? ' drop-target' : ''}`}
                 onClick={() => setSel({ kind: 'question', page: pi, q: qi })}
-                title={`${q.id} · ${plainLabel(q.text)} (${TYPE_LABELS[q.type]})${q.condition ? ` · shown only if ${q.condition}` : ''}`}
+                title={`Question ${numberOf(pi, qi)} · ID ${q.id} · ${plainLabel(q.text)} (${TYPE_LABELS[q.type]})${q.condition ? ` · shown only if ${q.condition}` : ''}`}
                 aria-label={`${q.id} ${plainLabel(q.text)}`}
                 {...dndProps(`q${pi}.${qi}`, { page: pi, q: qi }, () => {
                   if (drag?.q !== undefined) dropQuestion(pi, qi);
                 })}
               >
+                <span className="outline-num" aria-hidden="true">
+                  {numberOf(pi, qi)}.
+                </span>
                 <span className="mono outline-id">{q.id}</span>
                 <span className="outline-label outline-qtext">{plainLabel(q.text) || q.id}</span>
                 <span className="type outline-type">{q.type}</span>
@@ -378,6 +401,7 @@ function Editor({
               q={selected as Question}
               def={def}
               at={{ page: sel.page, question: sel.q }}
+              number={numberOf(sel.page, sel.q)}
               canSave={!readOnly}
               surveyId={surveyId}
               onChange={(q) => setQuestion(sel.page, sel.q, q)}
@@ -1053,6 +1077,7 @@ function QuestionForm({
   q,
   def,
   at,
+  number,
   onChange,
   onMove,
   onDelete,
@@ -1064,6 +1089,8 @@ function QuestionForm({
   def: SurveyDefinition;
   /** Where the question is: conditions may only use questions before it. */
   at: { page: number; question: number };
+  /** Position of the question in the survey (1, 2, 3…), not its ID. */
+  number?: number;
   /** Offer "Save to question bank". */
   canSave?: boolean;
   surveyId?: string;
@@ -1097,7 +1124,8 @@ function QuestionForm({
     <>
       <div className="row q-head">
         <h2 style={{ margin: 0 }}>
-          <span className="mono">{q.id}</span> <span className="badge">{libType ? libType.name : TYPE_LABELS[q.type]}</span>
+          {number ? <span data-testid="question-number">Question {number}</span> : null} <span className="mono muted">ID {q.id}</span>{' '}
+          <span className="badge">{libType ? libType.name : TYPE_LABELS[q.type]}</span>
           <InfoTip key={`${q.type}-${q.catalogType}`} {...questionHelp(q)} />
         </h2>
         <div style={{ flex: 1 }} />
