@@ -244,14 +244,18 @@ test('choice modelling, derived variables, assistant tables, suggested cases and
   // --- Build: recode and quota group editors; a page saved as a bank block and inserted again ---
   await page.getByRole('tab', { name: 'Build' }).click();
   await unlockLiveQuestions(page);
-  // Optional survey settings are folded behind a + sign (2026-12-16).
+  // The builder opens on a question; optional survey settings are + tabs, one open at a time (2026-12-16).
+  await page
+    .getByRole('navigation', { name: 'Survey outline' })
+    .getByRole('button', { name: /^Survey settings/ })
+    .click();
   await expect(page.getByTestId('more-recodes').getByText('1', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /^Recodes/ }).click();
-  await page.getByRole('button', { name: /^Quotas/ }).click();
   await expect(page.getByLabel('Recode id')).toHaveValue('AGEGRP');
   await expect(page.getByLabel('Groups')).toHaveValue('1 | Under 35 | ..34\n2 | 35 plus | 35..');
-  await expect(page.getByLabel('Least-fill group of QB1')).toHaveValue('BRAND');
   await shot(page, 'p4-recodes', page.getByTestId('recode-0'));
+  await page.getByRole('button', { name: /^Quotas/ }).click();
+  await expect(page.getByLabel('Least-fill group of QB1')).toHaveValue('BRAND');
   await page.getByRole('button', { name: 'Page 1', exact: true }).click();
   await page.getByRole('button', { name: 'Save page to question bank as a block' }).click();
   const saveCard = page.locator('.flow-card').filter({ hasText: 'Save Page 1 (2 questions) to the question bank' });

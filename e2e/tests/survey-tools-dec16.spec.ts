@@ -87,6 +87,14 @@ test('more options, welcome image, RDG, analysis after publish and dashboard wit
   // QA lab stays in draft so the logic can be tested before launch.
   await expect(page.getByRole('tab', { name: 'QA lab' })).toBeVisible();
   await shot(page, 'draft-tabs', page.getByRole('tablist', { name: 'Survey sections' }));
+  // Opens on the first question (the question list), not on the survey settings.
+  await expect(page.getByRole('heading', { name: /Q1/ }).first()).toBeVisible();
+  // No survey link bar while the survey is a draft.
+  await expect(page.getByTestId('survey-link-bar')).toHaveCount(0);
+  await page
+    .getByRole('navigation', { name: 'Survey outline' })
+    .getByRole('button', { name: /^Survey settings/ })
+    .click();
   const more = page.getByTestId('more-options');
   await expect(more).toBeVisible();
   const terminations = page.getByTestId('more-terminations');
@@ -103,8 +111,13 @@ test('more options, welcome image, RDG, analysis after publish and dashboard wit
   await page.getByRole('button', { name: '+ Quota' }).click();
   await expect(page.getByTestId('more-quotas').getByText('1', { exact: true })).toBeVisible();
   await shot(page, 'more-options-open', more);
-  await terminations.getByRole('button', { name: /^Terminations/ }).click();
+  // One option open at a time: Quotas replaced Terminations; pressing Quotas again closes it.
   await expect(page.getByRole('button', { name: '+ Termination' })).toHaveCount(0);
+  await page
+    .getByTestId('more-quotas')
+    .getByRole('button', { name: /^Quotas/ })
+    .click();
+  await expect(page.getByTestId('more-option-body')).toHaveCount(0);
 
   // --- Welcome image ---
   const welcome = page.getByTestId('welcome-image');

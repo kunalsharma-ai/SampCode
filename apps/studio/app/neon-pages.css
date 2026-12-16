@@ -1190,58 +1190,57 @@ button.nx-mode-item.on {
   white-space: nowrap;
 }
 
-/* Survey settings: optional parts (terminations, quotas…) folded behind a + sign. */
+/* Survey settings: optional parts (terminations, quotas…) as a row of + tabs, one open at a time. */
 .nx-more-options {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-.nx-more-option {
-  border: 1px solid var(--q-border);
-  border-radius: 10px;
-  background: var(--q-surface);
-}
-.nx-more-option.open {
-  border-color: var(--q-accent);
-}
-.nx-more-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-right: 8px;
-}
-.nx-more-toggle {
-  flex: 1;
-  display: flex;
-  align-items: center;
   gap: 10px;
-  min-width: 0;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
+}
+.nx-more-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.nx-more-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
   font-weight: 600;
-  padding: 10px 12px;
+  white-space: nowrap;
+}
+.nx-more-tab.on {
+  border-color: var(--q-accent);
+  box-shadow: 0 0 0 1px var(--q-accent);
 }
 .nx-more-sign {
   display: inline-grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   flex: none;
   border-radius: 50%;
   background: var(--q-accent);
   color: #fff;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1;
 }
 .nx-more-body {
-  padding: 0 12px 12px;
+  border: 1px solid var(--q-border);
+  border-radius: 10px;
+  background: var(--q-surface);
+  padding: 12px;
   min-width: 0;
   overflow-x: auto;
 }
-/* The option's own heading repeats the + row's title, so it is hidden there (it still names its section). */
-.nx-more-body > section > h2:first-child {
+.nx-more-title {
+  margin: 0;
+}
+/* The setting's own heading repeats the tab's title, and its explanation is in the (i) card. */
+.nx-more-body > section > h2:first-child,
+.nx-more-body > section > h2 + p.muted,
+.nx-more-body > h3 + p.muted.small {
   display: none;
 }
 

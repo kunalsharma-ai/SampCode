@@ -94,6 +94,9 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
   await expect(outline.getByRole('button', { name: /^Page 1/ })).toBeVisible();
   await expect(outline.getByRole('button', { name: 'Page 3', exact: true })).toBeVisible();
   await expect(outline.getByRole('button', { name: 'P1', exact: true })).toHaveCount(0);
+  // The editor opens on the first question, so its page starts open; other pages are collapsed.
+  await expect(outline.getByTestId('outline-page').nth(0).getByRole('button', { name: '+ question' })).toBeVisible();
+  await outline.getByRole('button', { name: 'Collapse Page 1' }).click();
   // Pages are collapsed: question labels only; "+" opens a page to show IDs, types and its links.
   await shot(page, 'fb2-02-outline-collapsed', outline);
   await expect(outline.getByRole('button', { name: '+ question' }).first()).toBeHidden();

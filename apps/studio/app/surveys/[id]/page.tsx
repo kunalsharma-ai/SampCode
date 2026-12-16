@@ -556,7 +556,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           </span>
         </span>
       </PageHeader>
-      {links ? <SurveyLinkBar links={links} onShare={() => setTab('share')} /> : null}
+      {/* The survey link bar shows once the survey is published (Kunal, 2026-12-16); drafts use the test link in Share & manage. */}
+      {links && isLive ? <SurveyLinkBar links={links} onShare={() => setTab('share')} /> : null}
       {notice ? <p className="ok-text">{notice}</p> : null}
       <ErrorNote error={error} />
       {isLive && !locked ? <LiveChangesNotice changes={liveChanges} /> : null}

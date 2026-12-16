@@ -127,6 +127,10 @@ test('cleaning, segments, dashboards, automation, governance, SMS channel and ar
   // --- Cleaning rules in the editor ---
   await page.getByRole('tab', { name: 'Build' }).click();
   await unlockLiveQuestions(page);
+  await page
+    .getByRole('navigation', { name: 'Survey outline' })
+    .getByRole('button', { name: /^Survey settings/ })
+    .click();
   await page.getByRole('button', { name: /^Cleaning rules/ }).click();
   await expect(page.getByTestId('cleaning-0').getByLabel('Cleaning condition')).toHaveValue('AGE > 99');
 
