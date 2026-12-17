@@ -1264,6 +1264,118 @@ button.nx-mode-item.on {
   font-size: 12.5px;
 }
 
+/* Translation workspace (Languages tab, 2026-12-16): languages | questions and answers | respondent view. */
+.lang-ws {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: start;
+}
+.lang-ws-preview {
+  position: sticky;
+  top: 64px;
+  max-height: calc(100vh - 80px);
+  overflow: auto;
+}
+.lang-ws-toolbar {
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--q-border, rgba(127, 127, 127, 0.25));
+  border-radius: 12px;
+}
+.lang-ws .nx-seg {
+  display: inline-flex;
+  border: 1px solid var(--q-border, rgba(127, 127, 127, 0.3));
+  border-radius: 10px;
+  overflow: hidden;
+}
+.lang-ws .nx-seg button {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  gap: 6px;
+}
+.lang-ws .nx-seg button[aria-checked='true'] {
+  background: var(--q-accent, #6d5efc);
+  color: #fff;
+}
+.lang-ws-grid .lang-group-head th {
+  background: var(--q-surface-2, rgba(127, 127, 127, 0.08));
+  text-align: left;
+  font-weight: 600;
+}
+.lang-ws-grid .lang-group.is-shown .lang-group-head th {
+  box-shadow: inset 3px 0 0 var(--q-accent, #6d5efc);
+}
+.lang-ws-grid .lang-group-title {
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+.lang-ws-grid textarea {
+  width: 100%;
+  min-width: 0;
+}
+.lang-ws-grid .lang-source {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1400px) {
+  .lang-ws {
+    grid-template-columns: 210px minmax(0, 1fr) 320px;
+    gap: 12px;
+  }
+}
+@media (max-width: 1150px) {
+  .lang-ws {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+  .lang-ws-side {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 800px) {
+  .lang-ws {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lang-ws-preview {
+    position: static;
+    max-height: none;
+  }
+}
+
+/* Settings sub-sections (2026-12-16): links styled like the neon tab pills. */
+.sc-settings-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 10px;
+  padding: 7px 12px;
+  white-space: nowrap;
+  color: var(--q-text-muted);
+  text-decoration: none;
+}
+.sc-settings-nav a:hover {
+  color: var(--q-text);
+  background: var(--q-surface-2);
+}
+.sc-settings-nav a.is-active {
+  color: var(--q-text);
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--q-accent) 34%, transparent), color-mix(in srgb, var(--q-accent-2) 24%, transparent)),
+    var(--q-surface-2);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--q-accent-text) 55%, transparent) inset;
+}
+.sc-settings-nav a.is-active svg {
+  color: var(--q-accent-text);
+}
+@media (max-width: 720px) {
+  .sc-settings-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .sc-settings-nav a {
+    flex: none;
+  }
+}
 /* Answer options table (Kunal, 2026-12-16): headers never wrap letter by letter, the label takes the room,
    "−" removes an answer and "+" adds an optional picture. */
 .options-editor {

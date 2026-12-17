@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { CopyField, ErrorNote, Shell } from '@/components/Shell';
 import { PageHeader } from '@/components/neon/PageHeader';
+import { SettingsNav } from '@/components/SettingsNav';
 import { Plug } from 'lucide-react';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { InfoTip } from '@/components/neon/InfoTip';
@@ -328,6 +329,7 @@ export default function IntegrationsPage() {
     return (
       <Shell crumbs={crumbs}>
         <PageHeader icon={Plug} tone={2} eyebrow="Administration" title="Integrations" help="page.integrations" />
+        <SettingsNav />
         <p className="muted">
           Integrations are managed by the administrators of the organization that runs this installation. Your organization&apos;s own
           single sign-on, SCIM, webhooks and API keys are on the <Link href="/settings">settings page</Link>.
@@ -343,6 +345,7 @@ export default function IntegrationsPage() {
         Keys are stored encrypted in the database and are never shown again; every change and test is recorded in the{' '}
         <Link href="/settings/audit">audit log</Link>. No API key goes in a server file.
       </PageHeader>
+      <SettingsNav />
       <ErrorNote error={error} />
       <div className="grid2" style={{ marginTop: 16 }}>
         {(items ?? []).map((i) => (

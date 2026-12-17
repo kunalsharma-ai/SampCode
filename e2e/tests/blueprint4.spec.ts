@@ -212,8 +212,8 @@ test('choice modelling, derived variables, assistant tables, suggested cases and
   await expect(page.getByTestId('test-case-summary')).toContainText('1 passed, 0 failed');
   await shot(page, 'p4-suggested-cases', page.getByTestId('test-cases'));
 
-  // --- Preview: the MaxDiff and conjoint screens, and the device matrix ---
-  await page.getByRole('tab', { name: 'Preview' }).click();
+  // --- Preview (Design tab): the MaxDiff and conjoint screens, and the device matrix ---
+  await page.getByRole('tab', { name: 'Design', exact: true }).click();
   const frame = page.getByTestId('preview-frame');
   await frame.getByLabel('How old are you?').fill('30');
   await frame.getByLabel('Brand 1').check();

@@ -41,6 +41,12 @@ export function externalProcessors() {
   const twilio = integration('twilio');
   return [
     { id: 'ai', name: 'AI (Anthropic Claude)', on: integration('anthropic').enabled, blockable: true },
+    {
+      id: 'machine_translation',
+      name: 'Machine translation (Google Translate)',
+      on: integration('googletranslate').enabled,
+      blockable: true,
+    },
     { id: 'transcription', name: 'Transcription (Deepgram)', on: integration('deepgram').enabled, blockable: true },
     { id: 'network_reputation', name: 'Network reputation (IPinfo)', on: integration('ipinfo').enabled, blockable: true },
     {

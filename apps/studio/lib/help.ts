@@ -101,10 +101,10 @@ const entries = {
     where: 'Set rules up before fieldwork starts; check "Waiting for approval" and "Recent runs" during fieldwork.',
   },
   'page.appearance': {
-    title: 'Themes & appearance',
+    title: 'Application view settings',
     what: 'How the SampCode workspace looks to you: theme, light or dark mode, density, motion and accessibility options.',
     how: ['Pick a theme and mode; changes apply instantly.', 'Use Accessibility for larger text, high contrast or less motion.'],
-    where: 'Change it any time. Administrators can also set the organization’s default look here.',
+    where: 'Settings › Application view settings. Change it any time. Administrators can also set the organization’s default look here.',
     tip: 'This styles the CRM itself. To style what respondents see, use a survey’s Design tab.',
   },
   'page.account': {
@@ -204,7 +204,7 @@ const entries = {
     title: 'Choose your look',
     what: 'Quick theme switcher for the workspace.',
     how: ['Pick a theme; it applies immediately.'],
-    where: 'Any time. More options are under Themes & appearance.',
+    where: 'Any time. More options are under Settings › Application view settings.',
   },
   'section.projectList': {
     title: 'Project list',
@@ -300,24 +300,24 @@ const entries = {
   'tab.design': {
     title: 'Design',
     what: 'How respondents see the survey: theme, colours, logo, fonts and which devices may take it.',
-    how: ['Choose a theme and adjust colours and logo.', 'Allow or block phones, tablets and desktops.', 'Check the result in Preview.'],
+    how: [
+      'Choose a theme and adjust colours and logo.',
+      'Allow or block phones, tablets and desktops.',
+      'Check the result in the device preview (Devices).',
+    ],
     where: 'Use it once the questions are stable and before launch, to match the client’s brand.',
   },
   'tab.languages': {
     title: 'Languages',
     what: 'Translations of the survey, so each respondent sees it in their own language.',
     how: [
-      'Click "Add language" and pick the language.',
-      'Translate each text, or let the AI draft translations for review.',
-      'Mark translations as reviewed; untranslated texts block publishing.',
+      'Pick any language from the list (all languages Google Translate supports) and add it.',
+      'Every question and answer you programmed is listed with its translation next to it.',
+      'Translate automatically with Google Translate (or Claude) for one question, one language or all languages, then correct by hand. Or type every translation yourself.',
+      'The right-hand pane shows the selected question as respondents see it in that language.',
+      'Approve machine translations; untranslated or unreviewed texts block publishing.',
     ],
     where: 'Use it for multi-country studies, after the source questionnaire is final.',
-  },
-  'tab.preview': {
-    title: 'Preview',
-    what: 'Take the draft survey exactly as a respondent would, on a phone, tablet or desktop frame.',
-    how: ['Answer the questions; logic, piping and validation work as live.', 'Switch the device and language to check each one.'],
-    where: 'Use it often while building. Nothing you answer here is saved.',
   },
   'tab.qa': {
     title: 'QA lab',
@@ -592,7 +592,10 @@ const entries = {
   'section.language': {
     title: 'Translation',
     what: 'The translation of every text into this language.',
-    how: ['Fill each text, or let the AI draft them.', 'Mark reviewed when a native speaker has checked it.'],
+    how: [
+      'Type each translation, or click Translate (one question) or "Translate missing" (the whole language) to fill them with Google Translate or Claude.',
+      'Correct any machine translation by typing over it, then approve it.',
+    ],
     where: 'Untranslated or unreviewed languages block publishing.',
   },
 

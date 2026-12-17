@@ -11,7 +11,6 @@ import {
   Library,
   LogOut,
   Menu,
-  Palette,
   PhoneCall,
   ScrollText,
   Settings,
@@ -45,7 +44,8 @@ function navFor(me: Me | null): NavItem[] {
   if (me.role === 'INTERVIEWER')
     return [
       ...(on('cati') || on('calls') ? [{ href: '/calls', label: 'Calls', icon: PhoneCall }] : []),
-      { href: '/appearance', label: 'Appearance', icon: Palette },
+      // Kunal 2026-12-16: themes and appearance live under Settings > Application view settings.
+      { href: '/settings/appearance', label: 'Settings', icon: Settings },
     ];
   const items: NavItem[] = [];
   if (me.superAdmin) items.push({ href: '/super-admin', label: 'Super admin', icon: ShieldCheck });
@@ -56,9 +56,12 @@ function navFor(me: Me | null): NavItem[] {
   if (on('library')) items.push({ href: '/library', label: 'Question bank', icon: Library });
   if (me.role !== 'VIEWER' && (on('cati') || on('calls'))) items.push({ href: '/calls', label: 'Fieldwork calls', icon: PhoneCall });
   if (on('automation')) items.push({ href: '/automation', label: 'Automation', icon: Workflow });
-  items.push({ href: '/appearance', label: 'Themes & appearance', icon: Palette });
+  // Kunal 2026-12-16: "Themes & appearance" is no longer its own menu entry; it is the "Application view
+  // settings" section of Settings (/settings/appearance), which every member can open.
+  const viewSettings = ['/settings/appearance', '/settings/integrations'];
+  if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings', label: 'Settings', icon: Settings, match: viewSettings });
+  else items.push({ href: '/settings/appearance', label: 'Settings', icon: Settings, match: ['/settings/integrations'] });
   if (me.role === 'ADMIN') {
-    if (on('settings')) items.push({ href: '/settings', label: 'Settings', icon: Settings });
     if (on('audit_log')) items.push({ href: '/settings/audit', label: 'Audit log', icon: ScrollText });
   } else if (me.role === 'PROGRAMMER' && on('api_keys')) items.push({ href: '/settings', label: 'API keys', icon: KeyRound });
   return items;
@@ -66,7 +69,7 @@ function navFor(me: Me | null): NavItem[] {
 
 function isActive(item: NavItem, path: string) {
   if (item.href === '/') return path === '/';
-  if (item.href === '/settings') return path === '/settings';
+  if (item.href === '/settings') return path === '/settings' || (item.match ?? []).some((p) => path.startsWith(p));
   return [item.href, ...(item.match ?? [])].some((p) => path === p || path.startsWith(`${p}/`));
 }
 

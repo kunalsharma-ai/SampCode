@@ -143,8 +143,8 @@ export function ThemeMenu() {
               );
             })}
           </div>
-          <Link href="/appearance" className="q-theme-more" onClick={() => setOpen(false)} data-testid="appearance-link">
-            <Settings2 size={14} aria-hidden /> All appearance settings
+          <Link href="/settings/appearance" className="q-theme-more" onClick={() => setOpen(false)} data-testid="appearance-link">
+            <Settings2 size={14} aria-hidden /> Application view settings
           </Link>
         </div>
       ) : null}

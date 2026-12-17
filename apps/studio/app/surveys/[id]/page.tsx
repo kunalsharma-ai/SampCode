@@ -17,8 +17,6 @@ import { useMe } from '@/lib/useMe';
 import { useThemeModule } from '@/lib/theme/ThemeProvider';
 import { CopyField, ErrorNote, Shell } from '@/components/Shell';
 import { VisualEditor } from '@/components/VisualEditor';
-import { Preview } from '@/components/Preview';
-import { previewable } from '@/components/PreviewTab';
 import { RandomDataButton } from '@/components/RandomData';
 import { fixPageIds, friendlyPath } from '@/lib/ids';
 import { SurveyLinkBar, SurveyShare, useSurveyLinks, type SurveyLinkInfo } from '@/components/SurveyShare';
@@ -56,7 +54,6 @@ import {
   ClipboardCheck,
   ClipboardList,
   Code2,
-  Eye,
   FlaskConical,
   Languages as LanguagesIcon,
   ListChecks,
@@ -86,7 +83,6 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   assist: Sparkles,
   design: Paintbrush,
   languages: LanguagesIcon,
-  preview: Eye,
   qa: FlaskConical,
   distribute: Send,
   capi: UsersRound,
@@ -125,7 +121,6 @@ const TABS = [
   'assist',
   'design',
   'languages',
-  'preview',
   'qa',
   'distribute',
   'capi',
@@ -135,8 +130,14 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number];
 /**
+ * Kunal 2026-12-16: the separate Preview tab is gone (each question has its own Preview button, and the
+ * test link is at the top). Old links and the spoken "preview" open Design, which has the device preview.
+ */
+const tabFrom = (t: string | null): Tab | null =>
+  t === 'preview' ? 'design' : t && (TABS as readonly string[]).includes(t) ? (t as Tab) : null;
+/**
  * Tabs that work on fieldwork and collected data (Kunal, 2026-12-16): shown once the survey is published
- * (live). QA lab stays available in draft to test the logic (Kunal's follow-up), as do Preview and RDG.
+ * (live). QA lab stays available in draft to test the logic (Kunal's follow-up), as does RDG.
  */
 const AFTER_PUBLISH: readonly Tab[] = ['distribute', 'capi', 'quality', 'results', 'analysis'];
 const TAB_LABEL: Partial<Record<Tab, string>> = {
@@ -169,8 +170,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   const searchParams = useSearchParams();
   const [linkParams] = useState(() => new URLSearchParams(searchParams?.toString() ?? ''));
   useEffect(() => {
-    const t = linkParams.get('tab');
-    if (t && (TABS as readonly string[]).includes(t)) setTab(t as Tab);
+    const t = tabFrom(linkParams.get('tab'));
+    if (t) setTab(t);
   }, [linkParams]);
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -477,8 +478,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                 <VoiceCommandButton
                   language={def.language}
                   onCommand={(c, heard) => {
-                    if (c.kind === 'tab' && (TABS as readonly string[]).includes(c.tab)) {
-                      setTab(c.tab as Tab);
+                    if (c.kind === 'tab' && tabFrom(c.tab)) {
+                      setTab(tabFrom(c.tab)!);
                       setNotice(`Heard “${heard}”.`);
                     } else if (c.kind === 'save') {
                       setNotice(`Heard “${heard}”.`);
@@ -572,7 +573,6 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
             ['assist', 'AI & import'],
             ['design', 'Design'],
             ['languages', 'Languages'],
-            ['preview', 'Preview'],
             ['qa', 'QA lab'],
             ['distribute', 'Distribution'],
             ['capi', 'Interviewers'],
@@ -655,7 +655,6 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         </div>
       ) : null}
       {tab === 'code' ? <Programmer surveyId={id} def={def} onApply={edit} readOnly={questionsReadOnly} /> : null}
-      {tab === 'preview' ? <SurveyPreview def={def} pres={pres} version={draft.version} /> : null}
       {tab === 'design' ? <DesignStudio def={def} presentation={pres} readOnly={readOnly} onChange={editPres} /> : null}
       {tab === 'languages' ? (
         <Languages
@@ -666,6 +665,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           dirty={unsaved}
           aiConfigured={aiConfigured}
           onChange={editPres}
+          onSaveFirst={() => saveRef.current()}
           onServerUpdate={(v) => {
             const p = parsePresentation(v.presentation);
             if (p.ok) setPres(p.presentation);
@@ -845,13 +845,6 @@ function SurveyLinkCheck() {
 
 interface PublishedLinks {
   version: number;
-}
-
-/** The Preview tab: previews even when another part of the draft still has a mistake it can work around. */
-function SurveyPreview({ def, pres, version }: { def: SurveyDefinition; pres: Presentation; version: number }) {
-  const { def: shown, problem } = useMemo(() => previewable(def, null), [def]);
-  if (!shown) return <p className="error-text">{problem}</p>;
-  return <Preview key={JSON.stringify(shown).length + version} def={shown} presentation={pres} />;
 }
 
 /** After publishing: the survey's permanent links, then on to the reports to collect data. */

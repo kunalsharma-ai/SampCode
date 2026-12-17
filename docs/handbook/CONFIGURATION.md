@@ -26,18 +26,19 @@ with `SECRETS_KEY` ([ADR 0035](../adr/0035-integrations-in-the-crm.md),
 the variables that used to hold them (listed in `RETIRED_ENV`, `apps/api/src/platform/installation-secrets.ts`)
 are ignored, and the API logs a warning naming any that are still set.
 
-| Integration (key)         | Fields                                                                                                                         |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Claude AI (`anthropic`)   | API key, default model, models per task (architect, translate, insights), price table                                          |
-| IPinfo (`ipinfo`)         | access token                                                                                                                   |
-| Deepgram (`deepgram`)     | API key, model                                                                                                                 |
-| Twilio (`twilio`)         | account SID, auth token, caller ID (phone dialer), SMS sender, callback address                                                |
-| SMTP email (`smtp`)       | server (default `smtppro.zoho.in`), port (465/587), encryption (ssl/starttls), sender, password, from name; wins over SendGrid |
-| SendGrid (`sendgrid`)     | API key, from address, from name                                                                                               |
-| Stripe (`stripe`)         | secret key, webhook signing secret, plan prices, API version, plan after a subscription ends                                   |
-| Amazon S3 (`s3`)          | bucket, region, folder, KMS key, access key ID and secret (outside AWS)                                                        |
-| SampAudience (`sampleon`) | address, client ID, client secret, outcome secret                                                                              |
-| CDN (`cdn`)               | shared secret sent as `X-Zapx-Edge`, viewer address header                                                                     |
+| Integration (key)                    | Fields                                                                                                                         |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Claude AI (`anthropic`)              | API key, default model, models per task (architect, translate, insights), price table                                          |
+| Google Translate (`googletranslate`) | API key (Cloud Translation API)                                                                                                |
+| IPinfo (`ipinfo`)                    | access token                                                                                                                   |
+| Deepgram (`deepgram`)                | API key, model                                                                                                                 |
+| Twilio (`twilio`)                    | account SID, auth token, caller ID (phone dialer), SMS sender, callback address                                                |
+| SMTP email (`smtp`)                  | server (default `smtppro.zoho.in`), port (465/587), encryption (ssl/starttls), sender, password, from name; wins over SendGrid |
+| SendGrid (`sendgrid`)                | API key, from address, from name                                                                                               |
+| Stripe (`stripe`)                    | secret key, webhook signing secret, plan prices, API version, plan after a subscription ends                                   |
+| Amazon S3 (`s3`)                     | bucket, region, folder, KMS key, access key ID and secret (outside AWS)                                                        |
+| SampAudience (`sampleon`)            | address, client ID, client secret, outcome secret                                                                              |
+| CDN (`cdn`)                          | shared secret sent as `X-Zapx-Edge`, viewer address header                                                                     |
 
 Rules: an integration is on only when it is switched on in the CRM and its required fields are filled
 in. A field left empty uses its default where it has one (for example the Twilio callback address),

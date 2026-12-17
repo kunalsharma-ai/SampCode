@@ -129,7 +129,8 @@ test('more options, welcome image, RDG, analysis after publish and dashboard wit
   await expect
     .poll(async () => (await (await page.request.get(`/api/surveys/${survey.id}/draft`)).json()).version.definition.welcomeImage?.alt)
     .toBe('Acme logo');
-  await page.getByRole('tab', { name: 'Preview' }).click();
+  // The separate Preview tab was removed (2026-12-16): Design has the whole-survey preview.
+  await page.getByRole('tab', { name: 'Design', exact: true }).click();
   await expect(page.getByTestId('survey-welcome').getByRole('img', { name: 'Acme logo' }).first()).toBeVisible();
   await expect(page.getByTestId('survey-welcome').first()).toContainText('Welcome to our coffee study.');
 

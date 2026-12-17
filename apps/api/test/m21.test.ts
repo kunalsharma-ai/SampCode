@@ -140,6 +140,7 @@ describe('who can manage integrations', () => {
     const list = (await http.get('/api/platform/integrations').set(admin).expect(200)).body.integrations;
     expect(list.map((i: { key: string }) => i.key)).toEqual([
       'anthropic',
+      'googletranslate',
       'ipinfo',
       'deepgram',
       'twilio',

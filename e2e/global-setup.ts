@@ -22,4 +22,6 @@ export default function globalSetup() {
     callerId: '+442070000000',
     webhookBase: 'http://localhost:4000/api',
   });
+  // The translation-workspace spec's Google Translate stand-in (port 5195).
+  save('googletranslate', { apiKey: 'AIzaE2eStandInKey0123456789' });
 }

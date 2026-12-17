@@ -24,6 +24,7 @@ export const DEFAULT_AI_MODEL = 'claude-opus-5-5';
 
 export const INTEGRATION_KEYS = [
   'anthropic',
+  'googletranslate',
   'ipinfo',
   'deepgram',
   'twilio',
@@ -57,7 +58,7 @@ export interface FieldDef {
 export interface IntegrationDef {
   key: IntegrationKey;
   name: string;
-  category: 'AI' | 'Data quality' | 'Interviews' | 'Email and SMS' | 'Billing' | 'Storage' | 'Audience' | 'Network';
+  category: 'AI' | 'Translation' | 'Data quality' | 'Interviews' | 'Email and SMS' | 'Billing' | 'Storage' | 'Audience' | 'Network';
   purpose: string;
   /** What leaves SampCode when it is on (shown next to the switch). */
   privacy: string;
@@ -157,6 +158,27 @@ export const INTEGRATIONS: Record<IntegrationKey, IntegrationDef> = {
         help: 'Check current pricing on anthropic.com. Used only for the usage estimates.',
         placeholder: '{"claude-opus-5-5":{"input":4,"output":20}}',
         check: json(pricingSchema, '{"model": {"input": 4, "output": 20}}'),
+      },
+    ],
+  },
+  googletranslate: {
+    key: 'googletranslate',
+    name: 'Google Translate',
+    category: 'Translation',
+    purpose:
+      'Automatic translation of survey questions and answers in the Languages tab ("Translate with Google"). Every machine translation still waits for a person to review it.',
+    privacy:
+      'Survey texts (questions, answers, labels) are sent to Google Cloud Translation when someone clicks a Google translate button.',
+    signupUrl: 'https://console.cloud.google.com/apis/library/translate.googleapis.com',
+    fields: [
+      {
+        name: 'apiKey',
+        label: 'API key',
+        help: 'A Google Cloud API key with the Cloud Translation API enabled (APIs & Services > Credentials). Restrict the key to that API.',
+        secret: true,
+        required: true,
+        placeholder: 'AIza…',
+        check: pattern(/^[A-Za-z0-9_-]{20,200}$/, 'is not a Google API key (letters, digits, - and _ only)'),
       },
     ],
   },

@@ -19,6 +19,8 @@ import { PageHeader } from '@/components/neon/PageHeader';
 import { KeyRound, Settings } from 'lucide-react';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { ThemeMenu } from '@/components/quantum/ThemeMenu';
+import { SettingsNav } from '@/components/SettingsNav';
+import { useRouter } from 'next/navigation';
 
 type Task = 'architect' | 'translate' | 'insights';
 const TASK_NAMES: Record<Task, string> = {
@@ -71,6 +73,11 @@ const money = (n: number) => `$${n.toFixed(n < 1 ? 4 : 2)}`;
 
 export default function SettingsPage() {
   const me = useMe();
+  const router = useRouter();
+  // Members without organization settings land on their own section: Application view settings.
+  useEffect(() => {
+    if (me && me.role !== 'ADMIN' && me.role !== 'PROGRAMMER') router.replace('/settings/appearance');
+  }, [me, router]);
   useThemeModule('settings');
   const [ai, setAi] = useState<AiSettings | null>(null);
   const [policy, setPolicy] = useState<Policy | null>(null);
@@ -99,6 +106,7 @@ export default function SettingsPage() {
     return (
       <Shell crumbs={<Link href="/">Dashboard</Link>}>
         <PageHeader icon={KeyRound} title="API keys" help="page.apiKeys" actions={<ThemeMenu />} />
+        <SettingsNav />
         <ApiKeys isAdmin={false} />
       </Shell>
     );
@@ -107,8 +115,9 @@ export default function SettingsPage() {
     return (
       <Shell crumbs={<Link href="/">Dashboard</Link>}>
         <PageHeader icon={Settings} title="Settings" help="page.settings" actions={<ThemeMenu />}>
-          Your theme and colour mode. Only administrators can change organization settings.
+          Only administrators can change organization settings. Your own theme and colours are in Application view settings.
         </PageHeader>
+        <SettingsNav />
       </Shell>
     );
   }
@@ -152,6 +161,7 @@ export default function SettingsPage() {
       >
         AI limits, redirects, data residency, single sign-on, team, API keys and webhooks for your organization.
       </PageHeader>
+      <SettingsNav />
       <ErrorNote error={error} />
       <div className="grid2" style={{ marginTop: 16 }}>
         <section className="panel stack" data-testid="ai-settings">

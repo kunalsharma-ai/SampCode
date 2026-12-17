@@ -55,5 +55,6 @@ they are accepted; a later record supersedes an earlier one.
 | [0048](0048-matching-test-and-live-links.md)     | Matching test and live links, respondent id variable name per vendor       | Accepted                                               |
 | [0049](0049-draft-test-link-and-live-lock.md)    | Test link before publishing, live question lock, quick project status      | Accepted                                               |
 | [0050](0050-companies-rdg-analysis-default.md)   | Companies list, RDG random data, Analysis default view, folded settings    | Accepted                                               |
+| [0051](0051-translation-workspace.md)            | Translation workspace with Google Translate; Settings sub-sections         | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.

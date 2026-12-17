@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { ErrorNote, Shell } from '@/components/Shell';
 import { PageHeader } from '@/components/neon/PageHeader';
+import { SettingsNav } from '@/components/SettingsNav';
 import { ScrollText } from 'lucide-react';
 
 interface Event {
@@ -78,6 +79,7 @@ export default function AuditPage() {
       <PageHeader icon={ScrollText} tone={5} eyebrow="Administration" title="Audit log" help="page.audit">
         Every change in the organization, newest first. Audit events cannot be edited or deleted.
       </PageHeader>
+      <SettingsNav />
       <form
         className="panel audit-filters"
         data-testid="audit-filters"

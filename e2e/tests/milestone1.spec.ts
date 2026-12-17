@@ -80,8 +80,8 @@ test('program, publish, respond, redirect, export', async ({ page, context }) =>
   await page.getByRole('tab', { name: 'Build' }).click();
   await expect(page.getByRole('button', { name: /AWARE_OTHER/ })).toBeVisible();
 
-  // Preview the unsaved draft in the browser: an under-18 is terminated
-  await page.getByRole('tab', { name: 'Preview' }).click();
+  // Preview the unsaved draft in the browser (Design tab; the separate Preview tab was removed 2026-12-16): an under-18 is terminated
+  await page.getByRole('tab', { name: 'Design', exact: true }).click();
   await page.getByRole('spinbutton', { name: 'How old are you?' }).fill('15');
   await page.getByLabel('Woman', { exact: true }).check();
   await page.getByRole('button', { name: 'Next' }).click();
