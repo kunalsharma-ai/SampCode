@@ -19,6 +19,7 @@ import { CopyField, ErrorNote, Shell } from '@/components/Shell';
 import { VisualEditor } from '@/components/VisualEditor';
 import { Preview } from '@/components/Preview';
 import { previewable } from '@/components/PreviewTab';
+import { RandomDataButton } from '@/components/RandomData';
 import { fixPageIds, friendlyPath } from '@/lib/ids';
 import { SurveyLinkBar, SurveyShare, useSurveyLinks, type SurveyLinkInfo } from '@/components/SurveyShare';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
@@ -133,6 +134,18 @@ const TABS = [
   'analysis',
 ] as const;
 type Tab = (typeof TABS)[number];
+/**
+ * Tabs that work on fieldwork and collected data (Kunal, 2026-12-16): shown once the survey is published
+ * (live). QA lab stays available in draft to test the logic (Kunal's follow-up), as do Preview and RDG.
+ */
+const AFTER_PUBLISH: readonly Tab[] = ['distribute', 'capi', 'quality', 'results', 'analysis'];
+const TAB_LABEL: Partial<Record<Tab, string>> = {
+  distribute: 'Distribution',
+  capi: 'Interviewers',
+  quality: 'Quality & fieldwork',
+  results: 'Quotas & data',
+  analysis: 'Analysis',
+};
 
 export default function SurveyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -499,6 +512,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                     <Redo2 size={15} aria-hidden="true" />
                   </button>
                 </span>
+                <RandomDataButton surveyId={id} hasLive={isLive} unsaved={unsaved} onSave={() => save()} />
                 <button onClick={() => void save()} disabled={busy} title={unsaved ? 'Save now' : 'Everything is saved'}>
                   Save draft
                 </button>
@@ -542,7 +556,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           </span>
         </span>
       </PageHeader>
-      {links ? <SurveyLinkBar links={links} onShare={() => setTab('share')} /> : null}
+      {/* The survey link bar shows once the survey is published (Kunal, 2026-12-16); drafts use the test link in Share & manage. */}
+      {links && isLive ? <SurveyLinkBar links={links} onShare={() => setTab('share')} /> : null}
       {notice ? <p className="ok-text">{notice}</p> : null}
       <ErrorNote error={error} />
       {isLive && !locked ? <LiveChangesNotice changes={liveChanges} /> : null}
@@ -565,15 +580,18 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
             ['results', 'Quotas & data'],
             ['analysis', 'Analysis'],
           ] as Array<[Tab, string]>
-        ).map(([k, label]) => {
-          const Icon = TAB_ICONS[k] ?? ClipboardCheck;
-          return (
-            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
-              <Icon size={15} aria-hidden="true" />
-              {label}
-            </button>
-          );
-        })}
+        )
+          // Fieldwork and data tabs appear once the survey is published (live).
+          .filter(([k]) => isLive || !AFTER_PUBLISH.includes(k))
+          .map(([k, label]) => {
+            const Icon = TAB_ICONS[k] ?? ClipboardCheck;
+            return (
+              <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
+                <Icon size={15} aria-hidden="true" />
+                {label}
+              </button>
+            );
+          })}
       </div>
       <div className="nx-tab-help">
         <InfoTip key={tab} k={`tab.${tab}` as const} label="What is this tab for?" />
@@ -668,14 +686,14 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         />
       ) : null}
       {tab === 'qa' ? <QaLab surveyId={id} readOnly={readOnly} dirty={dirty} hasLive={!!survey.liveVersionId} /> : null}
-      {tab === 'distribute' ? (
+      {tab === 'distribute' && isLive ? (
         <div className="stack">
           <Distribute survey={survey} readOnly={readOnly} onChanged={() => void Promise.all([load(), reloadLinks()])} />
           <EmailInvitations surveyId={id} readOnly={readOnly} live={!!survey.liveVersionId} />
           <Sampleon surveyId={id} surveyName={survey.name} readOnly={readOnly} live={!!survey.liveVersionId} />
         </div>
       ) : null}
-      {tab === 'capi' ? (
+      {tab === 'capi' && isLive ? (
         <div className="stack">
           <CapiAssignments surveyId={id} readOnly={readOnly} hasLive={!!survey.liveVersionId} />
           <Supervisor surveyId={id} readOnly={readOnly} />
@@ -683,9 +701,16 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           {!readOnly ? <DoNotCallList /> : null}
         </div>
       ) : null}
-      {tab === 'quality' ? <Quality surveyId={id} def={def} readOnly={readOnly} onChange={edit} /> : null}
-      {tab === 'results' ? <Results surveyId={id} readOnly={readOnly} /> : null}
-      {tab === 'analysis' ? (
+      {tab === 'quality' && isLive ? <Quality surveyId={id} def={def} readOnly={readOnly} onChange={edit} /> : null}
+      {tab === 'results' && isLive ? <Results surveyId={id} readOnly={readOnly} /> : null}
+      {!isLive && AFTER_PUBLISH.includes(tab) ? (
+        <p className="panel muted" data-testid="tab-after-publish">
+          {TAB_LABEL[tab]} opens once the survey is published and live. While it is a draft, check the logic in <strong>QA lab</strong>,{' '}
+          <strong>Preview</strong> and with <strong>RDG</strong> (random data that follows the survey&apos;s logic, as an Excel or CSV
+          download).
+        </p>
+      ) : null}
+      {tab === 'analysis' && isLive ? (
         <div className="stack">
           <Analysis surveyId={id} readOnly={readOnly} />
           <ChoiceResults surveyId={id} def={def} />

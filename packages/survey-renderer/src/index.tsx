@@ -1686,6 +1686,8 @@ export const defaultThemeCss = `
 .zx-card:focus:not(:focus-visible){outline:none;}
 .zx-title{font-size:1.1rem;font-weight:600;margin:0 0 16px;color:var(--zx-muted);}
 .zx-welcome{color:var(--zx-muted);margin:0 0 16px;}
+.zx-welcome-figure{margin:0 0 12px;}
+.zx-welcome-img{display:block;max-width:100%;max-height:220px;height:auto;object-fit:contain;border-radius:calc(var(--zx-radius,8px) / 2);}
 .zx-progress{height:6px;border-radius:3px;background:var(--zx-accent-soft);overflow:hidden;margin:0 0 20px;}
 .zx-progress>div{height:100%;background:var(--zx-accent);transition:width .3s ease;}
 .zx-page{display:flex;flex-direction:column;gap:20px;}
@@ -2126,6 +2128,30 @@ export function SurveyHeader({ theme, progress, progressLabel }: { theme?: Theme
 /** Small print under the survey (theme footer text). */
 export function SurveyFooter({ theme }: { theme?: Theme }) {
   return theme?.footerText ? <p className="zx-footer-text">{theme.footerText}</p> : null;
+}
+
+/** The welcome statement on the first page: an optional picture (logo, banner) above the text. */
+export function SurveyWelcome({
+  text,
+  image,
+  mediaUrl = defaultMediaUrl,
+}: {
+  text?: string;
+  image?: { id: string; alt?: string; caption?: string };
+  mediaUrl?: (id: string) => string;
+}) {
+  if (!text && !image) return null;
+  return (
+    <div className="zx-welcome-block" data-testid="survey-welcome">
+      {image ? (
+        <figure className="zx-welcome-figure zx-media">
+          <img className="zx-welcome-img" src={mediaUrl(image.id)} alt={image.alt ?? ''} />
+          {image.caption ? <figcaption>{image.caption}</figcaption> : null}
+        </figure>
+      ) : null}
+      {text ? <p className="zx-welcome">{text}</p> : null}
+    </div>
+  );
 }
 
 /** Branded side panel of the split layout (shown next to the questions on wide screens only). */

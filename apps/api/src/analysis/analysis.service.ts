@@ -358,9 +358,15 @@ export class AnalysisService {
     return r;
   }
 
-  async saveReport(user: AuthUser, surveyId: string, name: string, config: ReportConfig, id?: string) {
+  async saveReport(user: AuthUser, surveyId: string, name: string, config: ReportConfig, id?: string, isDefault?: boolean) {
     await this.surveys.getSurvey(user, surveyId);
-    const data = { name, config: config as unknown as Prisma.InputJsonValue };
+    const data = { name, config: config as unknown as Prisma.InputJsonValue, ...(isDefault === undefined ? {} : { isDefault }) };
+    // One default view per survey: making this one the default clears the others.
+    if (isDefault)
+      await this.prisma.report.updateMany({
+        where: { surveyId, tenantId: user.tenantId, isDefault: true, ...(id ? { NOT: { id } } : {}) },
+        data: { isDefault: false },
+      });
     const r = id
       ? await this.prisma.report.update({ where: { id: (await this.report(user, id)).id }, data })
       : await this.prisma.report.create({ data: { ...data, tenantId: user.tenantId, surveyId, createdById: user.id } });

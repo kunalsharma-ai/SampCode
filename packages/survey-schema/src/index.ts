@@ -534,8 +534,9 @@ export function scaleCodes(q: Pick<ScaleQuestion, 'min' | 'max' | 'dontKnow'>): 
 }
 
 /** Media ids used anywhere in a definition (question media and option images). */
-export function mediaIdsOf(def: { pages: Array<{ questions: Question[] }> }): string[] {
+export function mediaIdsOf(def: { pages: Array<{ questions: Question[] }>; welcomeImage?: MediaRef }): string[] {
   const ids = new Set<string>();
+  if (def.welcomeImage) ids.add(def.welcomeImage.id);
   for (const p of def.pages)
     for (const q of p.questions) {
       if (q.media) ids.add(q.media.id);
@@ -868,6 +869,8 @@ export const surveyDefinitionSchema = z.object({
   /** BCP 47 language tag of the source text. */
   language: z.string().default('en'),
   welcome: z.string().optional(),
+  /** Picture shown with the welcome text on the first page (an uploaded survey image, e.g. a logo or banner). */
+  welcomeImage: mediaRefSchema.extend({ kind: z.literal('image') }).optional(),
   thankYou: z.string().optional(),
   pages: z.array(pageSchema).min(1),
   terminations: z.array(terminationSchema).default([]),

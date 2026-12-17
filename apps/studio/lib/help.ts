@@ -31,6 +31,16 @@ const entries = {
     ],
     where: 'Start every working session here to see what changed and what needs attention.',
   },
+  'page.companies': {
+    title: 'Companies',
+    what: 'Your own list of clients (with contact details) and sample vendors (with their redirect end links).',
+    how: [
+      'Open Clients or Vendors and press + Add.',
+      'For a vendor, fill in its vendor ID and the redirect end link for each outcome (complete, terminate, quota full…).',
+      'When you create a project, choose its client from this list; on the project page, add vendors from this list.',
+    ],
+    where: 'Set up a client or vendor once here; every project then picks it from the list, so names and links are never typed twice.',
+  },
   'page.projects': {
     title: 'Projects',
     what: 'A project groups the surveys of one study or client, together with its sample vendors, redirects and who may see it.',
@@ -372,6 +382,40 @@ const entries = {
     what: 'Settings for the whole survey: title, welcome and thank-you texts, going back, progress bar and similar options.',
     how: ['Fill in the texts and tick the options you want.'],
     where: 'Set them at the start; check them again before launch.',
+  },
+  'section.moreOptions': {
+    title: 'More options',
+    what: 'Optional survey settings that most surveys do not need every time: terminations, quotas, URL variables, calculated variables, recodes, cleaning rules, loops and randomized blocks.',
+    how: [
+      'Press + next to an option to open it, then add what you need.',
+      'Press − to fold it away again. A number shows how many items an option already has.',
+    ],
+    where: 'Open only the options this survey needs; the rest stay out of the way.',
+  },
+  'section.rdg': {
+    title: 'RDG (random data generator)',
+    what: 'Makes random test data by sending random respondents through the survey with its real logic: skips, terminations, quotas, validation and calculated variables. The file has the same columns as the data export.',
+    how: [
+      'Press RDG next to Save draft, choose how many respondents and the file type, then Generate and download.',
+      'Open the file and check that skips, terminations and quotas behave as the questionnaire says.',
+      'Type a seed to get exactly the same data again.',
+    ],
+    where: 'Use it after building the survey and before launch. Nothing is saved: no responses are created and quotas stay untouched.',
+  },
+  'section.companyClient': {
+    title: 'Client details',
+    what: 'A client company: its name and how to reach it.',
+    how: ['Type the client name (required) and any contact details you want to keep.'],
+    where: 'Projects choose their client from this list when they are created.',
+  },
+  'section.companyVendor': {
+    title: 'Vendor details',
+    what: 'A sample vendor: its vendor ID, contact details and where respondents go back to after the survey.',
+    how: [
+      'Type the vendor name and vendor ID (shown on links as vid=…).',
+      'Fill in a redirect end link per outcome. [UID] is replaced by the respondent id and [STATUS] by the status word.',
+    ],
+    where: 'On a project page, add the vendor from the list: its links are copied into the project and can still be changed there.',
   },
   'section.terminations': {
     title: 'Terminations',

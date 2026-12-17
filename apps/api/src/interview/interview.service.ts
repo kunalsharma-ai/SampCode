@@ -128,7 +128,14 @@ export type InterviewState =
       state: 'in_progress';
       token?: string;
       look: Look;
-      survey: { title: string; welcome?: string; showProgress: boolean; allowBack: boolean; language: string };
+      survey: {
+        title: string;
+        welcome?: string;
+        welcomeImage?: { kind: 'image'; id: string; alt: string; caption?: string };
+        showProgress: boolean;
+        allowBack: boolean;
+        language: string;
+      };
       page: { id: string; title?: string; questions: PublicQuestion[] };
       /** Answers already given for this page (when resuming or going back). */
       answers: Answers;
@@ -758,6 +765,7 @@ export class InterviewService {
       survey: {
         title: def.title,
         welcome: r.currentPage === first ? def.welcome : undefined,
+        welcomeImage: r.currentPage === first ? def.welcomeImage : undefined,
         showProgress: def.settings.showProgress,
         allowBack: def.settings.allowBack,
         language: def.language,

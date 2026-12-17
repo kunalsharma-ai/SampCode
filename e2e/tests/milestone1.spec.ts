@@ -50,7 +50,8 @@ test('program, publish, respond, redirect, export', async ({ page, context }) =>
   await expect(page.getByRole('heading', { level: 1, name: 'Cardiology tracker' })).toBeVisible();
 
   // --- Vendor from the Sampledge preset ---
-  await page.getByRole('button', { name: '+ Sampledge preset' }).click();
+  await page.getByLabel('Vendor to add').selectOption('preset:sampledge');
+  await page.getByRole('button', { name: '+ Add vendor' }).click();
   await expect(page.getByTestId('vendor-editor').getByLabel('Quota full URL')).toHaveValue(
     'https://platform.sampledge.com/response/status?status=[STATUS]&uid=[UID]',
   );

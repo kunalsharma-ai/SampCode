@@ -7,7 +7,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { autoConfirm } from './confirm-helper';
+import { autoConfirm, publishForFieldworkTabs } from './confirm-helper';
 
 const demo = readFileSync(join(__dirname, '../../docs/examples/demo-screener.json'), 'utf8');
 const run = `m5${Date.now().toString(36)}`;
@@ -44,10 +44,17 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   // "Project created" acknowledgement, then the project's setup page.
   await page.getByTestId('project-created-dialog').getByRole('button', { name: 'Set up project now' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Field study' })).toBeVisible();
-  await page.getByRole('button', { name: '+ Custom vendor' }).click();
+  // Vendors are added from the organization's company list (Companies page).
+  const made = await page.request.post('/api/companies', {
+    data: { kind: 'VENDOR', name: 'Panel', code: 'PN' },
+    headers: { 'x-zapx-csrf': '1' },
+  });
+  expect(made.ok(), await made.text()).toBe(true);
+  await page.reload();
+  await page.getByLabel('Vendor to add').selectOption({ label: 'Panel (vid=PN)' });
+  await page.getByRole('button', { name: '+ Add vendor' }).click();
   const editor = page.getByTestId('vendor-editor');
-  await editor.getByLabel('Name').fill('Panel');
-  await editor.getByLabel('Vendor ID on links (vid)').fill('PN');
+  await expect(editor.getByLabel('Vendor ID on links (vid)')).toHaveValue('PN');
   await editor.getByRole('button', { name: 'Save vendor' }).click();
   await expect(page.getByRole('cell', { name: /Panel vid=PN/ })).toBeVisible();
 
@@ -56,13 +63,14 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   await page.getByRole('tab', { name: 'JSON' }).click();
   await page.getByLabel('Survey definition JSON').fill(demo);
   await page.getByRole('button', { name: 'Apply JSON' }).click();
+  await publishForFieldworkTabs(page);
   await page.getByRole('tab', { name: 'Quality & fieldwork' }).click();
   const settings = page.getByTestId('quality-settings');
   await settings.getByLabel('Minimum length (seconds)').fill('30');
   await page.getByRole('button', { name: 'Save draft' }).click();
-  await expect(page.getByText(/Saved draft v1/)).toBeVisible();
+  await expect(page.getByText(/Saved draft v\d+/)).toBeVisible();
   await page.getByRole('button', { name: 'Publish' }).click();
-  await expect(page.getByText(/Published version 1/)).toBeVisible();
+  await expect(page.getByText(/Published version \d+/)).toBeVisible();
   const surveyId = page.url().match(/\/surveys\/([^/?#]+)/)![1];
 
   // --- A speeding respondent with a gibberish answer ---
