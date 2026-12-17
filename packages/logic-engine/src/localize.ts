@@ -27,6 +27,8 @@ export function textKeys(def: SurveyDefinition, presentation?: Pick<Presentation
   for (const l of def.loops ?? []) l.items.forEach((it) => add(`loop.${l.id}.item.${it.code}`, it.label, `Loop ${l.id} item ${it.code}`));
   for (const p of def.pages) {
     add(`page.${p.id}.title`, p.title, `Page ${p.id} title`);
+    add(`page.${p.id}.description`, p.description, `Page ${p.id} description`);
+    add(`page.${p.id}.image.alt`, p.image?.alt, `Page ${p.id} picture description`);
     for (const q of p.questions) {
       add(`q.${q.id}.text`, q.text, `${q.id} question text`);
       if (q.media) {
@@ -99,6 +101,8 @@ export function localizeDefinition(def: SurveyDefinition, lang: Language | undef
     pages: def.pages.map((p) => ({
       ...p,
       title: tOpt(`page.${p.id}.title`, p.title),
+      description: tOpt(`page.${p.id}.description`, p.description),
+      ...(p.image ? { image: { ...p.image, alt: t(`page.${p.id}.image.alt`, p.image.alt) } } : {}),
       questions: p.questions.map((source) => {
         // Custom HTML is written in the source language: a translated question shows its translated text.
         const q = source.html && lang.texts[`q.${source.id}.text`]?.text.trim() ? { ...source, html: undefined } : source;

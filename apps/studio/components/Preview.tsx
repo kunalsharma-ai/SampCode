@@ -16,12 +16,14 @@ import {
   prepareSurvey,
   progressPercent,
   renderQuestion,
+  pipeText,
   validatePage,
 } from '@zapx/logic-engine';
 import {
   SurveyFooter,
   SurveyHeader,
   SurveyWelcome,
+  PageIntro,
   SurveyPage,
   SurveySide,
   focusSteps,
@@ -251,7 +253,11 @@ export function Preview({
             {(def.welcome || def.welcomeImage) && Object.keys(answers).length === 0 && step === 0 ? (
               <SurveyWelcome text={def.welcome} image={def.welcomeImage} />
             ) : null}
-            {page.title ? <h1 className="zx-title">{page.title}</h1> : null}
+            <PageIntro
+              title={page.title ? pipeText(page.title, def, answers) : undefined}
+              description={page.description ? pipeText(page.description, def, answers) : undefined}
+              image={page.image}
+            />
             <SurveyPage
               focusIndex={oneAtATime ? step : undefined}
               questions={questions}

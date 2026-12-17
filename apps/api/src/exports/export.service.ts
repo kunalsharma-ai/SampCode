@@ -1,14 +1,41 @@
 import ExcelJS from 'exceljs';
 import type { Response, SurveyVersion } from '@zapx/db';
-import { EYETRACK_STATUSES, allQuestions, parseEyeTrack, type Answers, type SurveyDefinition } from '@zapx/survey-schema';
+import {
+  EYETRACK_STATUSES,
+  allQuestions,
+  parseEyeTrack,
+  scaleCodes,
+  type Answers,
+  type ScaleQuestion,
+  type SurveyDefinition,
+} from '@zapx/survey-schema';
+import { writeSav } from './sav';
 import { aoiDwellShares, codes, variables } from '@zapx/analysis-core';
 import { computeVariables, prepareSurvey } from '@zapx/logic-engine';
 
-interface Column {
+export interface Column {
   key: string;
   label: string;
   get(r: ExportRow): string | number | null;
+  /** Value labels of a coded column (answer codes and their labels): the codebook, Excel labels sheet and SPSS. */
+  values?: ValueLabel[];
+  /** SPSS measurement level; coded columns default to nominal, others to scale. */
+  measure?: 'nominal' | 'ordinal' | 'scale';
 }
+
+export interface ValueLabel {
+  code: number;
+  label: string;
+}
+
+const YES_NO: ValueLabel[] = [
+  { code: 0, label: 'No' },
+  { code: 1, label: 'Yes' },
+];
+const PICKED: ValueLabel[] = [
+  { code: 0, label: 'Not selected' },
+  { code: 1, label: 'Selected' },
+];
 
 export type ExportRow = Pick<
   Response,
@@ -58,7 +85,7 @@ export class ExportService {
       { key: 'status', label: 'Status', get: (r) => r.status.toLowerCase() },
       { key: 'outcome_reason', label: 'Termination or quota that ended the interview', get: (r) => r.outcomeReason },
       { key: 'survey_version', label: 'Survey version answered', get: (r) => r.version.version },
-      { key: 'test', label: 'Test response (1 = yes)', get: (r) => (r.isTest ? 1 : 0) },
+      { key: 'test', label: 'Test response (1 = yes)', get: (r) => (r.isTest ? 1 : 0), values: YES_NO },
       { key: 'started_at', label: 'Started (UTC)', get: (r) => r.startedAt.toISOString() },
       { key: 'completed_at', label: 'Finished (UTC)', get: (r) => r.completedAt?.toISOString() ?? null },
       { key: 'mode', label: 'Mode (cawi = online, capi = interviewer)', get: (r) => r.mode.toLowerCase() },
@@ -115,7 +142,12 @@ export class ExportService {
           }
           case 'signature':
             // The drawing stays in SampCode (shown in the review queue); the export says whether it was given.
-            add({ key: q.id, label: `${q.id}: signed (1/0)`, get: (r) => (ans(r)[q.id] === undefined ? null : ans(r)[q.id] ? 1 : 0) });
+            add({
+              key: q.id,
+              label: `${q.id}: signed (1/0)`,
+              get: (r) => (ans(r)[q.id] === undefined ? null : ans(r)[q.id] ? 1 : 0),
+              values: YES_NO,
+            });
             break;
           case 'eyetrack': {
             // Experimental webcam eye tracking: the outcome, the calibration error, and per area of
@@ -148,6 +180,7 @@ export class ExportService {
               add({
                 key: `${q.id}_${reg.code}`,
                 label: `${q.id}: ${reg.label}`,
+                values: PICKED,
                 get: (r) => {
                   const a = ans(r)[q.id];
                   if (a === undefined || a === null) return null;
@@ -161,6 +194,7 @@ export class ExportService {
               add({
                 key: `${q.id}_${o.code}`,
                 label: `${q.id}: group of ${o.label}`,
+                values: q.groups.map((g) => ({ code: g.code, label: g.label })),
                 get: (r) => {
                   const a = ans(r)[q.id];
                   return a && typeof a === 'object' && !Array.isArray(a) ? ((a as Record<string, number>)[String(o.code)] ?? null) : null;
@@ -172,6 +206,7 @@ export class ExportService {
               add({
                 key: `${q.id}_${o.code}`,
                 label: `${q.id}: ${o.label}`,
+                values: PICKED,
                 get: (r) => {
                   const a = ans(r)[q.id];
                   if (a === undefined || a === null) return null;
@@ -184,6 +219,7 @@ export class ExportService {
               add({
                 key: `${q.id}_${row.id}`,
                 label: `${q.id}: ${row.label}`,
+                values: q.columns.map((c) => ({ code: c.code, label: c.label })),
                 get: (r) => {
                   const a = ans(r)[q.id];
                   return a && typeof a === 'object' && !Array.isArray(a) ? ((a as Record<string, number>)[row.id] ?? null) : null;
@@ -196,6 +232,7 @@ export class ExportService {
               add({
                 key: `${q.id}_${o.code}`,
                 label: `${q.id}: rank of ${o.label}`,
+                measure: 'ordinal',
                 get: (r) => {
                   const a = ans(r)[q.id];
                   if (!Array.isArray(a)) return null;
@@ -219,6 +256,11 @@ export class ExportService {
             add({
               key: q.id,
               label: q.text,
+              ...(q.type === 'single'
+                ? { values: q.options.map((o) => ({ code: o.code, label: o.label })) }
+                : q.type === 'scale'
+                  ? { values: scaleLabels(q), measure: 'ordinal' as const }
+                  : {}),
               get: (r) => {
                 const a = ans(r)[q.id];
                 return typeof a === 'number' || typeof a === 'string' ? a : null;
@@ -249,9 +291,11 @@ export class ExportService {
         for (const rc of def.recodes ?? []) {
           const v = vars.find((x) => x.id === rc.id && x.derivation?.kind === 'recode');
           if (!v) continue;
+          const numericCodes = v.categories.filter((c): c is { code: number; label: string } => typeof c.code === 'number');
           add({
             key: rc.id,
             label: v.label,
+            ...(v.kind !== 'multi' && numericCodes.length ? { values: numericCodes } : {}),
             get: (r) => {
               const a = ans(r);
               const c = codes(v, {
@@ -280,23 +324,31 @@ export class ExportService {
     return '﻿' + lines.join('\r\n') + '\r\n';
   }
 
-  async toXlsx(columns: Column[], rows: ExportRow[], versions: Pick<SurveyVersion, 'definition' | 'version'>[]): Promise<Buffer> {
+  /**
+   * Excel export (Kunal, 2026-12-17): three sheets. "Data (labels)" shows answer labels in place of
+   * codes, "Data (codes)" the codes, and "Codebook" every variable with its description and codes.
+   */
+  async toXlsx(columns: Column[], rows: ExportRow[]): Promise<Buffer> {
     const wb = new ExcelJS.Workbook();
     wb.creator = 'Sampledge SampCode';
-    const data = wb.addWorksheet('Responses');
-    data.columns = columns.map((c) => ({ header: c.key, key: c.key, width: Math.min(40, Math.max(10, c.key.length + 2)) }));
-    for (const r of rows) {
-      data.addRow(
-        Object.fromEntries(
-          columns.map((c) => {
-            const v = c.get(r);
-            return [c.key, typeof v === 'string' ? safeCell(v) : v];
-          }),
-        ),
-      );
-    }
-    data.getRow(1).font = { bold: true };
-    data.views = [{ state: 'frozen', ySplit: 1 }];
+    const sheet = (name: string, cell: (c: Column, v: string | number | null) => string | number | null) => {
+      const ws = wb.addWorksheet(name);
+      ws.columns = columns.map((c) => ({ header: c.key, key: c.key, width: Math.min(40, Math.max(10, c.key.length + 2)) }));
+      for (const r of rows) {
+        ws.addRow(
+          Object.fromEntries(
+            columns.map((c) => {
+              const v = cell(c, c.get(r));
+              return [c.key, typeof v === 'string' ? safeCell(v) : v];
+            }),
+          ),
+        );
+      }
+      ws.getRow(1).font = { bold: true };
+      ws.views = [{ state: 'frozen', ySplit: 1 }];
+    };
+    sheet('Data (labels)', (c, v) => labelOf(c, v));
+    sheet('Data (codes)', (_c, v) => v);
 
     const book = wb.addWorksheet('Codebook');
     book.columns = [
@@ -305,21 +357,51 @@ export class ExportService {
       { header: 'Code', key: 'code', width: 10 },
       { header: 'Label', key: 'label', width: 40 },
     ];
-    for (const c of columns) book.addRow({ variable: c.key, description: c.label });
-    const latest = versions.reduce((a, b) => (b.version > a.version ? b : a));
-    for (const q of allQuestions(prepareSurvey(latest.definition as unknown as SurveyDefinition))) {
-      if (q.type === 'single') for (const o of q.options) book.addRow({ variable: q.id, code: o.code, label: o.label });
-      if (q.type === 'cardsort') for (const o of q.groups) book.addRow({ variable: `${q.id}_*`, code: o.code, label: o.label });
-      if (q.type === 'scale') {
-        book.addRow({ variable: q.id, code: q.min, label: q.minLabel ?? `${q.min} (lowest)` });
-        book.addRow({ variable: q.id, code: q.max, label: q.maxLabel ?? `${q.max} (highest)` });
-        if (q.dontKnow) book.addRow({ variable: q.id, code: q.dontKnow.code, label: q.dontKnow.label });
-      }
-      if (q.type === 'grid') for (const o of q.columns) book.addRow({ variable: `${q.id}_*`, code: o.code, label: o.label });
+    for (const c of columns) {
+      book.addRow({ variable: c.key, description: safeCell(c.label) });
+      for (const v of c.values ?? []) book.addRow({ variable: c.key, code: v.code, label: safeCell(v.label) });
     }
     book.getRow(1).font = { bold: true };
+    book.views = [{ state: 'frozen', ySplit: 1 }];
     return Buffer.from(await wb.xlsx.writeBuffer());
   }
+
+  /** SPSS Statistics data file (.sav) with variable labels, value labels and measurement levels. */
+  toSav(columns: Column[], rows: ExportRow[], title?: string): Buffer {
+    return writeSav(
+      columns.map((c) => ({ name: c.key, label: c.label, values: c.values, measure: c.measure })),
+      rows.map((r) => columns.map((c) => c.get(r))),
+      { label: title },
+    );
+  }
+}
+
+/** A cell with its answer label in place of the code (multi-answer recodes "1;3" become "A; C"). */
+export function labelOf(c: Column, v: string | number | null): string | number | null {
+  if (!c.values?.length || v === null) return v;
+  const byCode = new Map(c.values.map((x) => [x.code, x.label]));
+  if (typeof v === 'number') return byCode.get(v) ?? v;
+  if (/^-?\d+(;-?\d+)*$/.test(v))
+    return v
+      .split(';')
+      .map((x) => byCode.get(Number(x)) ?? x)
+      .join('; ');
+  return v;
+}
+
+/** Value labels of a rating scale: every point, with the end labels and "don't know". */
+function scaleLabels(q: ScaleQuestion): ValueLabel[] {
+  return scaleCodes(q).map((code) => ({
+    code,
+    label:
+      q.dontKnow && code === q.dontKnow.code
+        ? q.dontKnow.label
+        : code === q.min && q.minLabel
+          ? `${code} ${q.minLabel}`
+          : code === q.max && q.maxLabel
+            ? `${code} ${q.maxLabel}`
+            : String(code),
+  }));
 }
 
 /** A calculated variable's value as a spreadsheet cell (true/false become 1/0). */

@@ -120,7 +120,8 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
 
   // --- 4. Optional page fields stay hidden until used; 9. Page IDs are made safe as typed ---
   await outline.getByRole('button', { name: 'Page 2', exact: true }).click();
-  await expect(page.getByRole('button', { name: '+ Add title' })).toBeVisible();
+  // The page title section (title, description, image) is always shown (Kunal, 2026-12-17).
+  await expect(page.getByTestId('page-title-section')).toBeVisible();
   await expect(page.getByRole('button', { name: '+ Add display condition' })).toBeVisible();
   await expect(page.getByLabel('Show this page only if')).toHaveCount(0);
   await page.getByLabel('Page ID').fill('Page 2 intro');

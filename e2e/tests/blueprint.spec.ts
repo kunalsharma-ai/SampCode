@@ -29,11 +29,15 @@ test('template, question bank and programmer workspace', async ({ page }) => {
 
   // --- Save AGE to the question bank ---
   await page.getByRole('button', { name: /^AGE\b/ }).click();
-  await page.getByRole('button', { name: 'Save to question bank' }).click();
-  await page.getByLabel('Title in the bank').fill('Age bands');
-  await page.getByLabel('Category').fill('Demographics');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Saved. Anyone in your organization')).toBeVisible();
+  // The star (bookmark) next to the question heading opens the save pop-up.
+  await page.getByRole('button', { name: 'Save question AGE to the question bank' }).click();
+  const bankDialog = page.getByRole('dialog', { name: 'Save AGE to the question bank' });
+  await bankDialog.getByLabel('Title in the bank').fill('Age bands');
+  await bankDialog.getByLabel('Category').fill('Demographics');
+  await bankDialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(bankDialog.getByText('Saved. Anyone in your organization')).toBeVisible();
+  await bankDialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await expect(page.getByRole('button', { name: 'Save question AGE to the question bank' })).toHaveAttribute('aria-pressed', 'true');
 
   // --- The question bank page lists it ---
   await page.getByRole('link', { name: 'Question bank' }).click();

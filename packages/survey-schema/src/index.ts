@@ -534,21 +534,28 @@ export function scaleCodes(q: Pick<ScaleQuestion, 'min' | 'max' | 'dontKnow'>): 
 }
 
 /** Media ids used anywhere in a definition (question media and option images). */
-export function mediaIdsOf(def: { pages: Array<{ questions: Question[] }>; welcomeImage?: MediaRef }): string[] {
+export function mediaIdsOf(def: { pages: Array<{ questions: Question[]; image?: MediaRef }>; welcomeImage?: MediaRef }): string[] {
   const ids = new Set<string>();
   if (def.welcomeImage) ids.add(def.welcomeImage.id);
-  for (const p of def.pages)
+  for (const p of def.pages) {
+    if (p.image) ids.add(p.image.id);
     for (const q of p.questions) {
       if (q.media) ids.add(q.media.id);
       if ((q.type === 'hotspot' || q.type === 'eyetrack') && q.image) ids.add(q.image);
       if ('options' in q) for (const o of q.options) if (o.image) ids.add(o.image);
     }
+  }
   return [...ids];
 }
 
 export const pageSchema = z.object({
   id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'Page ID can only use letters, digits, _ and - (no spaces), up to 64 characters'),
+  /** Page title, shown at the top of the page above its questions. */
   title: z.string().optional(),
+  /** Page description (Kunal, 2026-12-17): text under the title, above the questions. */
+  description: z.string().max(5000).optional(),
+  /** Optional picture at the top of the page (a company logo, a product shot…), from the survey's media. */
+  image: mediaRefSchema.extend({ kind: z.literal('image') }).optional(),
   /** Show the page only when this expression is true. */
   condition: expression.optional(),
   questions: z.array(questionSchema).min(1),

@@ -413,7 +413,7 @@ export class SurveysController {
       user,
       id,
       {
-        format: format === 'xlsx' ? 'xlsx' : 'csv',
+        format: format === 'xlsx' || format === 'sav' ? format : 'csv',
         includeTest: includeTest === 'true',
         statuses: status ? status.toUpperCase().split(',') : undefined,
       },

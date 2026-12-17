@@ -337,9 +337,18 @@ export function useHasMediaLibrary() {
 export function WelcomeImageEditor({
   image,
   onChange,
+  heading = 'Logo or image with the welcome text',
+  name = 'Welcome image',
+  hint = "Shown above the welcome text on the first page, e.g. your client's logo or a study banner.",
+  testId = 'welcome-image',
 }: {
   image: { kind: 'image'; id: string; alt: string; caption?: string } | undefined;
   onChange: (m: { kind: 'image'; id: string; alt: string; caption?: string } | undefined) => void;
+  heading?: string;
+  /** Accessible name of the section; also used in the Remove button ("Remove welcome image"). */
+  name?: string;
+  hint?: string;
+  testId?: string;
 }) {
   const lib = useContext(LibraryContext);
   if (!lib) return null;
@@ -347,8 +356,8 @@ export function WelcomeImageEditor({
   const pick = (f: MediaFile) =>
     onChange({ kind: 'image', id: f.id, alt: image?.alt || f.name.replace(/\.[a-z0-9]+$/i, ''), caption: image?.caption });
   return (
-    <section className="media-editor stack" aria-label="Welcome image" data-testid="welcome-image">
-      <h3>Logo or image with the welcome text</h3>
+    <section className="media-editor stack" aria-label={name} data-testid={testId}>
+      <h3>{heading}</h3>
       {image ? (
         <div className="row" style={{ alignItems: 'flex-start' }}>
           <MediaThumb kind="image" id={image.id} alt={image.alt} />
@@ -368,14 +377,14 @@ export function WelcomeImageEditor({
             {!lib.readOnly ? (
               <div>
                 <button type="button" className="link danger" onClick={() => onChange(undefined)}>
-                  Remove welcome image
+                  Remove {name.toLowerCase()}
                 </button>
               </div>
             ) : null}
           </div>
         </div>
       ) : (
-        <p className="muted small">Shown above the welcome text on the first page, e.g. your client&apos;s logo or a study banner.</p>
+        <p className="muted small">{hint}</p>
       )}
       {!lib.readOnly ? (
         <div className="row">

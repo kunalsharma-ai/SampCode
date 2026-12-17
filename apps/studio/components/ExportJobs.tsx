@@ -8,7 +8,7 @@ interface ExportResult {
   name: string;
   size: number;
   rows: number;
-  format: 'csv' | 'xlsx';
+  format: 'csv' | 'xlsx' | 'sav';
   expiresAt: string;
 }
 
@@ -67,7 +67,7 @@ export function ExportJobs({ surveyId, includeTest }: { surveyId: string; includ
     };
   }, [load]);
 
-  const start = async (format: 'csv' | 'xlsx') => {
+  const start = async (format: 'csv' | 'xlsx' | 'sav') => {
     setError(null);
     try {
       await api(`/surveys/${surveyId}/jobs/export`, { method: 'POST', body: { format, includeTest } });
@@ -96,6 +96,7 @@ export function ExportJobs({ surveyId, includeTest }: { surveyId: string; includ
         <div style={{ flex: 1 }} />
         <button onClick={() => start('csv')}>Background CSV</button>
         <button onClick={() => start('xlsx')}>Background Excel</button>
+        <button onClick={() => start('sav')}>Background SPSS</button>
       </div>
       <ErrorNote error={error} />
       {jobs.length ? (
