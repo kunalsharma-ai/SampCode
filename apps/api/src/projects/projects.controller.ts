@@ -9,7 +9,14 @@ import { parseBody } from '../common/validation';
 import type { AuthUser } from '../auth/auth.types';
 import { CAN_EDIT } from '../auth/decorators';
 
-const createSchema = z.object({ name: z.string().min(1).max(200), client: z.string().max(200).optional() });
+const createSchema = z.object({
+  name: z.string().min(1).max(200),
+  /** Client from the organization's company list (Companies page). Wins over `client`. */
+  clientId: z.string().min(1).max(64).optional(),
+  /** Free-text client name (API callers and older studios). */
+  client: z.string().max(200).optional(),
+});
+const clientSchema = z.object({ clientId: z.string().min(1).max(64).nullable() });
 
 export const PROJECT_STATUSES = ['DRAFT', 'UNDER_APPROVAL', 'APPROVED', 'RUNNING', 'PAUSED', 'COMPLETED'] as const;
 export type ProjectStatusName = (typeof PROJECT_STATUSES)[number];
@@ -86,8 +93,17 @@ export class ProjectsController {
     return this.get(user, id);
   }
 
+  /** A client company of this organization (Companies page), or 404. */
+  private async clientCompany(user: AuthUser, clientId: string) {
+    const c = await this.prisma.company.findFirst({ where: { id: clientId, tenantId: user.tenantId, kind: 'CLIENT', deletedAt: null } });
+    if (!c) throw new NotFoundException('That client is not in your company list');
+    return c;
+  }
+
   async create(user: AuthUser, body: unknown) {
-    const input = parseBody(createSchema, body);
+    const parsed = parseBody(createSchema, body);
+    const company = parsed.clientId ? await this.clientCompany(user, parsed.clientId) : null;
+    const input = { ...parsed, ...(company ? { client: company.name, clientId: company.id } : {}) };
     const project = await this.prisma.project.create({
       // A member who only sees assigned projects is added to the project they create.
       data: {
@@ -98,6 +114,20 @@ export class ProjectsController {
     });
     await this.audit.record(user, 'project.create', 'project', project.id, input);
     return project;
+  }
+
+  /** Choose the project's client from the company list (null = no client). */
+  async setClient(user: AuthUser, id: string, body: unknown) {
+    const { clientId } = parseBody(clientSchema, body);
+    const project = await this.prisma.project.findFirst({ where: { id, ...this.access.projects(user) } });
+    if (!project) throw new NotFoundException('Project not found');
+    const company = clientId ? await this.clientCompany(user, clientId) : null;
+    const updated = await this.prisma.project.update({
+      where: { id },
+      data: { clientId: company?.id ?? null, client: company?.name ?? null },
+    });
+    await this.audit.record(user, 'project.client', 'project', id, { before: project.client, after: updated.client });
+    return { id, client: updated.client, clientId: updated.clientId };
   }
 
   async get(user: AuthUser, id: string) {
@@ -177,6 +207,12 @@ export function projectsControllerRoutes(r: Router, c: ProjectsController, kit: 
     '/api/projects/:id/status',
     ...kit.route({ controller: 'ProjectsController', handler: 'setStatus', method: 'put', roles: [...CAN_EDIT] }, (req) =>
       c.setStatus(req.user as AuthUser, req.params.id, req.body),
+    ),
+  );
+  r.put(
+    '/api/projects/:id/client',
+    ...kit.route({ controller: 'ProjectsController', handler: 'setClient', method: 'put', roles: [...CAN_EDIT] }, (req) =>
+      c.setClient(req.user as AuthUser, req.params.id, req.body),
     ),
   );
   r.delete(

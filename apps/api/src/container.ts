@@ -102,6 +102,7 @@ import { ProjectMembersController, projectMembersControllerRoutes } from './proj
 import { ProjectsController, projectsControllerRoutes } from './projects/projects.controller';
 import { QaController, qaControllerRoutes } from './qa/qa.controller';
 import { QaService } from './qa/qa.service';
+import { RdgService } from './qa/rdg.service';
 import { TestCasesController, testCasesControllerRoutes } from './qa/test-cases.controller';
 import { NetworkReputationService } from './quality/network-reputation.service';
 import {
@@ -133,6 +134,7 @@ import { TranslationToolsController, translationToolsControllerRoutes } from './
 import { PreferencesController, preferencesControllerRoutes } from './users/preferences.controller';
 import { UsersController, usersControllerRoutes } from './users/users.controller';
 import { VendorsController, vendorsControllerRoutes } from './vendors/vendors.controller';
+import { CompaniesController, companiesControllerRoutes } from './companies/companies.controller';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Token<T = unknown> = abstract new (...args: any[]) => T;
@@ -223,6 +225,7 @@ export const PROVIDERS: Array<[Token, Factory]> = [
   [FieldworkService, (get) => new FieldworkService(get(PrismaService), get(AuditService), get(AccessService), get(QualityService))],
   [DistributionService, (get) => new DistributionService(get(PrismaService), get(AuditService), get(AccessService))],
   [QaService, (get) => new QaService(get(PrismaService), get(SurveysService), get(AuditService))],
+  [RdgService, (get) => new RdgService(get(PrismaService), get(SurveysService), get(ExportService), get(AuditService))],
   [ExportRunner, (get) => new ExportRunner(get(PrismaService), get(SurveysService), get(ExportService), get(AuditService))],
   [ProposeService, (get) => new ProposeService(get(ArchitectService), get(SurveysService), get(ChangeSetsService))],
   [JobsService, (get) => new JobsService(get(PrismaService), get(SurveysService), get(AuditService))],
@@ -315,13 +318,14 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
     SurveysController,
     (get) => new SurveysController(get(SurveysService), get(PrismaService), get(ExportRunner), get(AuditService), get(AccessService)),
   ],
+  [CompaniesController, (get) => new CompaniesController(get(PrismaService), get(AuditService))],
   [
     VendorsController,
     (get) => new VendorsController(get(PrismaService), get(AuditService), get(RedirectService), get(SecretBox), get(AccessService)),
   ],
   [LibraryController, (get) => new LibraryController(get(PrismaService), get(AuditService))],
   [InterviewController, (get) => new InterviewController(get(InterviewService))],
-  [QaController, (get) => new QaController(get(PrismaService), get(SurveysService), get(QaService))],
+  [QaController, (get) => new QaController(get(PrismaService), get(SurveysService), get(QaService), get(RdgService))],
   [TestCasesController, (get) => new TestCasesController(get(PrismaService), get(AuditService), get(SurveysService))],
   [
     ChangeSetsController,
@@ -388,6 +392,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => projectsControllerRoutes(r, get(ProjectsController), kit),
   (r, get, kit) => surveysControllerRoutes(r, get(SurveysController), kit),
   (r, get, kit) => vendorsControllerRoutes(r, get(VendorsController), kit),
+  (r, get, kit) => companiesControllerRoutes(r, get(CompaniesController), kit),
   (r, get, kit) => libraryControllerRoutes(r, get(LibraryController), kit),
   (r, get, kit) => interviewControllerRoutes(r, get(InterviewController), kit),
   (r, get, kit) => qaControllerRoutes(r, get(QaController), kit),

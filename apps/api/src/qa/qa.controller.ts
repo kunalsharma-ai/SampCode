@@ -8,6 +8,8 @@ import type { AuthUser } from '../auth/auth.types';
 import { CAN_EDIT } from '../auth/decorators';
 import { type SurveysService } from '../surveys/surveys.service';
 import { type QaService } from './qa.service';
+import { type RdgService } from './rdg.service';
+import type { Response as ExpressResponse } from 'express';
 
 /** Upper bound for one run inside a request; up to MAX_QA_JOB_RESPONDENTS run as a background job. */
 export const MAX_QA_RESPONDENTS = 2000;
@@ -22,6 +24,16 @@ export const qaRunSchema = (max: number) =>
   });
 const runSchema = qaRunSchema(MAX_QA_RESPONDENTS);
 
+/** RDG (random data generator) rows per download. */
+export const MAX_RDG_RESPONDENTS = 5000;
+const rdgSchema = z.object({
+  respondents: z.number().int().min(1).max(MAX_RDG_RESPONDENTS).default(100),
+  seed: z.string().max(64).optional(),
+  target: z.enum(['draft', 'live']).default('draft'),
+  format: z.enum(['csv', 'xlsx']).default('xlsx'),
+  completesOnly: z.boolean().default(false),
+});
+
 /**
  * QA Laboratory: simulate synthetic respondents through a version of the survey, using the same
  * logic engine as live interviews, and keep the report. Runs never create responses or touch quotas.
@@ -31,7 +43,18 @@ export class QaController {
     private readonly prisma: PrismaService,
     private readonly surveys: SurveysService,
     private readonly qa: QaService,
+    private readonly rdg: RdgService,
   ) {}
+
+  /** RDG: random respondents through the survey's logic, downloaded as CSV or Excel. Nothing is stored. */
+  async randomData(user: AuthUser, id: string, body: unknown, res: ExpressResponse) {
+    const file = await this.rdg.generate(user, id, parseBody(rdgSchema, body ?? {}));
+    res.setHeader('Content-Type', file.type);
+    res.setHeader('Content-Disposition', `attachment; filename="${file.name}"`);
+    res.setHeader('X-Rdg-Summary', JSON.stringify(file.summary));
+    res.setHeader('Access-Control-Expose-Headers', 'X-Rdg-Summary, Content-Disposition');
+    res.send(file.data);
+  }
 
   async run(user: AuthUser, id: string, body: unknown) {
     return this.qa.run(user, id, parseBody(runSchema, body ?? {}));
@@ -64,6 +87,21 @@ export function qaControllerRoutes(r: Router, c: QaController, kit: RouteKit) {
     ...kit.route(
       { controller: 'QaController', handler: 'run', method: 'post', roles: [...CAN_EDIT], throttle: { limit: 30, ttl: 60_000 } },
       (req) => c.run(req.user as AuthUser, req.params.id, req.body),
+    ),
+  );
+  r.post(
+    '/api/surveys/:id/qa/rdg',
+    ...kit.route(
+      {
+        controller: 'QaController',
+        handler: 'randomData',
+        method: 'post',
+        status: 200,
+        roles: [...CAN_EDIT],
+        throttle: { limit: 20, ttl: 60_000 },
+        raw: true,
+      },
+      (req, res) => c.randomData(req.user as AuthUser, req.params.id, req.body, res),
     ),
   );
   r.get(

@@ -332,3 +332,76 @@ export function OptionPictureCell({
 export function useHasMediaLibrary() {
   return !!useContext(LibraryContext);
 }
+
+/** Picture shown with the welcome statement (a logo, banner or key visual): upload or pick, then describe it. */
+export function WelcomeImageEditor({
+  image,
+  onChange,
+}: {
+  image: { kind: 'image'; id: string; alt: string; caption?: string } | undefined;
+  onChange: (m: { kind: 'image'; id: string; alt: string; caption?: string } | undefined) => void;
+}) {
+  const lib = useContext(LibraryContext);
+  if (!lib) return null;
+  const images = lib.files.filter((f) => f.kind === 'image');
+  const pick = (f: MediaFile) =>
+    onChange({ kind: 'image', id: f.id, alt: image?.alt || f.name.replace(/\.[a-z0-9]+$/i, ''), caption: image?.caption });
+  return (
+    <section className="media-editor stack" aria-label="Welcome image" data-testid="welcome-image">
+      <h3>Logo or image with the welcome text</h3>
+      {image ? (
+        <div className="row" style={{ alignItems: 'flex-start' }}>
+          <MediaThumb kind="image" id={image.id} alt={image.alt} />
+          <div className="stack" style={{ flex: 1, minWidth: 220 }}>
+            <label className="field">
+              Describe the image (for screen readers)
+              <input value={image.alt} maxLength={300} onChange={(e) => onChange({ ...image, alt: e.target.value })} />
+            </label>
+            <label className="field">
+              Caption (optional, shown under it)
+              <input
+                value={image.caption ?? ''}
+                maxLength={500}
+                onChange={(e) => onChange({ ...image, caption: e.target.value || undefined })}
+              />
+            </label>
+            {!lib.readOnly ? (
+              <div>
+                <button type="button" className="link danger" onClick={() => onChange(undefined)}>
+                  Remove welcome image
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : (
+        <p className="muted small">Shown above the welcome text on the first page, e.g. your client&apos;s logo or a study banner.</p>
+      )}
+      {!lib.readOnly ? (
+        <div className="row">
+          <UploadButton kind="image" label={image ? 'Replace image' : 'Upload logo or image'} onUploaded={pick} />
+          {images.length ? (
+            <label className="field" style={{ minWidth: 220 }}>
+              Or use an uploaded image
+              <select
+                value=""
+                onChange={(e) => {
+                  const f = images.find((x) => x.id === e.target.value);
+                  if (f) pick(f);
+                }}
+              >
+                <option value="">Choose…</option>
+                {images.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name} ({sizeOf(f.size)})
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+        </div>
+      ) : null}
+      <p className="muted small">PNG, JPEG, WebP or GIF up to 10 MB. The header logo of every page is set in the Design tab.</p>
+    </section>
+  );
+}

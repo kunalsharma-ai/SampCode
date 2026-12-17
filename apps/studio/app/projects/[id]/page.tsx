@@ -13,11 +13,13 @@ import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { SurveyLinks } from '@/components/SurveyLinks';
 import { PROJECT_STATUS_TABS, projectStatusLabel } from '@/components/neon/ProjectsSection';
+import type { Company } from '@/lib/companies';
 
 interface Project {
   id: string;
   name: string;
   client: string | null;
+  clientId?: string | null;
   status: string;
   statusSet: string | null;
   /** One of its surveys has been published: only then can the project be Live or on Hold. */
@@ -36,6 +38,9 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   const [defaults, setDefaults] = useState<Layer | null>(null);
   const [showDefaults, setShowDefaults] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  /** The organization's company list (Companies page): clients and vendors are picked from it. */
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [vendorPick, setVendorPick] = useState('');
   // Arrived from "Project created" (?setup=1): point at the first step, adding a survey.
   const [setup, setSetup] = useState(false);
   const surveyInput = useRef<HTMLInputElement>(null);
@@ -54,7 +59,30 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   }, [id]);
   useEffect(() => {
     void load();
+    void api<Company[]>('/companies').then(setCompanies, () => setCompanies([]));
   }, [load]);
+  const clientList = companies.filter((c) => c.kind === 'CLIENT');
+  const vendorList = companies.filter((c) => c.kind === 'VENDOR');
+
+  /** Opens the vendor editor filled from the chosen list entry (its links are copied and can be changed for this project). */
+  const addVendor = () => {
+    if (vendorPick === 'preset:sampledge') setEditing({ ...emptyVendor(), name: 'Sampledge', code: 'SE', ...presetSampledge() });
+    else if (vendorPick === 'preset:samptrek') setEditing({ ...emptyVendor(), name: 'SampTrek', code: 'PX', integration: 'PROJEXA' });
+    else {
+      const c = vendorList.find((x) => x.id === vendorPick);
+      if (!c) return;
+      setEditing({
+        ...emptyVendor(),
+        name: c.name,
+        code: c.code ?? '',
+        staticUrls: c.staticUrls ?? {},
+        statusWords: c.statusWords ?? {},
+        uidParam: c.uidParam || 'uid',
+        companyId: c.id,
+      });
+    }
+    setVendorPick('');
+  };
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('setup') === '1') setSetup(true);
   }, []);
@@ -124,8 +152,23 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
               </label>
             }
           >
-            {project.client ? `Client: ${project.client}` : 'No client set'} ·{' '}
-            <span className={`badge project-${project.status.toLowerCase()}`}>{projectStatusLabel(project.status)}</span>
+            <ClientPicker
+              project={project}
+              clients={clientList}
+              readOnly={me?.role === 'VIEWER'}
+              onChange={async (clientId) => {
+                try {
+                  const r = await api<{ client: string | null; clientId: string | null }>(`/projects/${id}/client`, {
+                    method: 'PUT',
+                    body: { clientId },
+                  });
+                  setProject((p) => (p ? { ...p, ...r } : p));
+                } catch (err) {
+                  setError(err);
+                }
+              }}
+            />{' '}
+            · <span className={`badge project-${project.status.toLowerCase()}`}>{projectStatusLabel(project.status)}</span>
           </PageHeader>
           {setup && project.surveys.length === 0 ? (
             <section className="panel stack nx-setup-next" style={{ marginTop: 16 }} data-testid="project-setup-next" role="status">
@@ -192,13 +235,32 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
                   <InfoTip k="section.vendors" />
                 </h2>
                 <div style={{ flex: 1 }} />
-                <button onClick={() => setEditing({ ...emptyVendor(), name: 'Sampledge', code: 'SE', ...presetSampledge() })}>
-                  + Sampledge preset
-                </button>
-                <button onClick={() => setEditing(emptyVendor())}>+ Custom vendor</button>
-                <button onClick={() => setEditing({ ...emptyVendor(), name: 'SampTrek', code: 'PX', integration: 'PROJEXA' })}>
-                  + SampTrek
-                </button>
+                {me?.role !== 'VIEWER' ? (
+                  <span className="row" style={{ gap: 6 }} data-testid="add-vendor">
+                    <select aria-label="Vendor to add" value={vendorPick} onChange={(e) => setVendorPick(e.target.value)}>
+                      <option value="">Choose a vendor from your list…</option>
+                      {vendorList.length ? (
+                        <optgroup label="Your vendors (Companies page)">
+                          {vendorList.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name} (vid={c.code})
+                            </option>
+                          ))}
+                        </optgroup>
+                      ) : null}
+                      <optgroup label="Built in">
+                        <option value="preset:sampledge">Sampledge (preset links)</option>
+                        <option value="preset:samptrek">SampTrek (integration)</option>
+                      </optgroup>
+                    </select>
+                    <button onClick={addVendor} disabled={!vendorPick}>
+                      + Add vendor
+                    </button>
+                    <Link className="small" href="/companies?kind=VENDOR&new=1">
+                      New vendor on the Companies page
+                    </Link>
+                  </span>
+                ) : null}
               </div>
               {vendors.length === 0 ? <p className="muted">Add a vendor to send live traffic. Each vendor has its own redirects.</p> : null}
               <table className="data">
@@ -314,4 +376,42 @@ function presetSampledge(): Partial<VendorDraft> {
       technical_error: 'terminate',
     },
   };
+}
+
+/** The project's client, chosen from the organization's client list (Companies page). */
+function ClientPicker({
+  project,
+  clients,
+  readOnly,
+  onChange,
+}: {
+  project: Project;
+  clients: Company[];
+  readOnly: boolean;
+  onChange: (clientId: string | null) => void;
+}) {
+  if (readOnly) return <span>{project.client ? `Client: ${project.client}` : 'No client set'}</span>;
+  // An older project may have a typed client name that is not in the list: keep showing it.
+  const typedOnly = project.client && !project.clientId;
+  return (
+    <label className="row" style={{ display: 'inline-flex', gap: 6 }}>
+      Client:
+      <select
+        aria-label="Project client"
+        value={project.clientId ?? (typedOnly ? '__typed' : '')}
+        onChange={(e) => e.target.value !== '__typed' && onChange(e.target.value || null)}
+      >
+        <option value="">No client</option>
+        {typedOnly ? <option value="__typed">{project.client} (not in the list)</option> : null}
+        {clients.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+      <Link className="small" href="/companies?kind=CLIENT&new=1">
+        Add a client
+      </Link>
+    </label>
+  );
 }

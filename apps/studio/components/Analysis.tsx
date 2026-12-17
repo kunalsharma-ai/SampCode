@@ -1,9 +1,8 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AnswerFilter, Crosstab, Frequency, RakeResult, Variable } from '@zapx/analysis-core';
 import { api } from '@/lib/api';
 import { ErrorNote } from './Shell';
-import { Donut, ShareBars } from './neon/Charts';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { InfoTip } from '@/components/neon/InfoTip';
 
@@ -38,18 +37,18 @@ interface Report {
   id: string;
   name: string;
   config: ReportConfig;
+  /** The view the Analysis tab opens with (one per survey). */
+  isDefault?: boolean | null;
   updatedAt: string;
 }
+type Kind = 'frequencies' | 'crosstab';
 interface ResultMeta {
   total: number;
   weighting: WeightingSummary | null;
   segment?: string | null;
   cleaning?: { changed: Record<string, number>; imputed: Record<string, number | string | null> } | null;
 }
-type Result =
-  | (ResultMeta & { frequencies: Frequency[] })
-  | (ResultMeta & { tables: Crosstab[] })
-  | (ResultMeta & { tiles: Array<{ variable: string; label: string; chart: Chart; frequency: Frequency }> });
+type Result = (ResultMeta & { frequencies: Frequency[] }) | (ResultMeta & { tables: Crosstab[] });
 const NO_WEIGHTING: Weighting = { dimensions: [], minWeight: 0.2, maxWeight: 5 };
 
 const STATUS_OPTIONS: Array<[Status, string]> = [
@@ -78,13 +77,6 @@ function cleanFilters(f: Filters): Filters {
   };
 }
 
-/** A sensible first chart for a variable on a dashboard. */
-function defaultChart(v: Variable): Chart {
-  if (v.kind === 'numeric') return 'kpi';
-  if (v.kind === 'single' && v.categories.length <= 6) return 'donut';
-  return v.kind === 'scale' ? 'column' : 'bar';
-}
-
 /**
  * Analysis (Milestone 10): frequencies and crosstabs on the live data, with column significance
  * letters, plus saved reports that anyone on the team can rerun or download as Excel.
@@ -93,8 +85,7 @@ export function Analysis({ surveyId, readOnly }: { surveyId: string; readOnly: b
   const confirm = useConfirm();
   const [vars, setVars] = useState<Variable[] | null>(null);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
-  const [kind, setKind] = useState<'frequencies' | 'crosstab' | 'dashboard'>('frequencies');
-  const [charts, setCharts] = useState<Record<string, Chart>>({});
+  const [kind, setKind] = useState<Kind>('frequencies');
   const [picked, setPicked] = useState<string[]>([]);
   const [banner, setBanner] = useState('');
   const [confidence, setConfidence] = useState<0.9 | 0.95 | 0.99>(0.95);
@@ -106,86 +97,114 @@ export function Analysis({ surveyId, readOnly }: { surveyId: string; readOnly: b
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [weighting, setWeighting] = useState<Weighting>(NO_WEIGHTING);
+  /** Only the newest run's answer is shown (the opening view may still be loading when Run is pressed). */
+  const runSeq = useRef(0);
 
-  const loadReports = useCallback(async () => setReports(await api<Report[]>(`/surveys/${surveyId}/reports`)), [surveyId]);
+  const loadReports = useCallback(async () => {
+    const list = await api<Report[]>(`/surveys/${surveyId}/reports`);
+    setReports(list);
+    return list;
+  }, [surveyId]);
+
+  const bannerOptions = useMemo(() => (vars ?? []).filter((v) => v.kind === 'single' || v.kind === 'multi' || v.kind === 'scale'), [vars]);
+  const stubOptions = useMemo(
+    () => (vars ?? []).filter((v) => (kind === 'crosstab' ? v.kind !== 'open' && v.id !== banner : true)),
+    [vars, kind, banner],
+  );
+
+  const activeWeighting = weighting.dimensions.length ? { weighting } : {};
+  const config = (): ReportConfig =>
+    kind === 'crosstab'
+      ? {
+          type: 'crosstab',
+          filters: cleanFilters(filters),
+          ...activeWeighting,
+          banner,
+          stubs: picked.length ? picked.filter((p) => p !== banner) : stubOptions.filter((v) => v.source !== 'system').map((v) => v.id),
+          confidence,
+        }
+      : { type: 'frequencies', filters: cleanFilters(filters), ...activeWeighting, ...(picked.length ? { variables: picked } : {}) };
+
+  const run = useCallback(
+    async (cfg: ReportConfig) => {
+      const seq = ++runSeq.current;
+      setBusy(true);
+      setError(null);
+      setNotice(null);
+      try {
+        const path = cfg.type === 'crosstab' ? 'crosstab' : 'frequencies';
+        const { type: _t, ...rest } = cfg;
+        const body =
+          cfg.type === 'dashboard' ? { filters: cfg.filters, weighting: cfg.weighting, variables: cfg.tiles.map((t) => t.variable) } : rest;
+        const r = await api<Result>(`/surveys/${surveyId}/analysis/${path}`, { body });
+        if (seq === runSeq.current) setResult(r);
+      } catch (e) {
+        if (seq === runSeq.current) setError(e);
+      } finally {
+        if (seq === runSeq.current) setBusy(false);
+      }
+    },
+    [surveyId],
+  );
+
+  /** Puts a saved report's setup on screen and runs it. Old dashboard reports open as frequencies of their charts. */
+  const apply = useCallback(
+    (r: Report) => {
+      const c = r.config;
+      setOpenReport(r);
+      setName(r.name);
+      setKind(c.type === 'crosstab' ? 'crosstab' : 'frequencies');
+      setFilters({
+        ...DEFAULT_FILTERS,
+        ...c.filters,
+        from: c.filters.from?.slice(0, 10),
+        to: c.filters.to?.slice(0, 10),
+      });
+      setWeighting(c.weighting ?? NO_WEIGHTING);
+      if (c.type === 'crosstab') {
+        setBanner(c.banner);
+        setPicked(c.stubs);
+        setConfidence(c.confidence);
+      } else if (c.type === 'dashboard') setPicked(c.tiles.map((t) => t.variable));
+      else setPicked(c.variables ?? []);
+      void run(c);
+    },
+    [run],
+  );
+
+  // Opening view: the survey's saved default view, otherwise frequencies of every question.
   useEffect(() => {
     void (async () => {
       try {
         const v = await api<{ variables: Variable[] }>(`/surveys/${surveyId}/analysis/variables`);
         setVars(v.variables);
         setBanner(v.variables.find((x) => x.kind === 'single' && x.source === 'question')?.id ?? '');
-        await loadReports();
+        const list = await loadReports();
+        const def = list.find((r) => r.isDefault);
+        if (def) apply(def);
+        else void run({ type: 'frequencies', filters: DEFAULT_FILTERS });
       } catch (e) {
         setError(e);
       }
     })();
-  }, [surveyId, loadReports]);
+  }, [surveyId, loadReports, apply, run]);
 
-  const bannerOptions = useMemo(() => (vars ?? []).filter((v) => v.kind === 'single' || v.kind === 'multi' || v.kind === 'scale'), [vars]);
-  const stubOptions = useMemo(
-    () =>
-      (vars ?? []).filter((v) =>
-        kind === 'crosstab' ? v.kind !== 'open' && v.id !== banner : kind === 'dashboard' ? v.kind !== 'open' : true,
-      ),
-    [vars, kind, banner],
-  );
-
-  const activeWeighting = weighting.dimensions.length ? { weighting } : {};
-  const tiles = (): Tile[] =>
-    (picked.length ? picked : stubOptions.filter((v) => v.source === 'question').map((v) => v.id)).slice(0, 24).map((id) => {
-      const v = vars?.find((x) => x.id === id);
-      return { variable: id, chart: charts[id] ?? (v ? defaultChart(v) : 'bar') };
-    });
-  const config = (): ReportConfig =>
-    kind === 'dashboard'
-      ? { type: 'dashboard', filters: cleanFilters(filters), ...activeWeighting, tiles: tiles() }
-      : kind === 'crosstab'
-        ? {
-            type: 'crosstab',
-            filters: cleanFilters(filters),
-            ...activeWeighting,
-            banner,
-            stubs: picked.length ? picked.filter((p) => p !== banner) : stubOptions.filter((v) => v.source !== 'system').map((v) => v.id),
-            confidence,
-          }
-        : { type: 'frequencies', filters: cleanFilters(filters), ...activeWeighting, ...(picked.length ? { variables: picked } : {}) };
-
-  const run = async (cfg = config()) => {
-    setBusy(true);
+  const defaultReport = reports.find((r) => r.isDefault) ?? null;
+  /** Saves what is on screen as the view this tab opens with, for everyone on the team. */
+  const saveDefault = async () => {
     setError(null);
-    setNotice(null);
     try {
-      const path = cfg.type === 'crosstab' ? 'crosstab' : cfg.type === 'dashboard' ? 'dashboard' : 'frequencies';
-      const { type: _t, ...body } = cfg;
-      setResult(await api<Result>(`/surveys/${surveyId}/analysis/${path}`, { body }));
+      const body = { name: defaultReport?.name ?? 'Default view', config: config(), isDefault: true };
+      const r = defaultReport
+        ? await api<Report>(`/reports/${defaultReport.id}`, { method: 'PUT', body })
+        : await api<Report>(`/surveys/${surveyId}/reports`, { body });
+      setOpenReport(r);
+      setName(r.name);
+      setNotice('Saved as the default view. Analysis opens with it.');
+      await loadReports();
     } catch (e) {
       setError(e);
-    } finally {
-      setBusy(false);
     }
-  };
-
-  const apply = (r: Report) => {
-    const c = r.config;
-    setOpenReport(r);
-    setName(r.name);
-    setKind(c.type);
-    setFilters({
-      ...DEFAULT_FILTERS,
-      ...c.filters,
-      from: c.filters.from?.slice(0, 10),
-      to: c.filters.to?.slice(0, 10),
-    });
-    setWeighting(c.weighting ?? NO_WEIGHTING);
-    if (c.type === 'crosstab') {
-      setBanner(c.banner);
-      setPicked(c.stubs);
-      setConfidence(c.confidence);
-    } else if (c.type === 'dashboard') {
-      setPicked(c.tiles.map((t) => t.variable));
-      setCharts(Object.fromEntries(c.tiles.map((t) => [t.variable, t.chart])));
-    } else setPicked(c.variables ?? []);
-    void run(c);
   };
 
   const save = async (asNew: boolean) => {
@@ -235,7 +254,12 @@ export function Analysis({ surveyId, readOnly }: { surveyId: string; readOnly: b
                     {r.name}
                   </button>
                   <span className="small muted">
-                    {r.config.type === 'crosstab' ? 'Crosstab' : r.config.type === 'dashboard' ? 'Dashboard' : 'Frequencies'}
+                    {r.config.type === 'crosstab' ? 'Crosstab' : 'Frequencies'}
+                    {r.isDefault ? (
+                      <span className="badge small" style={{ marginLeft: 6 }}>
+                        default view
+                      </span>
+                    ) : null}
                   </span>
                   <span className="row" style={{ gap: 4 }}>
                     <a className="small" href={`/api/reports/${r.id}/export.xlsx`} aria-label={`Download ${r.name} as Excel`}>
@@ -335,7 +359,6 @@ export function Analysis({ surveyId, readOnly }: { surveyId: string; readOnly: b
                 [
                   ['frequencies', 'Frequencies'],
                   ['crosstab', 'Crosstab'],
-                  ['dashboard', 'Dashboard'],
                 ] as const
               ).map(([k, label]) => (
                 <button key={k} role="radio" aria-checked={kind === k} onClick={() => setKind(k)}>
@@ -346,7 +369,7 @@ export function Analysis({ surveyId, readOnly }: { surveyId: string; readOnly: b
             {kind === 'crosstab' ? (
               <>
                 <label className="field">
-                  Banner (columns)
+                  Cross-break by (columns)
                   <select value={banner} onChange={(e) => setBanner(e.target.value)}>
                     {bannerOptions.map((v) => (
                       <option key={v.id} value={v.id}>
@@ -368,7 +391,7 @@ export function Analysis({ surveyId, readOnly }: { surveyId: string; readOnly: b
           </div>
           <fieldset className="plain">
             <legend className="small muted">
-              {kind === 'crosstab' ? 'Rows (stubs)' : kind === 'dashboard' ? 'Charts' : 'Questions'}:{' '}
+              {kind === 'crosstab' ? 'Questions to check against it (rows)' : 'Questions'}:{' '}
               {picked.length ? `${picked.length} chosen` : 'all questions'}
               {picked.length ? (
                 <button className="link small" onClick={() => setPicked([])}>
@@ -384,20 +407,6 @@ export function Analysis({ surveyId, readOnly }: { surveyId: string; readOnly: b
                   <span className="ellipsis">{v.label}</span>
                   {v.source === 'derived' ? <span className="badge small">derived</span> : null}
                   {v.cleanedBy?.length ? <span className="badge small">cleaned</span> : null}
-                  {kind === 'dashboard' && picked.includes(v.id) ? (
-                    <select
-                      aria-label={`Chart for ${v.id}`}
-                      className="small"
-                      value={charts[v.id] ?? defaultChart(v)}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => setCharts((c) => ({ ...c, [v.id]: e.target.value as Chart }))}
-                    >
-                      <option value="bar">Bars</option>
-                      <option value="column">Columns</option>
-                      <option value="donut">Donut</option>
-                      <option value="kpi">Number</option>
-                    </select>
-                  ) : null}
                 </label>
               ))}
             </div>
@@ -406,7 +415,7 @@ export function Analysis({ surveyId, readOnly }: { surveyId: string; readOnly: b
             <button
               className="primary"
               disabled={busy || !filters.statuses.length || (kind === 'crosstab' && !banner)}
-              onClick={() => void run()}
+              onClick={() => void run(config())}
             >
               {busy ? 'Running…' : 'Run'}
             </button>
@@ -427,6 +436,9 @@ export function Analysis({ surveyId, readOnly }: { surveyId: string; readOnly: b
                     Save as new
                   </button>
                 ) : null}
+                <button onClick={() => void saveDefault()} title="Analysis opens with this view next time">
+                  Save as default view
+                </button>
               </>
             ) : null}
             {notice ? (
@@ -475,13 +487,6 @@ export function Analysis({ surveyId, readOnly }: { surveyId: string; readOnly: b
               ? result.frequencies.map((f) => <FrequencyCard key={f.variable.id} f={f} />)
               : null}
             {result.total > 0 && 'tables' in result ? result.tables.map((t) => <CrosstabTable key={t.stub.id} t={t} />) : null}
-            {result.total > 0 && 'tiles' in result ? (
-              <div className="nx-dash-grid" data-testid="dashboard-tiles">
-                {result.tiles.map((t) => (
-                  <DashboardTile key={t.variable} tile={t} />
-                ))}
-              </div>
-            ) : null}
           </section>
         ) : null}
       </div>
@@ -857,70 +862,6 @@ function WeightingPanel({
       ) : null}
       <ErrorNote error={error} />
     </section>
-  );
-}
-
-const VIZ = ['var(--viz-1)', 'var(--viz-2)', 'var(--viz-3)', 'var(--viz-4)'];
-
-/** Blueprint phase 5: one dashboard chart. Shares are of people who answered (weighted when weighting is on). */
-function DashboardTile({ tile }: { tile: { variable: string; label: string; chart: Chart; frequency: Frequency } }) {
-  const f = tile.frequency;
-  const rows = f.rows.map((r) => ({ key: String(r.code), label: r.label, value: r.count, pct: r.pct }));
-  const base = f.base;
-  return (
-    <article className="panel nx-dash-tile" data-testid={`tile-${tile.variable}`}>
-      <h3 className="small">
-        <span className="mono">{tile.variable}</span> {tile.label}
-      </h3>
-      {tile.chart === 'kpi' ? (
-        <div className="nx-kpi-big">
-          {f.stats ? (
-            <>
-              <b>{fmt(f.stats.mean, 1)}</b>
-              <span className="muted small">mean of {f.unweightedBase.toLocaleString()} answers</span>
-            </>
-          ) : rows.length ? (
-            <>
-              <b>{fmt([...rows].sort((a, b) => b.pct - a.pct)[0]!.pct, 0)}%</b>
-              <span className="muted small">{[...rows].sort((a, b) => b.pct - a.pct)[0]!.label}</span>
-            </>
-          ) : (
-            <span className="muted">No answers</span>
-          )}
-        </div>
-      ) : tile.chart === 'donut' && rows.length ? (
-        <Donut
-          slices={rows.map((r, i) => ({ key: r.key, label: r.label, value: r.value, color: VIZ[i % VIZ.length]! }))}
-          total={rows.reduce((s, r) => s + r.value, 0)}
-          centerLabel="answers"
-          caption={`${tile.variable}: ${rows.map((r) => `${r.label} ${fmt(r.pct, 0)}%`).join(', ')}`}
-        />
-      ) : tile.chart === 'column' && rows.length ? (
-        <div
-          className="nx-columns"
-          role="img"
-          aria-label={`${tile.variable}: ${rows.map((r) => `${r.label} ${fmt(r.pct, 0)}%`).join(', ')}`}
-        >
-          {rows.map((r) => (
-            <div key={r.key} className="nx-column" title={`${r.label}: ${fmt(r.pct)}%`}>
-              <span className="small">{fmt(r.pct, 0)}%</span>
-              <i style={{ height: `${Math.max(2, r.pct)}%` }} />
-              <span className="small ellipsis">{r.label}</span>
-            </div>
-          ))}
-        </div>
-      ) : rows.length ? (
-        <ShareBars
-          rows={rows}
-          total={f.variable.kind === 'multi' ? Math.max(1, f.unweightedBase) : rows.reduce((s, r) => s + r.value, 0)}
-        />
-      ) : (
-        <p className="muted small">No answers yet.</p>
-      )}
-      <p className="small muted" style={{ margin: 0 }}>
-        Base {Number.isInteger(base) ? base.toLocaleString() : fmt(base)}
-      </p>
-    </article>
   );
 }
 

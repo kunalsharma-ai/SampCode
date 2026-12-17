@@ -33,6 +33,8 @@ export interface Vendor {
   partnerS2s: boolean;
   /** Only for administrators and the super admin. */
   secret?: string;
+  /** The vendor company (Companies page) it was added from. */
+  companyId?: string | null;
 }
 
 export type VendorDraft = Omit<Vendor, 'id' | 'secret' | 'partnerSecretSet'> & { id?: string; secret?: string; partnerSecretSet?: boolean };
@@ -138,6 +140,7 @@ export function VendorEditor({
       partnerBaseUrl: v.partnerBaseUrl?.trim() ? v.partnerBaseUrl.trim() : null,
       partnerS2s: v.partnerS2s,
       ...(partnerSecret ? { partnerSecret } : {}),
+      ...(!v.id && v.companyId ? { companyId: v.companyId } : {}),
     };
   };
 

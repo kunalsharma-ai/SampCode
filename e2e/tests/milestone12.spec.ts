@@ -9,7 +9,7 @@
 import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { autoConfirm } from './confirm-helper';
+import { autoConfirm, publishForFieldworkTabs } from './confirm-helper';
 
 let deepgram: Server;
 const transcriptions: string[] = [];
@@ -70,6 +70,7 @@ test('fraud signals, photo answers and face-to-face capture', async ({ page, bro
 
   // --- Programmer: capture settings in the studio ---
   await page.goto(`/surveys/${survey.id}`);
+  await publishForFieldworkTabs(page);
   await page.getByRole('tab', { name: 'Quality & fieldwork' }).click();
   const capture = page.getByTestId('capture-settings');
   await capture.getByLabel('Record the interview location').selectOption('required');
@@ -77,7 +78,7 @@ test('fraud signals, photo answers and face-to-face capture', async ({ page, bro
   await expect(capture.getByLabel('What the interviewer reads out to ask for consent')).toBeVisible();
   await expect(page.getByTestId('quality-settings').getByLabel(/Fraud checks/)).toBeChecked();
   await page.getByRole('button', { name: 'Publish' }).click();
-  await expect(page.getByText(/Published version 1/)).toBeVisible();
+  await expect(page.getByText(/Published version \d+/)).toBeVisible();
 
   // --- An online respondent answers with a photo ---
   const ctx = await browser.newContext({ baseURL: 'http://localhost:5173' });

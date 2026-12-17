@@ -1189,6 +1189,72 @@ button.nx-mode-item.on {
 .sc-live-questions button {
   white-space: nowrap;
 }
+
+/* Survey settings: optional parts (terminations, quotas…) as a row of + tabs, one open at a time. */
+.nx-more-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.nx-more-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.nx-more-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.nx-more-tab.on {
+  border-color: var(--q-accent);
+  box-shadow: 0 0 0 1px var(--q-accent);
+}
+.nx-more-sign {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--q-accent);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1;
+}
+.nx-more-body {
+  border: 1px solid var(--q-border);
+  border-radius: 10px;
+  background: var(--q-surface);
+  padding: 12px;
+  min-width: 0;
+  overflow-x: auto;
+}
+.nx-more-title {
+  margin: 0;
+}
+/* The setting's own heading repeats the tab's title, and its explanation is in the (i) card. */
+.nx-more-body > section > h2:first-child,
+.nx-more-body > section > h2 + p.muted,
+.nx-more-body > h3 + p.muted.small {
+  display: none;
+}
+
+/* Companies page */
+.sc-company-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 14px;
+}
+.sc-table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
 /* Question number (position 1, 2, 3…) in the outline; the ID stays separate (Kunal, 2026-12-16). */
 .outline .outline-num {
   flex: 0 0 auto;

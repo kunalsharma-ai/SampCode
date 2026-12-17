@@ -230,6 +230,8 @@ const RULES: RouteRule[] = [
   { pattern: /^projects\/:id\/redirect-defaults/, feature: 'projects' },
   { pattern: /^projects\/:projectId\/surveys/, feature: rw('surveys.view', 'surveys.edit') },
   { pattern: /^projects(\/|$)/, feature: 'projects' },
+  // The organization's client and vendor list (Companies page) belongs with projects.
+  { pattern: /^companies(\/|$)/, feature: 'projects' },
   { pattern: /^surveys\/:id\/analysis\/assistant/, feature: 'ai_assist' },
   { pattern: /^surveys\/:id\/analysis(\/|$)/, feature: 'analysis' },
   { pattern: /^surveys\/:id\/reports/, feature: 'reports' },

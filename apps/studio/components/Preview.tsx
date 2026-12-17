@@ -21,6 +21,7 @@ import {
 import {
   SurveyFooter,
   SurveyHeader,
+  SurveyWelcome,
   SurveyPage,
   SurveySide,
   focusSteps,
@@ -247,7 +248,9 @@ export function Preview({
               progress={def.settings.showProgress ? progressPercent(def, pageIndex, seed) : undefined}
               progressLabel="Progress"
             />
-            {def.welcome && Object.keys(answers).length === 0 && step === 0 ? <p className="zx-welcome">{def.welcome}</p> : null}
+            {(def.welcome || def.welcomeImage) && Object.keys(answers).length === 0 && step === 0 ? (
+              <SurveyWelcome text={def.welcome} image={def.welcomeImage} />
+            ) : null}
             {page.title ? <h1 className="zx-title">{page.title}</h1> : null}
             <SurveyPage
               focusIndex={oneAtATime ? step : undefined}

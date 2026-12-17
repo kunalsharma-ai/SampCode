@@ -286,7 +286,10 @@ model Project {
   tenantId         String
   tenant           Tenant          @relation(fields: [tenantId], references: [id])
   name             String
+  /// Client name as shown (copied from the chosen client company, or typed on older projects).
   client           String?
+  /// The client company from the organization's company list (Companies page), when chosen there.
+  clientId         String?
   /// Project-level redirect defaults: {urls, words, countries}. Vendors override these.
   redirectDefaults Json            @default("{}")
   /// Status the team set (see ProjectStatus); empty = worked out from the surveys.
@@ -299,6 +302,41 @@ model Project {
   members          ProjectMember[]
 
   @@index([tenantId, deletedAt])
+}
+
+enum CompanyKind {
+  CLIENT
+  VENDOR
+}
+
+/// The organization's own list of client and vendor companies (Companies page, 2026-12-16). Projects
+/// pick their client from it and vendors are added to projects from it, with the vendor's redirect
+/// end links filled in. Soft deleted, so old projects keep their names.
+model Company {
+  id          String      @id @default(cuid()) @map("_id")
+  tenantId    String
+  kind        CompanyKind
+  name        String
+  /// Vendors: vendor ID used on links (vid=…), copied to the project vendor.
+  code        String?
+  contactName String?
+  email       String?
+  phone       String?
+  website     String?
+  address     String?
+  country     String?
+  notes       String?
+  /// Vendors: redirect end link per outcome status, e.g. {"complete": "https://…&uid=[UID]"}.
+  staticUrls  Json        @default("{}")
+  /// Vendors: words sent for [STATUS] per outcome.
+  statusWords Json        @default("{}")
+  /// Vendors: name of the respondent id variable that ends their links (uid, pid, rid…).
+  uidParam    String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  deletedAt   DateTime?
+
+  @@index([tenantId, kind, deletedAt])
 }
 
 /// A member with ASSIGNED project scope can see and work on this project (Milestone 6).
@@ -399,6 +437,8 @@ model Vendor {
   uidParam            String?
   /// Shared secret for signed entry links and signed redirects.
   secret              String
+  /// The vendor company of the organization's company list this vendor was added from (Companies page).
+  companyId           String?
   requireSignedEntry  Boolean            @default(false)
   signRedirects       Boolean            @default(false)
   /// Per-country overrides: {"DE": {"urls": {...}, "words": {...}}}. Highest precedence.
@@ -1029,6 +1069,8 @@ model Report {
   name        String
   /// {type: "crosstab" | "frequencies", filters, banner?, stubs?, variables?, confidence?}
   config      Json
+  /// The view the survey's Analysis tab opens with (at most one per survey). Missing = false.
+  isDefault   Boolean?
   createdById String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

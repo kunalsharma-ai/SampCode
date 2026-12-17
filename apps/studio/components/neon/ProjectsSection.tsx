@@ -83,6 +83,7 @@ export function ProjectsSection({ limit, heading, onCreated }: { limit?: number;
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [name, setName] = useState('');
   const [client, setClient] = useState('');
+  const [clients, setClients] = useState<Array<{ id: string; name: string }> | null>(null);
   const [redirects, setRedirects] = useState<Record<string, string>>({});
   const [showRedirects, setShowRedirects] = useState(false);
   const [tab, setTab] = useState<(typeof PROJECT_STATUS_TABS)[number][0]>('ALL');
@@ -93,12 +94,14 @@ export function ProjectsSection({ limit, heading, onCreated }: { limit?: number;
   const load = useCallback(() => api<Project[]>('/projects').then(setProjects).catch(setError), []);
   useEffect(() => {
     void load();
+    // Clients come from the organization's company list (Companies page) only.
+    void api<Array<{ id: string; name: string }>>('/companies?kind=CLIENT').then(setClients, () => setClients([]));
   }, [load]);
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const p = await api<{ id: string; name?: string }>('/projects', { body: { name, client: client || undefined } });
+      const p = await api<{ id: string; name?: string }>('/projects', { body: { name, clientId: client || undefined } });
       const urls = Object.fromEntries(Object.entries(redirects).filter(([, v]) => v.trim()));
       if (Object.keys(urls).length)
         await api(`/projects/${p.id}/redirect-defaults`, { method: 'PUT', body: { urls, words: {}, countries: {} } });
@@ -288,7 +291,18 @@ export function ProjectsSection({ limit, heading, onCreated }: { limit?: number;
           </label>
           <label className="field">
             Client (optional)
-            <input value={client} onChange={(e) => setClient(e.target.value)} />
+            <select value={client} onChange={(e) => setClient(e.target.value)} data-testid="new-project-client">
+              <option value="">No client</option>
+              {(clients ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <span className="muted small">
+              {clients && clients.length === 0 ? 'No clients yet. ' : 'Pick from your list. '}
+              <Link href="/companies?kind=CLIENT&new=1">Add a client on the Companies page</Link>
+            </span>
           </label>
           <button type="button" className="link small" aria-expanded={showRedirects} onClick={() => setShowRedirects(!showRedirects)}>
             {showRedirects ? 'Hide default redirect links' : '+ Default redirect links (optional)'}

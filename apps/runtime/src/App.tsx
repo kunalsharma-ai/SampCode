@@ -10,6 +10,7 @@ import {
   Honeypot,
   SurveyFooter,
   SurveyHeader,
+  SurveyWelcome,
   SurveyPage,
   SurveySide,
   answersToSubmit,
@@ -59,7 +60,14 @@ type State =
       state: 'in_progress';
       token?: string;
       look: Look;
-      survey: { title: string; welcome?: string; showProgress: boolean; allowBack: boolean; language: string };
+      survey: {
+        title: string;
+        welcome?: string;
+        welcomeImage?: { id: string; alt?: string; caption?: string };
+        showProgress: boolean;
+        allowBack: boolean;
+        language: string;
+      };
       page: { id: string; title?: string; questions: DisplayQuestion[] };
       answers: Answers;
       context: Answers;
@@ -358,8 +366,8 @@ export function App() {
               progress={view.survey.showProgress ? view.progress : undefined}
               progressLabel="Progress"
             />
-            {view.survey.welcome && (!isOneAtATime(view.look.theme) || step === 0) ? (
-              <p className="zx-welcome">{view.survey.welcome}</p>
+            {(view.survey.welcome || view.survey.welcomeImage) && (!isOneAtATime(view.look.theme) || step === 0) ? (
+              <SurveyWelcome text={view.survey.welcome} image={view.survey.welcomeImage} />
             ) : null}
             {view.page.title ? <h1 className="zx-title">{view.page.title}</h1> : null}
             <SurveyPage

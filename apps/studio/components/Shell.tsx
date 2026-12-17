@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   ClipboardList,
   FolderKanban,
+  Building2,
   KeyRound,
   LayoutDashboard,
   Library,
@@ -51,6 +52,7 @@ function navFor(me: Me | null): NavItem[] {
   if (on('dashboard')) items.push({ href: '/', label: 'Dashboard', icon: LayoutDashboard });
   if (on('projects')) items.push({ href: '/surveys', label: 'All surveys', icon: ClipboardList, match: ['/surveys'] });
   if (on('projects')) items.push({ href: '/projects', label: 'Projects', icon: FolderKanban });
+  if (on('projects')) items.push({ href: '/companies', label: 'Companies', icon: Building2 });
   if (on('library')) items.push({ href: '/library', label: 'Question bank', icon: Library });
   if (me.role !== 'VIEWER' && (on('cati') || on('calls'))) items.push({ href: '/calls', label: 'Fieldwork calls', icon: PhoneCall });
   if (on('automation')) items.push({ href: '/automation', label: 'Automation', icon: Workflow });

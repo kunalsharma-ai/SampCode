@@ -3,6 +3,7 @@
  * background job with progress and lands in the run history; a background CSV export finishes and
  * its file downloads. The API runs the job worker in-process here (JOB_WORKER defaults to on).
  */
+import { publishForFieldworkTabs } from './confirm-helper';
 import { expect, test } from '@playwright/test';
 
 const run = `m7${Date.now().toString(36)}`;
@@ -35,7 +36,8 @@ test('large QA runs and exports run as background jobs', async ({ page }) => {
   await expect(page.getByTestId('qa-verdict')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('button', { name: /v\d+ · 3000 resp/ })).toBeVisible();
 
-  // --- Background export ---
+  // --- Background export (Quotas & data shows once the survey is published) ---
+  await publishForFieldworkTabs(page);
   await page.getByRole('tab', { name: 'Quotas & data' }).click();
   const exportsPanel = page.getByTestId('export-jobs');
   await exportsPanel.getByRole('button', { name: 'Background CSV' }).click();

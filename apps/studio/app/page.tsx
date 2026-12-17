@@ -38,7 +38,6 @@ import { ProjectsSection } from '@/components/neon/ProjectsSection';
 import { CreateSurveyDialog, type StartMode } from '@/components/neon/CreateSurvey';
 import { Donut, Funnel, ShareBars, TrendChart } from '@/components/neon/Charts';
 import { Globe, Robot } from '@/components/neon/Illustrations';
-import { LatestSurveyPreview } from '@/components/neon/LatestSurveyPreview';
 import { InfoTip } from '@/components/neon/InfoTip';
 
 type SurveyStatus = 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED';
@@ -161,7 +160,6 @@ export default function DashboardPage() {
     { label: 'Logic & validation', hint: 'Live logic check', icon: Workflow, href: tabLink('build') },
     { label: 'Themes & design', hint: 'Brand the respondent view', icon: Palette, href: tabLink('design') },
     { label: 'Translations', hint: 'AI drafts, human review', icon: Languages, href: tabLink('languages') },
-    { label: 'Device preview', hint: 'Desktop, tablet, phone', icon: Smartphone, href: tabLink('design') },
     { label: 'QA lab', hint: 'Synthetic respondents', icon: FlaskConical, href: tabLink('qa') },
     { label: 'Launch & links', hint: 'Vendors, redirects, status', icon: Rocket, href: tabLink('distribute') },
     { label: 'Quality & fraud', hint: 'Scores, review queue', icon: ShieldCheck, href: tabLink('quality') },
@@ -566,7 +564,7 @@ export default function DashboardPage() {
         </div>
 
         {/* ---- Right rail ---- */}
-        <aside className="nx-rail" aria-label="Assistant and preview">
+        <aside className="nx-rail" aria-label="Assistant and recent surveys">
           <section className="panel nx-card nx-copilot" aria-labelledby="copilot-title">
             <div className="nx-copilot-head">
               <Robot size={74} platform={false} />
@@ -617,8 +615,6 @@ export default function DashboardPage() {
               })}
             </ul>
           </section>
-
-          <LatestSurveyPreview survey={latest} />
 
           {/* ---- Recent surveys: a small box in the rail (client feedback 2026-11) ---- */}
           <section className="panel nx-card nx-recent-mini" aria-labelledby="recent-title">

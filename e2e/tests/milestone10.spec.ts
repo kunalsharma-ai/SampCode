@@ -87,7 +87,7 @@ test('frequencies, a significance-tested crosstab, and a saved report', async ({
 
   // --- Crosstab: awareness by gender, tested at 95% ---
   await page.getByRole('radio', { name: 'Crosstab' }).click();
-  await page.getByLabel('Banner (columns)').selectOption('GENDER');
+  await page.getByLabel('Cross-break by (columns)').selectOption('GENDER');
   await page.getByRole('checkbox', { name: /^AWARE\b/ }).check();
   await page.getByRole('checkbox', { name: /^AGE\b/ }).check();
   await page.getByRole('button', { name: 'Run', exact: true }).click();
