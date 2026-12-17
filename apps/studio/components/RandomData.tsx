@@ -68,7 +68,7 @@ function RandomDataDialog({
   const titleId = useId();
   const [respondents, setRespondents] = useState(100);
   const [target, setTarget] = useState<'draft' | 'live'>('draft');
-  const [format, setFormat] = useState<'xlsx' | 'csv'>('xlsx');
+  const [format, setFormat] = useState<'xlsx' | 'csv' | 'sav'>('xlsx');
   const [completesOnly, setCompletesOnly] = useState(false);
   const [seed, setSeed] = useState('');
   const [busy, setBusy] = useState(false);
@@ -144,9 +144,10 @@ function RandomDataDialog({
           </label>
           <label className="field">
             File
-            <select aria-label="File type" value={format} onChange={(e) => setFormat(e.target.value as 'xlsx' | 'csv')}>
+            <select aria-label="File type" value={format} onChange={(e) => setFormat(e.target.value as 'xlsx' | 'csv' | 'sav')}>
               <option value="xlsx">Excel (.xlsx)</option>
               <option value="csv">CSV</option>
+              <option value="sav">SPSS (.sav)</option>
             </select>
           </label>
           <label className="field">

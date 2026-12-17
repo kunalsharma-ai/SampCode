@@ -1688,6 +1688,11 @@ export const defaultThemeCss = `
 .zx-welcome{color:var(--zx-muted);margin:0 0 16px;}
 .zx-welcome-figure{margin:0 0 12px;}
 .zx-welcome-img{display:block;max-width:100%;max-height:220px;height:auto;object-fit:contain;border-radius:calc(var(--zx-radius,8px) / 2);}
+.zx-page-intro{margin:0 0 16px;}
+.zx-page-intro .zx-title{margin-bottom:6px;}
+.zx-page-figure{margin:0 0 12px;}
+.zx-page-img{display:block;max-width:100%;max-height:240px;height:auto;object-fit:contain;border-radius:calc(var(--zx-radius,8px) / 2);}
+.zx-page-desc{color:var(--zx-muted);margin:0;white-space:pre-line;}
 .zx-progress{height:6px;border-radius:3px;background:var(--zx-accent-soft);overflow:hidden;margin:0 0 20px;}
 .zx-progress>div{height:100%;background:var(--zx-accent);transition:width .3s ease;}
 .zx-page{display:flex;flex-direction:column;gap:20px;}
@@ -2150,6 +2155,36 @@ export function SurveyWelcome({
         </figure>
       ) : null}
       {text ? <p className="zx-welcome">{text}</p> : null}
+    </div>
+  );
+}
+
+/**
+ * Page title section (Kunal, 2026-12-17): the page's optional picture (a company logo, a product shot…),
+ * its title and its description, shown above the page's questions.
+ */
+export function PageIntro({
+  title,
+  description,
+  image,
+  mediaUrl = defaultMediaUrl,
+}: {
+  title?: string;
+  description?: string;
+  image?: { id: string; alt?: string; caption?: string };
+  mediaUrl?: (id: string) => string;
+}) {
+  if (!title && !description && !image) return null;
+  return (
+    <div className="zx-page-intro" data-testid="page-intro">
+      {image ? (
+        <figure className="zx-page-figure zx-media">
+          <img className="zx-page-img" src={mediaUrl(image.id)} alt={image.alt ?? ''} />
+          {image.caption ? <figcaption>{image.caption}</figcaption> : null}
+        </figure>
+      ) : null}
+      {title ? <h1 className="zx-title">{title}</h1> : null}
+      {description ? <p className="zx-page-desc">{description}</p> : null}
     </div>
   );
 }

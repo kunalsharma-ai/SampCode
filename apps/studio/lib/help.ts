@@ -435,7 +435,13 @@ const entries = {
   'section.page': {
     title: 'Page',
     what: 'One screen of the survey. All questions on a page are shown together.',
-    how: ['Add questions to the page.', 'Set "Show only if" to skip the whole page for some respondents.'],
+    how: [
+      'Add questions to the page.',
+      'Use the page title section for a title, a description and an optional image (a logo or product picture) shown above the questions.',
+      'Split a page with "Page break after" on a question (or "page break here" in the outline); "Join with page N" or "Remove" on the page break merges it back.',
+      'Click the star to save the page to the question bank as a block.',
+      'Set "Show only if" to skip the whole page for some respondents.',
+    ],
     where: 'Group questions that belong together; put screeners on their own pages.',
   },
   'section.question': {
@@ -737,8 +743,12 @@ const entries = {
   },
   'section.exports': {
     title: 'Exports',
-    what: 'Download the data as Excel or CSV, with labels, recodes and cleaning applied.',
-    how: ['Choose whether to include test responses, then start a background CSV or Excel export.', 'Download it when it is ready.'],
+    what: 'Download the data as Excel, SPSS (.sav) or CSV, with recodes and cleaning applied. Excel has three sheets: answers as labels, answers as codes, and the codebook.',
+    how: [
+      'Choose whether to include test responses, then start a background CSV, Excel or SPSS export.',
+      'Download it when it is ready.',
+      'The SPSS file carries the question texts as variable labels and the answer labels as value labels.',
+    ],
     where: 'Use it to deliver data to clients or for analysis in other tools.',
   },
 

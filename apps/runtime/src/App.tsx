@@ -11,6 +11,7 @@ import {
   SurveyFooter,
   SurveyHeader,
   SurveyWelcome,
+  PageIntro,
   SurveyPage,
   SurveySide,
   answersToSubmit,
@@ -68,7 +69,13 @@ type State =
         allowBack: boolean;
         language: string;
       };
-      page: { id: string; title?: string; questions: DisplayQuestion[] };
+      page: {
+        id: string;
+        title?: string;
+        description?: string;
+        image?: { id: string; alt?: string; caption?: string };
+        questions: DisplayQuestion[];
+      };
       answers: Answers;
       context: Answers;
       progress: number;
@@ -369,7 +376,7 @@ export function App() {
             {(view.survey.welcome || view.survey.welcomeImage) && (!isOneAtATime(view.look.theme) || step === 0) ? (
               <SurveyWelcome text={view.survey.welcome} image={view.survey.welcomeImage} />
             ) : null}
-            {view.page.title ? <h1 className="zx-title">{view.page.title}</h1> : null}
+            <PageIntro title={view.page.title} description={view.page.description} image={view.page.image} />
             <SurveyPage
               questions={view.page.questions}
               answers={answers}

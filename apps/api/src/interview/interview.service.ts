@@ -17,6 +17,7 @@ import {
   progressPercent,
   references,
   renderQuestion,
+  pipeText,
   validatePage,
   conditionHolds,
   chooseLanguage,
@@ -136,7 +137,13 @@ export type InterviewState =
         allowBack: boolean;
         language: string;
       };
-      page: { id: string; title?: string; questions: PublicQuestion[] };
+      page: {
+        id: string;
+        title?: string;
+        description?: string;
+        image?: { kind: 'image'; id: string; alt: string; caption?: string };
+        questions: PublicQuestion[];
+      };
       /** Answers already given for this page (when resuming or going back). */
       answers: Answers;
       /** Earlier answers referenced by same-page conditions. */
@@ -770,7 +777,13 @@ export class InterviewService {
         allowBack: def.settings.allowBack,
         language: def.language,
       },
-      page: { id: page.id, title: page.title, questions },
+      page: {
+        id: page.id,
+        title: page.title ? pipeText(page.title, def, answers) : undefined,
+        description: page.description ? pipeText(page.description, def, answers) : undefined,
+        image: page.image,
+        questions,
+      },
       answers: pageAnswers,
       context,
       progress: progressPercent(def, r.currentPage, seedOf(r)),

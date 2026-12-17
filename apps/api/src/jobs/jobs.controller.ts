@@ -18,7 +18,7 @@ import { type JobsService, presentJob } from './jobs.service';
 import { type JobWorker } from './job.worker';
 
 const exportSchema = z.object({
-  format: z.enum(['csv', 'xlsx']).default('csv'),
+  format: z.enum(['csv', 'xlsx', 'sav']).default('csv'),
   includeTest: z.boolean().default(false),
   statuses: z
     .array(

@@ -4,7 +4,8 @@
  * reuse, and insert a saved question into the current page or a block after it (renamed when a
  * variable name is already taken).
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Star, X } from 'lucide-react';
 import type { BankBlock, Page, Question, SurveyDefinition } from '@zapx/survey-schema';
 import { insertBankBlock } from '@zapx/logic-engine';
 import { api } from '@/lib/api';
@@ -36,56 +37,133 @@ export function withFreeId(q: Question, def: SurveyDefinition): Question {
   return { ...q, id: `${q.id}_${n}` };
 }
 
-export function SaveQuestionToBank({ q }: { q: Question }) {
-  return <SaveToBank kind="QUESTION" content={q} what={q.id} button="Save to question bank" defaultTitle={q.text.slice(0, 80) || q.id} />;
-}
-
-/** Blueprint phase 4: save a page with all its questions as a reusable block. */
-export function SavePageToBank({ page, number }: { page: Page; number: number }) {
+/**
+ * Question bank star (Kunal, 2026-12-17): a star like a bookmark on the question (or page) instead of a
+ * fixed button. Clicking it marks the question and opens a pop-up to save it into the question bank.
+ * The star stays filled for questions saved from this survey (remembered per browser).
+ */
+export function SaveQuestionToBank({ q, surveyId }: { q: Question; surveyId?: string }) {
   return (
-    <SaveToBank
-      kind="BLOCK"
-      content={{ pages: [page] }}
-      what={`Page ${number} (${page.questions.length} question${page.questions.length === 1 ? '' : 's'})`}
-      button="Save page to question bank as a block"
-      defaultTitle={page.title || `Page ${number}`}
+    <BankStar
+      kind="QUESTION"
+      content={q}
+      what={q.id}
+      label={`Save question ${q.id} to the question bank`}
+      defaultTitle={q.text.slice(0, 80) || q.id}
+      memoryKey={surveyId ? `q:${surveyId}:${q.id}` : undefined}
     />
   );
 }
 
-function SaveToBank({
+/** Blueprint phase 4: save a page with all its questions as a reusable block. */
+export function SavePageToBank({ page, number, surveyId }: { page: Page; number: number; surveyId?: string }) {
+  return (
+    <BankStar
+      kind="BLOCK"
+      content={{ pages: [page] }}
+      what={`Page ${number} (${page.questions.length} question${page.questions.length === 1 ? '' : 's'})`}
+      label={`Save page ${number} to the question bank as a block`}
+      defaultTitle={page.title || `Page ${number}`}
+      memoryKey={surveyId ? `p:${surveyId}:${page.id}` : undefined}
+    />
+  );
+}
+
+const STARRED = 'sampcode-bank-starred';
+
+function readStarred(): Set<string> {
+  try {
+    const raw = window.localStorage.getItem(STARRED);
+    return new Set(raw ? (JSON.parse(raw) as string[]) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function remember(key: string) {
+  try {
+    const all = [...readStarred(), key].slice(-500);
+    window.localStorage.setItem(STARRED, JSON.stringify([...new Set(all)]));
+  } catch {
+    // Private mode or storage full: the star just is not remembered after a reload.
+  }
+}
+
+function BankStar({
   kind,
   content,
   what,
-  button,
+  label,
   defaultTitle,
+  memoryKey,
 }: {
   kind: 'QUESTION' | 'BLOCK';
   content: unknown;
   what: string;
-  button: string;
+  label: string;
   defaultTitle: string;
+  memoryKey?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState('');
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    setSaved(!!memoryKey && readStarred().has(memoryKey));
+  }, [memoryKey]);
+  const on = open || saved;
+  return (
+    <>
+      <button
+        type="button"
+        className={`icon bank-star${on ? ' on' : ''}`}
+        aria-label={label}
+        aria-pressed={on}
+        title={saved ? 'Saved in the question bank. Click to save it again.' : 'Star to save in the question bank'}
+        data-testid="bank-star"
+        onClick={() => setOpen(true)}
+      >
+        <Star size={18} aria-hidden="true" fill={on ? 'currentColor' : 'none'} />
+      </button>
+      {open ? (
+        <div className="nx-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
+          <div className="nx-modal panel stack bank-save" role="dialog" aria-modal="true" aria-label={`Save ${what} to the question bank`}>
+            <SaveToBankForm
+              kind={kind}
+              content={content}
+              what={what}
+              defaultTitle={defaultTitle}
+              onSaved={() => {
+                setSaved(true);
+                if (memoryKey) remember(memoryKey);
+              }}
+              onClose={() => setOpen(false)}
+            />
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function SaveToBankForm({
+  kind,
+  content,
+  what,
+  defaultTitle,
+  onSaved,
+  onClose,
+}: {
+  kind: 'QUESTION' | 'BLOCK';
+  content: unknown;
+  what: string;
+  defaultTitle: string;
+  onSaved: () => void;
+  onClose: () => void;
+}) {
+  const [title, setTitle] = useState(defaultTitle);
   const [category, setCategory] = useState('General');
   const [tags, setTags] = useState('');
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [error, setError] = useState<unknown>(null);
-
-  if (!open)
-    return (
-      <button
-        type="button"
-        onClick={() => {
-          setOpen(true);
-          setTitle(defaultTitle);
-          setState('idle');
-        }}
-      >
-        {button}
-      </button>
-    );
 
   const save = async () => {
     setState('saving');
@@ -104,6 +182,7 @@ function SaveToBank({
         },
       });
       setState('saved');
+      onSaved();
     } catch (e) {
       setError(e);
       setState('idle');
@@ -111,15 +190,29 @@ function SaveToBank({
   };
 
   return (
-    <div className="flow-card stack">
-      <h3 style={{ margin: 0 }}>Save {what} to the question bank</h3>
+    <form
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (state === 'idle') void save();
+      }}
+    >
+      <div className="row">
+        <h2 style={{ margin: 0 }}>
+          <Star size={18} aria-hidden="true" fill="currentColor" className="bank-star-title" /> Save {what} to the question bank
+        </h2>
+        <div style={{ flex: 1 }} />
+        <button type="button" className="icon" aria-label="Close" onClick={onClose}>
+          <X size={16} />
+        </button>
+      </div>
       {state === 'saved' ? (
         <p className="small">Saved. Anyone in your organization can now insert it from the question bank.</p>
       ) : (
         <>
           <label className="field">
             Title in the bank
-            <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
+            <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
           </label>
           <label className="field">
             Category
@@ -134,15 +227,15 @@ function SaveToBank({
       <ErrorNote error={error} />
       <div className="row" style={{ gap: 8 }}>
         {state !== 'saved' ? (
-          <button type="button" className="primary" disabled={state === 'saving'} onClick={() => void save()}>
+          <button type="submit" className="primary" disabled={state === 'saving'}>
             {state === 'saving' ? 'Saving…' : 'Save'}
           </button>
         ) : null}
-        <button type="button" onClick={() => setOpen(false)}>
+        <button type="button" onClick={onClose}>
           {state === 'saved' ? 'Close' : 'Cancel'}
         </button>
       </div>
-    </div>
+    </form>
   );
 }
 

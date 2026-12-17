@@ -14,9 +14,11 @@ import {
   hasNoOptions,
   progressPercent,
   renderQuestion,
+  pipeText,
   validatePage,
 } from '@zapx/logic-engine';
 import {
+  PageIntro,
   SurveyHeader,
   SurveyPage,
   answersToSubmit,
@@ -336,7 +338,11 @@ export function Interview({ survey, record, onExit }: { survey: PackagedSurvey; 
               progress={def.settings.showProgress ? progressPercent(def, current.pageIndex, current.clientId) : undefined}
               progressLabel="Progress"
             />
-            {page.title ? <h1 className="zx-title">{page.title}</h1> : null}
+            <PageIntro
+              title={page.title ? pipeText(page.title, def, current.answers) : undefined}
+              description={page.description ? pipeText(page.description, def, current.answers) : undefined}
+              image={page.image}
+            />
             <SurveyPage
               questions={questions}
               answers={pageAnswers}

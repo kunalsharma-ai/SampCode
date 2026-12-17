@@ -206,6 +206,7 @@ export function compileSurvey(def: SurveyDefinition): SurveyDefinition {
           ...p,
           id: `${p.id}${suffix}`,
           title: p.title ? pipeIn(p.title, loop.id, item.label, looped, suffix) : p.title,
+          description: p.description ? pipeIn(p.description, loop.id, item.label, looped, suffix) : p.description,
           questions: p.questions.map((q) => copyQuestion(q, loop.id, item, looped)),
         };
         if (condition) copy.condition = condition;

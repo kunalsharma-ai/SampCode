@@ -1182,8 +1182,19 @@ function Results({ surveyId, readOnly }: { surveyId: string; readOnly?: boolean 
           <a className="btn" href={`/api/surveys/${surveyId}/export?format=csv&includeTest=${includeTest}`}>
             Export CSV
           </a>
-          <a className="btn" href={`/api/surveys/${surveyId}/export?format=xlsx&includeTest=${includeTest}`}>
+          <a
+            className="btn"
+            href={`/api/surveys/${surveyId}/export?format=xlsx&includeTest=${includeTest}`}
+            title="Three sheets: answers as labels, answers as codes, and the codebook"
+          >
             Export Excel
+          </a>
+          <a
+            className="btn"
+            href={`/api/surveys/${surveyId}/export?format=sav&includeTest=${includeTest}`}
+            title="SPSS data file with variable and value labels"
+          >
+            Export SPSS (.sav)
           </a>
         </div>
         <ExportJobs surveyId={surveyId} includeTest={includeTest} />
@@ -1522,6 +1533,9 @@ function SurveyManage({
             </a>
             <a className="btn" href={`/api/surveys/${survey.id}/export?format=csv`}>
               Export responses (CSV)
+            </a>
+            <a className="btn" href={`/api/surveys/${survey.id}/export?format=sav`}>
+              Export responses (SPSS .sav)
             </a>
             {!readOnly ? (
               <>

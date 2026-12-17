@@ -257,11 +257,12 @@ test('choice modelling, derived variables, assistant tables, suggested cases and
   await page.getByRole('button', { name: /^Quotas/ }).click();
   await expect(page.getByLabel('Least-fill group of QB1')).toHaveValue('BRAND');
   await page.getByRole('button', { name: 'Page 1', exact: true }).click();
-  await page.getByRole('button', { name: 'Save page to question bank as a block' }).click();
-  const saveCard = page.locator('.flow-card').filter({ hasText: 'Save Page 1 (2 questions) to the question bank' });
+  await page.getByRole('button', { name: 'Save page 1 to the question bank as a block' }).click();
+  const saveCard = page.getByRole('dialog', { name: 'Save Page 1 (2 questions) to the question bank' });
   await saveCard.getByLabel('Title in the bank').fill('Screener block');
   await saveCard.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Saved. Anyone in your organization')).toBeVisible();
+  await expect(saveCard.getByText('Saved. Anyone in your organization')).toBeVisible();
+  await saveCard.getByRole('button', { name: 'Close', exact: true }).last().click();
   await page
     .getByTestId('outline-page')
     .last()

@@ -120,6 +120,7 @@ export function dependencyGraph(def: SurveyDefinition): DependencyNode[] {
   for (const p of def.pages) {
     link(refsOf(p.condition), `page ${p.id}`, 'page condition');
     link(pipes(p.title), `page ${p.id}`, 'piped into the page title');
+    link(pipes(p.description), `page ${p.id}`, 'piped into the page description');
     for (const q of p.questions) {
       const me = nodes.get(q.id)!;
       link(refsOf(q.condition), q.id, 'display condition', me);

@@ -1473,3 +1473,63 @@ button.nx-mode-item.on {
     letter-spacing: 0;
   }
 }
+
+/* Page breaks in the outline (Kunal, 2026-12-17): a divider between pages with "Remove" to join them,
+   and "page break here" between the questions of an opened page. */
+.outline-break {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+.outline-break-line {
+  flex: 1 1 auto;
+  border-top: 1px dashed var(--q-border);
+}
+.outline-break .link {
+  padding: 0;
+  min-height: 0;
+}
+.outline .outline-add-break {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 0 26px;
+  padding: 0 4px;
+  min-height: 0;
+  opacity: 0.75;
+}
+.outline .outline-add-break:hover,
+.outline .outline-add-break:focus-visible {
+  opacity: 1;
+}
+
+/* Question bank star (bookmark) next to the question / page heading. */
+button.bank-star {
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--q-text-muted);
+}
+button.bank-star:hover,
+button.bank-star.on {
+  color: #f5b301;
+}
+.bank-star-title {
+  color: #f5b301;
+  vertical-align: -3px;
+}
+.nx-modal.bank-save {
+  width: min(480px, calc(100vw - 32px));
+}
+
+/* Page title section in the page form. */
+.page-intro-editor {
+  border: 1px solid var(--q-border);
+  border-radius: 10px;
+  padding: 12px;
+}

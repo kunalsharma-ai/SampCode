@@ -12,7 +12,7 @@ export interface RdgInput {
   respondents: number;
   seed?: string;
   target: 'draft' | 'live';
-  format: 'csv' | 'xlsx';
+  format: 'csv' | 'xlsx' | 'sav';
   /** Keep only interviews that ended as complete. */
   completesOnly: boolean;
 }
@@ -103,9 +103,11 @@ export class RdgService {
       return {
         name: `${base}.xlsx`,
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        data: await this.exports.toXlsx(columns, rows, versions),
+        data: await this.exports.toXlsx(columns, rows),
         summary,
       };
+    if (input.format === 'sav')
+      return { name: `${base}.sav`, type: 'application/x-spss-sav', data: this.exports.toSav(columns, rows, survey.name), summary };
     return { name: `${base}.csv`, type: 'text/csv; charset=utf-8', data: Buffer.from(this.exports.toCsv(columns, rows)), summary };
   }
 }

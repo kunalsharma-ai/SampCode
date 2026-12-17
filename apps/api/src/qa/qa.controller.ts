@@ -30,7 +30,7 @@ const rdgSchema = z.object({
   respondents: z.number().int().min(1).max(MAX_RDG_RESPONDENTS).default(100),
   seed: z.string().max(64).optional(),
   target: z.enum(['draft', 'live']).default('draft'),
-  format: z.enum(['csv', 'xlsx']).default('xlsx'),
+  format: z.enum(['csv', 'xlsx', 'sav']).default('xlsx'),
   completesOnly: z.boolean().default(false),
 });
 

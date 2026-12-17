@@ -11,7 +11,8 @@ import type { Answers, SurveyDefinition } from '@zapx/survey-schema';
 import { type ExportService, type ExportRow } from './export.service';
 
 export interface ExportOptions {
-  format: 'csv' | 'xlsx';
+  /** csv, Excel (labels, codes and codebook sheets) or SPSS .sav. */
+  format: 'csv' | 'xlsx' | 'sav';
   includeTest: boolean;
   /** Upper-case response statuses, e.g. ["COMPLETE"]. */
   statuses?: string[];
@@ -66,7 +67,8 @@ export class ExportRunner {
       where: { surveyId, status: { not: 'DRAFT' } },
       orderBy: { version: 'asc' },
     });
-    if (opts.format === 'xlsx' && versions.length === 0) throw new NotFoundException('Publish the survey before exporting');
+    if ((opts.format === 'xlsx' || opts.format === 'sav') && versions.length === 0)
+      throw new NotFoundException('Publish the survey before exporting');
     const db = this.prisma.forTenant(user.tenantId);
     const where = this.where(surveyId, opts);
     const total = await db.response.count({ where });
@@ -128,7 +130,14 @@ export class ExportRunner {
       return {
         name: `${name}.xlsx`,
         contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        data: await this.exporter.toXlsx(columns, rows, versions),
+        data: await this.exporter.toXlsx(columns, rows),
+        rows: rows.length,
+      };
+    if (opts.format === 'sav')
+      return {
+        name: `${name}.sav`,
+        contentType: 'application/x-spss-sav',
+        data: this.exporter.toSav(columns, rows, survey.name),
         rows: rows.length,
       };
     return {

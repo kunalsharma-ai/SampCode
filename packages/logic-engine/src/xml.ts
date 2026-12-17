@@ -270,7 +270,7 @@ export function toZapxXml(def: SurveyDefinition): string {
   for (const c of def.cleaning ?? [])
     out += `  <clean${attr('id', c.id)}${attr('label', c.label)}${attr('question', c.target)}${attr('action', c.action)}${attr('value', c.value)}${attr('method', c.method)}>${c.when ? esc(c.when) : ''}</clean>\n`;
   for (const p of def.pages) {
-    out += `  <page${attr('id', p.id)}${attr('title', p.title)}${attr('cond', p.condition)}>\n`;
+    out += `  <page${attr('id', p.id)}${attr('title', p.title)}${attr('description', p.description)}${attr('imageId', p.image?.id)}${attr('imageAlt', p.image?.alt || undefined)}${attr('imageCaption', p.image?.caption)}${attr('cond', p.condition)}>\n`;
     for (const q of p.questions) out += questionXml(q, '    ');
     out += `  </page>\n`;
   }
@@ -515,7 +515,19 @@ export function fromZapxXml(src: string): XmlReadResult {
         (def.variables as unknown[]).push({ ...attrsTo(el, new Set(['id', 'label'])), expr: textOf(el) });
         break;
       case 'page': {
-        const page = attrsTo(el, new Set(['id', 'title', 'condition']), { cond: 'condition' });
+        const page = attrsTo(el, new Set(['id', 'title', 'description', 'condition', 'imageId', 'imageAlt', 'imageCaption']), {
+          cond: 'condition',
+        });
+        delete page.imageId;
+        delete page.imageAlt;
+        delete page.imageCaption;
+        if (el.attrs.imageId)
+          page.image = {
+            kind: 'image',
+            id: el.attrs.imageId,
+            alt: el.attrs.imageAlt ?? '',
+            ...(el.attrs.imageCaption ? { caption: el.attrs.imageCaption } : {}),
+          };
         page.questions = elements(el).flatMap((qel) => {
           const q = readQuestion(qel, warn);
           return q ? [q] : [];

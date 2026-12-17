@@ -28,7 +28,8 @@ import { sanitizeQuestionHtml, textToHtml } from '@zapx/survey-renderer';
 import { openPreviewTab, syncPreviewTab } from './PreviewTab';
 import { ConditionBuilder, subjectsBefore } from './ConditionBuilder';
 import { QuestionPreviewButton } from './QuestionDemo';
-import { FilePlus2, Plus } from 'lucide-react';
+import { FilePlus2, Plus, Scissors } from 'lucide-react';
+import { insertPageBreak, removePageBreak } from '@zapx/logic-engine';
 import { newQuestion } from './newQuestion';
 import { toPageId, toVariableName } from '@/lib/ids';
 import type { HelpKey } from '@/lib/help';
@@ -207,6 +208,28 @@ function Editor({
 
   const selected = sel.kind === 'question' ? def.pages[sel.page]?.questions[sel.q] : sel.kind === 'page' ? def.pages[sel.page] : undefined;
 
+  // Page breaks (Kunal, 2026-12-17): split a page after a question, or join a page to the one before it.
+  const [breakNote, setBreakNote] = useState<string | null>(null);
+  const addBreak = (pi: number, qi: number) => {
+    onChange(insertPageBreak(def, pi, qi));
+    setBreakNote(null);
+    setSel({ kind: 'question', page: pi + 1, q: 0 });
+    setOpen((cur) => new Set([...cur].map((x) => (x > pi ? x + 1 : x))).add(pi).add(pi + 1));
+  };
+  const joinPage = (pi: number) => {
+    const r = removePageBreak(def, pi);
+    if (r.blocked) {
+      setBreakNote(`The page break cannot be removed: ${r.blocked}`);
+      return;
+    }
+    onChange(r.def);
+    setBreakNote(
+      r.removedBlocks.length ? `Randomized block ${r.removedBlocks.join(', ')} had fewer than 2 pages left and was removed.` : null,
+    );
+    setSel({ kind: 'page', page: pi - 1 });
+    setOpen((cur) => new Set([...cur].filter((x) => x !== pi).map((x) => (x > pi ? x - 1 : x))).add(pi - 1));
+  };
+
   // Drag and drop in the outline: pages reorder; questions move within or across pages.
   const [drag, setDrag] = useState<{ page: number; q?: number } | null>(null);
   const [dropAt, setDropAt] = useState<string | null>(null);
@@ -290,86 +313,128 @@ function Editor({
             </button>
           ) : null}
         </div>
+        {breakNote ? (
+          <p className="small nx-note" role="status" data-testid="page-break-note">
+            {breakNote}
+          </p>
+        ) : null}
         {def.pages.map((p, pi) => (
-          <div
-            key={pi}
-            className={`outline-page${sel.kind !== 'survey' && sel.page === pi ? ' current' : ''}${open.has(pi) ? ' open' : ''}`}
-            data-testid="outline-page"
-          >
-            <div className="outline-page-head">
-              <button
-                title={`Page ${pi + 1}${p.title ? ` · ${plainLabel(p.title)}` : ''} (ID ${p.id})${p.condition ? ` · shown only if ${p.condition}` : ''}`}
-                className={`item page ${sel.kind === 'page' && sel.page === pi ? 'selected' : ''}${dropAt === `p${pi}` ? ' drop-target' : ''}`}
-                onClick={() => setSel({ kind: 'page', page: pi })}
-                {...dndProps(`p${pi}`, { page: pi }, () => {
-                  if (!drag) return;
-                  if (drag.q === undefined) {
-                    setPages(move(def.pages, drag.page, pi));
-                    setSel({ kind: 'page', page: pi });
-                  } else dropQuestion(pi, def.pages[pi]!.questions.length);
-                })}
-              >
-                <span className="outline-label">
-                  Page {pi + 1}
-                  {p.title ? <span className="outline-sub"> · {plainLabel(p.title)}</span> : null}
-                </span>
-                {p.condition ? (
-                  <span className="type" title={`Shown only if ${p.condition}`}>
-                    if
-                  </span>
+          <div key={pi} className="outline-page-wrap">
+            {pi > 0 ? (
+              <div className="outline-break" data-testid="outline-page-break">
+                <span className="outline-break-line" aria-hidden="true" />
+                <span className="small muted">Page break</span>
+                {!readOnly ? (
+                  <button
+                    type="button"
+                    className="link small"
+                    title={`Remove this page break: the questions of page ${pi + 1} join page ${pi}`}
+                    aria-label={`Remove page break before page ${pi + 1}`}
+                    onClick={() => joinPage(pi)}
+                  >
+                    Remove
+                  </button>
                 ) : null}
-              </button>
-              <button
-                className="outline-toggle"
-                aria-expanded={open.has(pi)}
-                aria-label={`${open.has(pi) ? 'Collapse' : 'Expand'} Page ${pi + 1}`}
-                title={open.has(pi) ? 'Hide question IDs, types and page links' : 'Show question IDs, types and page links'}
-                onClick={() => toggleOpen(pi)}
-              >
-                {open.has(pi) ? '−' : '+'}
-              </button>
-            </div>
-            {p.questions.map((q, qi) => (
-              <button
-                key={qi}
-                className={`item q ${sel.kind === 'question' && sel.page === pi && sel.q === qi ? 'selected' : ''}${dropAt === `q${pi}.${qi}` ? ' drop-target' : ''}`}
-                onClick={() => setSel({ kind: 'question', page: pi, q: qi })}
-                title={`Question ${numberOf(pi, qi)} · ID ${q.id} · ${plainLabel(q.text)} (${TYPE_LABELS[q.type]})${q.condition ? ` · shown only if ${q.condition}` : ''}`}
-                aria-label={`${q.id} ${plainLabel(q.text)}`}
-                {...dndProps(`q${pi}.${qi}`, { page: pi, q: qi }, () => {
-                  if (drag?.q !== undefined) dropQuestion(pi, qi);
-                })}
-              >
-                <span className="outline-num" aria-hidden="true">
-                  {numberOf(pi, qi)}.
-                </span>
-                <span className="mono outline-id">{q.id}</span>
-                <span className="outline-label outline-qtext">{plainLabel(q.text) || q.id}</span>
-                <span className="type outline-type">{q.type}</span>
-              </button>
-            ))}
-            {!readOnly ? (
-              <div className="row outline-actions">
-                <button className="link small" onClick={() => setPicker({ mode: 'question', at: lastSlot(pi) })}>
-                  + question
-                </button>
-                <InsertFromBank
-                  def={def}
-                  onInsert={(q) => {
-                    setPage(pi, { ...p, questions: [...p.questions, q] });
-                    setSel({ kind: 'question', page: pi, q: p.questions.length });
-                  }}
-                />
-                <InsertBlockFromBank
-                  def={def}
-                  after={pi}
-                  onInsert={(d) => {
-                    onChange(d);
-                    setSel({ kind: 'page', page: pi + 1 });
-                  }}
-                />
+                <span className="outline-break-line" aria-hidden="true" />
               </div>
             ) : null}
+            <div
+              className={`outline-page${sel.kind !== 'survey' && sel.page === pi ? ' current' : ''}${open.has(pi) ? ' open' : ''}`}
+              data-testid="outline-page"
+            >
+              <div className="outline-page-head">
+                <button
+                  title={`Page ${pi + 1}${p.title ? ` · ${plainLabel(p.title)}` : ''} (ID ${p.id})${p.condition ? ` · shown only if ${p.condition}` : ''}`}
+                  className={`item page ${sel.kind === 'page' && sel.page === pi ? 'selected' : ''}${dropAt === `p${pi}` ? ' drop-target' : ''}`}
+                  onClick={() => setSel({ kind: 'page', page: pi })}
+                  {...dndProps(`p${pi}`, { page: pi }, () => {
+                    if (!drag) return;
+                    if (drag.q === undefined) {
+                      setPages(move(def.pages, drag.page, pi));
+                      setSel({ kind: 'page', page: pi });
+                    } else dropQuestion(pi, def.pages[pi]!.questions.length);
+                  })}
+                >
+                  <span className="outline-label">
+                    Page {pi + 1}
+                    {p.title ? <span className="outline-sub"> · {plainLabel(p.title)}</span> : null}
+                  </span>
+                  {p.condition ? (
+                    <span className="type" title={`Shown only if ${p.condition}`}>
+                      if
+                    </span>
+                  ) : null}
+                </button>
+                <button
+                  className="outline-toggle"
+                  aria-expanded={open.has(pi)}
+                  aria-label={`${open.has(pi) ? 'Collapse' : 'Expand'} Page ${pi + 1}`}
+                  title={open.has(pi) ? 'Hide question IDs, types and page links' : 'Show question IDs, types and page links'}
+                  onClick={() => toggleOpen(pi)}
+                >
+                  {open.has(pi) ? '−' : '+'}
+                </button>
+              </div>
+              {p.questions
+                .map((q, qi) => (
+                  <button
+                    key={qi}
+                    className={`item q ${sel.kind === 'question' && sel.page === pi && sel.q === qi ? 'selected' : ''}${dropAt === `q${pi}.${qi}` ? ' drop-target' : ''}`}
+                    onClick={() => setSel({ kind: 'question', page: pi, q: qi })}
+                    title={`Question ${numberOf(pi, qi)} · ID ${q.id} · ${plainLabel(q.text)} (${TYPE_LABELS[q.type]})${q.condition ? ` · shown only if ${q.condition}` : ''}`}
+                    aria-label={`${q.id} ${plainLabel(q.text)}`}
+                    {...dndProps(`q${pi}.${qi}`, { page: pi, q: qi }, () => {
+                      if (drag?.q !== undefined) dropQuestion(pi, qi);
+                    })}
+                  >
+                    <span className="outline-num" aria-hidden="true">
+                      {numberOf(pi, qi)}.
+                    </span>
+                    <span className="mono outline-id">{q.id}</span>
+                    <span className="outline-label outline-qtext">{plainLabel(q.text) || q.id}</span>
+                    <span className="type outline-type">{q.type}</span>
+                  </button>
+                ))
+                .flatMap((el, qi) =>
+                  !readOnly && open.has(pi) && qi < p.questions.length - 1
+                    ? [
+                        el,
+                        <button
+                          key={`brk${qi}`}
+                          type="button"
+                          className="link small outline-add-break"
+                          aria-label={`Insert page break after question ${numberOf(pi, qi)}`}
+                          title="Questions after this point move to a new page"
+                          onClick={() => addBreak(pi, qi)}
+                        >
+                          <Scissors size={12} aria-hidden="true" /> page break here
+                        </button>,
+                      ]
+                    : [el],
+                )}
+              {!readOnly ? (
+                <div className="row outline-actions">
+                  <button className="link small" onClick={() => setPicker({ mode: 'question', at: lastSlot(pi) })}>
+                    + question
+                  </button>
+                  <InsertFromBank
+                    def={def}
+                    onInsert={(q) => {
+                      setPage(pi, { ...p, questions: [...p.questions, q] });
+                      setSel({ kind: 'question', page: pi, q: p.questions.length });
+                    }}
+                  />
+                  <InsertBlockFromBank
+                    def={def}
+                    after={pi}
+                    onInsert={(d) => {
+                      onChange(d);
+                      setSel({ kind: 'page', page: pi + 1 });
+                    }}
+                  />
+                </div>
+              ) : null}
+            </div>
           </div>
         ))}
         {!readOnly ? (
@@ -408,6 +473,8 @@ function Editor({
               index={sel.page}
               page={selected as Page}
               onChange={(p) => setPage(sel.page, p)}
+              onJoin={sel.page > 0 && !readOnly ? () => joinPage(sel.page) : undefined}
+              bankStar={!readOnly ? <SavePageToBank page={selected as Page} number={sel.page + 1} surveyId={surveyId} /> : null}
               onMove={(d) => {
                 setPages(move(def.pages, sel.page, sel.page + d));
                 setSel({ kind: 'page', page: Math.max(0, Math.min(def.pages.length - 1, sel.page + d)) });
@@ -422,7 +489,6 @@ function Editor({
               }
             />
           ) : null}
-          {sel.kind === 'page' && selected && !readOnly ? <SavePageToBank page={selected as Page} number={sel.page + 1} /> : null}
           {sel.kind === 'question' && selected ? (
             <QuestionForm
               key={`q-${sel.page}-${sel.q}`}
@@ -433,6 +499,7 @@ function Editor({
               canSave={!readOnly}
               surveyId={surveyId}
               onChange={(q) => setQuestion(sel.page, sel.q, q)}
+              onPageBreak={!readOnly && sel.q < def.pages[sel.page]!.questions.length - 1 ? () => addBreak(sel.page, sel.q) : undefined}
               onAddFollowUp={(q, follow) => {
                 const page = def.pages[sel.page]!;
                 const questions = page.questions.map((x, i) => (i === sel.q ? q : x));
@@ -953,6 +1020,8 @@ function PageForm({
   onChange,
   onMove,
   onDelete,
+  onJoin,
+  bankStar,
 }: {
   def: SurveyDefinition;
   index: number;
@@ -960,6 +1029,9 @@ function PageForm({
   onChange: (p: Page) => void;
   onMove: (d: number) => void;
   onDelete?: () => void;
+  /** Remove the page break before this page (join it to the page before). */
+  onJoin?: () => void;
+  bankStar?: ReactNode;
 }) {
   return (
     <>
@@ -968,7 +1040,13 @@ function PageForm({
           Page {index + 1}
           <InfoTip k="section.page" />
         </h2>
+        {bankStar}
         <div style={{ flex: 1 }} />
+        {onJoin ? (
+          <button type="button" onClick={onJoin} title={`Remove the page break: these questions join page ${index}`}>
+            Join with page {index}
+          </button>
+        ) : null}
         <button onClick={() => onMove(-1)} aria-label="Move page up">
           ↑
         </button>
@@ -982,9 +1060,22 @@ function PageForm({
         ) : null}
       </div>
       <IdField label="Page ID" value={page.id} toSafe={toPageId} onChange={(id) => onChange({ ...page, id })} />
-      <Optional label="Title" present={page.title !== undefined} onRemove={() => onChange({ ...page, title: undefined })}>
-        <Text label="Title" value={page.title} onChange={(v) => onChange({ ...page, title: v })} />
-      </Optional>
+      <section className="page-intro-editor stack" aria-label="Page title section" data-testid="page-title-section">
+        <h3 style={{ margin: 0 }}>Page title section</h3>
+        <p className="muted small" style={{ margin: 0 }}>
+          Shown at the top of this page, above all its questions. Everything here is optional.
+        </p>
+        <Text label="Page title" value={page.title} onChange={(v) => onChange({ ...page, title: v })} />
+        <Text label="Page description" area value={page.description} onChange={(v) => onChange({ ...page, description: v })} />
+        <WelcomeImageEditor
+          image={page.image}
+          onChange={(image) => onChange({ ...page, image })}
+          heading="Image (optional)"
+          name="Page image"
+          hint="Optional: a company logo, a product picture or any image, shown above the page title."
+          testId="page-image"
+        />
+      </section>
       <Optional
         label="Display condition"
         present={page.condition !== undefined}
@@ -1272,6 +1363,7 @@ function QuestionForm({
   canSave,
   surveyId,
   onAddFollowUp,
+  onPageBreak,
 }: {
   q: Question;
   def: SurveyDefinition;
@@ -1287,6 +1379,8 @@ function QuestionForm({
   onDelete?: () => void;
   /** Change this question and put a follow-up question right after it (open-end answers). */
   onAddFollowUp?: (q: Question, follow: Question) => void;
+  /** Put a page break after this question (the questions after it move to a new page). */
+  onPageBreak?: () => void;
 }) {
   const libType = catalogTypeOf(q.catalogType);
   const addOpenEnd =
@@ -1316,7 +1410,13 @@ function QuestionForm({
           <span className="badge">{libType ? libType.name : TYPE_LABELS[q.type]}</span>
           <InfoTip key={`${q.type}-${q.catalogType}`} {...questionHelp(q)} />
         </h2>
+        {canSave ? <SaveQuestionToBank q={q} surveyId={surveyId} /> : null}
         <div style={{ flex: 1 }} />
+        {onPageBreak ? (
+          <button type="button" onClick={onPageBreak} title="The questions after this one move to a new page">
+            <Scissors size={14} aria-hidden="true" /> Page break after this question
+          </button>
+        ) : null}
         <QuestionPreviewButton def={def} questionId={q.id} />
         {surveyId ? (
           <button type="button" onClick={() => openPreviewTab(surveyId, def, q.id)} title="Open this question full page in a new tab">
@@ -1336,7 +1436,6 @@ function QuestionForm({
         ) : null}
       </div>
       {libType?.note ? <p className="muted small">{libType.note}</p> : null}
-      {canSave ? <SaveQuestionToBank q={q} /> : null}
       <IdField label="Variable name" value={q.id} toSafe={toVariableName} onChange={(id) => onChange({ ...q, id })} />
       <Text
         label="Question text (use {{VAR}} to pipe an earlier answer)"
