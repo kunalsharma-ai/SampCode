@@ -49,8 +49,16 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await company.getByLabel('Client name').fill('Acme Pharma');
   await company.getByLabel('Contact person').fill('Asha Rao');
   await company.getByLabel('Email').fill('asha@acme.test');
+  // Feedback 2026-12-19: every client field is checked before saving, with the error under the field.
+  await company.getByLabel('Country').selectOption({ label: 'India (+91)' });
+  await company.getByLabel('Phone').fill('9878989898989898989');
+  await company.getByRole('button', { name: 'Save client' }).click();
+  await expect(company.getByText(/Not a valid India \(\+91\) phone number/)).toBeVisible();
+  await expect(company.getByLabel('Phone')).toHaveAttribute('aria-invalid', 'true');
+  await company.getByLabel('Phone').fill('98765 43210');
   await company.getByRole('button', { name: 'Save client' }).click();
   await expect(page.getByTestId('companies-client')).toContainText('Acme Pharma');
+  await expect(page.getByTestId('companies-client')).toContainText('+91 98765 43210');
   await expect(page.getByTestId('companies-client')).toContainText('asha@acme.test');
   await page.getByRole('radio', { name: /^Vendors/ }).click();
   await page.getByRole('button', { name: '+ Add vendor' }).click();

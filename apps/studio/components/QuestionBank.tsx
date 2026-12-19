@@ -5,7 +5,7 @@
  * variable name is already taken).
  */
 import { useEffect, useState } from 'react';
-import { Star, X } from 'lucide-react';
+import { LayoutGridPlus, LibraryBig, Star, X } from 'lucide-react';
 import type { BankBlock, Page, Question, SurveyDefinition } from '@zapx/survey-schema';
 import { insertBankBlock } from '@zapx/logic-engine';
 import { api } from '@/lib/api';
@@ -257,8 +257,14 @@ export function InsertFromBank({ def, onInsert }: { def: SurveyDefinition; onIns
 
   if (!open)
     return (
-      <button type="button" className="link small" onClick={() => void show()}>
-        + from question bank
+      <button
+        type="button"
+        className="outline-add-btn sc-add-btn sc-add-btn-secondary"
+        aria-label="Add question from bank"
+        title="Add a question from the question bank"
+        onClick={() => void show()}
+      >
+        <LibraryBig size={15} aria-hidden="true" /> From bank
       </button>
     );
 
@@ -332,8 +338,14 @@ export function InsertBlockFromBank({
   };
   if (!open)
     return (
-      <button type="button" className="link small" onClick={() => void show()}>
-        + block from bank
+      <button
+        type="button"
+        className="outline-add-btn sc-add-btn sc-add-btn-secondary"
+        aria-label="Add block from bank"
+        title="Add a block of pages from the question bank"
+        onClick={() => void show()}
+      >
+        <LayoutGridPlus size={15} aria-hidden="true" /> Block
       </button>
     );
   return (

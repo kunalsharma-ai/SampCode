@@ -756,21 +756,28 @@ fieldset {
   grid-column: 1 / -1;
 }
 
-/* Projects: status tabs and sort (client feedback 2026-11) */
+/* Projects: status tabs and sort. Feedback 2026-12-19: row 1 = tabs across the full card width (no
+   sideways scroll), row 2 = sort, row 3 = table. The tabs share the width evenly; only when the card is
+   too narrow for one row (phones, narrow windows) do they wrap onto a second line. */
 .nx-project-filters {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px 16px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
   margin-bottom: 10px;
 }
 .nx-status-tabs {
-  flex: 1 1 520px;
-  min-width: 0;
-  overflow-x: auto;
-  flex-wrap: nowrap;
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  overflow: visible;
+  flex-wrap: wrap;
 }
 .nx-status-tabs button {
+  flex: 1 1 auto;
+  justify-content: center;
+  padding: 7px 8px;
   white-space: nowrap;
 }
 .nx-tab-count {
@@ -778,8 +785,17 @@ fieldset {
   font-size: 11px;
   opacity: 0.7;
 }
-.nx-sort {
-  flex: 0 0 auto;
+label.field.nx-sort {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0;
+}
+.nx-sort select {
+  width: auto;
+  min-width: 170px;
 }
 .badge.project-running {
   background: color-mix(in srgb, #16a34a 18%, transparent);
@@ -894,15 +910,60 @@ html.nx-full-page .nx-sticky-tabs {
   flex: 0 0 auto;
   white-space: nowrap;
 }
+/* Add actions under an open page (feedback 2026-12-19, issue #128): "+ Question" full width, then
+   "From bank" and "Block" side by side; they stack when the outline is too narrow for two. An opened
+   bank list takes the full width. */
 .outline-actions {
   display: none;
   margin-left: 18px;
-  gap: 4px 10px;
-  flex-wrap: wrap;
-  padding: 2px 0 4px;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 6px;
+  padding: 4px 0 6px;
 }
 .outline-page.open .outline-actions {
-  display: flex;
+  display: grid;
+}
+.outline-actions > .sc-add-btn-main,
+.outline-actions > .flow-card {
+  grid-column: 1 / -1;
+}
+.sc-add-btn {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: var(--q-text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sc-add-btn svg {
+  flex: none;
+}
+.sc-add-btn-main {
+  background: var(--q-accent-soft);
+  border-color: color-mix(in srgb, var(--q-accent-text) 55%, transparent);
+  color: var(--q-accent-text);
+}
+.sc-add-btn-main:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--q-accent) 26%, var(--q-surface));
+  border-color: var(--q-accent-text);
+}
+.sc-add-btn-secondary {
+  background: transparent;
+  border-color: var(--q-border-strong);
+  color: var(--q-text);
+}
+.sc-add-btn-secondary:hover:not(:disabled) {
+  background: var(--q-surface-2);
+  border-color: var(--q-accent-text);
+}
+.sc-add-btn:focus-visible {
+  outline: 2px solid var(--q-focus);
+  outline-offset: 2px;
+}
+.sc-add-btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 .outline-page.open .outline-type,
 .outline-page.open .outline-id {
@@ -1532,4 +1593,43 @@ button.bank-star.on {
   border: 1px solid var(--q-border);
   border-radius: 10px;
   padding: 12px;
+}
+
+/* Companies form checks (feedback 2026-12-19): required star, inline errors, phone with country code. */
+.sc-required {
+  color: var(--q-bad);
+}
+.sc-field-error {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--q-bad);
+}
+.sc-company-grid .field input[aria-invalid='true'],
+.sc-company-grid .field select[aria-invalid='true'] {
+  border-color: var(--q-bad);
+}
+.sc-phone {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+.sc-phone-code {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--q-border);
+  border-right: 0;
+  border-radius: var(--radius-sm, 8px) 0 0 var(--radius-sm, 8px);
+  background: var(--q-surface-2);
+  color: var(--q-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sc-phone input {
+  flex: 1;
+  min-width: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
 }

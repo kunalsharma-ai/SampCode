@@ -413,9 +413,14 @@ function Editor({
                     : [el],
                 )}
               {!readOnly ? (
-                <div className="row outline-actions">
-                  <button className="link small" onClick={() => setPicker({ mode: 'question', at: lastSlot(pi) })}>
-                    + question
+                <div className="outline-actions">
+                  <button
+                    type="button"
+                    className="outline-add-btn sc-add-btn sc-add-btn-main"
+                    aria-label="Add question"
+                    onClick={() => setPicker({ mode: 'question', at: lastSlot(pi) })}
+                  >
+                    <Plus size={15} aria-hidden="true" /> Question
                   </button>
                   <InsertFromBank
                     def={def}

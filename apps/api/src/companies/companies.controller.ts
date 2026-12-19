@@ -9,6 +9,7 @@ import { parseBody } from '../common/validation';
 import type { AuthUser } from '../auth/auth.types';
 import { CAN_EDIT } from '../auth/decorators';
 import { URL_TEMPLATE, statusMap } from '../integrations/integration-config';
+import { VENDOR_REQUIRED_FIELDS, checkCompanyContact, checkPhone, findCountry } from '@zapx/survey-schema';
 
 const READERS = ['ADMIN', 'PROGRAMMER', 'VIEWER'] as const;
 const KINDS = ['CLIENT', 'VENDOR'] as const;
@@ -58,6 +59,17 @@ export const companySchema = z
   .superRefine((v, ctx) => {
     if (v.kind === 'VENDOR' && !v.code)
       ctx.addIssue({ code: 'custom', path: ['code'], message: 'A vendor needs a vendor ID (used on links as vid=…)' });
+    // Same checks as the Companies form (feedback 2026-12-19): name and contact format, email, and a
+    // phone number that is digits only and valid for its country. The form also makes every client
+    // field required; the API keeps them optional for integrations that know only a name.
+    const errors = checkCompanyContact(v, VENDOR_REQUIRED_FIELDS);
+    for (const [path, message] of Object.entries(errors)) ctx.addIssue({ code: 'custom', path: [path], message });
+  })
+  .transform((v) => {
+    // Stored the same way whatever was typed: the country's English name and the international number.
+    const country = findCountry(v.country);
+    const phone = v.phone ? checkPhone(v.phone, v.country) : null;
+    return { ...v, country: country ? country.name : v.country, phone: phone?.ok ? phone.value : v.phone };
   });
 
 /**

@@ -190,13 +190,34 @@ describe('Companies: clients and vendors that projects pick from', () => {
       await http
         .post('/api/companies')
         .set(auth)
-        .send({ kind: 'CLIENT', name: 'Acme Pharma', contactName: 'Asha', email: 'asha@acme.test', phone: '+91 1' })
+        .send({ kind: 'CLIENT', name: 'Acme Pharma', contactName: 'Asha Rao', email: 'asha@acme.test', phone: '9876543210', country: 'in' })
         .expect(201)
     ).body;
-    expect(client).toMatchObject({ kind: 'CLIENT', name: 'Acme Pharma', email: 'asha@acme.test', code: null });
+    // Country stored by name and the phone in international format.
+    expect(client).toMatchObject({
+      kind: 'CLIENT',
+      name: 'Acme Pharma',
+      email: 'asha@acme.test',
+      code: null,
+      country: 'India',
+      phone: '+91 98765 43210',
+    });
     expect(client.tenantId).toBeUndefined();
     await http.post('/api/companies').set(auth).send({ kind: 'CLIENT', name: 'acme pharma' }).expect(409);
     await http.post('/api/companies').set(auth).send({ kind: 'CLIENT', name: 'Bad', email: 'nope' }).expect(400);
+    // Feedback 2026-12-19: the junk that used to be saved is refused.
+    const junk = await http
+      .post('/api/companies')
+      .set(auth)
+      .send({ kind: 'CLIENT', name: 'q', contactName: 'asdpoi', email: 'qwerty@xyz', phone: '9878989898989898989', country: 'India' })
+      .expect(400);
+    expect(JSON.stringify(junk.body)).toMatch(/number of digits/);
+    await http.post('/api/companies').set(auth).send({ kind: 'CLIENT', name: 'No country', phone: '9876543210' }).expect(400);
+    await http
+      .post('/api/companies')
+      .set(auth)
+      .send({ kind: 'CLIENT', name: 'UK', phone: '+44 20 7946 0958', country: 'India' })
+      .expect(400);
     // A vendor needs its vendor ID; redirect links must be URLs.
     await http.post('/api/companies').set(auth).send({ kind: 'VENDOR', name: 'Panel' }).expect(400);
     await http
