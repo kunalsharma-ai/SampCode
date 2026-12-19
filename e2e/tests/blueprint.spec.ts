@@ -54,7 +54,7 @@ test('template, question bank and programmer workspace', async ({ page }) => {
     .last()
     .getByRole('button', { name: /^Expand Page/ })
     .click();
-  await page.getByRole('button', { name: '+ from question bank' }).last().click();
+  await page.getByRole('button', { name: 'Add question from bank' }).last().click();
   await page.getByRole('button', { name: /Age bands/ }).click();
   await expect(page.getByRole('button', { name: /^AGE_2\b/ })).toBeVisible();
 

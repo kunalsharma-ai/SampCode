@@ -306,6 +306,10 @@ input[type='radio'] {
 }
 textarea {
   width: 100%;
+  /* Feedback 2026-12-19: a textarea never grows past its card (it could be dragged wider than the
+     page, e.g. Description on Share & manage); people resize the height only. */
+  max-width: 100%;
+  resize: vertical;
   font-family: var(--mono);
   font-size: var(--q-text-sm);
 }

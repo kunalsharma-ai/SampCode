@@ -95,26 +95,26 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
   await expect(outline.getByRole('button', { name: 'Page 3', exact: true })).toBeVisible();
   await expect(outline.getByRole('button', { name: 'P1', exact: true })).toHaveCount(0);
   // The editor opens on the first question, so its page starts open; other pages are collapsed.
-  await expect(outline.getByTestId('outline-page').nth(0).getByRole('button', { name: '+ question' })).toBeVisible();
+  await expect(outline.getByTestId('outline-page').nth(0).getByRole('button', { name: 'Add question', exact: true })).toBeVisible();
   await outline.getByRole('button', { name: 'Collapse Page 1' }).click();
   // Pages are collapsed: question labels only; "+" opens a page to show IDs, types and its links.
   await shot(page, 'fb2-02-outline-collapsed', outline);
-  await expect(outline.getByRole('button', { name: '+ question' }).first()).toBeHidden();
+  await expect(outline.getByRole('button', { name: 'Add question', exact: true }).first()).toBeHidden();
   await outline.getByTestId('outline-page').nth(1).hover();
-  await expect(outline.getByRole('button', { name: '+ question' }).first()).toBeHidden();
+  await expect(outline.getByRole('button', { name: 'Add question', exact: true }).first()).toBeHidden();
   await expect(outline.locator('.outline-id').first()).toBeHidden();
   await outline.getByRole('button', { name: 'Expand Page 2' }).click();
-  await expect(outline.getByTestId('outline-page').nth(1).getByRole('button', { name: '+ question' })).toBeVisible();
+  await expect(outline.getByTestId('outline-page').nth(1).getByRole('button', { name: 'Add question', exact: true })).toBeVisible();
   await expect(outline.getByTestId('outline-page').nth(1).locator('.outline-id').first()).toBeVisible();
-  await expect(outline.getByTestId('outline-page').nth(0).getByRole('button', { name: '+ question' })).toBeHidden();
+  await expect(outline.getByTestId('outline-page').nth(0).getByRole('button', { name: 'Add question', exact: true })).toBeHidden();
   await shot(page, 'fb2-02-outline-open', outline);
   await outline.getByRole('button', { name: 'Collapse Page 2' }).click();
-  await expect(outline.getByRole('button', { name: '+ question' }).first()).toBeHidden();
+  await expect(outline.getByRole('button', { name: 'Add question', exact: true }).first()).toBeHidden();
   await outline.getByRole('button', { name: 'Expand all' }).click();
-  await expect(outline.getByRole('button', { name: '+ question' })).toHaveCount(3);
-  for (const b of await outline.getByRole('button', { name: '+ question' }).all()) await expect(b).toBeVisible();
+  await expect(outline.getByRole('button', { name: 'Add question', exact: true })).toHaveCount(3);
+  for (const b of await outline.getByRole('button', { name: 'Add question', exact: true }).all()) await expect(b).toBeVisible();
   await outline.getByRole('button', { name: 'Collapse all' }).click();
-  await expect(outline.getByRole('button', { name: '+ question' }).first()).toBeHidden();
+  await expect(outline.getByRole('button', { name: 'Add question', exact: true }).first()).toBeHidden();
   const label = outline.getByRole('button', { name: /^Page 1/ }).locator('.outline-label');
   expect(await label.evaluate((el) => getComputedStyle(el).textOverflow)).toBe('ellipsis');
 

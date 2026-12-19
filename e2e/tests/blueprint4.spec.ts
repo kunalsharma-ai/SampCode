@@ -268,7 +268,7 @@ test('choice modelling, derived variables, assistant tables, suggested cases and
     .last()
     .getByRole('button', { name: /^Expand Page/ })
     .click();
-  await page.getByRole('button', { name: '+ block from bank' }).last().click();
+  await page.getByRole('button', { name: 'Add block from bank' }).last().click();
   await page
     .getByTestId('insert-block')
     .getByRole('button', { name: /Screener block/ })

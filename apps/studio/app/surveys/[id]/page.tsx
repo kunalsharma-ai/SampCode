@@ -1457,7 +1457,14 @@ function SurveyManage({
           </label>
           <label className="field">
             Description
-            <textarea value={description} onChange={(e) => setDescription(e.target.value)} disabled={readOnly} rows={2} maxLength={1000} />
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              disabled={readOnly}
+              rows={2}
+              maxLength={1000}
+              data-testid="survey-description"
+            />
           </label>
           {!readOnly ? (
             <div className="row">
