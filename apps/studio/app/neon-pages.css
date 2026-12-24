@@ -1633,3 +1633,53 @@ button.bank-star.on {
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
 }
+
+/* Automation "New rule" form (issue #131): Name, Survey and When sit in one row with their labels on top,
+ * the same height and equal gaps; the schedule fields get their own row; sections have breathing room;
+ * the message box is wide enough to show its placeholder. Below 720px everything stacks. */
+.nx-rule-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: end;
+}
+.nx-rule-fields > label.field > input,
+.nx-rule-fields > label.field > select,
+.nx-rule-schedule label.field > input,
+.nx-rule-schedule label.field > select {
+  width: 100%;
+  min-height: 38px;
+  box-sizing: border-box;
+}
+.nx-rule-schedule {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: end;
+}
+.nx-rule-schedule > label.field {
+  flex: 0 1 180px;
+}
+h3.nx-rule-section,
+.nx-rule-section {
+  margin-top: 24px;
+}
+h3.nx-rule-section {
+  margin-bottom: 10px;
+}
+.nx-rule-add {
+  margin-top: 4px;
+}
+input.nx-rule-message {
+  flex: 1 1 400px;
+  min-width: min(100%, 400px);
+}
+@media (max-width: 720px) {
+  .nx-rule-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nx-rule-schedule > label.field {
+    flex: 1 1 100%;
+  }
+}
