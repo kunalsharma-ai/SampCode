@@ -111,15 +111,15 @@ test('Dec 19 feedback: projects tabs, description box and build buttons', async 
   // --- 2. Companies: the junk from the report is stopped with a message under each field.
   await page.goto('/companies?kind=CLIENT&new=1');
   const form = page.getByTestId('company-editor');
-  await form.getByLabel('Client name').fill('q');
+  await form.getByLabel('Company name').fill('q');
   await form.getByLabel('Contact person').fill('asdpoi');
   await form.getByLabel('Email').fill('qwerty@xyz');
   await form.getByLabel('Country').selectOption({ label: 'India (+91)' });
   await form.getByLabel('Phone').fill('9878989898989898989');
-  await form.getByRole('button', { name: 'Save client' }).click();
+  await form.getByRole('button', { name: 'Save company' }).click();
   await expect(form.getByRole('alert')).toHaveCount(4);
-  await expect(form.getByLabel('Client name')).toBeFocused();
-  await expect(page.getByTestId('companies-client')).not.toContainText('asdpoi');
+  await expect(form.getByLabel('Company name')).toBeFocused();
+  await expect(page.getByTestId('companies-list')).not.toContainText('asdpoi');
   await shot(page, 'companies-validation-after');
 
   // --- 3. Share & manage: the Description box stays in its card even when dragged wider.

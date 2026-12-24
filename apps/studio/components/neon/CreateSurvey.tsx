@@ -89,6 +89,11 @@ export function CreateSurveyDialog({
   const [projectId, setProjectId] = useState('');
   const [newProject, setNewProject] = useState('');
   const [title, setTitle] = useState('');
+  // Title and footer respondents see (issue #135): the project's client defaults, editable here.
+  const [shownTitle, setShownTitle] = useState('');
+  const [titleEdited, setTitleEdited] = useState(false);
+  const [footer, setFooter] = useState('');
+  const [defaults, setDefaults] = useState<{ client: string | null; title: string; footer: string } | null>(null);
   const [mode, setMode] = useState<StartMode>(initialMode);
   const [prompt, setPrompt] = useState('');
   const [template, setTemplate] = useState('');
@@ -117,7 +122,33 @@ export function CreateSurveyDialog({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, initialMode, initialTemplate, onClose]);
 
+  // The chosen project's client brings its default title and footer.
+  useEffect(() => {
+    if (!open) return;
+    if (!projectId || projectId === NEW) {
+      setDefaults({ client: null, title: '', footer: '' });
+      return;
+    }
+    let live = true;
+    void api<{ client: string | null; title: string; footer: string }>(`/projects/${projectId}/survey-defaults`).then(
+      (d) => live && setDefaults(d),
+      () => live && setDefaults({ client: null, title: '', footer: '' }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [open, projectId]);
+  useEffect(() => {
+    if (!defaults) return;
+    setTitleEdited(false);
+    setShownTitle(defaults.title);
+    setFooter(defaults.footer);
+  }, [defaults]);
+
   if (!open) return null;
+
+  // Until it is typed, the title follows the client's default, else the survey name.
+  const respondentTitle = titleEdited ? shownTitle : defaults?.title || title;
 
   const chosen = locked ? (templates ?? []).find((t) => t.value === template) : undefined;
 
@@ -148,6 +179,8 @@ export function CreateSurveyDialog({
       const s = await api<{ id: string }>(`/projects/${pid}/surveys`, {
         body: {
           name: title.trim(),
+          title: respondentTitle.trim(),
+          footer: footer.trim(),
           ...(mode === 'template' ? templateBody(template) : {}),
           ...(mode === 'file' && file ? { definition: file.definition, presentation: file.presentation } : {}),
         },
@@ -208,6 +241,41 @@ export function CreateSurveyDialog({
           Survey title
           <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Brand satisfaction survey" />
         </label>
+        <div className="sc-two" data-testid="respondent-title-footer">
+          <label className="field">
+            <span>
+              Title shown to respondents
+              <span className="sc-required" aria-hidden="true">
+                {' '}
+                *
+              </span>
+            </span>
+            <input
+              required
+              maxLength={200}
+              value={respondentTitle}
+              onChange={(e) => {
+                setTitleEdited(true);
+                setShownTitle(e.target.value);
+              }}
+              placeholder="e.g. Acme customer panel"
+            />
+          </label>
+          <label className="field">
+            Footer shown to respondents
+            <input
+              maxLength={400}
+              value={footer}
+              onChange={(e) => setFooter(e.target.value)}
+              placeholder="Optional, e.g. Your answers are confidential."
+            />
+          </label>
+        </div>
+        {defaults?.client && (defaults.title || defaults.footer) ? (
+          <p className="muted small" style={{ marginTop: -6 }}>
+            Filled in from {defaults.client}&apos;s defaults on the Companies page. Change or clear them for this survey.
+          </p>
+        ) : null}
         {locked ? (
           <section className="stack" style={{ gap: 6 }} aria-labelledby="chosen-template-title" data-testid="chosen-template">
             <span id="chosen-template-title" className="muted small">

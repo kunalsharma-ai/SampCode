@@ -9,10 +9,17 @@ import { parseBody } from '../common/validation';
 import type { AuthUser } from '../auth/auth.types';
 import { CAN_EDIT } from '../auth/decorators';
 import { URL_TEMPLATE, statusMap } from '../integrations/integration-config';
-import { VENDOR_REQUIRED_FIELDS, checkCompanyContact, checkPhone, findCountry } from '@zapx/survey-schema';
+import { API_REQUIRED_FIELDS, CONTACT_LIMITS, checkCompanyContact, checkPhone, findCountry } from '@zapx/survey-schema';
 
 const READERS = ['ADMIN', 'PROGRAMMER', 'VIEWER'] as const;
-const KINDS = ['CLIENT', 'VENDOR'] as const;
+const KINDS = ['CLIENT', 'VENDOR', 'BOTH'] as const;
+type Kind = (typeof KINDS)[number];
+/** A company works as a client (projects pick it) and/or a vendor (projects add it) (issue #134). */
+export const isClient = (kind: Kind) => kind === 'CLIENT' || kind === 'BOTH';
+export const isVendor = (kind: Kind) => kind === 'VENDOR' || kind === 'BOTH';
+/** The kinds that count as a client or as a vendor, for queries. */
+export const CLIENT_KINDS: Kind[] = ['CLIENT', 'BOTH'];
+export const VENDOR_KINDS: Kind[] = ['VENDOR', 'BOTH'];
 
 const optionalText = (max: number) =>
   z
@@ -42,10 +49,13 @@ export const companySchema = z
       .nullish()
       .or(z.literal('').transform(() => null)),
     phone: optionalText(40),
-    website: optionalText(300),
-    address: optionalText(500),
+    website: optionalText(CONTACT_LIMITS.websiteMax),
+    address: optionalText(CONTACT_LIMITS.addressMax),
     country: optionalText(80),
-    notes: optionalText(2000),
+    notes: optionalText(CONTACT_LIMITS.notesMax),
+    /** Clients: title and footer every new survey for this client starts with (issue #135). */
+    surveyTitle: optionalText(CONTACT_LIMITS.surveyTitleMax),
+    surveyFooter: optionalText(CONTACT_LIMITS.surveyFooterMax),
     /** Vendors: redirect end link per outcome status. */
     staticUrls: statusMap(URL_TEMPLATE).prefault({}),
     statusWords: statusMap(z.string().min(1).max(60)).prefault({}),
@@ -57,12 +67,12 @@ export const companySchema = z
       .or(z.literal('').transform(() => null)),
   })
   .superRefine((v, ctx) => {
-    if (v.kind === 'VENDOR' && !v.code)
+    if (isVendor(v.kind) && !v.code)
       ctx.addIssue({ code: 'custom', path: ['code'], message: 'A vendor needs a vendor ID (used on links as vid=…)' });
-    // Same checks as the Companies form (feedback 2026-12-19): name and contact format, email, and a
-    // phone number that is digits only and valid for its country. The form also makes every client
-    // field required; the API keeps them optional for integrations that know only a name.
-    const errors = checkCompanyContact(v, VENDOR_REQUIRED_FIELDS);
+    // Same checks as the Companies form (feedback 2026-12-19, issue #134): name and contact format, email,
+    // website, and a phone number that is digits only and valid for its country. The form also makes the
+    // contact fields required; the API keeps them optional for integrations that know only a name.
+    const errors = checkCompanyContact(v, API_REQUIRED_FIELDS);
     for (const [path, message] of Object.entries(errors)) ctx.addIssue({ code: 'custom', path: [path], message });
   })
   .transform((v) => {
@@ -88,10 +98,12 @@ export class CompaniesController {
     return rest;
   }
 
+  /** `?kind=CLIENT` lists every company that is a client (including BOTH), `?kind=VENDOR` every vendor. */
   async list(user: AuthUser, kind: unknown) {
-    const k = typeof kind === 'string' && (KINDS as readonly string[]).includes(kind) ? (kind as (typeof KINDS)[number]) : undefined;
+    const k = typeof kind === 'string' && (KINDS as readonly string[]).includes(kind) ? (kind as Kind) : undefined;
+    const kinds = k === 'CLIENT' ? CLIENT_KINDS : k === 'VENDOR' ? VENDOR_KINDS : k ? [k] : undefined;
     const rows = await this.prisma.company.findMany({
-      where: { tenantId: user.tenantId, deletedAt: null, ...(k ? { kind: k } : {}) },
+      where: { tenantId: user.tenantId, deletedAt: null, ...(kinds ? { kind: { in: kinds } } : {}) },
       orderBy: { name: 'asc' },
     });
     return rows.map(CompaniesController.present);
@@ -103,24 +115,29 @@ export class CompaniesController {
     return c;
   }
 
+  /** One list (issue #134): names are unique across all companies, vendor IDs across all vendors. */
   private async assertFree(user: AuthUser, input: z.infer<typeof companySchema>, id?: string) {
-    const same = await this.prisma.company.findMany({
-      where: { tenantId: user.tenantId, kind: input.kind, deletedAt: null, ...(id ? { NOT: { id } } : {}) },
-      select: { name: true, code: true },
+    const others = await this.prisma.company.findMany({
+      where: { tenantId: user.tenantId, deletedAt: null, ...(id ? { NOT: { id } } : {}) },
+      select: { name: true, code: true, kind: true },
     });
-    if (same.some((c) => c.name.toLowerCase() === input.name.toLowerCase()))
-      throw new ConflictException(`A ${input.kind === 'CLIENT' ? 'client' : 'vendor'} with that name is already in the list`);
-    if (input.code && same.some((c) => c.code?.toLowerCase() === input.code!.toLowerCase()))
+    if (others.some((c) => c.name.toLowerCase() === input.name.toLowerCase()))
+      throw new ConflictException('A company with that name is already in the list');
+    if (isVendor(input.kind) && input.code && others.some((c) => isVendor(c.kind) && c.code?.toLowerCase() === input.code!.toLowerCase()))
       throw new ConflictException('Another vendor already uses that vendor ID');
   }
 
   private static data(input: z.infer<typeof companySchema>) {
+    const vendor = isVendor(input.kind);
+    const client = isClient(input.kind);
     return {
       ...input,
-      code: input.kind === 'VENDOR' ? (input.code ?? null) : null,
-      uidParam: input.kind === 'VENDOR' ? (input.uidParam ?? null) : null,
-      staticUrls: (input.kind === 'VENDOR' ? input.staticUrls : {}) as Prisma.InputJsonValue,
-      statusWords: (input.kind === 'VENDOR' ? input.statusWords : {}) as Prisma.InputJsonValue,
+      code: vendor ? (input.code ?? null) : null,
+      uidParam: vendor ? (input.uidParam ?? null) : null,
+      staticUrls: (vendor ? input.staticUrls : {}) as Prisma.InputJsonValue,
+      statusWords: (vendor ? input.statusWords : {}) as Prisma.InputJsonValue,
+      surveyTitle: client ? (input.surveyTitle ?? null) : null,
+      surveyFooter: client ? (input.surveyFooter ?? null) : null,
     };
   }
 
@@ -138,11 +155,13 @@ export class CompaniesController {
 
   async update(user: AuthUser, id: string, body: unknown) {
     const before = await this.own(user, id);
-    const input = parseBody(companySchema, { ...(body as object), kind: before.kind });
+    // The type can change (a client that also supplies sample becomes BOTH); it stays when not sent.
+    const sent = body && typeof body === 'object' ? (body as { kind?: unknown }) : {};
+    const input = parseBody(companySchema, { ...(body as object), kind: sent.kind ?? before.kind });
     await this.assertFree(user, input, id);
     const c = await this.prisma.company.update({ where: { id }, data: CompaniesController.data(input) });
     // Projects show the client's name: keep them in step when it is renamed.
-    if (c.kind === 'CLIENT' && c.name !== before.name)
+    if (isClient(c.kind) && c.name !== before.name)
       await this.prisma.project.updateMany({ where: { tenantId: user.tenantId, clientId: id }, data: { client: c.name } });
     await this.audit.record(user, 'company.update', 'company', id, { kind: c.kind, name: c.name, before: before.name });
     return CompaniesController.present(c);

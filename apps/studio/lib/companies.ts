@@ -1,7 +1,12 @@
 import type { StatusMap } from '@/components/RedirectRules';
 
-/** A client or vendor of the organization's company list (Companies page, GET /api/companies). */
-export type CompanyKind = 'CLIENT' | 'VENDOR';
+/**
+ * A company of the organization's list (Companies page, GET /api/companies): a client, a sample vendor,
+ * or both (issue #134).
+ */
+export type CompanyKind = 'CLIENT' | 'VENDOR' | 'BOTH';
+export const isClientKind = (k: CompanyKind) => k === 'CLIENT' || k === 'BOTH';
+export const isVendorKind = (k: CompanyKind) => k === 'VENDOR' || k === 'BOTH';
 export interface Company {
   id: string;
   kind: CompanyKind;
@@ -17,4 +22,7 @@ export interface Company {
   staticUrls: StatusMap;
   statusWords: StatusMap;
   uidParam: string | null;
+  /** Clients: default survey title and footer for their new surveys (issue #135). */
+  surveyTitle?: string | null;
+  surveyFooter?: string | null;
 }

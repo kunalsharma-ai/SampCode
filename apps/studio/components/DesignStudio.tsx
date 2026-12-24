@@ -567,14 +567,29 @@ export function DesignStudio({
               </label>
               {select('logoPosition', 'Logo position', { left: 'Left', center: 'Centre', right: 'Right' }, ['left', 'center', 'right'])}
             </div>
+            {/* Issue #135: every survey has a title for respondents (publishing uses the survey name if it is empty). */}
             <label className="field">
-              Header line (above the questions)
+              <span>
+                Survey title (shown above the questions)
+                <span className="sc-required" aria-hidden="true">
+                  {' '}
+                  *
+                </span>
+              </span>
               <input
                 value={theme.headerText ?? ''}
                 maxLength={200}
+                aria-required="true"
+                aria-invalid={theme.headerText?.trim() ? undefined : true}
+                aria-describedby={theme.headerText?.trim() ? undefined : 'design-title-error'}
                 onChange={(e) => setTheme({ headerText: e.target.value || undefined })}
                 placeholder="e.g. Acme customer panel"
               />
+              {theme.headerText?.trim() ? null : (
+                <span className="sc-field-error" id="design-title-error" role="alert">
+                  A survey needs a title. If it stays empty, publishing uses the survey name.
+                </span>
+              )}
             </label>
             <label className="field">
               Footer (small print under the survey)

@@ -13,7 +13,7 @@ import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { SurveyLinks } from '@/components/SurveyLinks';
 import { PROJECT_STATUS_TABS, projectStatusLabel } from '@/components/neon/ProjectsSection';
-import type { Company } from '@/lib/companies';
+import { isClientKind, isVendorKind, type Company } from '@/lib/companies';
 
 interface Project {
   id: string;
@@ -61,8 +61,8 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
     void load();
     void api<Company[]>('/companies').then(setCompanies, () => setCompanies([]));
   }, [load]);
-  const clientList = companies.filter((c) => c.kind === 'CLIENT');
-  const vendorList = companies.filter((c) => c.kind === 'VENDOR');
+  const clientList = companies.filter((c) => isClientKind(c.kind));
+  const vendorList = companies.filter((c) => isVendorKind(c.kind));
 
   /** Opens the vendor editor filled from the chosen list entry (its links are copied and can be changed for this project). */
   const addVendor = () => {

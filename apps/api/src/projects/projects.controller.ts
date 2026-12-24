@@ -95,7 +95,9 @@ export class ProjectsController {
 
   /** A client company of this organization (Companies page), or 404. */
   private async clientCompany(user: AuthUser, clientId: string) {
-    const c = await this.prisma.company.findFirst({ where: { id: clientId, tenantId: user.tenantId, kind: 'CLIENT', deletedAt: null } });
+    const c = await this.prisma.company.findFirst({
+      where: { id: clientId, tenantId: user.tenantId, kind: { in: ['CLIENT', 'BOTH'] }, deletedAt: null },
+    });
     if (!c) throw new NotFoundException('That client is not in your company list');
     return c;
   }

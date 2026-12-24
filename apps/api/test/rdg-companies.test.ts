@@ -268,6 +268,77 @@ describe('Companies: clients and vendors that projects pick from', () => {
   });
 });
 
+describe('Companies: one list, client and/or vendor (issue #134), survey title and footer (issue #135)', () => {
+  it('keeps clients, vendors and both in one list and checks every field', async () => {
+    const both = (
+      await http
+        .post('/api/companies')
+        .set(auth)
+        .send({
+          kind: 'BOTH',
+          name: 'Dual Research',
+          code: 'DR',
+          website: 'www.dual.test',
+          staticUrls: { complete: 'https://dual.test/c?u=[UID]' },
+          surveyTitle: 'Dual panel',
+          surveyFooter: 'Confidential',
+        })
+        .expect(201)
+    ).body;
+    expect(both).toMatchObject({ kind: 'BOTH', code: 'DR', surveyTitle: 'Dual panel', surveyFooter: 'Confidential' });
+    // Listed as a client and as a vendor; names are unique across the whole list.
+    const names = async (k: string) =>
+      (await http.get(`/api/companies?kind=${k}`).set(auth).expect(200)).body.map((c: { name: string }) => c.name);
+    expect(await names('CLIENT')).toContain('Dual Research');
+    expect(await names('VENDOR')).toContain('Dual Research');
+    await http.post('/api/companies').set(auth).send({ kind: 'VENDOR', name: 'dual research', code: 'D2' }).expect(409);
+    await http.post('/api/companies').set(auth).send({ kind: 'BOTH', name: 'No code' }).expect(400);
+    await http.post('/api/companies').set(auth).send({ kind: 'CLIENT', name: 'Bad site', website: 'not a site' }).expect(400);
+    // The type can change: a client that also supplies sample becomes BOTH; dropping vendor clears its links.
+    const c = (await http.post('/api/companies').set(auth).send({ kind: 'CLIENT', name: 'Grows Up' }).expect(201)).body;
+    const grown = (await http.put(`/api/companies/${c.id}`).set(auth).send({ name: 'Grows Up', kind: 'BOTH', code: 'GU' }).expect(200))
+      .body;
+    expect(grown).toMatchObject({ kind: 'BOTH', code: 'GU' });
+    const back = (await http.put(`/api/companies/${c.id}`).set(auth).send({ name: 'Grows Up', kind: 'CLIENT', code: 'GU' }).expect(200))
+      .body;
+    expect(back).toMatchObject({ kind: 'CLIENT', code: null });
+    // Projects can pick BOTH as client and add it as vendor.
+    const p = (await http.post('/api/projects').set(auth).send({ name: 'Dual project', clientId: both.id }).expect(201)).body;
+    await http.post(`/api/projects/${p.id}/vendors`).set(auth).send({ name: both.name, code: 'DR', companyId: both.id }).expect(201);
+
+    // Issue #135: a new survey starts with the client's title and footer; typed ones win; '' removes the footer.
+    expect((await http.get(`/api/projects/${p.id}/survey-defaults`).set(auth).expect(200)).body).toEqual({
+      client: 'Dual Research',
+      title: 'Dual panel',
+      footer: 'Confidential',
+    });
+    const theme = async (id: string) => (await http.get(`/api/surveys/${id}/draft`).set(auth).expect(200)).body.version.presentation.theme;
+    const s1 = (await http.post(`/api/projects/${p.id}/surveys`).set(auth).send({ name: 'Wave 1' }).expect(201)).body;
+    expect(await theme(s1.id)).toMatchObject({ headerText: 'Dual panel', footerText: 'Confidential' });
+    const s2 = (
+      await http.post(`/api/projects/${p.id}/surveys`).set(auth).send({ name: 'Wave 2', title: 'Own title', footer: '' }).expect(201)
+    ).body;
+    const t2 = await theme(s2.id);
+    expect(t2.headerText).toBe('Own title');
+    expect(t2.footerText).toBeUndefined();
+    await http.post(`/api/projects/${p.id}/surveys`).set(auth).send({ name: 'Wave 3', title: '  ' }).expect(400);
+    // Without a client the title is the survey name.
+    const s3 = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name: 'Plain survey' }).expect(201)).body;
+    expect((await theme(s3.id)).headerText).toBe('Plain survey');
+    // A title cleared in the design is filled with the survey name on publish.
+    await http.put(`/api/surveys/${s3.id}/draft`).set(auth).send({ definition }).expect(200);
+    await http
+      .put(`/api/surveys/${s3.id}/draft/presentation`)
+      .set(auth)
+      .send({ presentation: { theme: {} } })
+      .expect(200);
+    expect((await theme(s3.id)).headerText).toBeUndefined();
+    await http.post(`/api/surveys/${s3.id}/publish`).set(auth).expect(201);
+    // The next draft is copied from the published version, title included.
+    expect((await theme(s3.id)).headerText).toBe('Plain survey');
+  });
+});
+
 describe('Welcome image', () => {
   it('needs an uploaded image of the survey and reaches respondents on the first page', async () => {
     const s = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name: 'Welcome image' }).expect(201)).body;
