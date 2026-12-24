@@ -403,12 +403,12 @@ function RuleEditor({
         {editing ? 'Edit rule' : 'New rule'}
         <InfoTip k="section.autoEditor" />
       </h2>
-      <div className="grid2">
-        <label>
+      <div className="nx-rule-fields" data-testid="rule-fields">
+        <label className="field">
           Name
           <input value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="Pause when the quota fills" />
         </label>
-        <label>
+        <label className="field">
           Survey
           <select value={draft.surveyId ?? ''} onChange={(e) => set({ surveyId: e.target.value || null })} aria-label="Survey">
             <option value="">Every survey</option>
@@ -419,7 +419,7 @@ function RuleEditor({
             ))}
           </select>
         </label>
-        <label>
+        <label className="field">
           When
           <select
             aria-label="Trigger"
@@ -440,8 +440,8 @@ function RuleEditor({
           </select>
         </label>
         {draft.schedule ? (
-          <div className="row" style={{ gap: 8, alignItems: 'end' }}>
-            <label>
+          <div className="nx-rule-schedule" data-testid="rule-schedule">
+            <label className="field">
               Every
               <select
                 aria-label="Every"
@@ -462,7 +462,7 @@ function RuleEditor({
               </select>
             </label>
             {draft.schedule.every === 'week' ? (
-              <label>
+              <label className="field">
                 On
                 <select
                   aria-label="Weekday"
@@ -477,7 +477,7 @@ function RuleEditor({
                 </select>
               </label>
             ) : null}
-            <label>
+            <label className="field">
               At (UTC)
               <input
                 type="time"
@@ -490,7 +490,7 @@ function RuleEditor({
         ) : null}
       </div>
 
-      <h3>Only if</h3>
+      <h3 className="nx-rule-section">Only if</h3>
       {draft.conditions.map((c, i) => {
         const f = FIELDS.find((x) => x.value === c.field);
         return (
@@ -546,6 +546,7 @@ function RuleEditor({
         );
       })}
       <button
+        className="nx-rule-add"
         onClick={() =>
           set({ conditions: [...draft.conditions, { field: fields[0]!.value, op: fields[0]!.numeric ? 'gte' : 'eq', value: '' }] })
         }
@@ -553,7 +554,7 @@ function RuleEditor({
         <Plus size={14} aria-hidden /> Add condition
       </button>
 
-      <h3>Then</h3>
+      <h3 className="nx-rule-section">Then</h3>
       {draft.actions.map((a, i) => (
         <div key={i} className="row" style={{ gap: 6, marginBottom: 6, flexWrap: 'wrap' }}>
           <select
@@ -588,7 +589,7 @@ function RuleEditor({
                 placeholder="Message (optional; the event is described otherwise)"
                 value={a.message ?? ''}
                 onChange={(e) => setAction(i, { ...a, message: e.target.value || undefined })}
-                style={{ minWidth: 260 }}
+                className="nx-rule-message"
               />
             </>
           ) : null}
@@ -611,12 +612,12 @@ function RuleEditor({
         </div>
       ))}
       {draft.actions.length < 5 ? (
-        <button onClick={() => set({ actions: [...draft.actions, { type: 'notify', to: 'admins' }] })}>
+        <button className="nx-rule-add" onClick={() => set({ actions: [...draft.actions, { type: 'notify', to: 'admins' }] })}>
           <Plus size={14} aria-hidden /> Add action
         </button>
       ) : null}
 
-      <div className="row" style={{ gap: 16, marginTop: 12, flexWrap: 'wrap' }}>
+      <div className="row nx-rule-section" style={{ gap: 16, flexWrap: 'wrap' }}>
         <label className="row" style={{ gap: 6 }}>
           <input type="checkbox" checked={draft.requiresApproval} onChange={(e) => set({ requiresApproval: e.target.checked })} />
           An administrator approves before it acts
