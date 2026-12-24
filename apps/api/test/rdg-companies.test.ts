@@ -334,6 +334,12 @@ describe('Companies: one list, client and/or vendor (issue #134), survey title a
       .expect(200);
     expect((await theme(s3.id)).headerText).toBeUndefined();
     await http.post(`/api/surveys/${s3.id}/publish`).set(auth).expect(201);
+    // Completes needed, asked after publishing (Kunal, 2026-12-24), shown as the target in the list.
+    await http.put(`/api/surveys/${s3.id}/target`).set(auth).send({ targetCompletes: 0 }).expect(400);
+    await http.put(`/api/surveys/${s3.id}/target`).set(auth).send({ targetCompletes: 250 }).expect(200);
+    expect((await http.get(`/api/surveys/${s3.id}`).set(auth).expect(200)).body.targetCompletes).toBe(250);
+    const listed = (await http.get('/api/surveys?q=Plain%20survey').set(auth).expect(200)).body.items;
+    expect(listed.find((x: { id: string }) => x.id === s3.id).target).toBe(250);
     // The next draft is copied from the published version, title included.
     expect((await theme(s3.id)).headerText).toBe('Plain survey');
   });

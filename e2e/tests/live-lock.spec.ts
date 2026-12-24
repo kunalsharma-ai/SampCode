@@ -65,8 +65,8 @@ test('test link before publish, live lock, and quick project status', async ({ p
   await text.pressSequentially(' (edited)');
   await expect(page.getByTestId('live-changes-notice')).toContainText('You edited questions that are live');
 
-  // 4. Project list: Draft -> Live only; Live <-> Hold.
-  await page.goto('/projects');
+  // 4. Project list (dashboard): Draft -> Live only; Live <-> Hold.
+  await page.goto('/');
   const row = page.getByRole('row', { name: new RegExp(`Lock ${run}`) });
   const status = row.getByTestId('project-quick-status');
   // The live survey makes the project Live already.
@@ -89,6 +89,6 @@ test('test link before publish, live lock, and quick project status', async ({ p
   await expect(dialog).toContainText('Change project status to Approved?');
   await dialog.getByRole('button', { name: 'Change status' }).click();
   await expect(page.getByLabel('Project status')).toHaveValue('APPROVED');
-  await page.goto('/projects');
+  await page.goto('/');
   await expect(page.getByRole('row', { name: new RegExp(`Draft ${run}`) }).getByTestId('project-quick-status')).toHaveCount(0);
 });

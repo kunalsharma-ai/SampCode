@@ -4,7 +4,6 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   ClipboardList,
-  FolderKanban,
   Building2,
   KeyRound,
   LayoutDashboard,
@@ -50,8 +49,8 @@ function navFor(me: Me | null): NavItem[] {
   const items: NavItem[] = [];
   if (me.superAdmin) items.push({ href: '/super-admin', label: 'Super admin', icon: ShieldCheck });
   if (on('dashboard')) items.push({ href: '/', label: 'Dashboard', icon: LayoutDashboard });
-  if (on('projects')) items.push({ href: '/surveys', label: 'All surveys', icon: ClipboardList, match: ['/surveys'] });
-  if (on('projects')) items.push({ href: '/projects', label: 'Projects', icon: FolderKanban });
+  // Issue #133: one pane for surveys and projects. Project pages (/projects/<id>) stay, reached from the list.
+  if (on('projects')) items.push({ href: '/surveys', label: 'All surveys', icon: ClipboardList, match: ['/surveys', '/projects'] });
   if (on('projects')) items.push({ href: '/companies', label: 'Companies', icon: Building2 });
   if (on('library')) items.push({ href: '/library', label: 'Question bank', icon: Library });
   if (me.role !== 'VIEWER' && (on('cati') || on('calls'))) items.push({ href: '/calls', label: 'Fieldwork calls', icon: PhoneCall });

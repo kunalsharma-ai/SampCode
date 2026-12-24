@@ -95,13 +95,18 @@ export function InfoTip({
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // A hover timer still running (the mouse rests on the button) would open the card again.
+        clearTimeout(hoverTimer.current);
         setOpen(false);
         btn.current?.focus();
       }
     };
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node;
-      if (!btn.current?.contains(t) && !card.current?.contains(t)) setOpen(false);
+      if (!btn.current?.contains(t) && !card.current?.contains(t)) {
+        clearTimeout(hoverTimer.current);
+        setOpen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', onDown);
@@ -166,6 +171,8 @@ export function InfoTip({
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
+            // The click decides; a pending hover open must not reopen a card the click closed.
+            clearTimeout(hoverTimer.current);
             setOpen((o) => (o === 'pinned' ? false : 'pinned'));
           }}
           onPointerEnter={hoverIn}

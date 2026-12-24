@@ -290,6 +290,8 @@ model Project {
   client           String?
   /// The client company from the organization's company list (Companies page), when chosen there.
   clientId         String?
+  /// Project category asked when the project is created (issue #133): B2B, B2C or HEALTHCARE.
+  category         String?
   /// Project-level redirect defaults: {urls, words, countries}. Vendors override these.
   redirectDefaults Json            @default("{}")
   /// Status the team set (see ProjectStatus); empty = worked out from the surveys.
@@ -368,6 +370,8 @@ model Survey {
   name            String
   /// Short description shown in the survey list (optional).
   description     String?
+  /// Completes (respondents) the survey needs, asked after publishing (Kunal, 2026-12-24). Shown as completes/target.
+  targetCompletes Int?
   status          SurveyStatus     @default(DRAFT)
   /// The published version respondents currently receive.
   liveVersionId   String?

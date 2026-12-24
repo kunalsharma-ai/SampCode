@@ -81,40 +81,14 @@ const NEW_PROJECT_REDIRECTS = [
 export function ProjectsSection({ limit, heading, onCreated }: { limit?: number; heading?: string; onCreated?: () => void }) {
   const me = useMe();
   const [projects, setProjects] = useState<Project[] | null>(null);
-  const [name, setName] = useState('');
-  const [client, setClient] = useState('');
-  const [clients, setClients] = useState<Array<{ id: string; name: string }> | null>(null);
-  const [redirects, setRedirects] = useState<Record<string, string>>({});
-  const [showRedirects, setShowRedirects] = useState(false);
   const [tab, setTab] = useState<(typeof PROJECT_STATUS_TABS)[number][0]>('ALL');
   const [sort, setSort] = useState<Sort>('newest');
   const [error, setError] = useState<unknown>(null);
-  const [created, setCreated] = useState<{ id: string; name: string } | null>(null);
 
   const load = useCallback(() => api<Project[]>('/projects').then(setProjects).catch(setError), []);
   useEffect(() => {
     void load();
-    // Clients come from the organization's company list (Companies page) only.
-    void api<Array<{ id: string; name: string }>>('/companies?kind=CLIENT').then(setClients, () => setClients([]));
   }, [load]);
-
-  const create = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const p = await api<{ id: string; name?: string }>('/projects', { body: { name, clientId: client || undefined } });
-      const urls = Object.fromEntries(Object.entries(redirects).filter(([, v]) => v.trim()));
-      if (Object.keys(urls).length)
-        await api(`/projects/${p.id}/redirect-defaults`, { method: 'PUT', body: { urls, words: {}, countries: {} } });
-      setCreated({ id: p.id, name: p.name ?? name });
-      setName('');
-      setClient('');
-      setRedirects({});
-      void load();
-      onCreated?.();
-    } catch (err) {
-      setError(err);
-    }
-  };
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { ALL: projects?.length ?? 0 };
@@ -162,7 +136,7 @@ export function ProjectsSection({ limit, heading, onCreated }: { limit?: number;
             <h2 className="sr-only">Project list</h2>
           )}
           {limit && projects && projects.length > limit ? (
-            <Link href="/projects" className="small">
+            <Link href="/surveys" className="small">
               View all ({projects.length})
             </Link>
           ) : null}
@@ -280,15 +254,76 @@ export function ProjectsSection({ limit, heading, onCreated }: { limit?: number;
         )}
       </section>
       {canCreate ? (
-        <form className="panel stack nx-card" onSubmit={create}>
-          <h2>
-            <FolderPlus size={17} aria-hidden="true" /> New project
-            <InfoTip k="section.newProject" />
-          </h2>
-          <label className="field">
-            Name
-            <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Cardiologist brand tracker W1" />
-          </label>
+        <NewProjectForm
+          onCreated={() => {
+            void load();
+            onCreated?.();
+          }}
+        />
+      ) : null}
+      <ErrorNote error={error} />
+    </div>
+  );
+}
+
+export const PROJECT_CATEGORIES = [
+  ['B2B', 'B2B'],
+  ['B2C', 'B2C'],
+  ['HEALTHCARE', 'Healthcare'],
+] as const;
+export const projectCategoryLabel = (c: string | null | undefined) => PROJECT_CATEGORIES.find(([k]) => k === c)?.[1] ?? null;
+
+/**
+ * The "New project" form: name, client from the company list, category (issue #133) and optional
+ * default redirect links. Used on the dashboard and on the All surveys page.
+ */
+export function NewProjectForm({ onCreated }: { onCreated?: () => void }) {
+  const [name, setName] = useState('');
+  const [client, setClient] = useState('');
+  const [category, setCategory] = useState('');
+  const [clients, setClients] = useState<Array<{ id: string; name: string }> | null>(null);
+  const [redirects, setRedirects] = useState<Record<string, string>>({});
+  const [showRedirects, setShowRedirects] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [created, setCreated] = useState<{ id: string; name: string } | null>(null);
+  useEffect(() => {
+    // Clients come from the organization's company list (Companies page) only.
+    void api<Array<{ id: string; name: string }>>('/companies?kind=CLIENT').then(setClients, () => setClients([]));
+  }, []);
+
+  const create = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    try {
+      const p = await api<{ id: string; name?: string }>('/projects', {
+        body: { name, clientId: client || undefined, category: category || undefined },
+      });
+      const urls = Object.fromEntries(Object.entries(redirects).filter(([, v]) => v.trim()));
+      if (Object.keys(urls).length)
+        await api(`/projects/${p.id}/redirect-defaults`, { method: 'PUT', body: { urls, words: {}, countries: {} } });
+      setCreated({ id: p.id, name: p.name ?? name });
+      setName('');
+      setClient('');
+      setCategory('');
+      setRedirects({});
+      onCreated?.();
+    } catch (err) {
+      setError(err);
+    }
+  };
+
+  return (
+    <>
+      <form className="panel stack nx-card" onSubmit={create} data-testid="new-project-form">
+        <h2>
+          <FolderPlus size={17} aria-hidden="true" /> New project
+          <InfoTip k="section.newProject" />
+        </h2>
+        <label className="field">
+          Name
+          <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Cardiologist brand tracker W1" />
+        </label>
+        <div className="sc-two">
           <label className="field">
             Client (optional)
             <select value={client} onChange={(e) => setClient(e.target.value)} data-testid="new-project-client">
@@ -304,35 +339,44 @@ export function ProjectsSection({ limit, heading, onCreated }: { limit?: number;
               <Link href="/companies?kind=CLIENT&new=1">Add a client on the Companies page</Link>
             </span>
           </label>
-          <button type="button" className="link small" aria-expanded={showRedirects} onClick={() => setShowRedirects(!showRedirects)}>
-            {showRedirects ? 'Hide default redirect links' : '+ Default redirect links (optional)'}
-          </button>
-          {showRedirects ? (
-            <div className="stack" data-testid="new-project-redirects">
-              <span className="muted small">
-                Where respondents go at the end, for every vendor that does not set its own. Use [UID] for the respondent id.
-              </span>
-              {NEW_PROJECT_REDIRECTS.map(([k, label]) => (
-                <label key={k} className="field">
-                  {label} redirect URL
-                  <input
-                    type="url"
-                    value={redirects[k] ?? ''}
-                    placeholder="https://panel.example.com/end?status=complete&uid=[UID]"
-                    onChange={(e) => setRedirects({ ...redirects, [k]: e.target.value })}
-                  />
-                </label>
+          <label className="field">
+            Category (optional)
+            <select value={category} onChange={(e) => setCategory(e.target.value)} data-testid="new-project-category">
+              <option value="">No category</option>
+              {PROJECT_CATEGORIES.map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
               ))}
-            </div>
-          ) : null}
-          <ErrorNote error={error} />
-          <button className="primary">Create project</button>
-        </form>
-      ) : (
+            </select>
+          </label>
+        </div>
+        <button type="button" className="link small" aria-expanded={showRedirects} onClick={() => setShowRedirects(!showRedirects)}>
+          {showRedirects ? 'Hide default redirect links' : '+ Default redirect links (optional)'}
+        </button>
+        {showRedirects ? (
+          <div className="stack" data-testid="new-project-redirects">
+            <span className="muted small">
+              Where respondents go at the end, for every vendor that does not set its own. Use [UID] for the respondent id.
+            </span>
+            {NEW_PROJECT_REDIRECTS.map(([k, label]) => (
+              <label key={k} className="field">
+                {label} redirect URL
+                <input
+                  type="url"
+                  value={redirects[k] ?? ''}
+                  placeholder="https://panel.example.com/end?status=complete&uid=[UID]"
+                  onChange={(e) => setRedirects({ ...redirects, [k]: e.target.value })}
+                />
+              </label>
+            ))}
+          </div>
+        ) : null}
         <ErrorNote error={error} />
-      )}
+        <button className="primary">Create project</button>
+      </form>
       {created ? <ProjectCreatedDialog project={created} onStay={() => setCreated(null)} /> : null}
-    </div>
+    </>
   );
 }
 

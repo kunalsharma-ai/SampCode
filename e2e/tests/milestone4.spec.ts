@@ -100,7 +100,7 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await shot(page, 'm4-companies-list');
 
   // --- Project (client picked from the list), survey ---
-  await page.getByRole('link', { name: 'Projects' }).click();
+  await page.getByRole('link', { name: 'All surveys' }).click();
   // Wait for the projects page: "Name" also matches the settings page's "Member name" field.
   await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible();
   await page.getByLabel('Name').fill('Global panel');

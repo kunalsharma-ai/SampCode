@@ -15,8 +15,12 @@ const createSchema = z.object({
   clientId: z.string().min(1).max(64).optional(),
   /** Free-text client name (API callers and older studios). */
   client: z.string().max(200).optional(),
+  /** Project category (issue #133). */
+  category: z.enum(['B2B', 'B2C', 'HEALTHCARE']).optional(),
 });
 const clientSchema = z.object({ clientId: z.string().min(1).max(64).nullable() });
+export const PROJECT_CATEGORIES = ['B2B', 'B2C', 'HEALTHCARE'] as const;
+const categorySchema = z.object({ category: z.enum(PROJECT_CATEGORIES).nullable() });
 
 export const PROJECT_STATUSES = ['DRAFT', 'UNDER_APPROVAL', 'APPROVED', 'RUNNING', 'PAUSED', 'COMPLETED'] as const;
 export type ProjectStatusName = (typeof PROJECT_STATUSES)[number];
@@ -132,6 +136,16 @@ export class ProjectsController {
     return { id, client: updated.client, clientId: updated.clientId };
   }
 
+  /** Set the project's category (B2B, B2C, Healthcare; null = none). */
+  async setCategory(user: AuthUser, id: string, body: unknown) {
+    const { category } = parseBody(categorySchema, body);
+    const project = await this.prisma.project.findFirst({ where: { id, ...this.access.projects(user) } });
+    if (!project) throw new NotFoundException('Project not found');
+    await this.prisma.project.update({ where: { id }, data: { category } });
+    await this.audit.record(user, 'project.category', 'project', id, { before: project.category, after: category });
+    return { id, category };
+  }
+
   async get(user: AuthUser, id: string) {
     const project = await this.prisma.project.findFirst({
       where: { id, ...this.access.projects(user) },
@@ -215,6 +229,12 @@ export function projectsControllerRoutes(r: Router, c: ProjectsController, kit: 
     '/api/projects/:id/client',
     ...kit.route({ controller: 'ProjectsController', handler: 'setClient', method: 'put', roles: [...CAN_EDIT] }, (req) =>
       c.setClient(req.user as AuthUser, req.params.id, req.body),
+    ),
+  );
+  r.put(
+    '/api/projects/:id/category',
+    ...kit.route({ controller: 'ProjectsController', handler: 'setCategory', method: 'put', roles: [...CAN_EDIT] }, (req) =>
+      c.setCategory(req.user as AuthUser, req.params.id, req.body),
     ),
   );
   r.delete(

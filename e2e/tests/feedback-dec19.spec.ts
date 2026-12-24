@@ -72,8 +72,9 @@ test('Dec 19 feedback: projects tabs, description box and build buttons', async 
   const survey = await call(`/projects/${project.id}/surveys`, { name: 'Feedback check' });
   await call(`/surveys/${survey.id}/draft`, { definition }, 'put');
 
-  // --- 1. Projects: tabs in one row across the card, sort below them, table below that.
-  await page.goto('/projects');
+  // --- 1. Projects: tabs in one row across the card, sort below them, table below that. Since issue #133
+  // the project list lives on the dashboard (All surveys is the one list of surveys and projects).
+  await page.goto('/');
   await setMode(page, 'Light');
   const tabs = page.getByRole('tablist', { name: 'Project status' });
   await expect(tabs.getByRole('tab')).toHaveCount(7);
