@@ -53,19 +53,35 @@ export class SurveysService {
     user: AuthUser,
     projectId: string,
     name: string,
-    from: { template?: string; libraryItemId?: string; definition?: unknown; presentation?: unknown; description?: string } = {},
+    from: {
+      template?: string;
+      libraryItemId?: string;
+      definition?: unknown;
+      presentation?: unknown;
+      description?: string;
+      /** Title shown to respondents on top of the survey (issue #135). Default: the client's, else the survey name. */
+      title?: string;
+      /** Small print under the survey; '' removes it. Default: the client's default footer. */
+      footer?: string;
+    } = {},
   ) {
     const project = await this.prisma.project.findFirst({ where: { id: projectId, ...this.access.projects(user) } });
     if (!project) throw new NotFoundException('Project not found');
     const { definition, design } = await this.startingDefinition(user, name, from);
-    let presentation: Prisma.InputJsonValue | undefined;
     // Imported design settings win; otherwise a template or saved survey brings its own design.
-    const startPresentation = from.presentation !== undefined ? from.presentation : design ? { theme: design } : undefined;
-    if (startPresentation !== undefined) {
-      const p = parsePresentation(startPresentation);
-      if (!p.ok) throw new BadRequestException({ message: 'The design settings are not valid', issues: p.issues });
-      presentation = p.presentation as unknown as Prisma.InputJsonValue;
-    }
+    const startPresentation = from.presentation !== undefined ? from.presentation : design ? { theme: design } : {};
+    const p = parsePresentation(startPresentation);
+    if (!p.ok) throw new BadRequestException({ message: 'The design settings are not valid', issues: p.issues });
+    // Every survey has a title for respondents, and the footer the client asked for (issue #135):
+    // what the person typed, else what the copied design already has, else the client's defaults.
+    const defaults = await this.defaultsFor(user, project.clientId);
+    const theme = p.presentation.theme;
+    const title = from.title?.trim() || theme.headerText?.trim() || defaults.title || name;
+    const footer = from.footer !== undefined ? from.footer.trim() : theme.footerText?.trim() || defaults.footer;
+    const presentation = {
+      ...p.presentation,
+      theme: { ...theme, headerText: title.slice(0, 200), footerText: footer ? footer.slice(0, 400) : undefined },
+    } as unknown as Prisma.InputJsonValue;
     const survey = await this.prisma.$transaction(async (tx) => {
       // New surveys get an open public link: anyone with the survey's URL can answer once it is live.
       const s = await tx.survey.create({
@@ -83,7 +99,7 @@ export class SurveysService {
           surveyId: s.id,
           version: 1,
           definition: definition as unknown as Prisma.InputJsonValue,
-          ...(presentation ? { presentation } : {}),
+          presentation,
           createdById: user.id,
         },
       });
@@ -98,6 +114,23 @@ export class SurveysService {
       return s;
     });
     return survey;
+  }
+
+  /** The survey title and footer a project's client wants on its surveys (Companies page, issue #135). */
+  private async defaultsFor(user: AuthUser, clientId: string | null | undefined): Promise<{ title: string; footer: string }> {
+    if (!clientId) return { title: '', footer: '' };
+    const c = await this.prisma.company.findFirst({
+      where: { id: clientId, tenantId: user.tenantId, deletedAt: null },
+      select: { surveyTitle: true, surveyFooter: true },
+    });
+    return { title: c?.surveyTitle?.trim() ?? '', footer: c?.surveyFooter?.trim() ?? '' };
+  }
+
+  /** What the Create survey dialog fills in for a project: its client's default title and footer. */
+  async surveyDefaults(user: AuthUser, projectId: string) {
+    const project = await this.prisma.project.findFirst({ where: { id: projectId, ...this.access.projects(user) } });
+    if (!project) throw new NotFoundException('Project not found');
+    return { client: project.client ?? null, ...(await this.defaultsFor(user, project.clientId)) };
   }
 
   /**
@@ -280,11 +313,25 @@ export class SurveysService {
     // A first publish puts the survey live, which counts against the plan.
     if (survey.status === 'DRAFT') await this.plans.assertLiveSurvey(user.tenantId);
     const def = draft.definition as unknown as SurveyDefinition;
+    // Every published survey has a title for respondents (issue #135): an empty one becomes the survey name.
+    const pres = parsePresentation(draft.presentation ?? {});
+    const titled =
+      pres.ok && !pres.presentation.theme.headerText?.trim()
+        ? ({
+            ...pres.presentation,
+            theme: { ...pres.presentation.theme, headerText: (survey.name.trim() || def.title?.trim() || 'Survey').slice(0, 200) },
+          } as unknown as Prisma.InputJsonValue)
+        : undefined;
     const published = await this.prisma.$transaction(async (tx) => {
       await tx.surveyVersion.updateMany({ where: { surveyId: id, status: 'PUBLISHED' }, data: { status: 'SUPERSEDED' } });
       const v = await tx.surveyVersion.update({
         where: { id: draft.id },
-        data: { status: 'PUBLISHED', publishedAt: new Date(), checkReport: check.analysis as unknown as Prisma.InputJsonValue },
+        data: {
+          status: 'PUBLISHED',
+          publishedAt: new Date(),
+          checkReport: check.analysis as unknown as Prisma.InputJsonValue,
+          ...(titled ? { presentation: titled } : {}),
+        },
       });
       // Quota counters persist across versions by quota id.
       for (const q of def.quotas) {

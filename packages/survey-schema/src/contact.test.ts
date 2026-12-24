@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { CLIENT_REQUIRED_FIELDS, VENDOR_REQUIRED_FIELDS, checkCompanyContact, checkPhone, countryOptions, findCountry } from './contact.js';
+import {
+  CLIENT_REQUIRED_FIELDS,
+  VENDOR_REQUIRED_FIELDS,
+  checkCompanyContact,
+  checkPhone,
+  checkRedirectUrl,
+  checkUidParam,
+  checkVendorCode,
+  checkWebsite,
+  countryOptions,
+  findCountry,
+} from './contact.js';
 
 describe('company contact checks (feedback 2026-12-19)', () => {
   it('knows countries by name or code', () => {
@@ -46,5 +57,21 @@ describe('company contact checks (feedback 2026-12-19)', () => {
     expect(checkCompanyContact({ name: 'Panel', phone: '9876543210' }, VENDOR_REQUIRED_FIELDS)).toEqual({
       country: expect.stringMatching(/country of the phone/),
     });
+  });
+
+  it('checks website, vendor ID, respondent id variable and redirect links (issue #134)', () => {
+    expect(checkWebsite('www.acme.com')).toBeNull();
+    expect(checkWebsite('https://acme.co.in/about?x=1')).toBeNull();
+    expect(checkWebsite('acme')).toMatch(/website address/);
+    expect(checkWebsite('http://acme .com')).toMatch(/website address/);
+    expect(checkCompanyContact({ name: 'Panel', website: 'not a site' }, VENDOR_REQUIRED_FIELDS).website).toBeTruthy();
+    expect(checkVendorCode('')).toMatch(/vendor ID/);
+    expect(checkVendorCode('PN_01')).toBeNull();
+    expect(checkVendorCode('P N')).toMatch(/only/);
+    expect(checkUidParam('')).toBeNull();
+    expect(checkUidParam('pid')).toBeNull();
+    expect(checkUidParam('1uid')).toMatch(/starting with a letter/);
+    expect(checkRedirectUrl('https://panel.test/c?u=[UID]')).toBeNull();
+    expect(checkRedirectUrl('panel.test/c')).toMatch(/http/);
   });
 });

@@ -3,6 +3,9 @@
  * Companies (2026-12-16): the organization's own list of clients (with their details) and vendors
  * (with their redirect end links). Projects choose their client from this list, and vendors are
  * added to projects from it, so details and links are typed once.
+ * Issue #134: one list instead of two tabs. Each company is ticked as client, vendor or both and shows
+ * its type as tags; ticking Vendor asks for the redirect end links. Every field is checked before saving.
+ * Issue #135: clients carry the default survey title and footer of their new surveys.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building2 } from 'lucide-react';
@@ -13,24 +16,27 @@ import { PageHeader } from '@/components/neon/PageHeader';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { STATUSES, StatusTable, cleanMap } from '@/components/RedirectRules';
-import type { Company, CompanyKind } from '@/lib/companies';
+import { isClientKind, isVendorKind, type Company, type CompanyKind } from '@/lib/companies';
 import {
-  CLIENT_REQUIRED_FIELDS,
+  COMPANY_FORM_REQUIRED_FIELDS,
   CONTACT_LIMITS,
-  VENDOR_REQUIRED_FIELDS,
   checkCompanyContact,
   checkPhone,
+  checkRedirectUrl,
+  checkUidParam,
+  checkVendorCode,
   countryOptions,
   findCountry,
   type ContactField,
 } from '@zapx/survey-schema';
 
 type Draft = Omit<Company, 'id'> & { id?: string };
+type Filter = 'ALL' | 'CLIENT' | 'VENDOR';
 
 const empty = (kind: CompanyKind): Draft => ({
   kind,
   name: '',
-  code: kind === 'VENDOR' ? '' : null,
+  code: '',
   contactName: '',
   email: '',
   phone: '',
@@ -40,19 +46,29 @@ const empty = (kind: CompanyKind): Draft => ({
   notes: '',
   staticUrls: {},
   statusWords: {},
-  uidParam: kind === 'VENDOR' ? 'uid' : null,
+  uidParam: 'uid',
+  surveyTitle: '',
+  surveyFooter: '',
 });
 
-const KIND_LABEL: Record<CompanyKind, { one: string; many: string }> = {
-  CLIENT: { one: 'client', many: 'Clients' },
-  VENDOR: { one: 'vendor', many: 'Vendors' },
-};
+const kindOf = (client: boolean, vendor: boolean): CompanyKind | null =>
+  client && vendor ? 'BOTH' : client ? 'CLIENT' : vendor ? 'VENDOR' : null;
+
+/** The type tags at the end of each row. */
+function KindTags({ kind }: { kind: CompanyKind }) {
+  return (
+    <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }} data-testid="company-kind">
+      {isClientKind(kind) ? <span className="badge sc-tag-client">Client</span> : null}
+      {isVendorKind(kind) ? <span className="badge sc-tag-vendor">Vendor</span> : null}
+    </span>
+  );
+}
 
 export default function CompaniesPage() {
   const me = useMe();
   const canEdit = !!me && me.role !== 'VIEWER';
   const confirm = useConfirm();
-  const [kind, setKind] = useState<CompanyKind>('CLIENT');
+  const [filter, setFilter] = useState<Filter>('ALL');
   const [list, setList] = useState<Company[] | null>(null);
   const [editing, setEditing] = useState<Draft | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -70,14 +86,15 @@ export default function CompaniesPage() {
   }, [load]);
 
   useEffect(() => {
-    // Deep link from the project page: /companies?kind=VENDOR&new=1
+    // Deep link from the project page: /companies?kind=VENDOR&new=1 opens a new company ticked as vendor.
     const q = new URLSearchParams(window.location.search);
     const k = q.get('kind');
-    if (k === 'VENDOR' || k === 'CLIENT') setKind(k);
-    if (q.get('new') === '1' && (k === 'VENDOR' || k === 'CLIENT')) setEditing(empty(k));
+    if (q.get('new') === '1') setEditing(empty(k === 'VENDOR' ? 'VENDOR' : 'CLIENT'));
   }, []);
 
-  const shown = (list ?? []).filter((c) => c.kind === kind);
+  const count = (f: Filter) =>
+    (list ?? []).filter((c) => f === 'ALL' || (f === 'CLIENT' ? isClientKind(c.kind) : isVendorKind(c.kind))).length;
+  const shown = (list ?? []).filter((c) => filter === 'ALL' || (filter === 'CLIENT' ? isClientKind(c.kind) : isVendorKind(c.kind)));
 
   const remove = async (c: Company) => {
     if (
@@ -98,11 +115,17 @@ export default function CompaniesPage() {
     }
   };
 
+  const FILTERS: Array<[Filter, string]> = [
+    ['ALL', 'All'],
+    ['CLIENT', 'Clients'],
+    ['VENDOR', 'Vendors'],
+  ];
+
   return (
     <Shell>
       <PageHeader icon={Building2} eyebrow="Workspace" title="Companies" help="page.companies">
-        Your clients and sample vendors. Projects pick their client here, and vendors are added to projects from this list with their
-        redirect end links.
+        Your clients and sample vendors in one list. Projects pick their client here, and vendors are added to projects from this list with
+        their redirect end links.
       </PageHeader>
       <ErrorNote error={error} />
       {notice ? (
@@ -111,26 +134,18 @@ export default function CompaniesPage() {
         </p>
       ) : null}
       <div className="row">
-        <div className="segmented" role="radiogroup" aria-label="Company type">
-          {(['CLIENT', 'VENDOR'] as const).map((k) => (
-            <button
-              key={k}
-              role="radio"
-              aria-checked={kind === k}
-              onClick={() => {
-                setKind(k);
-                setEditing(null);
-              }}
-            >
-              {KIND_LABEL[k].many}
-              {list ? ` (${list.filter((c) => c.kind === k).length})` : ''}
+        <div className="segmented" role="radiogroup" aria-label="Show">
+          {FILTERS.map(([f, label]) => (
+            <button key={f} role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>
+              {label}
+              {list ? ` (${count(f)})` : ''}
             </button>
           ))}
         </div>
         <div style={{ flex: 1 }} />
         {canEdit ? (
-          <button className="primary" onClick={() => setEditing(empty(kind))}>
-            + Add {KIND_LABEL[kind].one}
+          <button className="primary" onClick={() => setEditing(empty(filter === 'VENDOR' ? 'VENDOR' : 'CLIENT'))}>
+            + Add company
           </button>
         ) : null}
       </div>
@@ -148,13 +163,13 @@ export default function CompaniesPage() {
         />
       ) : null}
 
-      <section className="panel stack" aria-label={KIND_LABEL[kind].many} data-testid={`companies-${kind.toLowerCase()}`}>
+      <section className="panel stack" aria-label="Companies" data-testid="companies-list">
         {list === null ? (
           <p className="muted">Loading…</p>
         ) : shown.length === 0 ? (
           <p className="muted">
-            No {KIND_LABEL[kind].many.toLowerCase()} yet.
-            {canEdit ? ` Press “+ Add ${KIND_LABEL[kind].one}” to add the first one.` : ''}
+            No {filter === 'ALL' ? 'companies' : filter === 'CLIENT' ? 'clients' : 'vendors'} yet.
+            {canEdit ? ' Press “+ Add company” to add the first one.' : ''}
           </p>
         ) : (
           <div className="sc-table-scroll">
@@ -162,31 +177,33 @@ export default function CompaniesPage() {
               <thead>
                 <tr>
                   <th>Name</th>
-                  {kind === 'VENDOR' ? <th>Vendor ID</th> : null}
                   <th>Contact</th>
                   <th>Email</th>
                   <th>Phone</th>
-                  {kind === 'VENDOR' ? <th>Redirect end links</th> : <th>Country</th>}
+                  <th>Country</th>
+                  <th>Vendor ID</th>
+                  <th>Redirect end links</th>
+                  <th>Type</th>
                   <th />
                 </tr>
               </thead>
               <tbody>
                 {shown.map((c) => (
-                  <tr key={c.id}>
+                  <tr key={c.id} data-testid={`company-${c.name}`}>
                     <td>
                       <strong>{c.name}</strong>
                     </td>
-                    {kind === 'VENDOR' ? <td className="mono">{c.code}</td> : null}
                     <td>{c.contactName ?? '—'}</td>
                     <td>{c.email ?? '—'}</td>
                     <td>{c.phone ?? '—'}</td>
-                    {kind === 'VENDOR' ? (
-                      <td className="small">
-                        {Object.keys(c.staticUrls ?? {}).length} of {STATUSES.length} set
-                      </td>
-                    ) : (
-                      <td>{c.country ?? '—'}</td>
-                    )}
+                    <td>{c.country ?? '—'}</td>
+                    <td className="mono">{isVendorKind(c.kind) ? c.code : '—'}</td>
+                    <td className="small">
+                      {isVendorKind(c.kind) ? `${Object.keys(c.staticUrls ?? {}).length} of ${STATUSES.length} set` : '—'}
+                    </td>
+                    <td>
+                      <KindTags kind={c.kind} />
+                    </td>
                     <td>
                       {canEdit ? (
                         <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
@@ -210,25 +227,48 @@ export default function CompaniesPage() {
   );
 }
 
+type ExtraField = 'kind' | 'code' | 'uidParam' | 'links';
+
 function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCancel: () => void; onSaved: (c: Company) => void }) {
-  const [d, setD] = useState<Draft>(() => ({ ...initial, country: findCountry(initial.country)?.name ?? initial.country }));
+  const [d, setD] = useState<Draft>(() => ({
+    ...initial,
+    code: initial.code ?? '',
+    uidParam: initial.uidParam ?? 'uid',
+    surveyTitle: initial.surveyTitle ?? '',
+    surveyFooter: initial.surveyFooter ?? '',
+    country: findCountry(initial.country)?.name ?? initial.country,
+  }));
+  const [client, setClient] = useState(isClientKind(initial.kind));
+  const [vendor, setVendor] = useState(isVendorKind(initial.kind));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   // Errors show for a field once it was left, and for every field after a save attempt.
-  const [touched, setTouched] = useState<Partial<Record<ContactField, boolean>>>({});
+  const [touched, setTouched] = useState<Partial<Record<ContactField | ExtraField, boolean>>>({});
   const [tried, setTried] = useState(false);
-  const vendor = d.kind === 'VENDOR';
-  const required = vendor ? VENDOR_REQUIRED_FIELDS : CLIENT_REQUIRED_FIELDS;
-  const errors = useMemo(() => checkCompanyContact(d, required), [d, required]);
+  const required = COMPANY_FORM_REQUIRED_FIELDS;
+  const kind = kindOf(client, vendor);
+  const errors = useMemo(() => {
+    const e: Partial<Record<ContactField | ExtraField, string>> = { ...checkCompanyContact(d, required) };
+    if (!kind) e.kind = 'Tick Client, Vendor or both.';
+    if (vendor) {
+      const code = checkVendorCode(d.code);
+      if (code) e.code = code;
+      const uid = checkUidParam(d.uidParam);
+      if (uid) e.uidParam = uid;
+      const bad = STATUSES.filter(([s]) => checkRedirectUrl(d.staticUrls?.[s]));
+      if (bad.length) e.links = `Fix these links (they must start with http:// or https://): ${bad.map(([, l]) => l).join(', ')}.`;
+    }
+    return e;
+  }, [d, required, kind, vendor]);
   const country = findCountry(d.country);
   const countries = useMemo(() => countryOptions(), []);
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
-  const shownError = (key: ContactField) => ((tried || touched[key]) && errors[key]) || null;
-  const leave = (key: ContactField) => setTouched((t) => ({ ...t, [key]: true }));
-  const label = (text: string, key: ContactField) => (
+  const shownError = (key: ContactField | ExtraField) => ((tried || touched[key]) && errors[key]) || null;
+  const leave = (key: ContactField | ExtraField) => setTouched((t) => ({ ...t, [key]: true }));
+  const label = (text: string, key?: ContactField) => (
     <span>
       {text}
-      {required.includes(key) ? (
+      {!key || required.includes(key) ? (
         <span className="sc-required" aria-hidden="true">
           {' '}
           *
@@ -236,7 +276,7 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
       ) : null}
     </span>
   );
-  const fieldError = (key: ContactField) => {
+  const fieldError = (key: ContactField | ExtraField) => {
     const msg = shownError(key);
     return msg ? (
       <span className="sc-field-error" id={`company-${key}-error`} role="alert">
@@ -244,18 +284,32 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
       </span>
     ) : null;
   };
-  const inputProps = (key: ContactField) => ({
-    'aria-required': required.includes(key) || undefined,
+  const inputProps = (key: ContactField | ExtraField, req = (required as readonly string[]).includes(key)) => ({
+    id: `company-${key}-input`,
+    'aria-required': req || undefined,
     'aria-invalid': shownError(key) ? true : undefined,
     'aria-describedby': shownError(key) ? `company-${key}-error` : undefined,
     onBlur: () => leave(key),
   });
+  const ORDER: Array<ContactField | ExtraField> = [
+    'kind',
+    'name',
+    'contactName',
+    'email',
+    'country',
+    'phone',
+    'website',
+    'code',
+    'uidParam',
+    'links',
+  ];
   const save = async () => {
     setTried(true);
-    if (Object.keys(errors).length > 0 || (vendor && !d.code)) {
+    if (Object.keys(errors).length > 0 || !kind) {
       // Take the person to the first field that needs fixing.
-      const first = (['name', 'contactName', 'email', 'country', 'phone'] as const).find((k) => errors[k]);
-      if (first) document.getElementById(`company-${first}-input`)?.focus();
+      const first = ORDER.find((k) => errors[k]);
+      if (first === 'links') document.querySelector<HTMLInputElement>('[data-testid="company-links"] input')?.focus();
+      else if (first) document.getElementById(`company-${first}-input`)?.focus();
       return;
     }
     setBusy(true);
@@ -265,9 +319,14 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
       const phone = d.phone?.trim() ? checkPhone(d.phone, d.country) : null;
       const body = {
         ...rest,
+        kind,
         phone: phone?.ok ? phone.value : d.phone,
-        staticUrls: cleanMap(d.staticUrls),
-        statusWords: cleanMap(d.statusWords),
+        code: vendor ? d.code : null,
+        uidParam: vendor ? d.uidParam : null,
+        staticUrls: vendor ? cleanMap(d.staticUrls) : {},
+        statusWords: vendor ? cleanMap(d.statusWords) : {},
+        surveyTitle: client ? d.surveyTitle : null,
+        surveyFooter: client ? d.surveyFooter : null,
       };
       const c = id ? await api<Company>(`/companies/${id}`, { method: 'PUT', body }) : await api<Company>('/companies', { body });
       onSaved(c);
@@ -279,17 +338,43 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
   };
 
   return (
-    <section className="panel stack" aria-label={`${d.id ? 'Edit' : 'New'} ${KIND_LABEL[d.kind].one}`} data-testid="company-editor">
+    <section className="panel stack" aria-label={`${d.id ? 'Edit' : 'New'} company`} data-testid="company-editor">
       <h2>
-        {d.id ? `Edit ${d.name || KIND_LABEL[d.kind].one}` : `New ${KIND_LABEL[d.kind].one}`}
-        <InfoTip k={vendor ? 'section.companyVendor' : 'section.companyClient'} />
+        {d.id ? `Edit ${d.name || 'company'}` : 'New company'}
+        <InfoTip k={vendor && !client ? 'section.companyVendor' : 'section.companyClient'} />
       </h2>
+      <fieldset className="sc-company-kind" aria-describedby={shownError('kind') ? 'company-kind-error' : undefined}>
+        <legend>{label('This company is a')}</legend>
+        <label className="check">
+          <input
+            id="company-kind-input"
+            type="checkbox"
+            checked={client}
+            onChange={(e) => {
+              setClient(e.target.checked);
+              leave('kind');
+            }}
+          />
+          Client <span className="muted small">(projects are run for them)</span>
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={vendor}
+            onChange={(e) => {
+              setVendor(e.target.checked);
+              leave('kind');
+            }}
+          />
+          Vendor <span className="muted small">(supplies sample; needs redirect end links)</span>
+        </label>
+        {fieldError('kind')}
+      </fieldset>
       <div className="sc-company-grid">
         {/* ids on the inputs let a failed save focus the first wrong field */}
         <label className="field">
-          {label(vendor ? 'Vendor name' : 'Client name', 'name')}
+          {label('Company name', 'name')}
           <input
-            id="company-name-input"
             value={d.name}
             maxLength={CONTACT_LIMITS.nameMax}
             autoComplete="organization"
@@ -298,28 +383,9 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
           />
           {fieldError('name')}
         </label>
-        {vendor ? (
-          <label className="field">
-            Vendor ID (on links as vid=…)
-            <input
-              className="mono"
-              value={d.code ?? ''}
-              maxLength={40}
-              aria-required="true"
-              aria-invalid={tried && !d.code ? true : undefined}
-              onChange={(e) => set({ code: e.target.value.replace(/[^A-Za-z0-9_-]/g, '') })}
-            />
-            {tried && !d.code ? (
-              <span className="sc-field-error" role="alert">
-                A vendor needs a vendor ID.
-              </span>
-            ) : null}
-          </label>
-        ) : null}
         <label className="field">
           {label('Contact person', 'contactName')}
           <input
-            id="company-contactName-input"
             value={d.contactName ?? ''}
             maxLength={CONTACT_LIMITS.contactMax}
             autoComplete="off"
@@ -332,7 +398,6 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
         <label className="field">
           {label('Email', 'email')}
           <input
-            id="company-email-input"
             type="email"
             value={d.email ?? ''}
             maxLength={CONTACT_LIMITS.emailMax}
@@ -346,7 +411,6 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
         <label className="field">
           {label('Country', 'country')}
           <select
-            id="company-country-input"
             value={country?.name ?? ''}
             onChange={(e) => {
               set({ country: e.target.value });
@@ -371,14 +435,13 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
               {country ? `+${country.dial}` : '+…'}
             </span>
             <input
-              id="company-phone-input"
               type="tel"
               inputMode="tel"
               value={d.phone ?? ''}
               maxLength={24}
               autoComplete="off"
               placeholder={country ? 'Digits only' : 'Choose the country first'}
-              onChange={(e) => set({ phone: e.target.value })}
+              onChange={(e) => set({ phone: e.target.value.replace(/[^\d\s()+.-]/g, '') })}
               {...inputProps('phone')}
             />
           </span>
@@ -386,49 +449,112 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
         </label>
         <label className="field">
           Website
-          <input value={d.website ?? ''} maxLength={300} onChange={(e) => set({ website: e.target.value })} />
+          <input
+            value={d.website ?? ''}
+            maxLength={CONTACT_LIMITS.websiteMax}
+            placeholder="www.company.com"
+            onChange={(e) => set({ website: e.target.value })}
+            {...inputProps('website')}
+          />
+          {fieldError('website')}
         </label>
-        {vendor ? (
-          <label className="field">
-            Respondent ID variable (last on links)
-            <input
-              className="mono"
-              value={d.uidParam ?? ''}
-              maxLength={40}
-              placeholder="uid"
-              onChange={(e) => set({ uidParam: e.target.value })}
-            />
-          </label>
-        ) : null}
       </div>
       <label className="field">
         Address
-        <textarea rows={2} value={d.address ?? ''} onChange={(e) => set({ address: e.target.value })} />
+        <textarea
+          rows={2}
+          value={d.address ?? ''}
+          maxLength={CONTACT_LIMITS.addressMax}
+          onChange={(e) => set({ address: e.target.value })}
+        />
+        <span className="muted small">
+          {(d.address ?? '').length}/{CONTACT_LIMITS.addressMax}
+        </span>
       </label>
       <label className="field">
         Notes
-        <textarea rows={2} value={d.notes ?? ''} onChange={(e) => set({ notes: e.target.value })} />
+        <textarea rows={2} value={d.notes ?? ''} maxLength={CONTACT_LIMITS.notesMax} onChange={(e) => set({ notes: e.target.value })} />
+        <span className="muted small">
+          {(d.notes ?? '').length}/{CONTACT_LIMITS.notesMax}
+        </span>
       </label>
+      {client ? (
+        <section className="stack" aria-label="Survey defaults" data-testid="company-survey-defaults">
+          <h3>Survey title and footer</h3>
+          <p className="muted small">
+            New surveys for this client start with this title on top and this small print at the bottom. Both can be changed or removed on
+            each survey.
+          </p>
+          <div className="sc-company-grid">
+            <label className="field">
+              Default survey title
+              <input
+                value={d.surveyTitle ?? ''}
+                maxLength={CONTACT_LIMITS.surveyTitleMax}
+                placeholder="e.g. Acme customer panel"
+                onChange={(e) => set({ surveyTitle: e.target.value })}
+              />
+            </label>
+            <label className="field">
+              Default survey footer
+              <input
+                value={d.surveyFooter ?? ''}
+                maxLength={CONTACT_LIMITS.surveyFooterMax}
+                placeholder="e.g. Your answers are confidential. Privacy: acme.com/privacy"
+                onChange={(e) => set({ surveyFooter: e.target.value })}
+              />
+            </label>
+          </div>
+        </section>
+      ) : null}
       {vendor ? (
-        <>
-          <h3>Redirect end links</h3>
+        <section className="stack" aria-label="Vendor redirects" data-testid="company-vendor">
+          <h3>Vendor ID and redirect end links</h3>
+          <div className="sc-company-grid">
+            <label className="field">
+              {label('Vendor ID (on links as vid=…)')}
+              <input
+                className="mono"
+                value={d.code ?? ''}
+                maxLength={40}
+                onChange={(e) => set({ code: e.target.value.replace(/[^A-Za-z0-9_-]/g, '') })}
+                {...inputProps('code', true)}
+              />
+              {fieldError('code')}
+            </label>
+            <label className="field">
+              Respondent ID variable (last on links)
+              <input
+                className="mono"
+                value={d.uidParam ?? ''}
+                maxLength={40}
+                placeholder="uid"
+                onChange={(e) => set({ uidParam: e.target.value })}
+                {...inputProps('uidParam')}
+              />
+              {fieldError('uidParam')}
+            </label>
+          </div>
           <p className="muted small">
             Where respondents go back to the vendor for each outcome. Use [UID] for the respondent id and [STATUS] for the status word, e.g.
             https://vendor.example/end?status=[STATUS]&amp;uid=[UID]. They are copied to a project when you add this vendor there.
           </p>
-          <StatusTable
-            rules={{ urls: d.staticUrls, words: d.statusWords }}
-            onChange={(r) => set({ staticUrls: r.urls, statusWords: r.words })}
-          />
-        </>
+          <div data-testid="company-links" onBlur={() => leave('links')}>
+            <StatusTable
+              rules={{ urls: d.staticUrls, words: d.statusWords }}
+              onChange={(r) => set({ staticUrls: r.urls, statusWords: r.words })}
+            />
+          </div>
+          {fieldError('links')}
+        </section>
       ) : null}
-      {!vendor ? <p className="muted small">Fields marked * are required.</p> : null}
+      <p className="muted small">Fields marked * are required.</p>
       <ErrorNote error={error} />
       <div className="row">
         {/* No focus change on mouse down: leaving a field there would show its error, push this button
             down before the click lands and lose the click. Keyboard and the click still work. */}
         <button className="primary" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={() => void save()}>
-          {busy ? 'Saving…' : `Save ${KIND_LABEL[d.kind].one}`}
+          {busy ? 'Saving…' : 'Save company'}
         </button>
         <button onClick={onCancel}>Cancel</button>
       </div>

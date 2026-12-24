@@ -4,12 +4,16 @@
  * respondent redirected by the country rule, the redirect log and callback deliveries, and the
  * PROJEXA vendor form.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const demo = readFileSync(join(__dirname, '../../docs/examples/demo-screener.json'), 'utf8');
 const run = `m4${Date.now().toString(36)}`;
+// SHOTS=<folder> also saves screenshots.
+const shot = async (page: Page, name: string) => {
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
+};
 
 test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, context }) => {
   const redirects: string[] = [];
@@ -44,30 +48,56 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   // --- Companies: a client with details and a vendor with redirect end links (2026-12-16) ---
   await page.getByRole('link', { name: 'Companies' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /Companies/ })).toBeVisible();
-  await page.getByRole('button', { name: '+ Add client' }).click();
+  // Issue #134: one list; each company is ticked as client, vendor or both, and shows tags.
+  await page.getByRole('button', { name: '+ Add company' }).click();
   let company = page.getByTestId('company-editor');
-  await company.getByLabel('Client name').fill('Acme Pharma');
+  await expect(company.getByLabel(/^Client/)).toBeChecked();
+  await company.getByLabel('Company name').fill('Acme Pharma');
   await company.getByLabel('Contact person').fill('Asha Rao');
   await company.getByLabel('Email').fill('asha@acme.test');
-  // Feedback 2026-12-19: every client field is checked before saving, with the error under the field.
+  // Feedback 2026-12-19: every field is checked before saving, with the error under the field.
   await company.getByLabel('Country').selectOption({ label: 'India (+91)' });
   await company.getByLabel('Phone').fill('9878989898989898989');
-  await company.getByRole('button', { name: 'Save client' }).click();
+  await company.getByLabel('Website').fill('not a site');
+  await company.getByRole('button', { name: 'Save company' }).click();
   await expect(company.getByText(/Not a valid India \(\+91\) phone number/)).toBeVisible();
+  await expect(company.getByText(/Enter a website address/)).toBeVisible();
   await expect(company.getByLabel('Phone')).toHaveAttribute('aria-invalid', 'true');
   await company.getByLabel('Phone').fill('98765 43210');
-  await company.getByRole('button', { name: 'Save client' }).click();
-  await expect(page.getByTestId('companies-client')).toContainText('Acme Pharma');
-  await expect(page.getByTestId('companies-client')).toContainText('+91 98765 43210');
-  await expect(page.getByTestId('companies-client')).toContainText('asha@acme.test');
-  await page.getByRole('radio', { name: /^Vendors/ }).click();
-  await page.getByRole('button', { name: '+ Add vendor' }).click();
+  await company.getByLabel('Website').fill('www.acme.test');
+  // Issue #135: the client's default survey title and footer.
+  await company.getByLabel('Default survey title').fill('Acme customer panel');
+  await company.getByLabel('Default survey footer').fill('Your answers are confidential.');
+  await company.getByRole('button', { name: 'Save company' }).click();
+  const list = page.getByTestId('companies-list');
+  await expect(list).toContainText('Acme Pharma');
+  await expect(list).toContainText('+91 98765 43210');
+  await expect(list).toContainText('asha@acme.test');
+  await expect(page.getByTestId('company-Acme Pharma').getByTestId('company-kind')).toHaveText('Client');
+  await page.getByRole('button', { name: '+ Add company' }).click();
   company = page.getByTestId('company-editor');
-  await company.getByLabel('Vendor name').fill('Panel');
+  await company.getByLabel(/^Client/).uncheck();
+  await company.getByRole('button', { name: 'Save company' }).click();
+  await expect(company.getByText('Tick Client, Vendor or both.')).toBeVisible();
+  await company.getByLabel(/^Vendor/).check();
+  await company.getByLabel('Company name').fill('Panel');
+  await company.getByLabel('Contact person').fill('Ravi Kumar');
+  await company.getByLabel('Email').fill('ravi@panel.test');
+  await company.getByLabel('Country').selectOption({ label: 'India (+91)' });
+  await company.getByLabel('Phone').fill('9876543211');
+  await company.getByLabel('Complete URL', { exact: true }).fill('panel.test/c');
+  await company.getByRole('button', { name: 'Save company' }).click();
+  await expect(company.getByText('A vendor needs a vendor ID (used on links as vid=…).')).toBeVisible();
+  await expect(company.getByText(/Fix these links .*Complete/)).toBeVisible();
   await company.getByLabel('Vendor ID (on links as vid=…)').fill('PN');
   await company.getByLabel('Complete URL', { exact: true }).fill('https://panel.test/c?u=[UID]');
-  await company.getByRole('button', { name: 'Save vendor' }).click();
-  await expect(page.getByTestId('companies-vendor')).toContainText('Panel');
+  await shot(page, 'm4-company-vendor-form');
+  await company.getByRole('button', { name: 'Save company' }).click();
+  await expect(page.getByTestId('company-Panel').getByTestId('company-kind')).toHaveText('Vendor');
+  await page.getByRole('radio', { name: /^Vendors/ }).click();
+  await expect(list).not.toContainText('Acme Pharma');
+  await page.getByRole('radio', { name: /^All/ }).click();
+  await shot(page, 'm4-companies-list');
 
   // --- Project (client picked from the list), survey ---
   await page.getByRole('link', { name: 'Projects' }).click();

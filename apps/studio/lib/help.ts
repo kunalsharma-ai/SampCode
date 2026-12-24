@@ -33,9 +33,9 @@ const entries = {
   },
   'page.companies': {
     title: 'Companies',
-    what: 'Your own list of clients (with contact details) and sample vendors (with their redirect end links).',
+    what: 'One list of your clients (with contact details) and sample vendors (with their redirect end links); a company can be both.',
     how: [
-      'Open Clients or Vendors and press + Add.',
+      'Press + Add company and tick Client, Vendor or both. The Type column shows the tags; All, Clients and Vendors filter the list.',
       'For a vendor, fill in its vendor ID and the redirect end link for each outcome (complete, terminate, quota full…).',
       'When you create a project, choose its client from this list; on the project page, add vendors from this list.',
     ],
@@ -404,8 +404,11 @@ const entries = {
   },
   'section.companyClient': {
     title: 'Client details',
-    what: 'A client company: its name and how to reach it.',
-    how: ['Type the client name (required) and any contact details you want to keep.'],
+    what: 'A client company: its name, how to reach it, and the survey title and footer its new surveys start with.',
+    how: [
+      'Fill in the fields marked *: name, contact person (first and last name), email, country and a phone number valid for that country.',
+      'Optionally set the default survey title and footer; each survey can change or remove them.',
+    ],
     where: 'Projects choose their client from this list when they are created.',
   },
   'section.companyVendor': {

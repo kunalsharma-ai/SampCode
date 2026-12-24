@@ -57,5 +57,6 @@ they are accepted; a later record supersedes an earlier one.
 | [0050](0050-companies-rdg-analysis-default.md)        | Companies list, RDG random data, Analysis default view, folded settings     | Accepted                                               |
 | [0051](0051-translation-workspace.md)                 | Translation workspace with Google Translate; Settings sub-sections          | Accepted                                               |
 | [0052](0052-bank-star-page-intro-page-breaks-spss.md) | Question bank star, page title section, page breaks, SPSS and 3-sheet Excel | Accepted                                               |
+| [0053](0053-company-types-survey-title-footer.md)     | One company list (client, vendor or both), client survey title and footer   | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.

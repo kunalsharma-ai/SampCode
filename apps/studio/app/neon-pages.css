@@ -1634,6 +1634,35 @@ button.bank-star.on {
   border-bottom-left-radius: 0;
 }
 
+/* Companies (issue #134): one list; the type is ticked in the form and shown as tags at the end of a row. */
+fieldset.sc-company-kind {
+  border: 1px solid var(--q-border);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: center;
+}
+fieldset.sc-company-kind legend {
+  padding: 0 4px;
+  font-size: var(--q-text-sm);
+  color: var(--q-text-muted);
+  font-weight: 500;
+}
+fieldset.sc-company-kind .sc-field-error {
+  flex-basis: 100%;
+}
+.badge.sc-tag-client {
+  color: var(--q-accent);
+  border-color: color-mix(in srgb, var(--q-accent) 45%, transparent);
+}
+.badge.sc-tag-vendor {
+  color: var(--q-good);
+  border-color: color-mix(in srgb, var(--q-good) 45%, transparent);
+}
+
 /* Automation "New rule" form (issue #131): Name, Survey and When sit in one row with their labels on top,
  * the same height and equal gaps; the schedule fields get their own row; sections have breathing room;
  * the message box is wide enough to show its placeholder. Below 720px everything stacks. */

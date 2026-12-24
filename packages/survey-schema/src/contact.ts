@@ -44,6 +44,11 @@ export const CONTACT_LIMITS = {
   contactMin: 3,
   contactMax: 80,
   emailMax: 200,
+  websiteMax: 300,
+  addressMax: 500,
+  notesMax: 2000,
+  surveyTitleMax: 200,
+  surveyFooterMax: 400,
 } as const;
 
 // A company name: starts with a letter or digit; letters, digits, spaces and & . , ' ’ ( ) - / + only.
@@ -55,7 +60,13 @@ const EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 // Characters people type in phone numbers that are not part of the number.
 const PHONE_SEPARATORS = /[\s().-]/g;
 
-export type ContactField = 'name' | 'contactName' | 'email' | 'phone' | 'country';
+// A website: an optional http(s):// and a domain with a dot, then an optional path; no spaces.
+const WEBSITE = /^(https?:\/\/)?([\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+\p{L}{2,}(:\d{1,5})?([/?#]\S*)?$/iu;
+// Vendor ID used on links (vid=…) and the respondent id variable that ends vendor links.
+export const VENDOR_CODE = /^[A-Za-z0-9_-]{1,40}$/;
+export const UID_PARAM = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
+
+export type ContactField = 'name' | 'contactName' | 'email' | 'phone' | 'country' | 'website';
 export type ContactErrors = Partial<Record<ContactField, string>>;
 
 export interface ContactInput {
@@ -64,6 +75,7 @@ export interface ContactInput {
   email?: string | null;
   phone?: string | null;
   country?: string | null;
+  website?: string | null;
 }
 
 const letters = (s: string) => (s.match(/\p{L}/gu) ?? []).length;
@@ -98,6 +110,37 @@ export function checkEmail(raw: string | null | undefined): string | null {
 export function checkCountry(raw: string | null | undefined): string | null {
   if (!raw?.trim()) return 'Choose a country.';
   return findCountry(raw) ? null : 'Choose a country from the list.';
+}
+
+export function checkWebsite(raw: string | null | undefined): string | null {
+  const v = raw?.trim() ?? '';
+  if (!v) return 'Enter the website.';
+  if (v.length > CONTACT_LIMITS.websiteMax) return `Use at most ${CONTACT_LIMITS.websiteMax} characters.`;
+  if (!WEBSITE.test(v)) return 'Enter a website address, like www.company.com or https://company.com.';
+  return null;
+}
+
+export function checkVendorCode(raw: string | null | undefined): string | null {
+  const v = raw?.trim() ?? '';
+  if (!v) return 'A vendor needs a vendor ID (used on links as vid=…).';
+  if (!VENDOR_CODE.test(v)) return 'Use up to 40 letters, digits, _ or - only.';
+  return null;
+}
+
+export function checkUidParam(raw: string | null | undefined): string | null {
+  const v = raw?.trim() ?? '';
+  if (!v) return null;
+  if (!UID_PARAM.test(v)) return 'Letters, digits or _ only, starting with a letter (e.g. uid, pid, rid).';
+  return null;
+}
+
+/** A vendor redirect end link: http:// or https://, at most 2000 characters. */
+export function checkRedirectUrl(raw: string | null | undefined): string | null {
+  const v = raw?.trim() ?? '';
+  if (!v) return null;
+  if (v.length > 2000) return 'Use at most 2000 characters.';
+  if (!/^https?:\/\/\S+$/i.test(v)) return 'Must start with http:// or https:// and have no spaces.';
+  return null;
 }
 
 /**
@@ -150,9 +193,19 @@ export function checkCompanyContact(input: ContactInput, required: readonly Cont
     const r = checkPhone(input.phone, input.country);
     if (!r.ok && !(errors.country && filled(input.phone))) errors.phone = r.error;
   }
+  if (need('website') || filled(input.website)) {
+    const e = checkWebsite(input.website);
+    if (e) errors.website = e;
+  }
   return errors;
 }
 
-/** Fields a client must have (Companies page). Vendors need only their name (and vendor ID). */
+/**
+ * Fields every company must have on the Companies form (clients and, since issue #134, vendors too).
+ * The API needs only the name (and a vendor's vendor ID): integrations may know nothing else, but
+ * whatever they send is checked the same way.
+ */
 export const CLIENT_REQUIRED_FIELDS: readonly ContactField[] = ['name', 'contactName', 'email', 'phone', 'country'];
+export const COMPANY_FORM_REQUIRED_FIELDS = CLIENT_REQUIRED_FIELDS;
 export const VENDOR_REQUIRED_FIELDS: readonly ContactField[] = ['name'];
+export const API_REQUIRED_FIELDS = VENDOR_REQUIRED_FIELDS;

@@ -47,6 +47,10 @@ const createSchema = z.object({
   /** Start from an imported survey file (a SampCode survey export: definition and optional design). */
   definition: z.unknown().optional(),
   presentation: z.unknown().optional(),
+  /** Title shown to respondents (issue #135); the client's default or the survey name when left out. */
+  title: z.string().trim().min(1, 'Enter the survey title').max(200).optional(),
+  /** Footer under the survey; '' for none; the client's default when left out. */
+  footer: z.string().max(400).optional(),
 });
 const renameSchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),
@@ -95,7 +99,13 @@ export class SurveysController {
       definition: b.definition,
       presentation: b.presentation,
       description: b.description,
+      title: b.title,
+      footer: b.footer,
     });
+  }
+
+  surveyDefaults(user: AuthUser, projectId: string) {
+    return this.surveys.surveyDefaults(user, projectId);
   }
 
   /**
@@ -471,6 +481,12 @@ export function surveysControllerRoutes(r: Router, c: SurveysController, kit: Ro
     '/api/projects/:projectId/surveys',
     ...kit.route({ controller: 'SurveysController', handler: 'list', method: 'get' }, (req) =>
       c.list(req.user as AuthUser, req.params.projectId),
+    ),
+  );
+  r.get(
+    '/api/projects/:projectId/survey-defaults',
+    ...kit.route({ controller: 'SurveysController', handler: 'surveyDefaults', method: 'get' }, (req) =>
+      c.surveyDefaults(req.user as AuthUser, req.params.projectId),
     ),
   );
   r.post(

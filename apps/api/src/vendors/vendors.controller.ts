@@ -169,7 +169,7 @@ export class VendorsController {
     const data = this.toData(parseBody(vendorSchema, body));
     if (data.companyId) {
       const company = await this.prisma.company.findFirst({
-        where: { id: data.companyId, tenantId: user.tenantId, kind: 'VENDOR', deletedAt: null },
+        where: { id: data.companyId, tenantId: user.tenantId, kind: { in: ['VENDOR', 'BOTH'] }, deletedAt: null },
       });
       if (!company) throw new NotFoundException('That vendor is not in your company list');
     }
