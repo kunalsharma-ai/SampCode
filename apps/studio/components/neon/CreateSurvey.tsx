@@ -88,6 +88,10 @@ export function CreateSurveyDialog({
   const [projects, setProjects] = useState<ProjectOption[] | null>(null);
   const [projectId, setProjectId] = useState('');
   const [newProject, setNewProject] = useState('');
+  // A new project made here gets its client and category too (issues #133 and #135).
+  const [newClient, setNewClient] = useState('');
+  const [newCategory, setNewCategory] = useState('');
+  const [clients, setClients] = useState<Array<{ id: string; name: string }>>([]);
   const [title, setTitle] = useState('');
   // Title and footer respondents see (issue #135): the project's client defaults, editable here.
   const [shownTitle, setShownTitle] = useState('');
@@ -112,6 +116,7 @@ export function CreateSurveyDialog({
     setMode(initialTemplate ? 'template' : initialMode);
     setTemplate(initialTemplate ?? '');
     setError(null);
+    void api<Array<{ id: string; name: string }>>('/companies?kind=CLIENT').then(setClients, () => setClients([]));
     void api<ProjectOption[]>('/projects').then((p) => {
       setProjects(p);
       setProjectId((cur) => cur || (p[0]?.id ?? NEW));
@@ -125,19 +130,28 @@ export function CreateSurveyDialog({
   // The chosen project's client brings its default title and footer.
   useEffect(() => {
     if (!open) return;
-    if (!projectId || projectId === NEW) {
-      setDefaults({ client: null, title: '', footer: '' });
+    const none = { client: null, title: '', footer: '' };
+    if (!projectId || (projectId === NEW && !newClient)) {
+      setDefaults(none);
       return;
     }
     let live = true;
-    void api<{ client: string | null; title: string; footer: string }>(`/projects/${projectId}/survey-defaults`).then(
+    const load =
+      projectId === NEW
+        ? api<{ name: string; surveyTitle?: string | null; surveyFooter?: string | null }>(`/companies/${newClient}`).then((c) => ({
+            client: c.name,
+            title: c.surveyTitle ?? '',
+            footer: c.surveyFooter ?? '',
+          }))
+        : api<{ client: string | null; title: string; footer: string }>(`/projects/${projectId}/survey-defaults`);
+    void load.then(
       (d) => live && setDefaults(d),
-      () => live && setDefaults({ client: null, title: '', footer: '' }),
+      () => live && setDefaults(none),
     );
     return () => {
       live = false;
     };
-  }, [open, projectId]);
+  }, [open, projectId, newClient]);
   useEffect(() => {
     if (!defaults) return;
     setTitleEdited(false);
@@ -175,7 +189,12 @@ export function CreateSurveyDialog({
     setError(null);
     try {
       let pid = projectId;
-      if (pid === NEW) pid = (await api<{ id: string }>('/projects', { body: { name: newProject.trim() } })).id;
+      if (pid === NEW)
+        pid = (
+          await api<{ id: string }>('/projects', {
+            body: { name: newProject.trim(), clientId: newClient || undefined, category: newCategory || undefined },
+          })
+        ).id;
       const s = await api<{ id: string }>(`/projects/${pid}/surveys`, {
         body: {
           name: title.trim(),
@@ -236,6 +255,30 @@ export function CreateSurveyDialog({
               placeholder="e.g. Cardiologist brand tracker W1"
             />
           </label>
+        ) : null}
+        {projectId === NEW ? (
+          <div className="sc-two">
+            <label className="field">
+              Client (optional)
+              <select value={newClient} onChange={(e) => setNewClient(e.target.value)}>
+                <option value="">No client</option>
+                {clients.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              Project category (optional)
+              <select value={newCategory} onChange={(e) => setNewCategory(e.target.value)}>
+                <option value="">No category</option>
+                <option value="B2B">B2B</option>
+                <option value="B2C">B2C</option>
+                <option value="HEALTHCARE">Healthcare</option>
+              </select>
+            </label>
+          </div>
         ) : null}
         <label className="field">
           Survey title

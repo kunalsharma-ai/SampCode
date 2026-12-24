@@ -146,7 +146,7 @@ export class SurveysController {
               : { updatedAt: 'desc' },
       skip: inMemory ? 0 : (page - 1) * pageSize,
       take: inMemory ? 2000 : pageSize,
-      include: { project: { select: { id: true, name: true } } },
+      include: { project: { select: { id: true, name: true, client: true, category: true } } },
     });
     const ids = rows.map((r) => r.id);
     const counts = ids.length
@@ -156,15 +156,19 @@ export class SurveysController {
           _count: { _all: true },
         })
       : [];
-    const tally = new Map<string, { total: number; complete: number }>();
+    const tally = new Map<string, { total: number; complete: number; terminate: number; quotaFull: number }>();
+    const zero = () => ({ total: 0, complete: 0, terminate: 0, quotaFull: 0 });
     for (const c of counts) {
-      const t = tally.get(c.surveyId) ?? { total: 0, complete: 0 };
+      const t = tally.get(c.surveyId) ?? zero();
       t.total += c._count._all;
       if (c.status === 'COMPLETE') t.complete += c._count._all;
+      if (c.status === 'TERMINATE') t.terminate += c._count._all;
+      if (c.status === 'QUOTA_FULL') t.quotaFull += c._count._all;
       tally.set(c.surveyId, t);
     }
     let items = rows.map((r) => {
-      const t = tally.get(r.id) ?? { total: 0, complete: 0 };
+      const t = tally.get(r.id) ?? zero();
+      const access = readAccess(r.access);
       const edited = r.editedAt && r.editedAt > r.updatedAt ? r.editedAt : r.updatedAt;
       return {
         id: r.id,
@@ -173,14 +177,23 @@ export class SurveysController {
         status: r.status,
         projectId: r.projectId,
         projectName: r.project.name,
+        // Optional columns of the list (issue #133).
+        client: r.project.client ?? null,
+        category: r.project.category ?? null,
         createdAt: r.createdAt,
         lastModified: edited,
         publishedAt: r.firstPublishedAt,
         archivedAt: r.archivedAt,
         published: !!r.liveVersionId,
-        openLink: readAccess(r.access).open,
+        openLink: access.open,
         responses: t.total,
         completes: t.complete,
+        terminates: t.terminate,
+        quotaFull: t.quotaFull,
+        /** Incidence rate: completes among the respondents who qualified or were screened out. */
+        incidenceRate: t.complete + t.terminate ? Math.round((t.complete / (t.complete + t.terminate)) * 1000) / 10 : null,
+        /** Completes wanted: the survey's response limit, when one is set. */
+        target: access.responseLimit ?? null,
         completionRate: t.total ? Math.round((t.complete / t.total) * 1000) / 10 : null,
         ...surveyUrls(r),
       };

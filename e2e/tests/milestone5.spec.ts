@@ -36,7 +36,7 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   await expect(team.getByRole('row', { name: /Ana Field/ })).toContainText('interviewer');
 
   // --- Project, vendor, survey with quality rules set in the studio ---
-  await page.getByRole('link', { name: 'Projects' }).click();
+  await page.getByRole('link', { name: 'All surveys' }).click();
   // Wait for the projects page: "Name" also matches the settings page's "Member name" field.
   await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible();
   await page.getByLabel('Name').fill('Field study');

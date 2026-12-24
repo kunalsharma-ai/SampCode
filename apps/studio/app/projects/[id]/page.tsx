@@ -12,7 +12,7 @@ import { FolderOpen } from 'lucide-react';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { SurveyLinks } from '@/components/SurveyLinks';
-import { PROJECT_STATUS_TABS, projectStatusLabel } from '@/components/neon/ProjectsSection';
+import { PROJECT_CATEGORIES, PROJECT_STATUS_TABS, projectStatusLabel } from '@/components/neon/ProjectsSection';
 import { isClientKind, isVendorKind, type Company } from '@/lib/companies';
 
 interface Project {
@@ -20,6 +20,8 @@ interface Project {
   name: string;
   client: string | null;
   clientId?: string | null;
+  /** B2B, B2C or HEALTHCARE (issue #133). */
+  category?: string | null;
   status: string;
   statusSet: string | null;
   /** One of its surveys has been published: only then can the project be Live or on Hold. */
@@ -168,6 +170,33 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
                 }
               }}
             />{' '}
+            ·{' '}
+            <label className="row" style={{ display: 'inline-flex', gap: 6 }}>
+              Category:
+              <select
+                aria-label="Project category"
+                value={project.category ?? ''}
+                disabled={me?.role === 'VIEWER'}
+                onChange={async (e) => {
+                  try {
+                    const r = await api<{ category: string | null }>(`/projects/${id}/category`, {
+                      method: 'PUT',
+                      body: { category: e.target.value || null },
+                    });
+                    setProject((p) => (p ? { ...p, category: r.category } : p));
+                  } catch (err) {
+                    setError(err);
+                  }
+                }}
+              >
+                <option value="">None</option>
+                {PROJECT_CATEGORIES.map(([k, label]) => (
+                  <option key={k} value={k}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>{' '}
             · <span className={`badge project-${project.status.toLowerCase()}`}>{projectStatusLabel(project.status)}</span>
           </PageHeader>
           {setup && project.surveys.length === 0 ? (

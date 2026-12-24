@@ -1662,3 +1662,46 @@ fieldset.sc-company-kind .sc-field-error {
   color: var(--q-good);
   border-color: color-mix(in srgb, var(--q-good) 45%, transparent);
 }
+
+/* All surveys (issue #133): "Customize" adds optional columns; the menu opens under its button. */
+.sc-customize {
+  position: relative;
+  margin-left: auto;
+}
+.sc-customize > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.sc-customize-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  min-width: 230px;
+  margin: 0;
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
+  /* Solid, so the table headers do not show through the menu. */
+  background: var(--q-surface) !important;
+  backdrop-filter: none;
+}
+.sc-customize-menu legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin-bottom: 2px;
+}
+/* With extra columns the table may be wider than the card: scroll it sideways inside the card. */
+.sc-table-wrap:has(.sc-survey-table) {
+  overflow-x: auto;
+}
+
+/* Issue #133: the project list now lives on the dashboard only. The list takes the full width of its column
+ * (so the status tabs fit in one row, issue #132) and the New project form sits under it. */
+.nx-projects {
+  grid-template-columns: minmax(0, 1fr);
+}

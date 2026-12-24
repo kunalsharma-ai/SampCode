@@ -623,7 +623,7 @@ export default function DashboardPage() {
                 Recent surveys
                 <InfoTip k="section.dashRecent" />
               </h2>
-              <Link href="/projects" className="small">
+              <Link href="/surveys" className="small">
                 All
               </Link>
             </div>

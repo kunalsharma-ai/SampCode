@@ -67,7 +67,7 @@ test('project access, API keys, webhooks and the audit log', async ({ page, brow
   await expect(hook.getByTestId('webhook-deliveries')).toContainText('webhook.test');
 
   // --- Project access: add Pat to Alpha only ---
-  await page.getByRole('link', { name: 'Projects' }).click();
+  await page.getByRole('link', { name: 'All surveys' }).click();
   await page.getByRole('link', { name: 'Alpha study' }).click();
   const access = page.getByTestId('project-access');
   await access.getByLabel('Member to add').selectOption({ label: 'Pat Programmer (programmer)' });
