@@ -19,7 +19,7 @@ stays as it is.
 - **Status from the list.** A published survey has a Live / Hold select (`POST /api/surveys/:id/status`); a draft
   shows "draft" until it is published. Status tabs read Draft, Live, Hold, Closed, Archived.
 - **Customize.** Optional columns, off by default and remembered per browser (`localStorage`
-  `sampcode-survey-columns`): Client, Project category, Completes / target (target = the survey's response limit),
+  `sampcode-survey-columns`): Client, Project category, Completes / target (target = `Survey.targetCompletes`, the completes needed, asked in the panel that opens after Publish and editable in Share & manage, `PUT /api/surveys/:id/target`; Kunal, 2026-12-24),
   Terminations, Quota full, Incidence rate (completes / (completes + terminations)). `GET /api/surveys` returns
   `client`, `category`, `terminates`, `quotaFull`, `incidenceRate` and `target` for them.
 - **Project category.** `Project.category` (B2B, B2C, HEALTHCARE): asked in the New project form and in the Create

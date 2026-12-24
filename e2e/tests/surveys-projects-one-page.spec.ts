@@ -40,7 +40,8 @@ test('one pane for surveys and projects with status, customize and new project',
   const live = await call(`/projects/${project.id}/surveys`, { name: 'Cardio wave 1' });
   await call(`/surveys/${live.id}/draft`, { definition }, 'put');
   await call(`/surveys/${live.id}/publish`, {});
-  await call(`/surveys/${live.id}/access`, { responseLimit: 100 }, 'put');
+  // The completes needed, as asked after publishing (Kunal, 2026-12-24).
+  await call(`/surveys/${live.id}/target`, { targetCompletes: 100 }, 'put');
   await call(`/projects/${project.id}/surveys`, { name: 'Cardio wave 2' });
 
   // One menu entry; /projects is the same page.

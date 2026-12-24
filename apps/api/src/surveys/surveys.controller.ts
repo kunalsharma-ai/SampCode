@@ -56,6 +56,7 @@ const renameSchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),
   description: z.string().max(1000).nullable().optional(),
 });
+const targetSchema = z.object({ targetCompletes: z.number().int().min(1).max(10_000_000).nullable() });
 const duplicateSchema = z.object({ name: z.string().trim().min(1).max(200).optional(), projectId: z.string().max(60).optional() });
 const SURVEY_SORTS = ['edited', 'created', 'name', 'responses'] as const;
 const draftSchema = z.object({ definition: z.unknown(), presentation: z.unknown().optional(), expectedUpdatedAt: z.string().optional() });
@@ -102,6 +103,15 @@ export class SurveysController {
       title: b.title,
       footer: b.footer,
     });
+  }
+
+  /** How many completes the survey needs (asked after publishing; Kunal, 2026-12-24). */
+  async setTarget(user: AuthUser, id: string, body: unknown) {
+    const { targetCompletes } = parseBody(targetSchema, body);
+    const survey = await this.surveys.getSurvey(user, id);
+    await this.prisma.survey.update({ where: { id }, data: { targetCompletes } });
+    await this.audit.record(user, 'survey.target', 'survey', id, { before: survey.targetCompletes ?? null, after: targetCompletes });
+    return { id, targetCompletes };
   }
 
   surveyDefaults(user: AuthUser, projectId: string) {
@@ -192,8 +202,8 @@ export class SurveysController {
         quotaFull: t.quotaFull,
         /** Incidence rate: completes among the respondents who qualified or were screened out. */
         incidenceRate: t.complete + t.terminate ? Math.round((t.complete / (t.complete + t.terminate)) * 1000) / 10 : null,
-        /** Completes wanted: the survey's response limit, when one is set. */
-        target: access.responseLimit ?? null,
+        /** Completes wanted: asked after publishing (Kunal, 2026-12-24). */
+        target: r.targetCompletes ?? null,
         completionRate: t.total ? Math.round((t.complete / t.total) * 1000) / 10 : null,
         ...surveyUrls(r),
       };
@@ -524,6 +534,12 @@ export function surveysControllerRoutes(r: Router, c: SurveysController, kit: Ro
     '/api/surveys/:id',
     ...kit.route({ controller: 'SurveysController', handler: 'rename', method: 'patch', roles: [...CAN_EDIT] }, (req) =>
       c.rename(req.user as AuthUser, req.params.id, req.body),
+    ),
+  );
+  r.put(
+    '/api/surveys/:id/target',
+    ...kit.route({ controller: 'SurveysController', handler: 'setTarget', method: 'put', roles: [...CAN_EDIT] }, (req) =>
+      c.setTarget(req.user as AuthUser, req.params.id, req.body),
     ),
   );
   r.put(

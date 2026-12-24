@@ -101,6 +101,8 @@ interface SurveyDetail {
   archivedAt?: string | null;
   createdAt?: string;
   firstPublishedAt?: string | null;
+  /** Completes the survey needs (asked after publishing). */
+  targetCompletes?: number | null;
   versions: Array<{ id: string; version: number; status: string; publishedAt: string | null; updatedAt: string }>;
   responseCounts: Record<string, number>;
 }
@@ -605,6 +607,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           name={survey.name}
           surveyId={id}
           projectId={survey.projectId}
+          target={survey.targetCompletes ?? null}
+          onTargetSaved={() => void load()}
           onReports={() => {
             setPublished(null);
             setTab('results');
@@ -855,6 +859,8 @@ function PublishedDialog({
   name,
   surveyId,
   projectId,
+  target,
+  onTargetSaved,
   onReports,
   onClose,
 }: {
@@ -864,6 +870,8 @@ function PublishedDialog({
   name: string;
   surveyId: string;
   projectId: string;
+  target: number | null;
+  onTargetSaved: () => void;
   onReports: () => void;
   onClose: () => void;
 }) {
@@ -882,6 +890,7 @@ function PublishedDialog({
         This is the survey&apos;s permanent link: it stays the same when you edit, save or publish again, and it is always at the top of
         this page and in the <strong>Share &amp; manage</strong> tab.
       </p>
+      <TargetField surveyId={surveyId} initial={target} onSaved={onTargetSaved} prominent />
       <SurveyShare surveyId={surveyId} projectId={projectId} name={name} readOnly={false} links={links} onChanged={onLinks} />
       <div className="row" style={{ marginTop: 8 }}>
         <button className="primary" onClick={onReports} data-testid="go-to-reports">
@@ -890,6 +899,86 @@ function PublishedDialog({
         <button onClick={onClose}>Stay here</button>
       </div>
     </section>
+  );
+}
+
+/**
+ * Completes the survey needs (Kunal, 2026-12-24): asked right after publishing, changeable in Share & manage.
+ * The All surveys list shows completes against it (Customize > Completes / target).
+ */
+function TargetField({
+  surveyId,
+  initial,
+  onSaved,
+  prominent,
+}: {
+  surveyId: string;
+  initial: number | null;
+  onSaved: () => void;
+  prominent?: boolean;
+}) {
+  const [value, setValue] = useState(initial ? String(initial) : '');
+  const [saved, setSaved] = useState<number | null>(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const n = Number(value);
+    if (!/^\d+$/.test(value.trim()) || n < 1 || n > 10_000_000) {
+      setError('Enter a whole number of completes, at least 1.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/surveys/${surveyId}/target`, { method: 'PUT', body: { targetCompletes: n } });
+      setSaved(n);
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the target.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className={`sc-target${prominent ? ' sc-target-prominent' : ''}`} onSubmit={save} data-testid="survey-target">
+      <label className="field">
+        <span>
+          Completes needed (total respondents to target)
+          <span className="sc-required" aria-hidden="true">
+            {' '}
+            *
+          </span>
+        </span>
+        <span className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={10_000_000}
+            step={1}
+            aria-required="true"
+            value={value}
+            placeholder="e.g. 100"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `target-error-${surveyId}` : undefined}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setError(null);
+            }}
+            style={{ maxWidth: 160 }}
+          />
+          <button type="submit" className={saved ? undefined : 'primary'} disabled={busy}>
+            {saved && String(saved) === value.trim() ? 'Saved' : 'Save target'}
+          </button>
+        </span>
+      </label>
+      {error ? (
+        <span className="sc-field-error" id={`target-error-${surveyId}`} role="alert">
+          {error}
+        </span>
+      ) : null}
+    </form>
   );
 }
 
@@ -1411,7 +1500,18 @@ function SurveyManage({
             <dd>
               {total} ({complete} complete{total ? `, ${Math.round((complete / total) * 100)}% completion` : ''})
             </dd>
+            {survey.liveVersionId ? (
+              <>
+                <dt>Completes / target</dt>
+                <dd data-testid="completes-target">
+                  {survey.targetCompletes ? `${complete}/${survey.targetCompletes}` : `${complete} (no target yet)`}
+                </dd>
+              </>
+            ) : null}
           </dl>
+          {survey.liveVersionId && !readOnly ? (
+            <TargetField surveyId={survey.id} initial={survey.targetCompletes ?? null} onSaved={() => void onChanged()} />
+          ) : null}
           {!readOnly ? (
             <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
               {survey.liveVersionId && survey.status !== 'LIVE' && !survey.archivedAt ? (

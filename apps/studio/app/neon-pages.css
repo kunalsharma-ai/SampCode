@@ -1705,3 +1705,11 @@ fieldset.sc-company-kind .sc-field-error {
 .nx-projects {
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* Completes needed (Kunal, 2026-12-24): asked in the "published" panel, editable in Share & manage. */
+.sc-target-prominent {
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--q-accent) 45%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--q-accent) 8%, transparent);
+}

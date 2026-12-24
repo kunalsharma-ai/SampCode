@@ -202,6 +202,14 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
   await expect(dialog.getByLabel('Test link for Panel')).toHaveValue(
     new RegExp(`^${live.replace(/[?.]/g, '\\$&').replace(/&uid=$/, '')}&test=[0-9a-f]{32}&uid=$`),
   );
+  // Kunal 2026-12-24: after publishing, the number of completes needed is asked.
+  const target = dialog.getByTestId('survey-target');
+  await target.getByRole('button', { name: 'Save target' }).click();
+  await expect(target.getByRole('spinbutton')).toHaveAttribute('aria-invalid', 'true');
+  await target.getByLabel(/Completes needed/).fill('100');
+  await target.getByRole('button', { name: 'Save target' }).click();
+  await expect(target.getByRole('button', { name: 'Saved' })).toBeVisible();
+  expect((await (await page.request.get(`/api/surveys/${survey.id}`)).json()).targetCompletes).toBe(100);
   await page.goto(`/projects/${project.id}`);
   const links = page.getByTestId('project-links');
   await expect(links.getByLabel('Test link', { exact: true })).toHaveValue(/\/s\/.+\?test=[0-9a-f]{32}&uid=$/);

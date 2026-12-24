@@ -370,6 +370,8 @@ model Survey {
   name            String
   /// Short description shown in the survey list (optional).
   description     String?
+  /// Completes (respondents) the survey needs, asked after publishing (Kunal, 2026-12-24). Shown as completes/target.
+  targetCompletes Int?
   status          SurveyStatus     @default(DRAFT)
   /// The published version respondents currently receive.
   liveVersionId   String?
