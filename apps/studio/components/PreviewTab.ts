@@ -53,6 +53,7 @@ export function questionOnly(def: SurveyDefinition, qid: string): SurveyDefiniti
   return {
     ...def,
     welcome: undefined,
+    intro: undefined,
     pages: [{ id: 'P1', questions: [single] }],
     terminations: [],
     quotas: [],

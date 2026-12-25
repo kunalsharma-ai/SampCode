@@ -383,6 +383,16 @@ const entries = {
     how: ['Fill in the texts and tick the options you want.'],
     where: 'Set them at the start; check them again before launch.',
   },
+  'section.welcomePage': {
+    title: 'Welcome page',
+    what: 'A screen before the first question with the survey introduction, a list of instructions and a Start button.',
+    how: [
+      'Tick "Show a welcome page" and type the instructions, one per line. Two or more lines are shown as a numbered list.',
+      'The welcome text and the welcome image above appear on this page. Leave the heading empty to use the survey title.',
+      'Change the button text if you like; otherwise it says "Start survey" (translated with the other screen texts).',
+    ],
+    where: 'Live links, test links, the preview and the CAPI app all show it. Translate it in the Languages tab.',
+  },
   'section.moreOptions': {
     title: 'More options',
     what: 'Optional survey settings that most surveys do not need every time: terminations, quotas, URL variables, calculated variables, recodes, cleaning rules, loops and randomized blocks.',

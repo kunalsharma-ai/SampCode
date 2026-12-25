@@ -20,6 +20,7 @@ import {
 import {
   PageIntro,
   SurveyHeader,
+  SurveyIntroPage,
   SurveyPage,
   answersToSubmit,
   defaultThemeCss,
@@ -33,6 +34,7 @@ import {
   DEFAULT_VIDEO_CONSENT,
   capiSettingsOf,
   defaultPresentation,
+  introPageOf,
   parsePresentation,
   parseSurveyDefinition,
   textDirection,
@@ -77,6 +79,8 @@ export function Interview({ survey, record, onExit }: { survey: PackagedSurvey; 
   const [recording, setRecording] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [ending, setEnding] = useState(false);
+  /** Start pressed on the welcome page (the interviewer reads it to the respondent first). */
+  const [started, setStarted] = useState(false);
   /** Photos taken in this interview, shown from the device. */
   const [shots, setShots] = useState<ReadonlyMap<string, string>>(new Map());
 
@@ -113,6 +117,8 @@ export function Interview({ survey, record, onExit }: { survey: PackagedSurvey; 
     : [];
   const playedHere = new Set([...played].filter((k) => k.startsWith(`${current.pageIndex}:`)).map((k) => k.slice(k.indexOf(':') + 1)));
   const waiting = pendingMedia(questions, pageAnswers, current.answers, playedHere).length > 0;
+  const intro = introPageOf(def);
+  const showIntro = !!intro && !started && Object.keys(current.answers).length === 0;
 
   function pageAnswersOf(r: LocalInterview): Answers {
     const p = structure?.pages[r.pageIndex];
@@ -322,6 +328,23 @@ export function Interview({ survey, record, onExit }: { survey: PackagedSurvey; 
             <button className="zx-button" onClick={onExit}>
               Back to interviews
             </button>
+          </div>
+        ) : page && intro && showIntro ? (
+          <div className="zx-card" data-testid="capi-intro">
+            <SurveyHeader theme={presentation.theme} />
+            <SurveyIntroPage
+              title={intro.title || def.title}
+              text={def.welcome}
+              image={def.welcomeImage}
+              instructions={intro.instructions}
+              startLabel={intro.startLabel || msg.start}
+              onStart={() => {
+                // The first page's time starts now, not when the welcome page opened.
+                shownAt.current = Date.now();
+                shownIso.current = new Date().toISOString();
+                setStarted(true);
+              }}
+            />
           </div>
         ) : page ? (
           <form

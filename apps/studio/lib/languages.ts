@@ -198,6 +198,10 @@ export function partLabel(key: string): string {
   if (parts[0] === 'ui') return parts[1] ?? key;
   if (key === 'survey.title') return 'Survey title';
   if (key === 'survey.welcome') return 'Welcome text';
+  if (key === 'survey.welcomeImage.alt') return 'Welcome picture description';
+  if (key === 'survey.intro.title') return 'Welcome page heading';
+  if (key === 'survey.intro.instructions') return 'Welcome page instructions';
+  if (key === 'survey.intro.startLabel') return 'Start button';
   if (key === 'survey.thankYou') return 'Thank-you text';
   if (parts[0] === 'loop') return `Loop ${parts[1]} item ${parts[3]}`;
   return key;

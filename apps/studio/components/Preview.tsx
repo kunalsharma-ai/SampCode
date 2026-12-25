@@ -23,6 +23,7 @@ import {
   SurveyFooter,
   SurveyHeader,
   SurveyWelcome,
+  SurveyIntroPage,
   PageIntro,
   SurveyPage,
   SurveySide,
@@ -37,6 +38,7 @@ import {
 } from '@zapx/survey-renderer';
 import {
   defaultPresentation,
+  introPageOf,
   textDirection,
   type AnswerValue,
   type Answers,
@@ -144,6 +146,8 @@ export function Preview({
   const [played, setPlayed] = useState<ReadonlySet<string>>(new Set());
   /** One-question-at-a-time designs: the question of the page on screen. */
   const [step, setStep] = useState(0);
+  /** Start pressed on the welcome page. */
+  const [started, setStarted] = useState(false);
   const oneAtATime = isOneAtATime(presentation.theme);
   // Preview photos stay in this browser tab; nothing is uploaded.
   const [shots] = useState(() => new Map<string, string>());
@@ -165,6 +169,7 @@ export function Preview({
     setErrors({});
     setOutcome(null);
     setStep(0);
+    setStarted(false);
   };
 
   const page = pageIndex >= 0 ? def.pages[pageIndex] : undefined;
@@ -172,6 +177,8 @@ export function Preview({
     () => (page ? page.questions.map((q) => renderQuestion(q, def, answers, seed)).filter((q) => !hasNoOptions(q)) : []),
     [page, def, answers, seed],
   );
+  const intro = introPageOf(def);
+  const showIntro = !!intro && !started && Object.keys(answers).length === 0;
   const blockedOn = (d: Device) => !presentation.devices.allowed.includes(d);
   const blocked = blockedOn(device);
 
@@ -235,6 +242,19 @@ export function Preview({
               Start again
             </button>
           </div>
+        ) : page && intro && showIntro ? (
+          <div className="zx-card" data-testid="preview-intro">
+            <SurveyHeader theme={presentation.theme} />
+            <SurveyIntroPage
+              title={intro.title || def.title}
+              text={def.welcome}
+              image={def.welcomeImage}
+              instructions={intro.instructions}
+              startLabel={intro.startLabel || msg.start}
+              onStart={() => setStarted(true)}
+            />
+            <SurveyFooter theme={presentation.theme} />
+          </div>
         ) : page ? (
           <form
             className="zx-card"
@@ -250,7 +270,7 @@ export function Preview({
               progress={def.settings.showProgress ? progressPercent(def, pageIndex, seed) : undefined}
               progressLabel="Progress"
             />
-            {(def.welcome || def.welcomeImage) && Object.keys(answers).length === 0 && step === 0 ? (
+            {(def.welcome || def.welcomeImage) && !intro && Object.keys(answers).length === 0 && step === 0 ? (
               <SurveyWelcome text={def.welcome} image={def.welcomeImage} />
             ) : null}
             <PageIntro
