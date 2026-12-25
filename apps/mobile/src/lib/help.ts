@@ -161,6 +161,18 @@ const entries = {
     how: ['Pick the outcome and save it; callbacks come back at the time you set.'],
     where: 'Save it after every call.',
   },
+  'h.phoneSurveys': {
+    title: 'Phone surveys',
+    what: 'Surveys your team added to the phone app (Fieldwork calls in the studio) that you are assigned to.',
+    how: ['Pick a survey, type in the respondent’s name and number, then start the call.'],
+    where: 'Use it for every phone interview that does not come from a call list.',
+  },
+  'h.phoneRecording': {
+    title: 'Call recording',
+    what: 'On surveys that record calls, SampCode’s dialer rings your phone, then the respondent, and records both sides on the server.',
+    how: ['Answer your phone when it rings. The respondent hears the recording notice before being connected.'],
+    where: 'Android does not let apps record ordinary calls, so recorded calls always go through the dialer.',
+  },
 } satisfies Record<string, HelpEntry>;
 
 export type HelpKey = keyof typeof entries;

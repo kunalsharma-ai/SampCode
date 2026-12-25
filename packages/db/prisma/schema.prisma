@@ -386,6 +386,9 @@ model Survey {
   editedAt        DateTime?
   /// Archived: hidden from the survey lists (until restored); entries are turned away.
   archivedAt      DateTime?
+  /// When the survey was added to the phone app (Fieldwork > Calls, ADR 0056). Null: not in the phone app.
+  phoneAppAt      DateTime?
+  phoneAppById    String?
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   /// Soft delete: hidden everywhere, kept for audit and data retention.
@@ -844,6 +847,11 @@ model CatiCase {
   timeZone        String?
   /// Keyed hash of the number, matched against the do-not-call list. Null on cases from before M18.
   phoneHash       String?
+  /// "phone_app": a call an interviewer started in the phone app with details typed in (ADR 0056).
+  /// Never offered from the call-list queue; null for cases from an uploaded call list.
+  source          String?
+  /// Phone-app calls: the interviewer who started the call.
+  createdById     String?
 
   @@unique([surveyId, code])
   @@index([surveyId, status, nextCallAt])

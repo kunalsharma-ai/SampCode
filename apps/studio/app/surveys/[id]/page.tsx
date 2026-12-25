@@ -16,6 +16,7 @@ import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { useThemeModule } from '@/lib/theme/ThemeProvider';
 import { CopyField, ErrorNote, Shell } from '@/components/Shell';
+import { PhoneAppCard } from '@/components/PhoneApp';
 import { VisualEditor } from '@/components/VisualEditor';
 import { RandomDataButton } from '@/components/RandomData';
 import { fixPageIds, friendlyPath } from '@/lib/ids';
@@ -891,6 +892,7 @@ function PublishedDialog({
         this page and in the <strong>Share &amp; manage</strong> tab.
       </p>
       <TargetField surveyId={surveyId} initial={target} onSaved={onTargetSaved} prominent />
+      <PhoneAppCard surveyId={surveyId} compact />
       <SurveyShare surveyId={surveyId} projectId={projectId} name={name} readOnly={false} links={links} onChanged={onLinks} />
       <div className="row" style={{ marginTop: 8 }}>
         <button className="primary" onClick={onReports} data-testid="go-to-reports">
@@ -1156,6 +1158,8 @@ interface ResponseRow {
   qualityScore: number | null;
   reviewState: string;
   interviewer: { name: string } | null;
+  /** Call and interview recordings of the response (ADR 0056). */
+  recordings?: Array<{ id: string; url: string; contentType: string }>;
 }
 
 function Results({ surveyId, readOnly }: { surveyId: string; readOnly?: boolean }) {
@@ -1301,6 +1305,7 @@ function Results({ surveyId, readOnly }: { surveyId: string; readOnly?: boolean 
                 <th>Quality</th>
                 <th>Version</th>
                 <th>Started</th>
+                <th>Recording</th>
               </tr>
             </thead>
             <tbody>
@@ -1323,6 +1328,31 @@ function Results({ surveyId, readOnly }: { surveyId: string; readOnly?: boolean 
                   </td>
                   <td>v{r.version.version}</td>
                   <td className="small">{new Date(r.startedAt).toLocaleString()}</td>
+                  <td>
+                    {r.recordings?.length
+                      ? r.recordings.map((rec, i) =>
+                          rec.contentType.startsWith('video/') ? (
+                            <video
+                              key={rec.id}
+                              controls
+                              preload="none"
+                              width={220}
+                              src={rec.url}
+                              aria-label={`Recording ${i + 1} of ${r.uid}`}
+                            />
+                          ) : (
+                            <audio
+                              key={rec.id}
+                              controls
+                              preload="none"
+                              src={rec.url}
+                              aria-label={`Recording ${i + 1} of ${r.uid}`}
+                              data-testid="response-recording"
+                            />
+                          ),
+                        )
+                      : '—'}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -1549,6 +1579,7 @@ function SurveyManage({
             </div>
           ) : null}
         </section>
+        <PhoneAppCard surveyId={survey.id} readOnly={readOnly} />
         <section className="panel stack">
           <h2 style={{ margin: 0 }}>Details</h2>
           <label className="field">

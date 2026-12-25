@@ -21,6 +21,15 @@ export default function Field() {
               onPress={() => router.push('/calls')}
             />
           ) : null}
+          {has('cati') ? (
+            <Row
+              testID="field-phone"
+              title="Phone surveys"
+              subtitle="Type in a respondent, call and run the survey (recorded when the survey says so)"
+              icon="mic-outline"
+              onPress={() => router.push('/phone')}
+            />
+          ) : null}
           {has('capi') ? (
             <Row
               testID="field-capi"

@@ -38,6 +38,11 @@ export function normalizePhone(raw: string): string | null {
 }
 const CODE = /^[A-Za-z0-9_.-]{1,64}$/;
 
+/** CatiCase.source of calls started in the phone app (ADR 0056). */
+export const PHONE_APP = 'phone_app';
+/** Cases from call lists (older cases have no source field at all, which MongoDB filters need spelled out). */
+const FROM_CALL_LIST: Prisma.CatiCaseWhereInput = { OR: [{ source: { isSet: false } }, { source: null }, { source: { not: PHONE_APP } }] };
+
 export interface CaseInput {
   code: string;
   phone: string;
@@ -66,6 +71,11 @@ export class CatiService {
   /** A survey the member can see (for the dialer settings, Milestone 19). */
   surveyFor(user: AuthUser, surveyId: string) {
     return this.survey(user, surveyId);
+  }
+
+  /** Present a case the member has just opened (for phone-app calls, ADR 0056). */
+  openedCase(user: AuthUser, c: CatiCase) {
+    return this.opened(user, c);
   }
 
   /** The interviewer's open case, or a conflict (for the dialer, Milestone 19). */
@@ -136,6 +146,7 @@ export class CatiService {
       this.prisma.catiCase.count({
         where: {
           surveyId,
+          AND: [FROM_CALL_LIST],
           OR: [
             { status: { in: ['PENDING', 'CALLBACK'] }, nextCallAt: { lte: now } },
             { status: 'IN_CALL', lockedUntil: { lt: now } },
@@ -260,7 +271,9 @@ export class CatiService {
               include: { survey: true },
             })
           ).map((a) => a.survey)
-        : await this.prisma.survey.findMany({ where: { ...this.access.surveys(user), status: 'LIVE', catiCases: { some: {} } } });
+        : await this.prisma.survey.findMany({
+            where: { ...this.access.surveys(user), status: 'LIVE', catiCases: { some: FROM_CALL_LIST } },
+          });
     const now = new Date();
     return Promise.all(
       surveys
@@ -271,6 +284,7 @@ export class CatiService {
           dueNow: await this.prisma.catiCase.count({
             where: {
               surveyId: s.id,
+              AND: [FROM_CALL_LIST],
               OR: [
                 { status: { in: ['PENDING', 'CALLBACK'] }, nextCallAt: { lte: now } },
                 { status: 'IN_CALL', lockedUntil: { lt: now } },
@@ -278,7 +292,7 @@ export class CatiService {
             },
           }),
           mine: await this.prisma.catiCase.count({
-            where: { surveyId: s.id, status: 'IN_CALL', lockedById: user.id, lockedUntil: { gte: now } },
+            where: { surveyId: s.id, status: 'IN_CALL', lockedById: user.id, lockedUntil: { gte: now }, AND: [FROM_CALL_LIST] },
           }),
         })),
     );
@@ -289,7 +303,7 @@ export class CatiService {
     const survey = await this.callable(user, surveyId);
     if (survey.status !== 'LIVE') throw new ConflictException('This survey is not live');
     const open = await this.prisma.catiCase.findFirst({
-      where: { surveyId, status: 'IN_CALL', lockedById: user.id, lockedUntil: { gte: new Date() } },
+      where: { surveyId, status: 'IN_CALL', lockedById: user.id, lockedUntil: { gte: new Date() }, AND: [FROM_CALL_LIST] },
     });
     if (open) return this.opened(user, open);
     await this.backfillHashes(survey.tenantId, surveyId);
@@ -331,7 +345,10 @@ export class CatiService {
             ],
           };
     for (const group of ['CALLBACK', 'OTHER'] as const) {
-      const where: Prisma.CatiCaseWhereInput = { AND: [{ surveyId, phoneSealed: { not: '' } }, due(group)] };
+      // Phone-app calls (ADR 0056) belong to the interviewer who started them: never offered from the queue.
+      const where: Prisma.CatiCaseWhereInput = {
+        AND: [{ surveyId, phoneSealed: { not: '' } }, FROM_CALL_LIST, due(group)],
+      };
       let cursor: string | undefined;
       for (let page = 0; page < 20; page++) {
         const candidates = await this.prisma.catiCase.findMany({
