@@ -29,16 +29,19 @@ test('project access, API keys, webhooks and the audit log', async ({ page, brow
 
   // --- Team: a programmer with assigned project access ---
   await page.getByRole('link', { name: 'Settings' }).click();
+  // Issue #145: team members are on Settings > Users & permissions.
+  await page.goto('/settings/users');
   const team = page.getByTestId('team');
   await team.getByLabel('Member name').fill('Pat Programmer');
   await team.getByLabel('Member email').fill(patEmail);
   await team.getByLabel('Initial password').fill('member-password-1');
   await team.getByLabel('Role', { exact: true }).selectOption('PROGRAMMER');
-  await team.getByLabel('Project access', { exact: true }).selectOption('ASSIGNED');
+  await team.getByLabel('Survey access', { exact: true }).selectOption('ASSIGNED');
   await team.getByRole('button', { name: 'Add member' }).click();
-  await expect(team.getByLabel('Project access of Pat Programmer')).toHaveValue('ASSIGNED');
+  await expect(team.getByLabel('Survey access of Pat Programmer')).toHaveValue('ASSIGNED');
 
   // --- API key: shown once, then revoked ---
+  await page.goto('/settings');
   const keys = page.getByTestId('api-keys');
   await keys.getByLabel('Key label').fill('Nightly export');
   await keys.getByLabel('Key role').selectOption('VIEWER');

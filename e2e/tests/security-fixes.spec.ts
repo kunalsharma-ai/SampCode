@@ -22,6 +22,8 @@ test('reset link, new password and change password', async ({ page, browser }) =
   await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Settings' }).click();
+  // Issue #145: team members are on Settings > Users & permissions.
+  await page.goto('/settings/users');
   const team = page.getByTestId('team');
   await team.getByLabel('Member name').fill('Pat Programmer');
   await team.getByLabel('Member email').fill(memberEmail);

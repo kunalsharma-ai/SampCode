@@ -55,6 +55,8 @@ test('single sign-on, SCIM token, plan usage and disabling members', async ({ pa
   await expect(scim.getByTestId('scim-token-status')).toContainText('not used yet');
 
   // --- Disable a member ---
+  // Issue #145: team members are on Settings > Users & permissions.
+  await page.goto('/settings/users');
   const team = page.getByTestId('team');
   await team.getByLabel('Member name').fill('Dana Leaver');
   await team.getByLabel('Member email').fill(`dana@${domain}`);
@@ -64,6 +66,7 @@ test('single sign-on, SCIM token, plan usage and disabling members', async ({ pa
   await expect(dana).toContainText('active');
   await dana.getByRole('button', { name: 'Disable Dana Leaver' }).click();
   await expect(dana).toContainText('disabled');
+  await page.goto('/settings');
   await expect(plan.getByTestId('usage-Team members')).toBeVisible();
 
   // --- A new person signs in with SSO and is created as a viewer ---

@@ -8,6 +8,7 @@ import { type PrismaService } from '../common/prisma.service';
 import { type AuditService } from '../common/audit.service';
 import { parseBody } from '../common/validation';
 import type { AuthUser } from '../auth/auth.types';
+import { PERMISSION_KEYS, storedPermissions } from '../auth/permissions';
 
 import { type PlanService } from '../plans/plan.service';
 import { type PasswordResetService } from '../auth/password-reset.service';
@@ -22,6 +23,8 @@ const createSchema = z.object({
     .refine((p) => !isCommonPassword(p), 'This password is too common. Choose another one.'),
   role: z.enum(['ADMIN', 'PROGRAMMER', 'VIEWER', 'INTERVIEWER']),
   projectScope: z.enum(['ALL', 'ASSIGNED']).default('ALL'),
+  /** Issue #145: the ticked permissions of a programmer; left out or null = all of them. */
+  permissions: z.array(z.enum(PERMISSION_KEYS)).max(20).nullish(),
 });
 
 const updateSchema = z
@@ -30,8 +33,10 @@ const updateSchema = z
     projectScope: z.enum(['ALL', 'ASSIGNED']).optional(),
     /** Disable (true) or re-enable (false) the member. Disabled members cannot sign in. */
     disabled: z.boolean().optional(),
+    /** Issue #145: the ticked permissions of a programmer; null = all of them. */
+    permissions: z.array(z.enum(PERMISSION_KEYS)).max(20).nullable().optional(),
   })
-  .refine((v) => v.role || v.projectScope || v.disabled !== undefined, 'Nothing to change');
+  .refine((v) => v.role || v.projectScope || v.disabled !== undefined || v.permissions !== undefined, 'Nothing to change');
 
 export const USER_SELECT = {
   id: true,
@@ -39,6 +44,7 @@ export const USER_SELECT = {
   name: true,
   role: true,
   projectScope: true,
+  permissions: true,
   disabledAt: true,
   ssoSubject: true,
   scimExternalId: true,
@@ -95,6 +101,7 @@ export class UsersController {
         name: input.name,
         role: input.role,
         projectScope: scopeFor(input.role, input.projectScope),
+        permissions: storedPermissions(input.role, input.permissions) ?? null,
         passwordHash: await hash(input.password, 10),
       },
       select: SELECT,
@@ -103,6 +110,7 @@ export class UsersController {
       email: created.email,
       role: created.role,
       projectScope: created.projectScope,
+      permissions: created.permissions ?? null,
     });
     return created;
   }
@@ -117,18 +125,32 @@ export class UsersController {
     const role = input.role ?? before.role;
     const projectScope = scopeFor(role, input.projectScope ?? before.projectScope);
     const disabledAt = input.disabled === undefined ? before.disabledAt : input.disabled ? (before.disabledAt ?? new Date()) : null;
+    // Permissions belong to programmers; a role change keeps the ticked ones only while they stay a programmer.
+    const permissions = storedPermissions(
+      role,
+      input.permissions !== undefined ? input.permissions : Array.isArray(before.permissions) ? (before.permissions as string[]) : null,
+    );
     // Re-enabling, or moving between interviewer and studio seats, takes a seat of the new kind.
     const kind = (r: string) => (r === 'INTERVIEWER' ? 'i' : 's');
     if (!disabledAt && (before.disabledAt || kind(role) !== kind(before.role))) await this.plans.assertSeat(user.tenantId, role);
-    const updated = await this.prisma.user.update({ where: { id }, data: { role, projectScope, disabledAt }, select: SELECT });
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: { role, projectScope, disabledAt, permissions: permissions ?? null },
+      select: SELECT,
+    });
     await this.audit.record(
       user,
       input.disabled === undefined ? 'user.update' : input.disabled ? 'user.disable' : 'user.enable',
       'user',
       id,
       {
-        before: { role: before.role, projectScope: before.projectScope, disabled: !!before.disabledAt },
-        after: { role, projectScope, disabled: !!disabledAt },
+        before: {
+          role: before.role,
+          projectScope: before.projectScope,
+          disabled: !!before.disabledAt,
+          permissions: before.permissions ?? null,
+        },
+        after: { role, projectScope, disabled: !!disabledAt, permissions },
       },
     );
     return updated;
