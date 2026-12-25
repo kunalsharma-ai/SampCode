@@ -1063,6 +1063,50 @@ table.xtab tr.mean-row td {
   margin-top: 8px;
   align-self: flex-start;
 }
+/* Card actions: primary action + trash icon in one row (issue #139). */
+.library-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  max-width: 100%;
+}
+.library-card-actions > .primary {
+  min-width: 0;
+  white-space: normal;
+}
+.library-remove-btn {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+.library-remove-btn[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--q-text, #111);
+  color: var(--q-surface, #fff);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  z-index: 30;
+}
+.library-remove-btn[data-tip]:hover::after,
+.library-remove-btn[data-tip]:focus-visible::after {
+  opacity: 1;
+}
 .nx-search-field {
   display: flex;
   align-items: center;

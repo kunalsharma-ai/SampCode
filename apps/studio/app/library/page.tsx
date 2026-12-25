@@ -163,14 +163,20 @@ export default function QuestionBankPage() {
                 </div>
               ) : null}
               {canEdit ? (
-                <div className="row" style={{ gap: 8 }}>
+                <div className="library-card-actions">
                   {item.kind === 'SURVEY' ? (
                     <button className="primary" onClick={() => setUseTemplate(`l:${item.id}`)}>
                       Start a survey from it
                     </button>
                   ) : null}
-                  <button className="danger" onClick={() => void remove(item)} aria-label={`Remove ${item.name}`}>
-                    <Trash2 size={14} aria-hidden="true" /> Remove
+                  <button
+                    className="danger library-remove-btn"
+                    onClick={() => void remove(item)}
+                    aria-label={`Remove ${item.name}`}
+                    data-tip="Remove"
+                    data-testid="library-remove"
+                  >
+                    <Trash2 size={16} aria-hidden="true" />
                   </button>
                 </div>
               ) : null}
