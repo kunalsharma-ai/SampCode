@@ -67,7 +67,8 @@ test('project access, API keys, webhooks and the audit log', async ({ page, brow
   await expect(hook.getByTestId('webhook-deliveries')).toContainText('webhook.test');
 
   // --- Project access: add Pat to Alpha only ---
-  await page.getByRole('link', { name: 'All surveys' }).click();
+  // Issue #141: survey rows no longer link a project folder; the dashboard's project list does.
+  await page.getByRole('link', { name: 'Dashboard' }).first().click();
   await page.getByRole('link', { name: 'Alpha study' }).click();
   const access = page.getByTestId('project-access');
   await access.getByLabel('Member to add').selectOption({ label: 'Pat Programmer (programmer)' });

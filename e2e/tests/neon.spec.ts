@@ -23,7 +23,6 @@ test('dashboard: real numbers, create a survey from the hero, find it with searc
 
   await page.getByTestId('hero-create-survey').click();
   const dialog = page.getByRole('dialog', { name: 'Create a survey' });
-  await dialog.getByLabel('New project title').fill('Neon tracker');
   await dialog.getByLabel('Survey title').fill('Neon wave 1');
   await dialog.getByRole('radio', { name: /Describe it to AI/ }).click();
   await dialog.getByLabel('What should the survey cover?').fill('A short brand survey');

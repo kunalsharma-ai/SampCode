@@ -17,7 +17,9 @@ test('creating a project shows a centred acknowledgement and opens its setup', a
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
 
-  await page.goto('/projects');
+  // Issue #141: the New project form is on the dashboard only.
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible();
   await page.getByLabel('Name').fill('Acknowledged study');
   await page.getByRole('button', { name: 'Create project' }).click();
 

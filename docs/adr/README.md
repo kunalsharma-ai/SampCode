@@ -59,5 +59,6 @@ they are accepted; a later record supersedes an earlier one.
 | [0052](0052-bank-star-page-intro-page-breaks-spss.md) | Question bank star, page title section, page breaks, SPSS and 3-sheet Excel   | Accepted                                               |
 | [0053](0053-company-types-survey-title-footer.md)     | One company list (client, vendor or both), client survey title and footer     | Accepted                                               |
 | [0054](0054-one-pane-surveys-projects.md)             | One pane for surveys and projects, Live/Hold from the list, Customize columns | Accepted                                               |
+| [0055](0055-surveys-by-client.md)                     | Surveys filed by client, not by project folder; client filter; page numbers   | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.

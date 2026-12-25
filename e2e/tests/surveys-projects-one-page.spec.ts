@@ -2,7 +2,7 @@
  * Issue #133: surveys and projects share one pane (All surveys). There is no separate Projects entry in the
  * menu; /projects shows the same page. A published survey goes Live / Hold from the list, "Customize" adds
  * optional columns (client, category, completes against the target, terminations, quota full, incidence
- * rate) and remembers them, and new projects are created under the list with their category.
+ * rate) and remembers them. Issue #141 took the New project form off this page (surveys are filed by client).
  * Set SHOTS=<folder> to also save screenshots.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -52,7 +52,8 @@ test('one pane for surveys and projects with status, customize and new project',
   await expect(nav.getByRole('link', { name: 'All surveys' })).toHaveAttribute('aria-current', 'page');
   const table = page.getByTestId('survey-table');
   await expect(table).toContainText('Cardio wave 1');
-  await expect(table).toContainText('Cardio tracker');
+  // Issue #141: rows show the client, not a project folder.
+  await expect(page.getByRole('row', { name: /Cardio wave 1/ }).getByTestId('survey-client')).toHaveText('Acme Health');
 
   // Default view: no extra columns.
   await expect(table.getByRole('columnheader', { name: 'Incidence rate' })).toHaveCount(0);
@@ -97,29 +98,15 @@ test('one pane for surveys and projects with status, customize and new project',
   await expect(page.getByTestId('survey-table').getByRole('columnheader', { name: 'Incidence rate' })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
-  // New project under the list, with its client and category; without a survey it is listed under the table.
-  await page.getByTestId('new-project').click();
-  const form = page.getByTestId('new-project-form');
-  await expect(form.getByLabel('Name')).toBeFocused();
-  await form.getByLabel('Name').fill('Retail pulse');
-  await form.getByTestId('new-project-client').selectOption({ label: 'Acme Health' });
-  await form.getByTestId('new-project-category').selectOption('B2C');
-  await form.getByRole('button', { name: 'Create project' }).click();
-  await page.getByTestId('project-created-dialog').getByRole('button', { name: 'Stay here' }).click();
-  await expect(page.getByTestId('projects-without-surveys')).toContainText('Retail pulse');
-  const made = (await (await page.request.get('/api/projects')).json()) as Array<{ name: string; category: string | null }>;
-  expect(made.find((p) => p.name === 'Retail pulse')?.category).toBe('B2C');
+  // Issue #141: no New project button or form on the page any more.
+  await expect(page.getByTestId('new-project')).toHaveCount(0);
+  await expect(page.getByTestId('new-project-form')).toHaveCount(0);
 
-  // The project page shows and changes the category.
-  await page.getByTestId('projects-without-surveys').getByRole('link', { name: 'Retail pulse' }).click();
-  await expect(page.getByLabel('Project category')).toHaveValue('B2C');
+  // The project page (vendors and settings behind a survey) still shows and changes the category.
+  await page.goto(`/projects/${project.id}`);
+  await expect(page.getByLabel('Project category')).toHaveValue('HEALTHCARE');
   await page.getByLabel('Project category').selectOption('B2B');
   await expect
-    .poll(
-      async () =>
-        ((await (await page.request.get('/api/projects')).json()) as Array<{ name: string; category: string }>).find(
-          (p) => p.name === 'Retail pulse',
-        )?.category,
-    )
+    .poll(async () => ((await (await page.request.get(`/api/projects/${project.id}`)).json()) as { category: string }).category)
     .toBe('B2B');
 });

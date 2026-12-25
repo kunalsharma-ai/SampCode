@@ -36,8 +36,9 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   await expect(team.getByRole('row', { name: /Ana Field/ })).toContainText('interviewer');
 
   // --- Project, vendor, survey with quality rules set in the studio ---
-  await page.getByRole('link', { name: 'All surveys' }).click();
-  // Wait for the projects page: "Name" also matches the settings page's "Member name" field.
+  // Issue #141: All surveys has no New project form any more; the dashboard keeps one.
+  await page.getByRole('link', { name: 'Dashboard' }).first().click();
+  // Wait for the dashboard: "Name" also matches the settings page's "Member name" field.
   await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible();
   await page.getByLabel('Name').fill('Field study');
   await page.getByRole('button', { name: 'Create project' }).click();

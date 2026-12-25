@@ -8,7 +8,7 @@ import { config } from '../config';
 import type { Prisma } from '@zapx/db';
 import { type PrismaService } from '../common/prisma.service';
 import { type AuditService } from '../common/audit.service';
-import { type AccessService } from '../common/access.service';
+import { type AccessService, isScoped } from '../common/access.service';
 import { parseBody } from '../common/validation';
 import type { AuthUser } from '../auth/auth.types';
 import { CAN_EDIT } from '../auth/decorators';
@@ -51,6 +51,15 @@ const createSchema = z.object({
   title: z.string().trim().min(1, 'Enter the survey title').max(200).optional(),
   /** Footer under the survey; '' for none; the client's default when left out. */
   footer: z.string().max(400).optional(),
+});
+/**
+ * Issue #141: a new survey is filed under its client, not under a project folder. The project still exists
+ * behind it (one per survey, named after it) because vendors, redirects and member access hang off projects.
+ */
+const createForClientSchema = createSchema.extend({
+  /** Client from the organization's company list (Companies page); left out = no client. */
+  clientId: z.string().min(1).max(64).optional(),
+  category: z.enum(['B2B', 'B2C', 'HEALTHCARE']).optional(),
 });
 const renameSchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),
@@ -105,6 +114,48 @@ export class SurveysController {
     });
   }
 
+  /** Issue #141: create a survey for a client (no project folder to pick). See createForClientSchema. */
+  async createForClient(user: AuthUser, body: unknown) {
+    const b = parseBody(createForClientSchema, body);
+    const company = b.clientId
+      ? await this.prisma.company.findFirst({
+          where: { id: b.clientId, tenantId: user.tenantId, kind: { in: ['CLIENT', 'BOTH'] }, deletedAt: null },
+        })
+      : null;
+    if (b.clientId && !company) throw new NotFoundException('That client is not in your company list');
+    const projectData = {
+      name: b.name,
+      ...(company ? { client: company.name, clientId: company.id } : {}),
+      ...(b.category ? { category: b.category } : {}),
+    };
+    const project = await this.prisma.project.create({
+      data: {
+        ...projectData,
+        tenantId: user.tenantId,
+        // A member who only sees assigned projects keeps seeing the survey they create.
+        ...(isScoped(user) ? { members: { create: { userId: user.id, tenantId: user.tenantId } } } : {}),
+      },
+    });
+    try {
+      const survey = await this.surveys.create(user, project.id, b.name, {
+        template: b.template,
+        libraryItemId: b.libraryItemId,
+        definition: b.definition,
+        presentation: b.presentation,
+        description: b.description,
+        title: b.title,
+        footer: b.footer,
+      });
+      await this.audit.record(user, 'project.create', 'project', project.id, projectData);
+      return survey;
+    } catch (e) {
+      // Nothing was made: drop the empty project again so it does not linger.
+      await this.prisma.projectMember.deleteMany({ where: { projectId: project.id } });
+      await this.prisma.project.delete({ where: { id: project.id } });
+      throw e;
+    }
+  }
+
   /** How many completes the survey needs (asked after publishing; Kunal, 2026-12-24). */
   async setTarget(user: AuthUser, id: string, body: unknown) {
     const { targetCompletes } = parseBody(targetSchema, body);
@@ -131,8 +182,17 @@ export class SurveysController {
       : 'edited';
     const pageSize = Math.min(100, Math.max(1, Number(q.pageSize) || 20));
     const page = Math.max(1, Number(q.page) || 1);
+    // Issue #141: filter by client (a company id from the Companies page, or "none" for surveys without one).
+    const clientId = typeof q.clientId === 'string' ? q.clientId.trim().slice(0, 64) : '';
     const where = {
       ...this.access.surveys(user),
+      ...(clientId
+        ? {
+            AND: [
+              clientId === 'none' ? { project: { OR: [{ clientId: null }, { clientId: { isSet: false } }] } } : { project: { clientId } },
+            ],
+          }
+        : {}),
       archivedAt: archived ? { not: null } : null,
       ...(['DRAFT', 'LIVE', 'PAUSED', 'CLOSED'].includes(statusRaw) ? { status: statusRaw as 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED' } : {}),
       ...(search
@@ -156,7 +216,7 @@ export class SurveysController {
               : { updatedAt: 'desc' },
       skip: inMemory ? 0 : (page - 1) * pageSize,
       take: inMemory ? 2000 : pageSize,
-      include: { project: { select: { id: true, name: true, client: true, category: true } } },
+      include: { project: { select: { id: true, name: true, client: true, clientId: true, category: true } } },
     });
     const ids = rows.map((r) => r.id);
     const counts = ids.length
@@ -189,6 +249,7 @@ export class SurveysController {
         projectName: r.project.name,
         // Optional columns of the list (issue #133).
         client: r.project.client ?? null,
+        clientId: r.project.clientId ?? null,
         category: r.project.category ?? null,
         createdAt: r.createdAt,
         lastModified: edited,
@@ -516,6 +577,12 @@ export function surveysControllerRoutes(r: Router, c: SurveysController, kit: Ro
     '/api/projects/:projectId/surveys',
     ...kit.route({ controller: 'SurveysController', handler: 'create', method: 'post', roles: [...CAN_EDIT] }, (req) =>
       c.create(req.user as AuthUser, req.params.projectId, req.body),
+    ),
+  );
+  r.post(
+    '/api/surveys',
+    ...kit.route({ controller: 'SurveysController', handler: 'createForClient', method: 'post', roles: [...CAN_EDIT] }, (req) =>
+      c.createForClient(req.user as AuthUser, req.body),
     ),
   );
   r.get(

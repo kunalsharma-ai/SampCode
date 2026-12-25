@@ -47,7 +47,6 @@ test('help cards explain pages, sections, tabs and question types', async ({ pag
   // Survey workspace: the page header and the open tab have their own card.
   await page.getByTestId('hero-create-survey').click();
   const dialog = page.getByRole('dialog', { name: 'Create a survey' });
-  await dialog.getByLabel('New project title').fill('Help tracker');
   await dialog.getByLabel('Survey title').fill('Help wave 1');
   await dialog.getByRole('button', { name: 'Create survey' }).click();
   await expect(page.getByRole('heading', { name: 'Help wave 1' })).toBeVisible();
