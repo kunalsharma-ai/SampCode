@@ -16,7 +16,7 @@ test('appearance settings apply live, follow the member and fall back to the org
   await page.getByLabel('Email').fill(`admin@${run}.e2e.test`);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   // Quick switcher on the Settings page (the one place to pick a theme): every theme and the colour mode, one click each.
   await page.goto('/settings');
@@ -63,7 +63,7 @@ test('appearance settings apply live, follow the member and fall back to the org
   await second.getByLabel('Email').fill(`admin@${run}.e2e.test`);
   await second.getByLabel('Password').fill(password);
   await second.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(second.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(second.getByTestId('dashboard-surveys')).toBeVisible();
   await expect(second.locator('html')).toHaveAttribute('data-q-theme', 'cyber-pulse');
   await expect(second.locator('html')).toHaveAttribute('data-q-contrast', 'high');
   await other.close();
@@ -91,7 +91,7 @@ test('appearance settings apply live, follow the member and fall back to the org
   await m.getByLabel('Email').fill(`pat@${run}.e2e.test`);
   await m.getByLabel('Password').fill('programmer-pass-1');
   await m.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(m.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(m.getByTestId('dashboard-surveys')).toBeVisible();
   await expect(m.locator('html')).toHaveAttribute('data-q-theme', 'royal-amethyst');
   await m.goto('/settings');
   await m.getByTestId('theme-menu').click();

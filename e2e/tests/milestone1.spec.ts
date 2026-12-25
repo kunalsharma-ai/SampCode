@@ -5,6 +5,7 @@
  * redirected to the Sampledge platform URLs (complete, overquota); the export holds their data.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { createSurvey, openVendors } from './survey-helper';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -41,13 +42,11 @@ test('program, publish, respond, redirect, export', async ({ page, context }) =>
   await page.getByLabel('Email').fill(`e2e-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
-  await page.getByLabel('Name').fill('Cardiology tracker');
-  await page.getByRole('button', { name: 'Create project' }).click();
-  // "Project created" acknowledgement, then the project's setup page.
-  await page.getByTestId('project-created-dialog').getByRole('button', { name: 'Set up project now' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Cardiology tracker' })).toBeVisible();
+  // Issue #144: no project folder. The survey is made first; its vendors are in its Vendors & redirects tab.
+  await createSurvey(page, 'Demo screener');
+  await openVendors(page);
 
   // --- Vendor from the Sampledge preset ---
   await page.getByLabel('Vendor to add').selectOption('preset:sampledge');
@@ -60,10 +59,6 @@ test('program, publish, respond, redirect, export', async ({ page, context }) =>
   await expect(page.getByText('vid=SE')).toBeVisible();
 
   // --- Survey: paste the definition, check, publish ---
-  await page.getByPlaceholder('New survey name').fill('Demo screener');
-  await page.getByRole('button', { name: 'Create survey' }).click();
-  await expect(page.getByRole('heading', { name: 'Demo screener' })).toBeVisible();
-
   await page.getByRole('tab', { name: 'JSON' }).click();
   const broken = JSON.parse(demo);
   broken.pages[2].condition = 'UNKNOWN_Q == 1';

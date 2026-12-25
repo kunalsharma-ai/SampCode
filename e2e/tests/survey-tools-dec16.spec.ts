@@ -66,7 +66,7 @@ test('more options, welcome image, RDG, analysis after publish and dashboard wit
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   const project = await (await page.request.post('/api/projects', { data: { name: `Tools ${run}` }, headers: csrf })).json();
   const survey = await (await page.request.post(`/api/projects/${project.id}/surveys`, { data: { name: 'Coffee' }, headers: csrf })).json();

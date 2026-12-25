@@ -27,7 +27,7 @@ const entries = {
     how: [
       'Read the cards at the top for completes, response rate and quality across all surveys.',
       'Click a recent survey to open it, or use the shortcuts to create, program, test and launch.',
-      'Use the search at the top to jump to any project, survey or page.',
+      'Use the search at the top to jump to any survey or page.',
     ],
     where: 'Start every working session here to see what changed and what needs attention.',
   },
@@ -37,26 +37,9 @@ const entries = {
     how: [
       'Press + Add company and tick Client, Vendor or both. The Type column shows the tags; All, Clients and Vendors filter the list.',
       'For a vendor, fill in its vendor ID and the redirect end link for each outcome (complete, terminate, quota full…).',
-      'When you create a project, choose its client from this list; on the project page, add vendors from this list.',
+      "When you create a survey, choose its client from this list; in the survey's Vendors & redirects tab, add vendors from this list.",
     ],
-    where: 'Set up a client or vendor once here; every project then picks it from the list, so names and links are never typed twice.',
-  },
-  'page.projects': {
-    title: 'Projects',
-    what: 'A project groups the surveys of one study or client, together with its sample vendors, redirects and who may see it.',
-    how: ['Click "Create project" and give it a name.', 'Open the project to add surveys and vendors.'],
-    where: 'Create one project per study or client job before you build any survey.',
-    tip: 'Members with assigned project access only see the projects they were added to.',
-  },
-  'page.project': {
-    title: 'Project',
-    what: 'Everything that belongs to one study: its surveys, the sample vendors that send respondents, redirect defaults and project access.',
-    how: [
-      'Create a survey from scratch, a template or an import.',
-      'Add the sample vendors you buy respondents from and their redirect links.',
-      'Choose which members may open this project.',
-    ],
-    where: 'Use it when you start a study and whenever you add a new vendor or teammate.',
+    where: 'Set up a client or vendor once here; every survey then picks it from the list, so names and links are never typed twice.',
   },
   'page.survey': {
     title: 'Survey workspace',
@@ -191,6 +174,12 @@ const entries = {
     how: ['Click one to open it.'],
     where: 'The fastest way back to the work you were doing.',
   },
+  'section.dashSurveys': {
+    title: 'Surveys',
+    what: 'The latest surveys, each on its own row with its client, status and publish information. There are no survey folders.',
+    how: ['Click a survey to open it.', 'Click "New survey" to start one, or "View all" for the full list with filters.'],
+    where: 'Each survey has its own link, vendors, end links and tracking.',
+  },
   'section.dashCopilot': {
     title: 'AI copilot',
     what: 'Ask SampCode’s AI to draft a survey or a change in plain language.',
@@ -206,23 +195,8 @@ const entries = {
     how: ['Pick a theme; it applies immediately.'],
     where: 'Any time. More options are under Settings › Application view settings.',
   },
-  'section.projectList': {
-    title: 'Project list',
-    what: 'All projects you can open, with their surveys and status.',
-    how: ['Click a project to open it, or create a new one.'],
-    where: 'Your starting point for any study.',
-  },
 
-  // ---------------------------------------------------------------- project page
-  'section.projectSurveys': {
-    title: 'Surveys',
-    what: 'The surveys in this project.',
-    how: [
-      'Click "Create survey" to start one from scratch, a template, the question bank or an import.',
-      'Click a survey to open its workspace.',
-    ],
-    where: 'Add every questionnaire of the study here, for example a main survey and a recontact survey.',
-  },
+  // ---------------------------------------------------------------- vendors & redirects (survey tab)
   'section.vendors': {
     title: 'Sample vendors',
     what: 'The panels or suppliers that send respondents to your surveys, with the links respondents are sent back to when they finish, screen out or are over quota.',
@@ -231,23 +205,33 @@ const entries = {
       'Enter its complete, terminate and over-quota redirect links and the ID parameter it uses.',
       'Save; each survey then gets a vendor link in its Distribution tab.',
     ],
-    where: 'Set vendors up before launch, once per project.',
+    where: 'Set vendors up before launch, on each survey: every survey has its own vendors, end links and tracking.',
     tip: 'Use the test link first: test responses never redirect to the vendor.',
   },
   'section.redirectDefaults': {
     title: 'Redirect defaults',
     what: 'Fallback redirect links used by direct vendors when a status or link is left empty.',
     how: ['Fill in the links for complete, terminate, over quota and quality fail.', 'Save.'],
-    where: 'Set them once per project (or once for the organization in Settings) so no respondent hits a blank page.',
+    where: 'Set them once per survey (or once for the organization in Settings) so no respondent hits a blank page.',
   },
   'section.projectAccess': {
-    title: 'Project access',
-    what: 'Who may open this project. Administrators and members with access to all projects always see it.',
-    how: ['Tick the members who should see this project.'],
+    title: 'Survey access',
+    what: 'Who may open this survey. Administrators and members with access to all surveys always see it.',
+    how: ['Add the members who should see this survey.'],
     where: 'Use it to keep client work private to the people working on it.',
   },
 
   // ---------------------------------------------------------------- survey tabs
+  'tab.vendors': {
+    title: 'Vendors & redirects',
+    what: "This survey's client and category, the sample vendors that send respondents, their redirect end links and who may open the survey.",
+    how: [
+      'Pick a vendor from your Companies list (or a built-in one) and click "+ Add vendor"; check its end links and save.',
+      'Set the survey redirect defaults used when a vendor leaves a status empty.',
+      'Add members with assigned survey access under Survey access.',
+    ],
+    where: 'Every survey has its own vendors, end links and tracking: there are no survey folders to group them (issue #144).',
+  },
   'tab.share': {
     title: 'Share & manage',
     what: "The survey's permanent links and everything about who can answer: QR code, embed code, share buttons, password, schedule, response limit, plus status, duplicate, archive and delete.",
@@ -418,7 +402,8 @@ const entries = {
       'Type the vendor name and vendor ID (shown on links as vid=…).',
       'Fill in a redirect end link per outcome. [UID] is replaced by the respondent id and [STATUS] by the status word.',
     ],
-    where: 'On a project page, add the vendor from the list: its links are copied into the project and can still be changed there.',
+    where:
+      "In a survey's Vendors & redirects tab, add the vendor from the list: its links are copied into the survey and can still be changed there.",
   },
   'section.terminations': {
     title: 'Terminations',
@@ -633,23 +618,13 @@ const entries = {
     title: 'Vendor links',
     what: 'The survey link to give each sample vendor. Each one records where respondents come from and redirects them back.',
     how: ['Copy a vendor’s link and send it to the vendor.'],
-    where: 'Use it on launch day. Add vendors in the project page first.',
+    where: 'Use it on launch day. Add vendors in the Vendors & redirects tab first.',
   },
   'section.testLink': {
     title: 'Test link',
     what: 'A link to the live survey for testing. Test responses are flagged, left out of quotas and exports, and never redirect.',
     how: ['Open it and take the survey.'],
     where: 'Use it right after publishing, and send it to the client for sign-off.',
-  },
-  'section.projectLinks': {
-    title: 'Test and live links',
-    what: 'Every published survey of this project with its test link and one live link per sample vendor, so they are always at hand after publishing.',
-    how: [
-      'Each vendor has a live link and a test link with the same address. The test link only adds &test=… before the respondent id.',
-      'Give each vendor its live link. It ends with uid= (or the name set on the vendor, such as pid=), where the vendor adds the respondent id.',
-      'Open a test link to try the survey along the vendor’s path; responses are flagged as tests and never redirect.',
-    ],
-    where: 'Use it on launch day and whenever a vendor or the client asks for the links again.',
   },
   'section.fieldStatus': {
     title: 'Field status',
@@ -1189,12 +1164,6 @@ const entries = {
     what: 'Every action the subscription rules took, such as warnings sent or organizations suspended.',
     how: ['Read the list to check rules behave as expected.'],
     where: 'Check it after adding or changing a rule.',
-  },
-  'section.newProject': {
-    title: 'New project',
-    what: 'Create a project to hold the surveys of one study or client.',
-    how: ['Type a name and click "Create project".'],
-    where: 'Do this first when a new study starts.',
   },
 } satisfies Record<string, HelpEntry>;
 

@@ -27,7 +27,7 @@ test('one pane for surveys and projects with status, customize and new project',
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   const headers = { 'x-zapx-csrf': '1' };
   const call = async (path: string, data: unknown, method: 'post' | 'put' = 'post') => {
@@ -79,7 +79,7 @@ test('one pane for surveys and projects with status, customize and new project',
   // Customize: tick extra columns; they stay after a reload; back to the default view.
   await page.getByTestId('customize-columns').click();
   const menu = page.getByRole('group', { name: 'Extra columns' });
-  for (const c of ['Client', 'Project category', 'Completes / target', 'Terminations', 'Quota full', 'Incidence rate'])
+  for (const c of ['Client', 'Category', 'Completes / target', 'Terminations', 'Quota full', 'Incidence rate'])
     await menu.getByLabel(c, { exact: true }).check();
   await shot(page, 'surveys-customize-menu');
   await page.keyboard.press('Escape');
@@ -102,10 +102,14 @@ test('one pane for surveys and projects with status, customize and new project',
   await expect(page.getByTestId('new-project')).toHaveCount(0);
   await expect(page.getByTestId('new-project-form')).toHaveCount(0);
 
-  // The project page (vendors and settings behind a survey) still shows and changes the category.
-  await page.goto(`/projects/${project.id}`);
-  await expect(page.getByLabel('Project category')).toHaveValue('HEALTHCARE');
-  await page.getByLabel('Project category').selectOption('B2B');
+  // Issue #144: publish information on every row.
+  await expect(liveRow.getByTestId('survey-publish-info')).toContainText('Version 1');
+  await expect(draftRow.getByTestId('survey-publish-info')).toHaveText('Not published yet');
+
+  // The survey's Vendors & redirects tab (no project page any more) shows and changes the category.
+  await page.goto(`/surveys/${live.id}?tab=vendors`);
+  await expect(page.getByLabel('Survey category')).toHaveValue('HEALTHCARE');
+  await page.getByLabel('Survey category').selectOption('B2B');
   await expect
     .poll(async () => ((await (await page.request.get(`/api/projects/${project.id}`)).json()) as { category: string }).category)
     .toBe('B2B');

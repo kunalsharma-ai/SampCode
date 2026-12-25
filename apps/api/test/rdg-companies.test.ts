@@ -280,12 +280,14 @@ describe('Companies: one list, client and/or vendor (issue #134), survey title a
           code: 'DR',
           website: 'www.dual.test',
           staticUrls: { complete: 'https://dual.test/c?u=[UID]' },
+          // Issue #143: survey title and footer are no longer kept on the company; older callers' fields are ignored.
           surveyTitle: 'Dual panel',
           surveyFooter: 'Confidential',
         })
         .expect(201)
     ).body;
-    expect(both).toMatchObject({ kind: 'BOTH', code: 'DR', surveyTitle: 'Dual panel', surveyFooter: 'Confidential' });
+    expect(both).toMatchObject({ kind: 'BOTH', code: 'DR' });
+    expect(both.surveyTitle).toBeUndefined();
     // Listed as a client and as a vendor; names are unique across the whole list.
     const names = async (k: string) =>
       (await http.get(`/api/companies?kind=${k}`).set(auth).expect(200)).body.map((c: { name: string }) => c.name);
@@ -306,15 +308,21 @@ describe('Companies: one list, client and/or vendor (issue #134), survey title a
     const p = (await http.post('/api/projects').set(auth).send({ name: 'Dual project', clientId: both.id }).expect(201)).body;
     await http.post(`/api/projects/${p.id}/vendors`).set(auth).send({ name: both.name, code: 'DR', companyId: both.id }).expect(201);
 
-    // Issue #135: a new survey starts with the client's title and footer; typed ones win; '' removes the footer.
-    expect((await http.get(`/api/projects/${p.id}/survey-defaults`).set(auth).expect(200)).body).toEqual({
-      client: 'Dual Research',
-      title: 'Dual panel',
-      footer: 'Confidential',
-    });
+    // Issue #143: each survey has its own title and footer, typed when it is created (no client default):
+    // without one the title is the survey name and there is no footer; '' removes the footer.
+    await http.get(`/api/projects/${p.id}/survey-defaults`).set(auth).expect(404);
     const theme = async (id: string) => (await http.get(`/api/surveys/${id}/draft`).set(auth).expect(200)).body.version.presentation.theme;
     const s1 = (await http.post(`/api/projects/${p.id}/surveys`).set(auth).send({ name: 'Wave 1' }).expect(201)).body;
-    expect(await theme(s1.id)).toMatchObject({ headerText: 'Dual panel', footerText: 'Confidential' });
+    expect(await theme(s1.id)).toMatchObject({ headerText: 'Wave 1' });
+    expect((await theme(s1.id)).footerText).toBeUndefined();
+    const s1b = (
+      await http
+        .post(`/api/projects/${p.id}/surveys`)
+        .set(auth)
+        .send({ name: 'Wave 1b', title: 'Dual panel', footer: 'Confidential' })
+        .expect(201)
+    ).body;
+    expect(await theme(s1b.id)).toMatchObject({ headerText: 'Dual panel', footerText: 'Confidential' });
     const s2 = (
       await http.post(`/api/projects/${p.id}/surveys`).set(auth).send({ name: 'Wave 2', title: 'Own title', footer: '' }).expect(201)
     ).body;
