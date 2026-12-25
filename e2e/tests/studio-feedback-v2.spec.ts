@@ -54,7 +54,7 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
 
   // --- 1. Colour mode in the top bar ---
   // A "Page colours" button opens Light / Dark / As per system; the Appearance page shows the same choice.

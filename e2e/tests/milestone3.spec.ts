@@ -4,6 +4,7 @@
  * can switch language, and phones are screened out.
  */
 import { devices, expect, test, type Page } from '@playwright/test';
+import { openNewProject } from './project-helper';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -25,11 +26,8 @@ test('theme, translation and device rules reach respondents', async ({ page, bro
   await page.getByLabel('Email').fill(`e2e-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
-  await page.getByLabel('Name').fill('Global tracker');
-  await page.getByRole('button', { name: 'Create project' }).click();
-  // "Project created" acknowledgement, then the project's setup page.
-  await page.getByTestId('project-created-dialog').getByRole('button', { name: 'Set up project now' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
+  await openNewProject(page, 'Global tracker');
   await expect(page.getByRole('heading', { level: 1, name: 'Global tracker' })).toBeVisible();
   await page.getByPlaceholder('New survey name').fill('Global survey');
   await page.getByRole('button', { name: 'Create survey' }).click();

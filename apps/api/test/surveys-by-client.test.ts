@@ -77,6 +77,10 @@ describe('surveys by client (issue #141)', () => {
     expect((await names()).sort()).toEqual(['Acme wave 1', 'Beta check', 'No client survey']);
     const row = (await http.get(`/api/surveys?clientId=${acme.id}`).set(auth).expect(200)).body.items[0];
     expect(row).toMatchObject({ client: 'Acme', clientId: acme.id, category: 'B2C' });
+    // Top-bar search finds surveys by their client, and does not list a survey's own project twice.
+    const found = (await http.get('/api/dashboard/search?q=acme').set(auth).expect(200)).body;
+    expect(found.surveys.map((s: { name: string }) => s.name)).toEqual(['Acme wave 1']);
+    expect(found.surveys[0]).toMatchObject({ client: 'Acme', projectId: a.projectId });
     expect(n.id).toBeTruthy();
     expect(b.id).toBeTruthy();
   });

@@ -1,7 +1,7 @@
 /**
  * Survey builder flow (Kunal, 2026-12-16):
- * - The project link on the dashboard opens the survey's question list while it is a draft, and its
- *   survey link page once it is live, where the question list can be viewed (locked) or edited after a warning.
+ * - A draft survey opens on its question list, and a live one on its survey link page, where the question
+ *   list can be viewed (locked) or edited after a warning.
  * - The outline has a clear "New question" button that opens the question types in the middle of the
  *   screen, and a separate "New page" pane.
  * - The survey link can end with a custom variable (?pid=) that is created in the questionnaire.
@@ -26,19 +26,15 @@ test('dashboard link, new question picker, new page pane, live lock and end vari
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
 
   const project = await (await page.request.post('/api/projects', { data: { name: `Flow ${run}` }, headers: csrf })).json();
   const survey = await (
     await page.request.post(`/api/projects/${project.id}/surveys`, { data: { name: 'Flow survey' }, headers: csrf })
   ).json();
 
-  // 1. Draft: the project link on the dashboard opens the question list straight away.
-  await page.goto('/');
-  const row = page.getByRole('row', { name: new RegExp(`Flow ${run}`) });
-  await expect(row.getByRole('link', { name: `Project page of Flow ${run}` })).toHaveAttribute('href', `/projects/${project.id}`);
-  await row.getByTestId('project-open-link').click();
-  await expect(page).toHaveURL(new RegExp(`/surveys/${survey.id}\\?tab=build`));
+  // 1. Draft: the question list opens straight away (issue #141: no dashboard project list any more).
+  await page.goto(`/surveys/${survey.id}?tab=build`);
   const outline = page.getByRole('navigation', { name: 'Survey outline' });
   await expect(outline).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Build' })).toHaveAttribute('aria-selected', 'true');
@@ -151,12 +147,7 @@ test('dashboard link, new question picker, new page pane, live lock and end vari
   // Live: the dashboard link opens the survey link page; the question list is locked but viewable.
   expect((await page.request.post(`/api/surveys/${survey.id}/publish`, { headers: csrf })).ok()).toBe(true);
   const confirmDialog = page.getByTestId('confirm-dialog');
-  await page.goto('/');
-  await page
-    .getByRole('row', { name: new RegExp(`Flow ${run}`) })
-    .getByTestId('project-open-link')
-    .click();
-  await expect(page).toHaveURL(new RegExp(`/surveys/${survey.id}\\?tab=share`));
+  await page.goto(`/surveys/${survey.id}?tab=share`);
   const bar = page.getByTestId('live-questions-bar');
   await expect(bar).toContainText('locked');
   await shot(page, 'builder-04-live-link-page');

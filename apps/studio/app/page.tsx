@@ -34,7 +34,6 @@ import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { useThemeModule } from '@/lib/theme/ThemeProvider';
 import { ErrorNote, Shell } from '@/components/Shell';
-import { ProjectsSection } from '@/components/neon/ProjectsSection';
 import { CreateSurveyDialog, type StartMode } from '@/components/neon/CreateSurvey';
 import { Donut, Funnel, ShareBars, TrendChart } from '@/components/neon/Charts';
 import { Globe, Robot } from '@/components/neon/Illustrations';
@@ -254,10 +253,10 @@ export default function DashboardPage() {
             <Kpi
               icon={LayoutTemplate}
               tone={0}
-              testId="kpi-projects"
-              value={data ? fmt(data.projects) : '–'}
-              label="Projects"
-              sub={data ? `${fmt(data.surveys.total)} surveys` : ' '}
+              testId="kpi-surveys"
+              value={data ? fmt(data.surveys.total) : '–'}
+              label="Surveys"
+              sub={data ? `${fmt(data.surveys.published ?? 0)} published` : ' '}
             />
             <Kpi
               icon={Rocket}
@@ -559,8 +558,6 @@ export default function DashboardPage() {
               })}
             </div>
           </section>
-
-          <ProjectsSection limit={8} heading="Projects" onCreated={load} />
         </div>
 
         {/* ---- Right rail ---- */}

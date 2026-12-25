@@ -1,7 +1,6 @@
 /**
  * Feedback of 2026-12-19:
- *  1. Projects: the status tabs fill the card in one row without a sideways scrollbar, and the sort sits
- *     in its own row between the tabs and the table.
+ *  1. Projects: status tabs and sort of the dashboard project list (removed with issue #141).
  *  2. Companies: the client form is covered in milestone4.spec.ts.
  *  3. Share & manage: the Description box stays inside the Details card and resizes only in height.
  *  4. Build tab (issue #128): "+ Question", "From bank" and "Block" are real buttons, at least 36px tall,
@@ -49,7 +48,7 @@ const definition = {
   ],
 };
 
-test('Dec 19 feedback: projects tabs, description box and build buttons', async ({ page }) => {
+test('Dec 19 feedback: description box and build buttons', async ({ page }) => {
   test.setTimeout(150_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/login');
@@ -59,7 +58,7 @@ test('Dec 19 feedback: projects tabs, description box and build buttons', async 
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
 
   const headers = { 'x-zapx-csrf': '1' };
   const call = async (path: string, data: unknown, method: 'post' | 'put' = 'post') => {
@@ -68,46 +67,12 @@ test('Dec 19 feedback: projects tabs, description box and build buttons', async 
     return res.json();
   };
   const project = await call('/projects', { name: 'Customer Satisfaction' });
-  await call('/projects', { name: 'Brand tracker W1' });
   const survey = await call(`/projects/${project.id}/surveys`, { name: 'Feedback check' });
   await call(`/surveys/${survey.id}/draft`, { definition }, 'put');
 
-  // --- 1. Projects: tabs in one row across the card, sort below them, table below that. Since issue #133
-  // the project list lives on the dashboard (All surveys is the one list of surveys and projects).
+  // --- 1. The dashboard project list (tabs and sort) went with issue #141 (surveys are filed by client).
   await page.goto('/');
   await setMode(page, 'Light');
-  const tabs = page.getByRole('tablist', { name: 'Project status' });
-  await expect(tabs.getByRole('tab')).toHaveCount(7);
-  const box = await tabs.evaluate((el) => {
-    const card = el.closest('.panel')!.getBoundingClientRect();
-    const list = el.getBoundingClientRect();
-    const buttons = [...el.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
-    return {
-      scrolls: el.scrollWidth > el.clientWidth + 1,
-      rows: new Set(buttons.map((b) => Math.round(b.top))).size,
-      inside: buttons.every((b) => b.left >= list.left - 1 && b.right <= list.right + 1),
-      // The tab row is as wide as the table under it (the card's inner width).
-      table: document.querySelector('.nx-projects table')!.getBoundingClientRect().width,
-      width: list.width,
-      cardRight: card.right,
-      listRight: list.right,
-    };
-  });
-  expect(box.scrolls).toBe(false);
-  expect(box.rows).toBe(1);
-  expect(box.inside).toBe(true);
-  expect(Math.abs(box.width - box.table)).toBeLessThan(2);
-  const tabsBottom = (await tabs.boundingBox())!.y + (await tabs.boundingBox())!.height;
-  const sort = (await page.getByLabel('Sort projects').boundingBox())!;
-  const tableTop = (await page.locator('.nx-projects table').boundingBox())!.y;
-  expect(sort.y).toBeGreaterThanOrEqual(tabsBottom);
-  expect(sort.y + sort.height).toBeLessThanOrEqual(tableTop);
-  // Filtering and sorting still work.
-  await tabs.getByRole('tab', { name: /Draft/ }).click();
-  await expect(page.locator('.nx-projects tbody tr')).toHaveCount(2);
-  await page.getByLabel('Sort projects').selectOption('name');
-  await expect(page.locator('.nx-projects tbody tr').first()).toContainText('Brand tracker W1');
-  await shot(page, 'projects-tabs-after');
 
   // --- 2. Companies: the junk from the report is stopped with a message under each field.
   await page.goto('/companies?kind=CLIENT&new=1');

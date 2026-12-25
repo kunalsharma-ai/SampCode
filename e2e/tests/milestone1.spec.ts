@@ -5,6 +5,7 @@
  * redirected to the Sampledge platform URLs (complete, overquota); the export holds their data.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openNewProject } from './project-helper';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -41,12 +42,9 @@ test('program, publish, respond, redirect, export', async ({ page, context }) =>
   await page.getByLabel('Email').fill(`e2e-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
 
-  await page.getByLabel('Name').fill('Cardiology tracker');
-  await page.getByRole('button', { name: 'Create project' }).click();
-  // "Project created" acknowledgement, then the project's setup page.
-  await page.getByTestId('project-created-dialog').getByRole('button', { name: 'Set up project now' }).click();
+  await openNewProject(page, 'Cardiology tracker');
   await expect(page.getByRole('heading', { level: 1, name: 'Cardiology tracker' })).toBeVisible();
 
   // --- Vendor from the Sampledge preset ---

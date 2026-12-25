@@ -14,11 +14,11 @@ test('dashboard: real numbers, create a survey from the hero, find it with searc
   await page.getByLabel('Email').fill(`admin@${run}.e2e.test`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
 
   // Neon AI is the default theme.
   await expect(page.locator('html')).toHaveAttribute('data-q-theme', 'neon-ai');
-  await expect(page.getByTestId('kpi-projects')).toContainText('0');
+  await expect(page.getByTestId('kpi-surveys')).toContainText('0');
   await expect(page.getByTestId('kpi-responses')).toContainText('0');
 
   await page.getByTestId('hero-create-survey').click();
@@ -33,7 +33,7 @@ test('dashboard: real numbers, create a survey from the hero, find it with searc
   await expect(page.getByTestId('ai-panel').getByLabel('Instruction')).toHaveValue('A short brand survey');
 
   await page.getByRole('link', { name: 'Dashboard' }).first().click();
-  await expect(page.getByTestId('kpi-projects')).toContainText('1');
+  await expect(page.getByTestId('kpi-surveys')).toContainText('1');
   // Real counts by status; nothing invented for an organization without responses.
   const strip = page.getByTestId('survey-status-strip');
   await expect(strip.getByRole('link', { name: /^1\s*Draft$/ })).toBeVisible();
@@ -45,7 +45,7 @@ test('dashboard: real numbers, create a survey from the hero, find it with searc
   await expect(page.getByTestId('survey-table')).toContainText('Neon wave 1');
   await page.getByRole('link', { name: 'Dashboard' }).first().click();
   await expect(page.getByTestId('survey-status-strip')).toBeVisible();
-  await page.getByRole('combobox', { name: 'Search projects and surveys' }).fill('wave');
+  await page.getByRole('combobox', { name: 'Search surveys' }).fill('wave');
   await page.getByRole('option', { name: /Neon wave 1/ }).click();
   await expect(page.getByRole('heading', { name: 'Neon wave 1' })).toBeVisible();
 });

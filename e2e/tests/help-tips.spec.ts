@@ -31,7 +31,7 @@ test('help cards explain pages, sections, tabs and question types', async ({ pag
   await page.getByLabel('Email').fill(`admin@${run}.e2e.test`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
 
   // A dashboard section: click opens the card, Escape closes it and returns focus.
   const journeyHelp = page.getByRole('heading', { name: /Survey journey/ }).getByRole('button', { name: 'Help' });

@@ -393,7 +393,7 @@ Backend: `apps/api/src/users` · Frontend: `apps/studio/components/Team.tsx`, `a
 
 ### Projects and project access
 
-Backend: `apps/api/src/projects` · Frontend: `apps/studio/app/projects/page.tsx`, `apps/studio/app/projects/[id]/page.tsx`, `apps/studio/components/neon/ProjectsSection.tsx`, `apps/studio/components/ProjectAccess.tsx`
+Backend: `apps/api/src/projects` · Frontend: `apps/studio/app/projects/page.tsx`, `apps/studio/app/projects/[id]/page.tsx`, `apps/studio/components/neon/projectLabels.ts`, `apps/studio/components/ProjectAccess.tsx`
 
 | Method | Endpoint                              | Who can call it                         | Handler (file:line)                                                                        |
 | ------ | ------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------ |

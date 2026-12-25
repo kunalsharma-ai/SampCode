@@ -53,7 +53,7 @@ test('application view settings, translation workspace with Google Translate, no
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
 
   // --- 1. Settings > Application view settings; no separate menu entry ---
   await expect(page.getByRole('link', { name: 'Themes & appearance' })).toHaveCount(0);

@@ -104,8 +104,8 @@ export function GlobalSearch() {
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={showList && items[active] ? `${listId}-${active}` : undefined}
-        aria-label="Search projects and surveys"
-        placeholder="Search projects and surveys…"
+        aria-label="Search surveys"
+        placeholder="Search surveys and clients…"
         value={q}
         onChange={(e) => {
           setQ(e.target.value);

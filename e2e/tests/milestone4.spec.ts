@@ -5,6 +5,7 @@
  * PROJEXA vendor form.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openNewProject } from './project-helper';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -29,7 +30,7 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await page.getByLabel('Email').fill(`e2e-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
 
   // --- Organization settings: AI permissions ---
   await page.getByRole('link', { name: 'Settings' }).click();
@@ -100,15 +101,7 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await shot(page, 'm4-companies-list');
 
   // --- Project (client picked from the list), survey ---
-  // Issue #141: All surveys has no New project form any more; the dashboard keeps one.
-  await page.getByRole('link', { name: 'Dashboard' }).first().click();
-  // Wait for the dashboard: "Name" also matches the settings page's "Member name" field.
-  await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible();
-  await page.getByLabel('Name').fill('Global panel');
-  await page.getByTestId('new-project-client').selectOption({ label: 'Acme Pharma' });
-  await page.getByRole('button', { name: 'Create project' }).click();
-  // "Project created" acknowledgement, then the project's setup page.
-  await page.getByTestId('project-created-dialog').getByRole('button', { name: 'Set up project now' }).click();
+  const globalPanel = await openNewProject(page, 'Global panel', 'Acme Pharma');
   await expect(page.getByRole('heading', { level: 1, name: 'Global panel' })).toBeVisible();
   await expect(page.getByLabel('Project client')).toHaveValue(/.+/);
 
@@ -179,9 +172,7 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await expect.poll(() => redirects.find((u) => u.includes('E2E-DE'))).toBe('https://panel-de.test/c?u=E2E-DE');
 
   // --- Vendor logs: the redirect, and the queued callback ---
-  await page.goto('/');
-  // The project name opens its survey; the folder icon next to it opens the project page (2026-12-16).
-  await page.getByRole('link', { name: 'Project page of Global panel' }).click();
+  await page.goto(`/projects/${globalPanel.id}`);
   await page
     .getByRole('row', { name: /Panel vid=PN/ })
     .getByRole('button', { name: 'Edit' })

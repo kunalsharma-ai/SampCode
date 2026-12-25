@@ -18,7 +18,7 @@ import { useMe } from '@/lib/useMe';
 import { ErrorNote, Shell, copyText } from '@/components/Shell';
 import { PageHeader } from '@/components/neon/PageHeader';
 import { CreateSurveyDialog, type StartMode } from '@/components/neon/CreateSurvey';
-import { projectCategoryLabel } from '@/components/neon/ProjectsSection';
+import { projectCategoryLabel } from '@/components/neon/projectLabels';
 import { pageNumbers } from '@/lib/pageNumbers';
 
 interface Row {

@@ -4,6 +4,7 @@
  * The server in this test has no AI key, so the AI panel must say so instead of pretending to work.
  */
 import { expect, test } from '@playwright/test';
+import { openNewProject } from './project-helper';
 
 const run = `m2${Date.now().toString(36)}`;
 
@@ -24,11 +25,8 @@ test('import a questionnaire, review and apply it, then run QA', async ({ page }
   await page.getByLabel('Email').fill(`e2e-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
-  await page.getByLabel('Name').fill('Tracker');
-  await page.getByRole('button', { name: 'Create project' }).click();
-  // "Project created" acknowledgement, then the project's setup page.
-  await page.getByTestId('project-created-dialog').getByRole('button', { name: 'Set up project now' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
+  await openNewProject(page, 'Tracker');
   await expect(page.getByRole('heading', { level: 1, name: 'Tracker' })).toBeVisible();
   await page.getByPlaceholder('New survey name').fill('Imported survey');
   await page.getByRole('button', { name: 'Create survey' }).click();

@@ -12,7 +12,7 @@ import { FolderOpen } from 'lucide-react';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { SurveyLinks } from '@/components/SurveyLinks';
-import { PROJECT_CATEGORIES, PROJECT_STATUS_TABS, projectStatusLabel } from '@/components/neon/ProjectsSection';
+import { PROJECT_CATEGORIES, PROJECT_STATUS_TABS, projectStatusLabel } from '@/components/neon/projectLabels';
 import { isClientKind, isVendorKind, type Company } from '@/lib/companies';
 
 interface Project {
