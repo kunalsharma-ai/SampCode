@@ -107,9 +107,10 @@ test('record calls, Phone button with confirmation, and phone app surveys with t
   // "+ Add survey to phone app" lists published surveys only; the draft is not offered.
   await page.getByTestId('phone-add-open').click();
   const pick = page.getByTestId('phone-add-dialog');
-  const options = await pick.getByTestId('phone-add-survey').locator('option').allTextContents();
-  expect(options.some((o) => o.includes('Car owners by phone'))).toBe(true);
-  expect(options.some((o) => o.includes('Draft phone survey'))).toBe(false);
+  const select = pick.getByTestId('phone-add-survey');
+  // The list loads after the pop-up opens.
+  await expect(select.locator('option', { hasText: 'Car owners by phone' })).toHaveCount(1);
+  await expect(select.locator('option', { hasText: 'Draft phone survey' })).toHaveCount(0);
   await pick.getByRole('button', { name: 'Cancel' }).click();
 
   // Taking it out of the phone app.
