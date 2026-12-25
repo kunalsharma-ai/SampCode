@@ -19,7 +19,6 @@ test('template, question bank and programmer workspace', async ({ page }) => {
   // --- Start from the brand health template ---
   await page.getByTestId('hero-create-survey').click();
   const dialog = page.getByRole('dialog', { name: 'Create a survey' });
-  await dialog.getByLabel('New project title').fill('Blueprint tracker');
   await dialog.getByLabel('Survey title').fill('Brand wave 1');
   await dialog.getByRole('radio', { name: /Use a template/ }).click();
   await dialog.getByRole('radio', { name: /Brand health tracker/ }).click();

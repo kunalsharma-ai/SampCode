@@ -35,19 +35,18 @@ test('client survey title and footer reach the survey and its respondents', asyn
     expect(res.ok(), `${path}: ${await res.text()}`).toBe(true);
     return res.json();
   };
-  const client = await call('/companies', {
+  await call('/companies', {
     kind: 'CLIENT',
     name: 'Acme Health',
     surveyTitle: 'Acme customer panel',
     surveyFooter: 'Your answers are confidential.',
   });
-  await call('/projects', { name: 'Acme wave', clientId: client.id });
 
   // The dialog fills the title and footer from the client; the footer is changed for this survey.
   await page.goto('/');
   await page.getByTestId('hero-create-survey').click();
   const dialog = page.getByRole('dialog', { name: 'Create a survey' });
-  await dialog.getByLabel('Project').selectOption({ label: 'Acme wave' });
+  await dialog.getByTestId('create-survey-client').selectOption({ label: 'Acme Health' });
   await dialog.getByLabel('Survey title').fill('Wave 1');
   await expect(dialog.getByLabel('Title shown to respondents')).toHaveValue('Acme customer panel');
   await expect(dialog.getByLabel('Footer shown to respondents')).toHaveValue('Your answers are confidential.');

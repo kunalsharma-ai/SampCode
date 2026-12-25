@@ -65,8 +65,6 @@ test('template cards in the create-survey dialog fit their content at every size
     await page.goto('/');
     await page.getByTestId('hero-create-survey').click();
     const dialog = page.getByRole('dialog', { name: 'Create a survey' });
-    await dialog.getByLabel('Project').selectOption({ label: '+ New project…' });
-    await dialog.getByLabel('New project title').fill('Health Group');
     await dialog.getByLabel('Survey title').fill('Healthcare Pro');
     await dialog.getByRole('radio', { name: /Use a template/ }).click();
     const list = dialog.getByRole('radiogroup', { name: 'Template' });
@@ -105,7 +103,6 @@ test('a template chosen in the question bank is final in the create-survey dialo
   await expect(dialog.getByRole('radiogroup', { name: 'Template' })).toHaveCount(0);
   await expect(dialog.getByLabel('Search templates')).toHaveCount(0);
 
-  await dialog.getByLabel('New project title').fill('Bank project');
   await dialog.getByLabel('Survey title').fill('From the bank');
   await dialog.getByRole('button', { name: 'Create survey' }).click();
   await expect(page.getByRole('heading', { name: 'From the bank' })).toBeVisible();

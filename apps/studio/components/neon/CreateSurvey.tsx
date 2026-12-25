@@ -7,12 +7,8 @@ import { ErrorNote } from '@/components/Shell';
 
 export type StartMode = 'blank' | 'template' | 'ai' | 'import' | 'file';
 
-interface ProjectOption {
-  id: string;
-  name: string;
-}
-
-const NEW = '__new__';
+/** Client select value for a survey without a client. */
+const NO_CLIENT = 'none';
 
 /** A built-in template, or a survey the organization saved to its question bank. */
 interface TemplateOption {
@@ -66,8 +62,8 @@ export const templateBody = (value: string) =>
   value.startsWith('t:') ? { template: value.slice(2) } : value.startsWith('l:') ? { libraryItemId: value.slice(2) } : {};
 
 /**
- * Create a survey from anywhere on the dashboard: pick (or create) its project, give it a title and
- * choose how to start. "Describe it to AI" and "Import a questionnaire" open the survey's AI & import
+ * Create a survey from anywhere on the dashboard: pick its client from the Companies list (issue #141: no
+ * project folder to pick; the project behind it is made for the survey), give it a title and choose how to start. "Describe it to AI" and "Import a questionnaire" open the survey's AI & import
  * tab, where the AI architect or the file import drafts a change set for review.
  */
 export function CreateSurveyDialog({
@@ -85,13 +81,10 @@ export function CreateSurveyDialog({
   template?: string;
   onClose: () => void;
 }) {
-  const [projects, setProjects] = useState<ProjectOption[] | null>(null);
-  const [projectId, setProjectId] = useState('');
-  const [newProject, setNewProject] = useState('');
-  // A new project made here gets its client and category too (issues #133 and #135).
-  const [newClient, setNewClient] = useState('');
+  // The survey's client (issue #141) and category (issue #133).
+  const [clientId, setClientId] = useState('');
   const [newCategory, setNewCategory] = useState('');
-  const [clients, setClients] = useState<Array<{ id: string; name: string }>>([]);
+  const [clients, setClients] = useState<Array<{ id: string; name: string }> | null>(null);
   const [title, setTitle] = useState('');
   // Title and footer respondents see (issue #135): the project's client defaults, editable here.
   const [shownTitle, setShownTitle] = useState('');
@@ -116,34 +109,37 @@ export function CreateSurveyDialog({
     setMode(initialTemplate ? 'template' : initialMode);
     setTemplate(initialTemplate ?? '');
     setError(null);
-    void api<Array<{ id: string; name: string }>>('/companies?kind=CLIENT').then(setClients, () => setClients([]));
-    void api<ProjectOption[]>('/projects').then((p) => {
-      setProjects(p);
-      setProjectId((cur) => cur || (p[0]?.id ?? NEW));
-    }, setError);
+    void api<Array<{ id: string; name: string }>>('/companies?kind=CLIENT').then(
+      (list) => {
+        setClients(list);
+        // Without any client yet there is nothing to choose: the survey starts without one.
+        setClientId((cur) => cur || (list.length ? '' : NO_CLIENT));
+      },
+      () => {
+        setClients([]);
+        setClientId((cur) => cur || NO_CLIENT);
+      },
+    );
     setTimeout(() => first.current?.focus(), 30);
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, initialMode, initialTemplate, onClose]);
 
-  // The chosen project's client brings its default title and footer.
+  // The chosen client brings its default title and footer.
   useEffect(() => {
     if (!open) return;
     const none = { client: null, title: '', footer: '' };
-    if (!projectId || (projectId === NEW && !newClient)) {
+    if (!clientId || clientId === NO_CLIENT) {
       setDefaults(none);
       return;
     }
     let live = true;
-    const load =
-      projectId === NEW
-        ? api<{ name: string; surveyTitle?: string | null; surveyFooter?: string | null }>(`/companies/${newClient}`).then((c) => ({
-            client: c.name,
-            title: c.surveyTitle ?? '',
-            footer: c.surveyFooter ?? '',
-          }))
-        : api<{ client: string | null; title: string; footer: string }>(`/projects/${projectId}/survey-defaults`);
+    const load = api<{ name: string; surveyTitle?: string | null; surveyFooter?: string | null }>(`/companies/${clientId}`).then((c) => ({
+      client: c.name,
+      title: c.surveyTitle ?? '',
+      footer: c.surveyFooter ?? '',
+    }));
     void load.then(
       (d) => live && setDefaults(d),
       () => live && setDefaults(none),
@@ -151,7 +147,7 @@ export function CreateSurveyDialog({
     return () => {
       live = false;
     };
-  }, [open, projectId, newClient]);
+  }, [open, clientId]);
   useEffect(() => {
     if (!defaults) return;
     setTitleEdited(false);
@@ -188,16 +184,11 @@ export function CreateSurveyDialog({
     setBusy(true);
     setError(null);
     try {
-      let pid = projectId;
-      if (pid === NEW)
-        pid = (
-          await api<{ id: string }>('/projects', {
-            body: { name: newProject.trim(), clientId: newClient || undefined, category: newCategory || undefined },
-          })
-        ).id;
-      const s = await api<{ id: string }>(`/projects/${pid}/surveys`, {
+      const s = await api<{ id: string }>('/surveys', {
         body: {
           name: title.trim(),
+          clientId: clientId && clientId !== NO_CLIENT ? clientId : undefined,
+          category: newCategory || undefined,
           title: respondentTitle.trim(),
           footer: footer.trim(),
           ...(mode === 'template' ? templateBody(template) : {}),
@@ -234,52 +225,43 @@ export function CreateSurveyDialog({
             <X size={18} />
           </button>
         </div>
-        <label className="field">
-          Project
-          <select ref={first} value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={projects === null}>
-            {(projects ?? []).map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-            <option value={NEW}>+ New project…</option>
-          </select>
-        </label>
-        {projectId === NEW ? (
+        <div className="sc-two">
           <label className="field">
-            New project title
-            <input
+            Client
+            <select
+              ref={first}
               required
-              value={newProject}
-              onChange={(e) => setNewProject(e.target.value)}
-              placeholder="e.g. Cardiologist brand tracker W1"
-            />
+              value={clientId}
+              onChange={(e) => setClientId(e.target.value)}
+              disabled={clients === null}
+              data-testid="create-survey-client"
+            >
+              <option value="" disabled>
+                Choose a client…
+              </option>
+              {(clients ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+              <option value={NO_CLIENT}>No client</option>
+            </select>
+            {clients && !clients.length ? (
+              <span className="muted small">
+                No clients yet. Add them on the <a href="/companies">Companies</a> page.
+              </span>
+            ) : null}
           </label>
-        ) : null}
-        {projectId === NEW ? (
-          <div className="sc-two">
-            <label className="field">
-              Client (optional)
-              <select value={newClient} onChange={(e) => setNewClient(e.target.value)}>
-                <option value="">No client</option>
-                {clients.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              Project category (optional)
-              <select value={newCategory} onChange={(e) => setNewCategory(e.target.value)}>
-                <option value="">No category</option>
-                <option value="B2B">B2B</option>
-                <option value="B2C">B2C</option>
-                <option value="HEALTHCARE">Healthcare</option>
-              </select>
-            </label>
-          </div>
-        ) : null}
+          <label className="field">
+            Category (optional)
+            <select value={newCategory} onChange={(e) => setNewCategory(e.target.value)}>
+              <option value="">No category</option>
+              <option value="B2B">B2B</option>
+              <option value="B2C">B2C</option>
+              <option value="HEALTHCARE">Healthcare</option>
+            </select>
+          </label>
+        </div>
         <label className="field">
           Survey title
           <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Brand satisfaction survey" />

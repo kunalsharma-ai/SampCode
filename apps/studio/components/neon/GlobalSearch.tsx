@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 
 interface Results {
   projects: Array<{ id: string; name: string; client: string | null }>;
-  surveys: Array<{ id: string; name: string; status: string; projectName: string }>;
+  surveys: Array<{ id: string; name: string; status: string; projectId?: string; projectName: string; client?: string | null }>;
 }
 
 /** Top-bar search over the projects and surveys the member can see (GET /api/dashboard/search). Ctrl+K focuses it. */
@@ -54,16 +54,20 @@ export function GlobalSearch() {
           key: `s${s.id}`,
           href: `/surveys/${s.id}`,
           label: s.name,
-          meta: `Survey · ${s.projectName} · ${s.status.toLowerCase()}`,
+          // Issue #141: surveys are filed by client, not project.
+          meta: `Survey · ${s.client ?? 'No client'} · ${s.status.toLowerCase()}`,
           kind: 'survey' as const,
         })),
-        ...results.projects.map((p) => ({
-          key: `p${p.id}`,
-          href: `/projects/${p.id}`,
-          label: p.name,
-          meta: p.client ? `Project · ${p.client}` : 'Project',
-          kind: 'project' as const,
-        })),
+        // A survey made since issue #141 has its own project named after it: show the survey only.
+        ...results.projects
+          .filter((p) => !results.surveys.some((s) => s.projectId === p.id && s.name === p.name))
+          .map((p) => ({
+            key: `p${p.id}`,
+            href: `/projects/${p.id}`,
+            label: p.name,
+            meta: p.client ? `Project · ${p.client}` : 'Project',
+            kind: 'project' as const,
+          })),
       ]
     : [];
 

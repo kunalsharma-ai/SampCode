@@ -5,18 +5,21 @@
  * Issue #133: this is the one pane for surveys and projects (no separate project list): each row shows
  * its project, the status can be switched Live / Hold right here, "Customize" adds optional columns
  * (client, category, completes against the target, terminates, quota full, incidence rate), and the
- * New project form sits under the list.
+ * New project form sat under the list.
+ * Issue #141: no project folders any more. Surveys are filed by client: the "Client" filter on top shows one
+ * client's surveys, a new survey picks its client (not a project), and the list pages by page number.
  */
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Archive, ClipboardList, Copy, CopyPlus, ExternalLink, FolderPlus, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { Archive, Building2, ClipboardList, Copy, CopyPlus, ExternalLink, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { ErrorNote, Shell, copyText } from '@/components/Shell';
 import { PageHeader } from '@/components/neon/PageHeader';
 import { CreateSurveyDialog, type StartMode } from '@/components/neon/CreateSurvey';
-import { NewProjectForm, projectCategoryLabel } from '@/components/neon/ProjectsSection';
+import { projectCategoryLabel } from '@/components/neon/ProjectsSection';
+import { pageNumbers } from '@/lib/pageNumbers';
 
 interface Row {
   id: string;
@@ -26,6 +29,7 @@ interface Row {
   projectId: string;
   projectName: string;
   client?: string | null;
+  clientId?: string | null;
   category?: string | null;
   terminates?: number;
   quotaFull?: number;
@@ -89,9 +93,17 @@ export default function SurveysPage() {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<(typeof STATUSES)[number]>('');
   const [archived, setArchived] = useState(false);
-  // The dashboard links here with ?status=LIVE (or ?archived=1).
+  // Client filter (issue #141): '' = all clients, 'none' = surveys without a client, else a company id.
+  const [clientId, setClientId] = useState('');
+  const [clients, setClients] = useState<Array<{ id: string; name: string }>>([]);
+  useEffect(() => {
+    void api<Array<{ id: string; name: string }>>('/companies?kind=CLIENT').then(setClients, () => setClients([]));
+  }, []);
+  // The dashboard links here with ?status=LIVE (or ?archived=1); ?client=<id> opens one client's surveys.
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
+    const c = p.get('client');
+    if (c) setClientId(c);
     const v = p.get('status') ?? '';
     if ((STATUSES as readonly string[]).includes(v)) setStatus(v as (typeof STATUSES)[number]);
     if (p.get('archived') === '1') setArchived(true);
@@ -133,20 +145,6 @@ export default function SurveysPage() {
       document.removeEventListener('keydown', close);
     };
   }, [customizing]);
-  // Projects that have no survey yet still show (under the list), so they are not lost.
-  const [emptyProjects, setEmptyProjects] = useState<Array<{ id: string; name: string }>>([]);
-  const loadProjects = useCallback(async () => {
-    try {
-      const list = await api<Array<{ id: string; name: string; _count: { surveys: number } }>>('/projects');
-      setEmptyProjects(list.filter((p) => p._count.surveys === 0));
-    } catch {
-      setEmptyProjects([]);
-    }
-  }, []);
-  useEffect(() => {
-    void loadProjects();
-  }, [loadProjects]);
-
   // Search as you type, a moment after the last key.
   useEffect(() => {
     const t = setTimeout(() => {
@@ -161,13 +159,14 @@ export default function SurveysPage() {
     if (query) p.set('q', query);
     if (status) p.set('status', status);
     if (archived) p.set('archived', 'true');
+    if (clientId) p.set('clientId', clientId);
     try {
       setData(await api<Page>(`/surveys?${p}`));
       setError(null);
     } catch (e) {
       setError(e);
     }
-  }, [query, status, archived, sort, pageNo]);
+  }, [query, status, archived, clientId, sort, pageNo]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -190,25 +189,13 @@ export default function SurveysPage() {
         title="All surveys"
         actions={
           !readOnly ? (
-            <>
-              <button
-                onClick={() => {
-                  const f = document.querySelector<HTMLFormElement>('[data-testid="new-project-form"]');
-                  f?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                  f?.querySelector('input')?.focus({ preventScroll: true });
-                }}
-                data-testid="new-project"
-              >
-                <FolderPlus size={15} aria-hidden="true" /> New project
-              </button>
-              <button className="primary" onClick={() => setDialog('blank')} data-testid="new-survey">
-                <Plus size={15} aria-hidden="true" /> New survey
-              </button>
-            </>
+            <button className="primary" onClick={() => setDialog('blank')} data-testid="new-survey">
+              <Plus size={15} aria-hidden="true" /> New survey
+            </button>
           ) : null
         }
       >
-        Every survey and its project in one list, with its permanent link. Links never change when you edit or publish again.
+        Every survey in one list, by client, with its permanent link. Links never change when you edit or publish again.
       </PageHeader>
 
       <div className="sc-toolbar" role="search">
@@ -248,6 +235,27 @@ export default function SurveysPage() {
             Archived
           </button>
         </div>
+        <label className="sc-sort sc-client-filter">
+          <Building2 size={15} aria-hidden="true" />
+          <span className="muted small">Client</span>
+          <select
+            value={clientId}
+            onChange={(e) => {
+              setClientId(e.target.value);
+              setPageNo(1);
+            }}
+            aria-label="Filter by client"
+            data-testid="client-filter"
+          >
+            <option value="">All clients</option>
+            {clients.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+            <option value="none">No client</option>
+          </select>
+        </label>
         <label className="sc-sort">
           <span className="muted small">Sort</span>
           <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort surveys">
@@ -303,11 +311,11 @@ export default function SurveysPage() {
       ) : data.items.length === 0 ? (
         <div className="panel sc-empty">
           <ClipboardList size={36} aria-hidden="true" />
-          <h2>{query || status || archived ? 'No surveys match' : 'No surveys yet'}</h2>
+          <h2>{query || status || archived || clientId ? 'No surveys match' : 'No surveys yet'}</h2>
           <p className="muted">
-            {query || status || archived ? 'Try another search or filter.' : 'Start from scratch or pick one of the templates.'}
+            {query || status || archived || clientId ? 'Try another search or filter.' : 'Start from scratch or pick one of the templates.'}
           </p>
-          {!readOnly && !(query || status || archived) ? (
+          {!readOnly && !(query || status || archived || clientId) ? (
             <div className="row" style={{ justifyContent: 'center' }}>
               <button className="primary" onClick={() => setDialog('blank')}>
                 Create from scratch
@@ -368,7 +376,7 @@ export default function SurveysPage() {
                         {s.name}
                       </Link>
                       <div className="muted small">
-                        <Link href={`/projects/${s.projectId}`}>{s.projectName}</Link> · <span className="mono">{s.id}</span>
+                        <span data-testid="survey-client">{s.client ?? 'No client'}</span> · <span className="mono">{s.id}</span>
                       </div>
                     </td>
                     {show('client') ? <td data-label="Client">{s.client ?? '—'}</td> : null}
@@ -498,29 +506,34 @@ export default function SurveysPage() {
             <span className="muted small">
               {data.total} survey{data.total === 1 ? '' : 's'} · page {data.page} of {pages}
             </span>
-            <div className="row" style={{ gap: 6 }}>
+            <nav className="row sc-pages" style={{ gap: 6 }} aria-label="Pages" data-testid="survey-pages">
               <button disabled={pageNo <= 1} onClick={() => setPageNo((p) => p - 1)}>
                 Previous
               </button>
+              {pageNumbers(data.page, pages).map((n, i) =>
+                n === '…' ? (
+                  <span key={`gap${i}`} className="muted" aria-hidden="true">
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={n}
+                    className={n === data.page ? 'primary' : undefined}
+                    aria-current={n === data.page ? 'page' : undefined}
+                    aria-label={`Page ${n}`}
+                    onClick={() => setPageNo(n)}
+                  >
+                    {n}
+                  </button>
+                ),
+              )}
               <button disabled={pageNo >= pages} onClick={() => setPageNo((p) => p + 1)}>
                 Next
               </button>
-            </div>
+            </nav>
           </div>
         </div>
       )}
-      {emptyProjects.length ? (
-        <p className="muted small" data-testid="projects-without-surveys">
-          Projects without a survey yet:{' '}
-          {emptyProjects.map((p, i) => (
-            <span key={p.id}>
-              {i ? ', ' : ''}
-              <Link href={`/projects/${p.id}`}>{p.name}</Link>
-            </span>
-          ))}
-        </p>
-      ) : null}
-      {!readOnly ? <NewProjectForm onCreated={() => void loadProjects()} /> : null}
       <CreateSurveyDialog open={dialog !== null} mode={dialog ?? 'blank'} onClose={closeDialog} />
     </Shell>
   );

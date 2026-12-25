@@ -249,14 +249,21 @@ export class DashboardController {
       }),
       this.prisma.survey.findMany({
         where: { ...this.access.surveys(user), name: contains },
-        select: { id: true, name: true, status: true, project: { select: { name: true } } },
+        select: { id: true, name: true, status: true, projectId: true, project: { select: { name: true, client: true } } },
         orderBy: { updatedAt: 'desc' },
         take: 8,
       }),
     ]);
     return {
       projects,
-      surveys: surveys.map((s) => ({ id: s.id, name: s.name, status: s.status, projectName: s.project.name })),
+      surveys: surveys.map((s) => ({
+        id: s.id,
+        name: s.name,
+        status: s.status,
+        projectId: s.projectId,
+        projectName: s.project.name,
+        client: s.project.client ?? null,
+      })),
     };
   }
 }
