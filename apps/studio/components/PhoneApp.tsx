@@ -5,11 +5,13 @@
  *   Share & manage). The button opens Fieldwork > Calls with the add-to-phone-app pop-up.
  * - AddToPhoneAppDialog: the confirmation pop-up that adds a published survey to the phone app.
  * - PhoneAppSurveys: Fieldwork > Calls list of phone-app surveys with status, calls and recordings.
+ * - LaunchModeDialog: Kunal 2026-12-26: every survey is launched either online or by phone, chosen at its first publish.
+ * - phoneSurveyHref: where the phone button goes once a survey is a phone survey (its row in Fieldwork > Calls).
  */
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Fragment, useCallback, useEffect, useId, useState } from 'react';
-import { Mic, Phone, Smartphone } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Globe, Mic, Phone, Smartphone } from 'lucide-react';
 import { api } from '@/lib/api';
 import { ErrorNote } from '@/components/Shell';
 import { InfoTip } from '@/components/neon/InfoTip';
@@ -28,6 +30,9 @@ export interface PhoneState {
   recordingNotice: string | null;
   dialerAvailable: boolean;
 }
+
+/** Fieldwork > Calls, opened on this survey's calls. */
+export const phoneSurveyHref = (surveyId: string) => `/calls?survey=${encodeURIComponent(surveyId)}`;
 
 const STATUS_LABEL: Record<string, string> = { DRAFT: 'Draft', LIVE: 'Live', PAUSED: 'Hold', CLOSED: 'Closed' };
 export const surveyStatusLabel = (s: string) => STATUS_LABEL[s] ?? s.toLowerCase();
@@ -131,7 +136,7 @@ export function PhoneAppCard({ surveyId, readOnly, compact }: { surveyId: string
           type="button"
           className="primary"
           disabled={!state.published}
-          onClick={() => router.push(`/calls?add=${encodeURIComponent(surveyId)}`)}
+          onClick={() => router.push(state.inPhoneApp ? phoneSurveyHref(surveyId) : `/calls?add=${encodeURIComponent(surveyId)}`)}
           data-testid="phone-button"
         >
           <Phone size={15} aria-hidden="true" /> Phone
@@ -303,10 +308,20 @@ const RECORDING: Record<string, string> = {
 const words = (s: string) => s.replace(/_/g, ' ');
 
 /** Fieldwork > Calls: every phone-app survey with status, calls and recordings; add more with confirmation. */
-export function PhoneAppSurveys({ addSurveyId, canEdit }: { addSurveyId: string | null; canEdit: boolean }) {
+export function PhoneAppSurveys({
+  addSurveyId,
+  focusSurveyId = null,
+  canEdit,
+}: {
+  addSurveyId: string | null;
+  /** Open this survey's calls and scroll to it (the survey top bar's phone button). */
+  focusSurveyId?: string | null;
+  canEdit: boolean;
+}) {
   const router = useRouter();
   const [rows, setRows] = useState<OverviewRow[] | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(focusSurveyId);
+  const focused = useRef(false);
   const [calls, setCalls] = useState<PhoneCallRow[] | null>(null);
   const [adding, setAdding] = useState<{ surveyId: string | null } | null>(addSurveyId && canEdit ? { surveyId: addSurveyId } : null);
   const [note, setNote] = useState<string | null>(null);
@@ -322,6 +337,11 @@ export function PhoneAppSurveys({ addSurveyId, canEdit }: { addSurveyId: string 
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    if (!focusSurveyId || focused.current || !rows?.some((r) => r.id === focusSurveyId)) return;
+    focused.current = true;
+    document.querySelector(`[data-testid="phone-survey-${CSS.escape(focusSurveyId)}"]`)?.scrollIntoView({ block: 'center' });
+  }, [rows, focusSurveyId]);
   useEffect(() => {
     if (!open) return setCalls(null);
     setCalls(null);
@@ -390,7 +410,7 @@ export function PhoneAppSurveys({ addSurveyId, canEdit }: { addSurveyId: string 
           <tbody>
             {rows.map((r) => (
               <Fragment key={r.id}>
-                <tr data-testid={`phone-survey-${r.id}`}>
+                <tr data-testid={`phone-survey-${r.id}`} className={r.id === focusSurveyId ? 'sc-phone-focus' : undefined}>
                   <td>
                     <Link href={`/surveys/${r.id}`}>{r.name}</Link>
                   </td>
@@ -497,5 +517,60 @@ function PhoneCalls({ calls }: { calls: PhoneCallRow[] | null }) {
         ))}
       </tbody>
     </table>
+  );
+}
+
+export type LaunchMode = 'online' | 'phone';
+
+/**
+ * Kunal 2026-12-26: a survey is launched either online or as a phone survey. Asked at the first
+ * publish; a phone launch also adds the survey to the phone app and opens its calls.
+ */
+export function LaunchModeDialog({ name, onChoose, onClose }: { name: string; onChoose: (m: LaunchMode) => void; onClose: () => void }) {
+  const titleId = useId();
+  const [mode, setMode] = useState<LaunchMode>('online');
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  const option = (m: LaunchMode, Icon: typeof Globe, title: string, text: string) => (
+    <label className={`sc-launch-option${mode === m ? ' is-on' : ''}`}>
+      <input type="radio" name="launch-mode" value={m} checked={mode === m} onChange={() => setMode(m)} data-testid={`launch-${m}`} />
+      <Icon size={20} aria-hidden="true" />
+      <span>
+        <strong>{title}</strong>
+        <span className="small muted">{text}</span>
+      </span>
+    </label>
+  );
+  return (
+    <div className="nx-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="nx-modal panel stack" role="dialog" aria-modal="true" aria-labelledby={titleId} data-testid="launch-mode-dialog">
+        <h2 id={titleId} style={{ margin: 0 }}>
+          How will you launch “{name}”?
+        </h2>
+        <p className="muted" style={{ margin: 0 }}>
+          Every survey is launched either online or by phone.
+        </p>
+        <div className="stack" role="radiogroup" aria-labelledby={titleId}>
+          {option('online', Globe, 'Online', 'Respondents fill it in themselves through its survey and vendor links.')}
+          {option(
+            'phone',
+            Phone,
+            'Phone survey',
+            'Interviewers call respondents and run it from the SampCode Android app. Opens Fieldwork calls after publishing.',
+          )}
+        </div>
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <button type="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="primary" onClick={() => onChoose(mode)} data-testid="launch-confirm">
+            {mode === 'phone' ? 'Publish as phone survey' : 'Publish online'}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }

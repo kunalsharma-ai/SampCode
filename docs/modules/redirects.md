@@ -35,6 +35,11 @@ for the outcome, the same search runs for its fallback status (duplicate → sec
 quality fail, partial, technical error → terminate). Status words are resolved the same way and
 always belong to the real outcome.
 
+**No end link.** When nothing resolves (and for open links without a redirect address), live respondents
+see the end page for their outcome and go to `https://www.sampledge.com` after 5 seconds. With an end link
+the end page counts down 3 seconds first. Respondents can press "Continue now" or "Stay on this page"
+(ADR 0060).
+
 **Modes.** Static (fixed URLs), dynamic (a return URL passed on the entry link, accepted only for the
 vendor's allowed hosts), hybrid (dynamic when present, else static).
 

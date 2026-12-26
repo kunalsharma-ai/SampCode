@@ -100,7 +100,13 @@ export default function CallsPage() {
   const member = useMe();
   // The Phone button of a published survey opens this page with ?add=<survey id> (ADR 0059).
   const [addSurveyId, setAddSurveyId] = useState<string | null | undefined>(undefined);
-  useEffect(() => setAddSurveyId(new URLSearchParams(window.location.search).get('add')), []);
+  // The survey top bar's phone button opens it with ?survey=<id> on that phone survey's calls (2026-12-26).
+  const [focusSurveyId, setFocusSurveyId] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    setAddSurveyId(q.get('add'));
+    setFocusSurveyId(q.get('survey'));
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -244,7 +250,11 @@ export default function CallsPage() {
         Phone interviews assigned to you. Take the next case, call the respondent and record the outcome.
       </PageHeader>
       {member && member.role !== 'INTERVIEWER' && addSurveyId !== undefined ? (
-        <PhoneAppSurveys addSurveyId={addSurveyId} canEdit={member.role === 'ADMIN' || member.role === 'PROGRAMMER'} />
+        <PhoneAppSurveys
+          addSurveyId={addSurveyId}
+          focusSurveyId={focusSurveyId}
+          canEdit={member.role === 'ADMIN' || member.role === 'PROGRAMMER'}
+        />
       ) : null}
       <div className="grid2">
         <section className="panel stack" data-testid="call-surveys">
