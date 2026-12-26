@@ -19,3 +19,4 @@ export * from './bank-block.js';
 export * from './suggest-cases.js';
 export * from './cleaning.js';
 export * from './page-break.js';
+export * from './skip-logic.js';

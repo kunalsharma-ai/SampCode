@@ -28,7 +28,8 @@ import { sanitizeQuestionHtml, textToHtml } from '@zapx/survey-renderer';
 import { openPreviewTab, syncPreviewTab } from './PreviewTab';
 import { ConditionBuilder, subjectsBefore } from './ConditionBuilder';
 import { QuestionPreviewButton } from './QuestionDemo';
-import { FilePlus2, Plus, Scissors } from 'lucide-react';
+import { FilePlus2, GitBranch, Plus, Scissors } from 'lucide-react';
+import { SkipLogicEditor } from './SkipLogic';
 import { insertPageBreak, removePageBreak } from '@zapx/logic-engine';
 import { newQuestion } from './newQuestion';
 import { toPageId, toVariableName } from '@/lib/ids';
@@ -504,6 +505,7 @@ function Editor({
               canSave={!readOnly}
               surveyId={surveyId}
               onChange={(q) => setQuestion(sel.page, sel.q, q)}
+              onDefChange={readOnly ? undefined : onChange}
               onPageBreak={!readOnly && sel.q < def.pages[sel.page]!.questions.length - 1 ? () => addBreak(sel.page, sel.q) : undefined}
               onAddFollowUp={(q, follow) => {
                 const page = def.pages[sel.page]!;
@@ -1423,6 +1425,7 @@ function QuestionForm({
   surveyId,
   onAddFollowUp,
   onPageBreak,
+  onDefChange,
 }: {
   q: Question;
   def: SurveyDefinition;
@@ -1440,6 +1443,8 @@ function QuestionForm({
   onAddFollowUp?: (q: Question, follow: Question) => void;
   /** Put a page break after this question (the questions after it move to a new page). */
   onPageBreak?: () => void;
+  /** Change the whole survey (skip logic writes display conditions on later questions and pages). */
+  onDefChange?: (def: SurveyDefinition) => void;
 }) {
   const libType = catalogTypeOf(q.catalogType);
   const addOpenEnd =
@@ -1476,6 +1481,13 @@ function QuestionForm({
             <Scissors size={14} aria-hidden="true" /> Page break after this question
           </button>
         ) : null}
+        <button
+          type="button"
+          onClick={() => document.getElementById(`logic-${q.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          title="Display condition, skip logic, carry forward and validation for this question"
+        >
+          <GitBranch size={14} aria-hidden="true" /> Logic &amp; validation
+        </button>
         <QuestionPreviewButton def={def} questionId={q.id} />
         {surveyId ? (
           <button type="button" onClick={() => openPreviewTab(surveyId, def, q.id)} title="Open this question full page in a new tab">
@@ -1503,15 +1515,6 @@ function QuestionForm({
         onChange={(v) => onChange({ ...q, text: v ?? '' })}
       />
       <HtmlEditor q={q} onChange={onChange} />
-      <Optional label="Display condition" present={q.condition !== undefined} onRemove={() => onChange({ ...q, condition: undefined })}>
-        <ConditionBuilder
-          label="Show this question only if"
-          value={q.condition}
-          subjects={subjectsBefore(def, at)}
-          emptyHint="Add a rule. Only questions asked before this one can be used."
-          onChange={(v) => onChange({ ...q, condition: v })}
-        />
-      </Optional>
       {q.type !== 'info' ? (
         <>
           <Optional label="Help text" present={q.help !== undefined} onRemove={() => onChange({ ...q, help: undefined })}>
@@ -1559,7 +1562,6 @@ function QuestionForm({
             value={q.randomize}
             onChange={(v) => onChange({ ...q, randomize: v })}
           />
-          <DynamicListEditor q={q} def={def} onChange={onChange} />
         </>
       ) : null}
       {q.type === 'maxdiff' ? <MaxDiffForm q={q} onChange={onChange} OptionsEditor={OptionsEditor} /> : null}
@@ -1669,7 +1671,6 @@ function QuestionForm({
               onChange={(v) => onChange({ ...q, rankCount: v && v > 0 ? v : undefined })}
             />
           </div>
-          <DynamicListEditor q={q} def={def} onChange={onChange} />
         </>
       ) : null}
       {q.type === 'sum' ? (
@@ -1836,66 +1837,104 @@ function QuestionForm({
           <OptionsEditor options={q.columns} onChange={(columns) => onChange({ ...q, columns })} />
         </>
       ) : null}
-      {q.type !== 'info' ? (
-        q.validations.length === 0 ? (
-          <button
-            type="button"
-            className="link small optional-add"
-            onClick={() => onChange({ ...q, validations: [{ expr: `answered(${q.id})`, message: 'Please check your answer.' }] })}
-          >
-            + Add validation
-          </button>
-        ) : (
-          <div className="stack validations" data-testid="validations">
-            <h3 style={{ margin: 0 }}>Validation</h3>
+      <section className="panel stack q-logic" id={`logic-${q.id}`} data-testid="question-logic" aria-label="Logic and validation">
+        <h3 style={{ margin: 0 }}>
+          <GitBranch size={16} aria-hidden="true" /> Logic &amp; validation
+        </h3>
+        <p className="muted small" style={{ margin: 0 }}>
+          Everything that decides when this question is asked, which answers it offers and which answers it accepts.
+        </p>
+        <div className="stack">
+          <h4 style={{ margin: 0 }}>Display condition</h4>
+          <Optional label="Display condition" present={q.condition !== undefined} onRemove={() => onChange({ ...q, condition: undefined })}>
+            <ConditionBuilder
+              label="Show this question only if"
+              value={q.condition}
+              subjects={subjectsBefore(def, at)}
+              emptyHint="Add a rule. Only questions asked before this one can be used."
+              onChange={(v) => onChange({ ...q, condition: v })}
+            />
+          </Optional>
+        </div>
+        {(q.type === 'single' || q.type === 'multi') && onDefChange ? <SkipLogicEditor q={q} def={def} onDefChange={onDefChange} /> : null}
+        {q.type === 'single' || q.type === 'multi' || q.type === 'ranking' ? (
+          <div className="stack">
+            <h4 style={{ margin: 0 }}>Carry forward answer options</h4>
             <p className="muted small" style={{ margin: 0 }}>
-              Each rule must hold for the answer to be accepted; otherwise the respondent sees its message. Rules can use this question and
-              the questions before it.
+              Offer only the options the respondent chose (or did not choose) at an earlier question, e.g. &quot;Which of the brands you
+              know do you use?&quot;. To show an earlier answer in the question text, type {'{{'}
+              {'Q1}}'} (the earlier question&apos;s ID).
             </p>
-            {q.validations.map((v, i) => (
-              <div key={i} className="panel stack validation-rule">
-                <ConditionBuilder
-                  key={`${q.id}-${i}`}
-                  label={`Rule ${i + 1}: accept the answer only if`}
-                  value={v.expr}
-                  subjects={subjectsBefore(def, { ...at, includeSelf: true })}
-                  onChange={(expr) =>
-                    onChange({ ...q, validations: q.validations.map((x, j) => (j === i ? { ...x, expr: expr ?? '' } : x)) })
-                  }
-                />
-                <label className="field">
-                  Message when it fails
-                  <input
-                    value={v.message}
-                    onChange={(e) =>
-                      onChange({ ...q, validations: q.validations.map((x, j) => (j === i ? { ...x, message: e.target.value } : x)) })
-                    }
-                  />
-                </label>
-                <div>
-                  <button
-                    type="button"
-                    className="link danger small"
-                    onClick={() => onChange({ ...q, validations: q.validations.filter((_, j) => j !== i) })}
-                  >
-                    Remove this validation
-                  </button>
-                </div>
-              </div>
-            ))}
-            <div>
+            <DynamicListEditor q={q} def={def} onChange={onChange} />
+          </div>
+        ) : null}
+        {q.type !== 'info' ? (
+          q.validations.length === 0 ? (
+            <div className="stack">
+              <h4 style={{ margin: 0 }}>Validation</h4>
+              <p className="muted small" style={{ margin: 0 }}>
+                Check the answer before the respondent can go on, e.g. age between 18 and 99, or the total must be 100.
+              </p>
               <button
                 type="button"
-                onClick={() =>
-                  onChange({ ...q, validations: [...q.validations, { expr: `answered(${q.id})`, message: 'Please check your answer.' }] })
-                }
+                className="link small optional-add"
+                onClick={() => onChange({ ...q, validations: [{ expr: `answered(${q.id})`, message: 'Please check your answer.' }] })}
               >
-                + Validation
+                + Add validation
               </button>
             </div>
-          </div>
-        )
-      ) : null}
+          ) : (
+            <div className="stack validations" data-testid="validations">
+              <h4 style={{ margin: 0 }}>Validation</h4>
+              <p className="muted small" style={{ margin: 0 }}>
+                Each rule must hold for the answer to be accepted; otherwise the respondent sees its message. Rules can use this question
+                and the questions before it.
+              </p>
+              {q.validations.map((v, i) => (
+                <div key={i} className="panel stack validation-rule">
+                  <ConditionBuilder
+                    key={`${q.id}-${i}`}
+                    label={`Rule ${i + 1}: accept the answer only if`}
+                    value={v.expr}
+                    subjects={subjectsBefore(def, { ...at, includeSelf: true })}
+                    onChange={(expr) =>
+                      onChange({ ...q, validations: q.validations.map((x, j) => (j === i ? { ...x, expr: expr ?? '' } : x)) })
+                    }
+                  />
+                  <label className="field">
+                    Message when it fails
+                    <input
+                      value={v.message}
+                      onChange={(e) =>
+                        onChange({ ...q, validations: q.validations.map((x, j) => (j === i ? { ...x, message: e.target.value } : x)) })
+                      }
+                    />
+                  </label>
+                  <div>
+                    <button
+                      type="button"
+                      className="link danger small"
+                      onClick={() => onChange({ ...q, validations: q.validations.filter((_, j) => j !== i) })}
+                    >
+                      Remove this validation
+                    </button>
+                  </div>
+                </div>
+              ))}
+              <div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChange({ ...q, validations: [...q.validations, { expr: `answered(${q.id})`, message: 'Please check your answer.' }] })
+                  }
+                >
+                  + Validation
+                </button>
+              </div>
+            </div>
+          )
+        ) : null}
+      </section>
     </>
   );
 }
