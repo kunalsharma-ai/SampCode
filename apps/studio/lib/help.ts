@@ -1000,6 +1000,17 @@ const entries = {
     ],
     where: 'After publishing and in Share & manage. Recordings play in Fieldwork calls and with each response in Quotas & data.',
   },
+  'section.phoneInterviewers': {
+    title: 'Interviewers of a phone survey',
+    what: "The team members with the interviewer role who may call respondents for this phone survey in the SampCode Android app. Each interview keeps the interviewer's name, also in the data download (column interviewer_name).",
+    how: [
+      'Tick an interviewer to assign them, untick to end the assignment.',
+      'Administrators click "Add interviewer", type the name, email and a password, and the new interviewer is added to the team and to the list.',
+      'Give the interviewer their email and password to sign in to the Android app.',
+    ],
+    where:
+      'On the launch pop-up when you choose Phone survey, on the phone card after publishing and in Share & manage, and in Fieldwork calls.',
+  },
   'section.phoneAppSurveys': {
     title: 'Phone app surveys',
     what: 'Every survey interviewers can run from the SampCode Android app, with its status, calls, interviews, call backs and recordings.',

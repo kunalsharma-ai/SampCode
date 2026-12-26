@@ -233,7 +233,23 @@ describe('phone app', () => {
     const audio = await http.get(`/api/captures/${stored.captureId}`).set(admin).expect(200);
     expect(audio.headers['content-type']).toBe('audio/mpeg');
     const overview = (await http.get('/api/phone/overview').set(admin).expect(200)).body.find((s: { id: string }) => s.id === id);
-    expect(overview).toMatchObject({ status: 'LIVE', calls: 1, callbacks: 1, interviewed: 0, recordings: 1, recordCalls: true });
+    expect(overview).toMatchObject({
+      status: 'LIVE',
+      calls: 1,
+      callbacks: 1,
+      interviewed: 0,
+      recordings: 1,
+      recordCalls: true,
+      interviewers: ['ana'],
+    });
+    // The interviewer's name is a data column: in the response list and in the download (interviewer_name).
+    expect(responses.find((r: { id: string }) => r.id === responseId).interviewer).toEqual({ name: 'ana' });
+    const csv = (await http.get(`/api/surveys/${id}/export?format=csv`).set(admin).expect(200)).text;
+    const [head, ...lines] = csv.trim().split(/\r?\n/);
+    const cols = head.split(',');
+    const row = lines.find((l) => l.startsWith(responseId))!.split(',');
+    expect(row[cols.indexOf('interviewer_name')]).toBe('ana');
+    expect(row[cols.indexOf('interviewer')]).toBe(`ana-${run}@test.zapx`);
 
     // The call is the interviewer's own: never offered from the queue, but they can call it again.
     expect((await http.post(`/api/cati/surveys/${id}/next`).set(ana).expect(200)).body.case).toBeNull();
@@ -265,5 +281,95 @@ describe('phone app', () => {
 
     await http.post(`/api/surveys/${id}/status`).set(admin).send({ status: 'PAUSED' }).expect(201);
     await http.post(`/api/phone/surveys/${id}/calls`).set(ana).send({ name: 'Later', phone: '+442079460202' }).expect(409);
+  });
+
+  it('lists, assigns and adds interviewers of a phone survey (Kunal 2026-12-26)', async () => {
+    const id = await survey('Interviewer assignment');
+    const list = (await http.get(`/api/surveys/${id}/phone/interviewers`).set(admin).expect(200)).body;
+    expect(list.canAddInterviewers).toBe(true);
+    const anaRow = list.interviewers.find((i: { id: string }) => i.id === anaId);
+    expect(anaRow).toMatchObject({ name: 'ana', assigned: true });
+    const bobId = list.interviewers.find((i: { name: string }) => i.name === 'bob').id as string;
+    expect(list.interviewers.find((i: { id: string }) => i.id === bobId).assigned).toBe(false);
+
+    // Interviewers cannot change assignments; the list becomes exactly the ticked interviewers.
+    await http
+      .put(`/api/surveys/${id}/phone/interviewers`)
+      .set(ana)
+      .send({ interviewerIds: [anaId] })
+      .expect(403);
+    const set = (
+      await http
+        .put(`/api/surveys/${id}/phone/interviewers`)
+        .set(admin)
+        .send({ interviewerIds: [bobId] })
+        .expect(200)
+    ).body;
+    expect(set.interviewers.filter((i: { assigned: boolean }) => i.assigned).map((i: { id: string }) => i.id)).toEqual([bobId]);
+    await http.put(`/api/surveys/${id}/phone`).set(admin).send({ enabled: true }).expect(200);
+    expect((await http.get('/api/phone/surveys').set(bob).expect(200)).body.map((s: { id: string }) => s.id)).toContain(id);
+    expect((await http.get('/api/phone/surveys').set(ana).expect(200)).body.map((s: { id: string }) => s.id)).not.toContain(id);
+    // Only interviewers of the organization can be assigned.
+    const admins = await prisma.user.findFirstOrThrow({ where: { email: `admin-${run}@test.zapx` } });
+    await http
+      .put(`/api/surveys/${id}/phone/interviewers`)
+      .set(admin)
+      .send({ interviewerIds: [admins.id] })
+      .expect(404);
+
+    // An administrator adds a new interviewer from the launch page: a team member with the interviewer role.
+    const email = `new-${run}@test.zapx`;
+    await http.post(`/api/surveys/${id}/phone/interviewers`).set(admin).send({ name: 'Neha Rao', email, password: 'short' }).expect(400);
+    const added = (
+      await http
+        .post(`/api/surveys/${id}/phone/interviewers`)
+        .set(admin)
+        .send({ name: 'Neha Rao', email, password: 'neha-phone-pass-1' })
+        .expect(201)
+    ).body;
+    expect(added.interviewer).toMatchObject({ name: 'Neha Rao', email, assigned: true });
+    expect(added.interviewers.find((i: { email: string }) => i.email === email).assigned).toBe(true);
+    expect((await prisma.user.findUniqueOrThrow({ where: { email } })).role).toBe('INTERVIEWER');
+    await http
+      .post(`/api/surveys/${id}/phone/interviewers`)
+      .set(admin)
+      .send({ name: 'Again', email, password: 'neha-phone-pass-1' })
+      .expect(409);
+    const token = (await http.post('/api/auth/login').send({ email, password: 'neha-phone-pass-1' }).expect(200)).body.token;
+    expect(
+      (
+        await http
+          .get('/api/phone/surveys')
+          .set({ Authorization: `Bearer ${token}` })
+          .expect(200)
+      ).body.map((s: { id: string }) => s.id),
+    ).toContain(id);
+    // assign: false only creates the member (the launch pop-up assigns on publish).
+    const later = (
+      await http
+        .post(`/api/surveys/${id}/phone/interviewers`)
+        .set(admin)
+        .send({ name: 'Later One', email: `later-${run}@test.zapx`, password: 'later-phone-pass-1', assign: false })
+        .expect(201)
+    ).body;
+    expect(later.interviewer.assigned).toBe(false);
+    expect(
+      (await http.get('/api/phone/overview').set(admin).expect(200)).body.find((s: { id: string }) => s.id === id).interviewers,
+    ).toEqual(['bob', 'Neha Rao']);
+
+    // Programmers may assign but not add accounts.
+    const prog = await user('pat', 'PROGRAMMER');
+    const asProg = (await http.get(`/api/surveys/${id}/phone/interviewers`).set(prog.headers).expect(200)).body;
+    expect(asProg.canAddInterviewers).toBe(false);
+    await http
+      .post(`/api/surveys/${id}/phone/interviewers`)
+      .set(prog.headers)
+      .send({ name: 'X', email: `x-${run}@test.zapx`, password: 'x-phone-pass-123' })
+      .expect(403);
+    await http
+      .put(`/api/surveys/${id}/phone/interviewers`)
+      .set(prog.headers)
+      .send({ interviewerIds: [bobId, anaId] })
+      .expect(200);
   });
 });

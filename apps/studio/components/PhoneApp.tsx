@@ -7,6 +7,7 @@
  * - PhoneAppSurveys: Fieldwork > Calls list of phone-app surveys with status, calls and recordings.
  * - LaunchModeDialog: Kunal 2026-12-26: every survey is launched either online or by phone, chosen at its first publish.
  * - phoneSurveyHref: where the phone button goes once a survey is a phone survey (its row in Fieldwork > Calls).
+ * Interviewers of a phone survey are picked with PhoneInterviewers on each of these (Kunal 2026-12-26).
  */
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -15,6 +16,7 @@ import { Globe, Mic, Phone, Smartphone } from 'lucide-react';
 import { api } from '@/lib/api';
 import { ErrorNote } from '@/components/Shell';
 import { InfoTip } from '@/components/neon/InfoTip';
+import { PhoneInterviewers } from '@/components/PhoneInterviewers';
 
 export const DEFAULT_RECORDING_NOTICE = 'This call is recorded for quality and training purposes.';
 
@@ -131,6 +133,7 @@ export function PhoneAppCard({ surveyId, readOnly, compact }: { surveyId: string
           Calls are not recorded. Interviewers dial the number themselves.
         </p>
       )}
+      {state.inPhoneApp ? <PhoneInterviewers mode="live" surveyId={surveyId} readOnly={readOnly} /> : null}
       <div className="row">
         <button
           type="button"
@@ -161,6 +164,7 @@ export function AddToPhoneAppDialog({ surveyId, onClose, onAdded }: { surveyId: 
   const [picked, setPicked] = useState(surveyId ?? '');
   const [state, setState] = useState<PhoneState | null>(null);
   const [record, setRecord] = useState(false);
+  const [interviewerIds, setInterviewerIds] = useState<string[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
@@ -172,6 +176,7 @@ export function AddToPhoneAppDialog({ surveyId, onClose, onAdded }: { surveyId: 
     );
   }, [surveyId]);
   useEffect(() => {
+    setInterviewerIds([]);
     if (!picked) return setState(null);
     void api<PhoneState>(`/surveys/${picked}/phone`).then((s) => {
       setState(s);
@@ -187,6 +192,7 @@ export function AddToPhoneAppDialog({ surveyId, onClose, onAdded }: { surveyId: 
       const body: Record<string, unknown> = { enabled: true };
       if (state.dialerAvailable && record !== state.recordCallsSaved) body.recordCalls = record;
       await api(`/surveys/${state.surveyId}/phone`, { method: 'PUT', body });
+      await api(`/surveys/${state.surveyId}/phone/interviewers`, { method: 'PUT', body: { interviewerIds } });
       onAdded();
     } catch (e) {
       setError(e);
@@ -244,6 +250,13 @@ export function AddToPhoneAppDialog({ surveyId, onClose, onAdded }: { surveyId: 
                   Recording is off: turn on Twilio in Settings &gt; Integrations to record calls.
                 </p>
               ) : null}
+              <PhoneInterviewers
+                key={state.surveyId}
+                mode="pick"
+                surveyId={state.surveyId}
+                selected={interviewerIds}
+                onChange={setInterviewerIds}
+              />
             </>
           )
         ) : null}
@@ -272,6 +285,7 @@ interface OverviewRow {
   interviewed: number;
   callbacks: number;
   recordings: number;
+  interviewers: string[];
   lastCallAt: string | null;
   recordCalls: boolean;
 }
@@ -399,6 +413,7 @@ export function PhoneAppSurveys({
               <th>Survey</th>
               <th>Status</th>
               <th>Recording</th>
+              <th>Interviewers</th>
               <th>Calls</th>
               <th>Interviewed</th>
               <th>Call backs</th>
@@ -418,6 +433,9 @@ export function PhoneAppSurveys({
                     <span className={`badge ${r.status.toLowerCase()}`}>{surveyStatusLabel(r.status)}</span>
                   </td>
                   <td>{r.recordCalls ? 'On' : 'Off'}</td>
+                  <td className="small" data-testid="phone-survey-interviewers">
+                    {r.interviewers.length ? r.interviewers.join(', ') : <span className="warn-text">None assigned</span>}
+                  </td>
                   <td>{r.calls}</td>
                   <td>{r.interviewed}</td>
                   <td>{r.callbacks}</td>
@@ -441,7 +459,13 @@ export function PhoneAppSurveys({
                 </tr>
                 {open === r.id ? (
                   <tr>
-                    <td colSpan={9}>
+                    <td colSpan={10}>
+                      <PhoneInterviewers
+                        mode="live"
+                        surveyId={r.id}
+                        readOnly={!canEdit}
+                        onChanged={(names) => setRows((all) => all?.map((x) => (x.id === r.id ? { ...x, interviewers: names } : x)) ?? all)}
+                      />
                       <PhoneCalls calls={calls} />
                     </td>
                   </tr>
@@ -524,11 +548,29 @@ export type LaunchMode = 'online' | 'phone';
 
 /**
  * Kunal 2026-12-26: a survey is launched either online or as a phone survey. Asked at the first
- * publish; a phone launch also adds the survey to the phone app and opens its calls.
+ * publish; a phone launch also adds the survey to the phone app and opens its calls. Choosing
+ * "Phone survey" lists the interviewers to assign (and lets an administrator add one); the survey
+ * top bar's phone icon opens it with `phoneOnly`.
  */
-export function LaunchModeDialog({ name, onChoose, onClose }: { name: string; onChoose: (m: LaunchMode) => void; onClose: () => void }) {
+export function LaunchModeDialog({
+  surveyId,
+  name,
+  published = false,
+  phoneOnly = false,
+  onChoose,
+  onClose,
+}: {
+  surveyId: string;
+  name: string;
+  /** Already published (the phone icon on a live survey): the button only launches by phone. */
+  published?: boolean;
+  phoneOnly?: boolean;
+  onChoose: (m: LaunchMode, interviewerIds: string[]) => void;
+  onClose: () => void;
+}) {
   const titleId = useId();
-  const [mode, setMode] = useState<LaunchMode>('online');
+  const [mode, setMode] = useState<LaunchMode>(phoneOnly ? 'phone' : 'online');
+  const [interviewerIds, setInterviewerIds] = useState<string[]>([]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -548,26 +590,46 @@ export function LaunchModeDialog({ name, onChoose, onClose }: { name: string; on
     <div className="nx-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="nx-modal panel stack" role="dialog" aria-modal="true" aria-labelledby={titleId} data-testid="launch-mode-dialog">
         <h2 id={titleId} style={{ margin: 0 }}>
-          How will you launch “{name}”?
+          {phoneOnly ? `Launch “${name}” as a phone survey?` : `How will you launch “${name}”?`}
         </h2>
         <p className="muted" style={{ margin: 0 }}>
-          Every survey is launched either online or by phone.
+          {phoneOnly
+            ? `${published ? 'It is' : 'The survey is published now and'} added to the phone app: the interviewers you tick below call respondents and run it from the SampCode Android app. Fieldwork calls opens next.`
+            : 'Every survey is launched either online or by phone.'}
         </p>
-        <div className="stack" role="radiogroup" aria-labelledby={titleId}>
-          {option('online', Globe, 'Online', 'Respondents fill it in themselves through its survey and vendor links.')}
-          {option(
-            'phone',
-            Phone,
-            'Phone survey',
-            'Interviewers call respondents and run it from the SampCode Android app. Opens Fieldwork calls after publishing.',
-          )}
-        </div>
+        {phoneOnly ? null : (
+          <div className="stack" role="radiogroup" aria-labelledby={titleId}>
+            {option('online', Globe, 'Online', 'Respondents fill it in themselves through its survey and vendor links.')}
+            {option(
+              'phone',
+              Phone,
+              'Phone survey',
+              'Interviewers call respondents and run it from the SampCode Android app. Opens Fieldwork calls after publishing.',
+            )}
+          </div>
+        )}
+        {mode === 'phone' ? (
+          <div className="panel sc-launch-interviewers">
+            <PhoneInterviewers mode="pick" surveyId={surveyId} selected={interviewerIds} onChange={setInterviewerIds} />
+          </div>
+        ) : null}
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <button type="button" onClick={onClose}>
             Cancel
           </button>
-          <button type="button" className="primary" onClick={() => onChoose(mode)} data-testid="launch-confirm">
-            {mode === 'phone' ? 'Publish as phone survey' : 'Publish online'}
+          <button
+            type="button"
+            className="primary"
+            onClick={() => onChoose(mode, mode === 'phone' ? interviewerIds : [])}
+            data-testid="launch-confirm"
+          >
+            {mode === 'online'
+              ? 'Publish online'
+              : published
+                ? 'Yes, launch by phone'
+                : phoneOnly
+                  ? 'Publish and launch by phone'
+                  : 'Publish as phone survey'}
           </button>
         </div>
       </div>

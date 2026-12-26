@@ -257,7 +257,8 @@ describe('quality review queue', () => {
       .trim()
       .split('\r\n');
     const cols = header!.split(',');
-    for (const c of ['mode', 'interviewer', 'loi_seconds', 'quality_score', 'quality_flags', 'review']) expect(cols).toContain(c);
+    for (const c of ['mode', 'interviewer', 'interviewer_name', 'loi_seconds', 'quality_score', 'quality_flags', 'review'])
+      expect(cols).toContain(c);
     const r1 = lines.find((l) => l.includes(',R-1,'))!.split(',');
     expect(r1[cols.indexOf('review')]).toBe('rejected');
     expect(r1[cols.indexOf('quality_flags')]).toBe('speeder_hard open_gibberish:COMMENTS');
