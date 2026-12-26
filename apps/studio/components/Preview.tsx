@@ -124,6 +124,7 @@ export function Preview({
   compact = false,
   fullPage = false,
   devices = true,
+  restartButton = true,
   mediaUrl,
   language: startLanguage,
 }: {
@@ -135,6 +136,11 @@ export function Preview({
    * there is shown at the pop-up's own width; devices are checked in the full survey preview.
    */
   devices?: boolean;
+  /**
+   * Show the Restart button in the toolbar. Off in the question pop-ups (Kunal, 2026-12-26): a single sample
+   * question has nothing to restart; the end screen's "Start again" still runs it again.
+   */
+  restartButton?: boolean;
   /** Where media files load from (the question type demos use the studio's sample files). */
   mediaUrl?: (id: string) => string;
   /** The question preview tab: the whole width, no device matrix or answers panel. */
@@ -342,41 +348,46 @@ export function Preview({
       style={compact || fullPage ? undefined : { gridTemplateColumns: 'minmax(0,1fr) 300px' }}
     >
       <div>
-        <div className="row" style={{ marginBottom: 8 }}>
-          {devices
-            ? (Object.keys(WIDTHS) as Device[]).map((d) => (
-                <button key={d} aria-pressed={device === d} onClick={() => setDevice(d)} className={compact ? 'small' : undefined}>
-                  {d === 'desktop'
-                    ? 'Desktop'
-                    : d === 'tablet'
-                      ? compact
-                        ? 'Tablet'
-                        : 'Tablet (768px)'
-                      : compact
-                        ? 'Phone'
-                        : 'Phone (375px)'}
-                </button>
-              ))
-            : null}
-          {languages.length > 1 ? (
-            <select aria-label="Preview language" value={language} onChange={(e) => setLanguage(e.target.value)}>
-              {languages.map((l) => (
-                <option key={l.tag} value={l.tag}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          ) : null}
-          {compact || fullPage ? null : (
-            <button aria-pressed={matrix} onClick={() => setMatrix((m) => !m)}>
-              Device matrix
-            </button>
-          )}
-          <button onClick={restart} className={compact ? 'small' : undefined}>
-            Restart
-          </button>
-          {compact ? null : <span className="muted small">Preview runs your current, unsaved edits. Nothing is recorded.</span>}
-        </div>
+        {/* No empty toolbar in the question pop-ups (no devices, no Restart, one language). */}
+        {compact && !devices && !restartButton && languages.length <= 1 ? null : (
+          <div className="row" style={{ marginBottom: 8 }}>
+            {devices
+              ? (Object.keys(WIDTHS) as Device[]).map((d) => (
+                  <button key={d} aria-pressed={device === d} onClick={() => setDevice(d)} className={compact ? 'small' : undefined}>
+                    {d === 'desktop'
+                      ? 'Desktop'
+                      : d === 'tablet'
+                        ? compact
+                          ? 'Tablet'
+                          : 'Tablet (768px)'
+                        : compact
+                          ? 'Phone'
+                          : 'Phone (375px)'}
+                  </button>
+                ))
+              : null}
+            {languages.length > 1 ? (
+              <select aria-label="Preview language" value={language} onChange={(e) => setLanguage(e.target.value)}>
+                {languages.map((l) => (
+                  <option key={l.tag} value={l.tag}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            {compact || fullPage ? null : (
+              <button aria-pressed={matrix} onClick={() => setMatrix((m) => !m)}>
+                Device matrix
+              </button>
+            )}
+            {restartButton ? (
+              <button onClick={restart} className={compact ? 'small' : undefined}>
+                Restart
+              </button>
+            ) : null}
+            {compact ? null : <span className="muted small">Preview runs your current, unsaved edits. Nothing is recorded.</span>}
+          </div>
+        )}
         {matrix && !compact ? (
           <div
             className="row"
