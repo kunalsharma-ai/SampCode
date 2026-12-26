@@ -54,7 +54,7 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   // --- 1. Colour mode in the top bar ---
   // A "Page colours" button opens Light / Dark / As per system; the Appearance page shows the same choice.
@@ -185,7 +185,7 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
   await expect(page.getByTestId('preview-outcome')).toContainText('complete');
   await page.getByTestId('question-demo').getByRole('button', { name: 'Close' }).click();
 
-  // --- 10, 11 and 12. Publish: test and live links shown, and kept under the project status ---
+  // --- 10, 11 and 12. Publish: test and live links shown ---
   await call(`/projects/${project.id}/vendors`, { name: 'Panel', code: 'PN' });
   await page
     .getByRole('button', { name: /^Publish/ })
@@ -210,11 +210,8 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
   await target.getByRole('button', { name: 'Save target' }).click();
   await expect(target.getByRole('button', { name: 'Saved' })).toBeVisible();
   expect((await (await page.request.get(`/api/surveys/${survey.id}`)).json()).targetCompletes).toBe(100);
+  // Issue #144: no project page any more; its old address opens the survey's own Vendors & redirects tab.
   await page.goto(`/projects/${project.id}`);
-  const links = page.getByTestId('project-links');
-  await expect(links.getByLabel('Test link', { exact: true })).toHaveValue(/\/s\/.+\?test=[0-9a-f]{32}&uid=$/);
-  await expect(links.getByLabel('Survey link')).toHaveValue(new RegExp(`/s/${survey.id}$`));
-  await expect(links.getByLabel('Live link for Panel')).toHaveValue(/uid=$/);
-  await expect(links.getByLabel('Test link for Panel')).toHaveValue(/&test=[0-9a-f]{32}&uid=$/);
-  await shot(page, 'fb2-06-project-links', links);
+  await expect(page).toHaveURL(new RegExp(`/surveys/${survey.id}\\?tab=vendors`));
+  await expect(page.getByTestId('survey-vendors').getByRole('cell', { name: /Panel vid=PN/ })).toBeVisible();
 });

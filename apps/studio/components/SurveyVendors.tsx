@@ -1,0 +1,299 @@
+'use client';
+/**
+ * Issue #144: no survey folders. Every survey has its own vendors, redirect end links and tracking, so what
+ * used to sit on the project page (client, category, sample vendors, redirect defaults, member access) is the
+ * survey's "Vendors & redirects" tab. The project record behind the survey still holds them (ADR 0056).
+ */
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+import { api } from '@/lib/api';
+import { ErrorNote } from '@/components/Shell';
+import { VendorEditor, emptyVendor, type Vendor, type VendorDraft } from '@/components/VendorEditor';
+import { LayerEditor, emptyLayer, type Layer } from '@/components/RedirectRules';
+import { ProjectAccess } from '@/components/ProjectAccess';
+import { useMe } from '@/lib/useMe';
+import { useConfirm } from '@/components/neon/ConfirmDialog';
+import { InfoTip } from '@/components/neon/InfoTip';
+import { PROJECT_CATEGORIES } from '@/lib/categories';
+import { isClientKind, isVendorKind, type Company } from '@/lib/companies';
+
+interface ProjectInfo {
+  id: string;
+  client: string | null;
+  clientId?: string | null;
+  category?: string | null;
+  surveys: Array<{ id: string; name: string }>;
+}
+
+export function SurveyVendors({ projectId, surveyId }: { projectId: string; surveyId: string }) {
+  const confirm = useConfirm();
+  const me = useMe();
+  const readOnly = me?.role === 'VIEWER';
+  const [project, setProject] = useState<ProjectInfo | null>(null);
+  const [vendors, setVendors] = useState<Vendor[]>([]);
+  const [editing, setEditing] = useState<VendorDraft | null>(null);
+  const [defaults, setDefaults] = useState<Layer | null>(null);
+  const [showDefaults, setShowDefaults] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [vendorPick, setVendorPick] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      setProject(await api<ProjectInfo>(`/projects/${projectId}`));
+      setVendors(await api<Vendor[]>(`/projects/${projectId}/vendors`));
+      const d = { ...emptyLayer(), ...(await api<Layer>(`/projects/${projectId}/redirect-defaults`)) };
+      setDefaults(d);
+      // No default links yet: show the editor straight away so every survey gets its own.
+      if (!Object.keys(d.urls).length) setShowDefaults(true);
+    } catch (e) {
+      setError(e);
+    }
+  }, [projectId]);
+  useEffect(() => {
+    void load();
+    void api<Company[]>('/companies').then(setCompanies, () => setCompanies([]));
+  }, [load]);
+  const clientList = companies.filter((c) => isClientKind(c.kind));
+  const vendorList = companies.filter((c) => isVendorKind(c.kind));
+  // Surveys made before folders were removed can share their vendors with other surveys.
+  const shared = (project?.surveys ?? []).filter((s) => s.id !== surveyId);
+
+  /** Opens the vendor editor filled from the chosen list entry (its links are copied and can be changed for this survey). */
+  const addVendor = () => {
+    if (vendorPick === 'preset:sampledge') setEditing({ ...emptyVendor(), name: 'Sampledge', code: 'SE', ...presetSampledge() });
+    else if (vendorPick === 'preset:samptrek') setEditing({ ...emptyVendor(), name: 'SampTrek', code: 'PX', integration: 'PROJEXA' });
+    else {
+      const c = vendorList.find((x) => x.id === vendorPick);
+      if (!c) return;
+      setEditing({
+        ...emptyVendor(),
+        name: c.name,
+        code: c.code ?? '',
+        staticUrls: c.staticUrls ?? {},
+        statusWords: c.statusWords ?? {},
+        uidParam: c.uidParam || 'uid',
+        companyId: c.id,
+      });
+    }
+    setVendorPick('');
+  };
+
+  const put = async <T,>(path: string, body: unknown) => {
+    try {
+      const r = await api<T>(`/projects/${projectId}/${path}`, { method: 'PUT', body });
+      setProject((p) => (p ? { ...p, ...r } : p));
+    } catch (err) {
+      setError(err);
+    }
+  };
+
+  if (!project) return <ErrorNote error={error} />;
+  const typedOnly = project.client && !project.clientId;
+  return (
+    <div className="stack" data-testid="survey-vendors">
+      <section className="panel row" style={{ gap: 16, flexWrap: 'wrap' }} aria-label="Client and category">
+        {readOnly ? (
+          <span>{project.client ? `Client: ${project.client}` : 'No client set'}</span>
+        ) : (
+          <label className="row" style={{ display: 'inline-flex', gap: 6 }}>
+            Client:
+            <select
+              aria-label="Survey client"
+              value={project.clientId ?? (typedOnly ? '__typed' : '')}
+              onChange={(e) => e.target.value !== '__typed' && void put('client', { clientId: e.target.value || null })}
+            >
+              <option value="">No client</option>
+              {typedOnly ? <option value="__typed">{project.client} (not in the list)</option> : null}
+              {clientList.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <Link className="small" href="/companies?kind=CLIENT&new=1">
+              Add a client
+            </Link>
+          </label>
+        )}
+        <label className="row" style={{ display: 'inline-flex', gap: 6 }}>
+          Category:
+          <select
+            aria-label="Survey category"
+            value={project.category ?? ''}
+            disabled={readOnly}
+            onChange={(e) => void put('category', { category: e.target.value || null })}
+          >
+            <option value="">None</option>
+            {PROJECT_CATEGORIES.map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </section>
+      {shared.length ? (
+        <p className="muted small" data-testid="vendors-shared-note">
+          This survey was made before survey folders were removed: its vendors and redirect links are shared with{' '}
+          {shared.map((s, i) => (
+            <span key={s.id}>
+              {i ? ', ' : ''}
+              <Link href={`/surveys/${s.id}?tab=vendors`}>{s.name}</Link>
+            </span>
+          ))}
+          .
+        </p>
+      ) : null}
+
+      <section className="panel stack">
+        <div className="row">
+          <h2 style={{ margin: 0 }}>
+            Sample vendors
+            <InfoTip k="section.vendors" />
+          </h2>
+          <div style={{ flex: 1 }} />
+          {!readOnly ? (
+            <span className="row" style={{ gap: 6 }} data-testid="add-vendor">
+              <select aria-label="Vendor to add" value={vendorPick} onChange={(e) => setVendorPick(e.target.value)}>
+                <option value="">Choose a vendor from your list…</option>
+                {vendorList.length ? (
+                  <optgroup label="Your vendors (Companies page)">
+                    {vendorList.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} (vid={c.code})
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : null}
+                <optgroup label="Built in">
+                  <option value="preset:sampledge">Sampledge (preset links)</option>
+                  <option value="preset:samptrek">SampTrek (integration)</option>
+                </optgroup>
+              </select>
+              <button onClick={addVendor} disabled={!vendorPick}>
+                + Add vendor
+              </button>
+              <Link className="small" href="/companies?kind=VENDOR&new=1">
+                New vendor on the Companies page
+              </Link>
+            </span>
+          ) : null}
+        </div>
+        {vendors.length === 0 ? (
+          <p className="muted">Add a vendor to send live traffic. Each vendor has its own redirects for this survey.</p>
+        ) : null}
+        <table className="data">
+          <tbody>
+            {vendors.map((v) => (
+              <tr key={v.id}>
+                <td>
+                  <strong>{v.name}</strong> <span className="mono muted">vid={v.code}</span>
+                </td>
+                <td>
+                  {v.integration === 'PROJEXA' ? (
+                    <span className="badge">SampTrek</span>
+                  ) : v.integration === 'SAMPLEON' ? (
+                    <span className="badge">SampAudience</span>
+                  ) : (
+                    <span className="badge">{v.redirectMode.toLowerCase()}</span>
+                  )}
+                  {v.requireSignedEntry ? <span className="badge good"> signed entry</span> : null}
+                  {v.callbackUrl ? <span className="badge"> callbacks</span> : null}
+                </td>
+                <td>
+                  <button className="link" onClick={() => setEditing(v)}>
+                    Edit
+                  </button>{' '}
+                  {!readOnly ? (
+                    <button
+                      className="link"
+                      onClick={async () => {
+                        if (
+                          !(await confirm({
+                            title: `Delete vendor ${v.name}?`,
+                            message: 'Its links stop working; its history is kept.',
+                            confirmLabel: 'Delete',
+                            tone: 'danger',
+                          }))
+                        )
+                          return;
+                        try {
+                          await api(`/vendors/${v.id}`, { method: 'DELETE' });
+                          if (editing?.id === v.id) setEditing(null);
+                          await load();
+                        } catch (e) {
+                          setError(e);
+                        }
+                      }}
+                    >
+                      Delete
+                    </button>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="panel stack" data-testid="project-redirect-defaults">
+        <div className="row">
+          <h2 style={{ margin: 0 }}>
+            Survey redirect defaults
+            <InfoTip k="section.redirectDefaults" />
+          </h2>
+          <span className="muted small">
+            This survey&apos;s own default end links: used by every vendor of the survey for any status or word it leaves empty.
+            {defaults && Object.keys(defaults.urls).length ? ` ${Object.keys(defaults.urls).length} link(s) set.` : ' None set yet.'}
+          </span>
+          <div style={{ flex: 1 }} />
+          <button onClick={() => setShowDefaults(!showDefaults)} aria-expanded={showDefaults}>
+            {showDefaults ? 'Hide' : 'Edit defaults'}
+          </button>
+        </div>
+        {showDefaults && defaults ? (
+          <LayerEditor
+            scope="project"
+            initial={defaults}
+            onSave={async (l) => {
+              setDefaults(await api<Layer>(`/projects/${projectId}/redirect-defaults`, { method: 'PUT', body: l }));
+            }}
+          />
+        ) : null}
+      </section>
+      <ProjectAccess projectId={projectId} isAdmin={me?.role === 'ADMIN'} />
+      {editing ? (
+        <VendorEditor
+          projectId={projectId}
+          key={editing.id ?? 'new'}
+          vendor={editing}
+          onClose={() => setEditing(null)}
+          onSaved={async () => {
+            setEditing(null);
+            await load();
+          }}
+        />
+      ) : null}
+      <ErrorNote error={error} />
+    </div>
+  );
+}
+
+function presetSampledge(): Partial<VendorDraft> {
+  const url = 'https://platform.sampledge.com/response/status?status=[STATUS]&uid=[UID]';
+  return {
+    redirectMode: 'STATIC',
+    staticUrls: { complete: url, terminate: url, quota_full: url, security_reject: url },
+    statusWords: {
+      complete: 'complete',
+      terminate: 'terminate',
+      quota_full: 'overquota',
+      security_reject: 'security',
+      quality_fail: 'terminate',
+      duplicate: 'security',
+      partial: 'terminate',
+      technical_error: 'terminate',
+    },
+  };
+}

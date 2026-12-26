@@ -5,6 +5,7 @@
  * PROJEXA vendor form.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { createSurvey, openVendors } from './survey-helper';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -29,7 +30,7 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await page.getByLabel('Email').fill(`e2e-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   // --- Organization settings: AI permissions ---
   await page.getByRole('link', { name: 'Settings' }).click();
@@ -65,9 +66,8 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await expect(company.getByLabel('Phone')).toHaveAttribute('aria-invalid', 'true');
   await company.getByLabel('Phone').fill('98765 43210');
   await company.getByLabel('Website').fill('www.acme.test');
-  // Issue #135: the client's default survey title and footer.
-  await company.getByLabel('Default survey title').fill('Acme customer panel');
-  await company.getByLabel('Default survey footer').fill('Your answers are confidential.');
+  // Issue #143: no survey title or footer on the company (each survey sets its own).
+  await expect(company.getByLabel('Default survey title')).toHaveCount(0);
   await company.getByRole('button', { name: 'Save company' }).click();
   const list = page.getByTestId('companies-list');
   await expect(list).toContainText('Acme Pharma');
@@ -99,22 +99,14 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await page.getByRole('radio', { name: /^All/ }).click();
   await shot(page, 'm4-companies-list');
 
-  // --- Project (client picked from the list), survey ---
-  // Issue #141: All surveys has no New project form any more; the dashboard keeps one.
-  await page.getByRole('link', { name: 'Dashboard' }).first().click();
-  // Wait for the dashboard: "Name" also matches the settings page's "Member name" field.
-  await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible();
-  await page.getByLabel('Name').fill('Global panel');
-  await page.getByTestId('new-project-client').selectOption({ label: 'Acme Pharma' });
-  await page.getByRole('button', { name: 'Create project' }).click();
-  // "Project created" acknowledgement, then the project's setup page.
-  await page.getByTestId('project-created-dialog').getByRole('button', { name: 'Set up project now' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Global panel' })).toBeVisible();
-  await expect(page.getByLabel('Project client')).toHaveValue(/.+/);
+  // --- Survey for a client from the list (issue #144: no project folder; vendors are in the survey) ---
+  await createSurvey(page, 'Panel survey', { client: 'Acme Pharma' });
+  await openVendors(page);
+  await expect(page.getByLabel('Survey client')).toHaveValue(/.+/);
 
-  // Project default for terminates
+  // Survey default for terminates
   const defaults = page.getByTestId('project-redirect-defaults');
-  // A project without default links opens the editor straight away.
+  // A survey without default links opens the editor straight away.
   await expect(defaults.getByRole('button', { name: 'Hide' })).toBeVisible();
   await defaults.getByLabel('Terminate URL', { exact: true }).fill('https://project.test/t?u=[UID]&s=[STATUS]');
   await defaults.getByRole('button', { name: 'Save defaults' }).click();
@@ -151,13 +143,11 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
     'https://panel-de.test/c?u=TEST123  (static, vendor + country)',
   );
   await expect(preview.getByRole('row', { name: /^Terminate/ })).toContainText(
-    'https://project.test/t?u=TEST123&s=terminate  (static, project)',
+    'https://project.test/t?u=TEST123&s=terminate  (static, survey)',
   );
 
   // --- A German respondent completes and goes to the German URL ---
   await editor.getByRole('button', { name: 'Close' }).click();
-  await page.getByPlaceholder('New survey name').fill('Panel survey');
-  await page.getByRole('button', { name: 'Create survey' }).click();
   await page.getByRole('tab', { name: 'JSON' }).click();
   await page.getByLabel('Survey definition JSON').fill(demo);
   await page.getByRole('button', { name: 'Apply JSON' }).click();
@@ -179,9 +169,7 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await expect.poll(() => redirects.find((u) => u.includes('E2E-DE'))).toBe('https://panel-de.test/c?u=E2E-DE');
 
   // --- Vendor logs: the redirect, and the queued callback ---
-  await page.goto('/');
-  // The project name opens its survey; the folder icon next to it opens the project page (2026-12-16).
-  await page.getByRole('link', { name: 'Project page of Global panel' }).click();
+  await page.goto(`/surveys/${surveyId}?tab=vendors`);
   await page
     .getByRole('row', { name: /Panel vid=PN/ })
     .getByRole('button', { name: 'Edit' })

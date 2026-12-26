@@ -1,0 +1,105 @@
+'use client';
+/**
+ * Issue #144: no survey folders. The dashboard lists the latest surveys, each on its own row with its
+ * client and publish information, instead of a project list with a New project form.
+ */
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { ClipboardList, Plus } from 'lucide-react';
+import { api } from '@/lib/api';
+import { ErrorNote } from '@/components/Shell';
+import { InfoTip } from '@/components/neon/InfoTip';
+import { publishInfo, type PublishFields } from '@/lib/publishInfo';
+
+interface Row extends PublishFields {
+  id: string;
+  name: string;
+  status: 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED';
+  client?: string | null;
+  responses: number;
+  completes: number;
+}
+
+const STATUS_LABEL: Record<string, string> = { DRAFT: 'draft', LIVE: 'live', PAUSED: 'hold', CLOSED: 'closed' };
+
+export function DashboardSurveys({ canEdit, onNew }: { canEdit: boolean; onNew: () => void }) {
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [error, setError] = useState<unknown>(null);
+  useEffect(() => {
+    void api<{ total: number; items: Row[] }>('/surveys?sort=edited&page=1&pageSize=8').then(
+      (p) => {
+        setRows(p.items);
+        setTotal(p.total);
+      },
+      (e) => {
+        setError(e);
+        setRows([]);
+      },
+    );
+  }, []);
+  return (
+    <section className="panel nx-card" aria-labelledby="dash-surveys-title" data-testid="dashboard-surveys">
+      <div className="nx-card-head">
+        <h2 id="dash-surveys-title">
+          <ClipboardList size={17} aria-hidden="true" /> Surveys
+          <InfoTip k="section.dashSurveys" />
+        </h2>
+        <div className="row" style={{ gap: 8 }}>
+          {canEdit ? (
+            <button className="primary" onClick={onNew} data-testid="dashboard-new-survey">
+              <Plus size={15} aria-hidden="true" /> New survey
+            </button>
+          ) : null}
+          <Link href="/surveys" className="btn">
+            View all{total ? ` ${total}` : ''}
+          </Link>
+        </div>
+      </div>
+      <ErrorNote error={error} />
+      {!rows ? (
+        <p className="muted small">Loading…</p>
+      ) : rows.length === 0 ? (
+        <p className="muted">No surveys yet. Click New survey to start one from scratch, a template, AI or an import.</p>
+      ) : (
+        <div className="sc-table-wrap">
+          <table className="data">
+            <thead>
+              <tr>
+                <th scope="col">Survey</th>
+                <th scope="col">Status</th>
+                <th scope="col">Published</th>
+                <th scope="col" className="num">
+                  Responses
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((s) => (
+                <tr key={s.id}>
+                  <td data-label="Survey">
+                    {/* A draft opens on its questions, a published survey on its links (Kunal, 2026-12-16). */}
+                    <Link href={`/surveys/${s.id}?tab=${s.published ? 'share' : 'build'}`} data-testid="survey-open-link">
+                      {s.name}
+                    </Link>
+                    <div className="muted small">{s.client ?? 'No client'}</div>
+                  </td>
+                  <td data-label="Status">
+                    <span className={`badge ${s.status.toLowerCase()}`}>{STATUS_LABEL[s.status] ?? s.status.toLowerCase()}</span>
+                  </td>
+                  <td data-label="Published" className="small" data-testid="survey-publish-info">
+                    {publishInfo(s)}
+                  </td>
+                  <td data-label="Responses" className="num">
+                    {s.responses}
+                    <div className="muted small">{s.completes} complete</div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

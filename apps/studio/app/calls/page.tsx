@@ -11,6 +11,8 @@ import { ErrorNote, Shell } from '@/components/Shell';
 import { PageHeader } from '@/components/neon/PageHeader';
 import { PhoneCall } from 'lucide-react';
 import { InfoTip } from '@/components/neon/InfoTip';
+import { PhoneAppSurveys } from '@/components/PhoneApp';
+import { useMe } from '@/lib/useMe';
 
 interface CallSurvey {
   id: string;
@@ -95,6 +97,10 @@ export default function CallsPage() {
   const [me, setMe] = useState<Me | null>(null);
   const [myPhone, setMyPhone] = useState('');
   const [dial, setDial] = useState<Dial | null>(null);
+  const member = useMe();
+  // The Phone button of a published survey opens this page with ?add=<survey id> (ADR 0059).
+  const [addSurveyId, setAddSurveyId] = useState<string | null | undefined>(undefined);
+  useEffect(() => setAddSurveyId(new URLSearchParams(window.location.search).get('add')), []);
 
   const load = useCallback(async () => {
     try {
@@ -237,6 +243,9 @@ export default function CallsPage() {
       <PageHeader icon={PhoneCall} tone={3} eyebrow="Fieldwork" title="Calls" help="page.calls">
         Phone interviews assigned to you. Take the next case, call the respondent and record the outcome.
       </PageHeader>
+      {member && member.role !== 'INTERVIEWER' && addSurveyId !== undefined ? (
+        <PhoneAppSurveys addSurveyId={addSurveyId} canEdit={member.role === 'ADMIN' || member.role === 'PROGRAMMER'} />
+      ) : null}
       <div className="grid2">
         <section className="panel stack" data-testid="call-surveys">
           <h2 style={{ margin: 0 }}>

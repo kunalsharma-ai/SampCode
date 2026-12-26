@@ -128,6 +128,29 @@ export class SurveysController {
       ...(company ? { client: company.name, clientId: company.id } : {}),
       ...(b.category ? { category: b.category } : {}),
     };
+    return this.inOwnProject(user, projectData, (projectId) =>
+      this.surveys.create(user, projectId, b.name, {
+        template: b.template,
+        libraryItemId: b.libraryItemId,
+        definition: b.definition,
+        presentation: b.presentation,
+        description: b.description,
+        title: b.title,
+        footer: b.footer,
+      }),
+    );
+  }
+
+  /**
+   * Issues #141 and #144: every survey has its own project record behind it (its vendors, end links, tracking
+   * and member access), never a folder shared with other surveys. Makes that project, then the survey in it;
+   * if the survey cannot be made the empty project is removed again.
+   */
+  private async inOwnProject<T>(
+    user: AuthUser,
+    projectData: { name: string; client?: string | null; clientId?: string | null; category?: string | null },
+    make: (projectId: string) => Promise<T>,
+  ): Promise<T> {
     const project = await this.prisma.project.create({
       data: {
         ...projectData,
@@ -137,17 +160,9 @@ export class SurveysController {
       },
     });
     try {
-      const survey = await this.surveys.create(user, project.id, b.name, {
-        template: b.template,
-        libraryItemId: b.libraryItemId,
-        definition: b.definition,
-        presentation: b.presentation,
-        description: b.description,
-        title: b.title,
-        footer: b.footer,
-      });
+      const made = await make(project.id);
       await this.audit.record(user, 'project.create', 'project', project.id, projectData);
-      return survey;
+      return made;
     } catch (e) {
       // Nothing was made: drop the empty project again so it does not linger.
       await this.prisma.projectMember.deleteMany({ where: { projectId: project.id } });
@@ -163,10 +178,6 @@ export class SurveysController {
     await this.prisma.survey.update({ where: { id }, data: { targetCompletes } });
     await this.audit.record(user, 'survey.target', 'survey', id, { before: survey.targetCompletes ?? null, after: targetCompletes });
     return { id, targetCompletes };
-  }
-
-  surveyDefaults(user: AuthUser, projectId: string) {
-    return this.surveys.surveyDefaults(user, projectId);
   }
 
   /**
@@ -236,8 +247,20 @@ export class SurveysController {
       if (c.status === 'QUOTA_FULL') t.quotaFull += c._count._all;
       tally.set(c.surveyId, t);
     }
+    // Publish information per survey (issue #144): the live version and when it was published.
+    const liveIds = rows.map((r) => r.liveVersionId).filter((v): v is string => !!v);
+    const liveVersions = new Map(
+      (liveIds.length
+        ? await this.prisma.surveyVersion.findMany({
+            where: { id: { in: liveIds } },
+            select: { id: true, version: true, publishedAt: true },
+          })
+        : []
+      ).map((v) => [v.id, v]),
+    );
     let items = rows.map((r) => {
       const t = tally.get(r.id) ?? zero();
+      const live = r.liveVersionId ? liveVersions.get(r.liveVersionId) : undefined;
       const access = readAccess(r.access);
       const edited = r.editedAt && r.editedAt > r.updatedAt ? r.editedAt : r.updatedAt;
       return {
@@ -256,6 +279,9 @@ export class SurveysController {
         publishedAt: r.firstPublishedAt,
         archivedAt: r.archivedAt,
         published: !!r.liveVersionId,
+        /** Version respondents get now, and when it was published (issue #144). */
+        liveVersion: live?.version ?? null,
+        lastPublishedAt: live?.publishedAt ?? null,
         openLink: access.open,
         responses: t.total,
         completes: t.complete,
@@ -326,11 +352,18 @@ export class SurveysController {
     const survey = await this.surveys.getSurvey(user, id);
     const latest = await this.prisma.surveyVersion.findFirst({ where: { surveyId: id }, orderBy: { version: 'desc' } });
     if (!latest) throw new NotFoundException('Survey has no versions');
-    const copy = await this.surveys.create(user, b.projectId ?? survey.projectId, b.name ?? `${survey.name} (copy)`, {
-      definition: latest.definition,
-      presentation: latest.presentation,
-      description: survey.description ?? undefined,
-    });
+    const name = b.name ?? `${survey.name} (copy)`;
+    const from = { definition: latest.definition, presentation: latest.presentation, description: survey.description ?? undefined };
+    // Issue #144: a copy is a survey of its own (own link, vendors, end links and tracking), for the same client
+    // and category; it joins another project only when an API caller names one.
+    const source = await this.prisma.project.findUniqueOrThrow({ where: { id: survey.projectId } });
+    const copy = b.projectId
+      ? await this.surveys.create(user, b.projectId, name, from)
+      : await this.inOwnProject(
+          user,
+          { name, client: source.client ?? null, clientId: source.clientId ?? null, category: source.category ?? null },
+          (projectId) => this.surveys.create(user, projectId, name, from),
+        );
     await this.audit.record(user, 'survey.duplicate', 'survey', copy.id, { from: id });
     return copy;
   }
@@ -565,12 +598,6 @@ export function surveysControllerRoutes(r: Router, c: SurveysController, kit: Ro
     '/api/projects/:projectId/surveys',
     ...kit.route({ controller: 'SurveysController', handler: 'list', method: 'get' }, (req) =>
       c.list(req.user as AuthUser, req.params.projectId),
-    ),
-  );
-  r.get(
-    '/api/projects/:projectId/survey-defaults',
-    ...kit.route({ controller: 'SurveysController', handler: 'surveyDefaults', method: 'get' }, (req) =>
-      c.surveyDefaults(req.user as AuthUser, req.params.projectId),
     ),
   );
   r.post(

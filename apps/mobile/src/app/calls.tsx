@@ -7,6 +7,7 @@ import { Async, Button, Card, Empty, ErrorNote, Field, H2, KV, List, Pill, Row, 
 import { useAction, useApi } from '@/lib/use-api';
 import { useSession } from '@/lib/session';
 import { useFeature } from '@/lib/entitlements-context';
+import { CALLBACK } from '@/lib/callbacks';
 
 interface CallSurvey {
   id: string;
@@ -32,21 +33,6 @@ interface Dial {
   status: string;
   error: string | null;
 }
-
-const CALLBACK = [
-  { key: '1', label: 'In 1 hour', at: () => new Date(Date.now() + 3_600_000) },
-  { key: '3', label: 'In 3 hours', at: () => new Date(Date.now() + 3 * 3_600_000) },
-  {
-    key: 'tomorrow',
-    label: 'Tomorrow 10:00',
-    at: () => {
-      const d = new Date();
-      d.setDate(d.getDate() + 1);
-      d.setHours(10, 0, 0, 0);
-      return d;
-    },
-  },
-] as const;
 
 /** CATI interviewer: take the next due case, call, run the interview and record the outcome. */
 export default function Calls() {
