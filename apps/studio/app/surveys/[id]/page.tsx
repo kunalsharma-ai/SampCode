@@ -17,9 +17,10 @@ import { useMe } from '@/lib/useMe';
 import { can } from '@/lib/permissions';
 import { useThemeModule } from '@/lib/theme/ThemeProvider';
 import { CopyField, ErrorNote, Shell } from '@/components/Shell';
-import { PhoneAppCard } from '@/components/PhoneApp';
+import { LaunchModeDialog, PhoneAppCard, phoneSurveyHref, type LaunchMode, type PhoneState } from '@/components/PhoneApp';
 import { VisualEditor } from '@/components/VisualEditor';
 import { RandomDataButton } from '@/components/RandomData';
+import { CopySurveyButton } from '@/components/CopySurvey';
 import { fixPageIds, friendlyPath } from '@/lib/ids';
 import { SurveyLinkBar, SurveyShare, useSurveyLinks, type SurveyLinkInfo } from '@/components/SurveyShare';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
@@ -34,7 +35,6 @@ import {
   UNLOCK_CONFIRM,
 } from '@/components/LiveLock';
 import { Programmer } from '@/components/Programmer';
-import { VoiceCommandButton } from '@/components/VoiceCommand';
 import { Assist } from '@/components/Assist';
 import { QaLab } from '@/components/QaLab';
 import { DesignStudio } from '@/components/DesignStudio';
@@ -67,6 +67,7 @@ import {
   Paintbrush,
   PencilLine,
   PencilRuler,
+  Phone,
   Redo2,
   Send,
   Share2,
@@ -165,6 +166,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   const readOnly = me?.role === 'VIEWER' || (!!me && !can(me, 'survey.edit'));
   const canPublish = can(me, 'survey.publish');
   const confirm = useConfirm();
+  const router = useRouter();
   const [survey, setSurvey] = useState<SurveyDetail | null>(null);
   const [draft, setDraft] = useState<DraftVersion | null>(null);
   const [def, setDef] = useState<SurveyDefinition | null>(null);
@@ -175,8 +177,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   const [tab, setTab] = useState<Tab>('build');
   // Blueprint phase 5: each studio area can have its own theme family.
   useThemeModule(tab === 'analysis' ? 'analysis' : ['distribute', 'capi', 'quality', 'results'].includes(tab) ? 'fieldwork' : 'build');
-  // An edit spoken as a voice command, handed to the AI architect.
-  const [voiceInstruction, setVoiceInstruction] = useState<{ text: string; n: number } | null>(null);
+  // Kunal 2026-12-26: a survey is launched online or as a phone survey (phone = in the phone app).
+  const [phone, setPhone] = useState<PhoneState | null>(null);
+  const [choosingLaunch, setChoosingLaunch] = useState(false);
   // Deep links from the dashboard: ?tab=assist&prompt=… or ?tab=qa.
   // Read from the router, not window.location: after a client-side link the address bar changes only once this page has rendered.
   const searchParams = useSearchParams();
@@ -223,6 +226,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   const load = useCallback(async () => {
     try {
       const [s, d] = await Promise.all([api<SurveyDetail>(`/surveys/${id}`), api<{ version: DraftVersion }>(`/surveys/${id}/draft`)]);
+      void api<PhoneState>(`/surveys/${id}/phone`).then(setPhone, () => setPhone(null));
       setSurvey(s);
       setDraft(d.version);
       const liveV = s.versions.find((v) => v.id === s.liveVersionId);
@@ -428,7 +432,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locked, tab]);
 
-  const publish = async () => {
+  /** Publish the draft; true when it went live. */
+  const publishNow = async (): Promise<boolean> => {
     if (
       isLive &&
       hasLiveChanges(liveChanges) &&
@@ -439,7 +444,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         tone: 'danger',
       }))
     )
-      return;
+      return false;
     if (unsaved) await save();
     setBusy(true);
     setError(null);
@@ -453,11 +458,52 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       // Client feedback 2026-11: show the test and live links right away, then go on to the reports.
       // They stay in Share & manage too (Studio feedback V2).
       setPublished({ version: r.version.version });
+      return true;
+    } catch (e) {
+      setError(e);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Add the (published) survey to the phone app, then open its calls in Fieldwork. */
+  const launchByPhone = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      setPhone(await api<PhoneState>(`/surveys/${id}/phone`, { method: 'PUT', body: { enabled: true } }));
+      router.push(phoneSurveyHref(id));
     } catch (e) {
       setError(e);
     } finally {
       setBusy(false);
     }
+  };
+
+  /** Publish: the first launch asks whether the survey runs online or by phone; later versions keep that choice. */
+  const publish = () => {
+    if (!survey?.liveVersionId && !phone?.inPhoneApp) setChoosingLaunch(true);
+    else void publishNow();
+  };
+  const launch = async (mode: LaunchMode) => {
+    setChoosingLaunch(false);
+    if ((await publishNow()) && mode === 'phone') await launchByPhone();
+  };
+
+  /** The phone button: open the survey's calls, or confirm launching it as a phone survey first. */
+  const phoneButton = async () => {
+    if (phone?.inPhoneApp) return router.push(phoneSurveyHref(id));
+    const ok = await confirm({
+      title: 'Launch this survey as a phone survey?',
+      message: survey?.liveVersionId
+        ? 'It is added to the phone app: assigned interviewers call respondents and run it from the SampCode Android app. Fieldwork calls opens next.'
+        : 'The survey is published now and added to the phone app: assigned interviewers call respondents and run it from the SampCode Android app. Fieldwork calls opens next.',
+      confirmLabel: survey?.liveVersionId ? 'Yes, launch by phone' : 'Publish and launch by phone',
+    });
+    if (!ok) return;
+    if (!survey?.liveVersionId && !(await publishNow())) return;
+    await launchByPhone();
   };
 
   if (!survey || !def || !draft) {
@@ -496,24 +542,30 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
               {fullPage ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}
               {fullPage ? 'Exit full page' : 'Full page'}
             </button>
+            {can(me, 'survey.create') ? (
+              <CopySurveyButton survey={survey} beforeCopy={!readOnly && unsaved ? () => save() : undefined} />
+            ) : null}
             {!readOnly ? (
               <>
-                <VoiceCommandButton
-                  language={def.language}
-                  onCommand={(c, heard) => {
-                    if (c.kind === 'tab' && tabFrom(c.tab)) {
-                      setTab(tabFrom(c.tab)!);
-                      setNotice(`Heard “${heard}”.`);
-                    } else if (c.kind === 'save') {
-                      setNotice(`Heard “${heard}”.`);
-                      if (unsaved) void save();
-                    } else if (c.kind === 'ai') {
-                      setVoiceInstruction({ text: c.instruction, n: Date.now() });
-                      setTab('assist');
-                      setNotice(`Heard “${heard}”. Check the instruction, then draft the proposal.`);
-                    } else setNotice(`Heard “${heard}”, but that is not a command.`);
-                  }}
-                />
+                <button
+                  type="button"
+                  className="icon"
+                  onClick={() => void phoneButton()}
+                  disabled={busy || (!phone?.inPhoneApp && (!canPublish || (!isLive && !publishable)))}
+                  title={
+                    phone?.inPhoneApp
+                      ? 'Phone survey: open its calls in Fieldwork'
+                      : !canPublish
+                        ? 'Only members who can publish launch a phone survey'
+                        : !isLive && !publishable
+                          ? 'Fix the errors in the logic check, then launch it as a phone survey'
+                          : 'Launch as a phone survey'
+                  }
+                  aria-label={phone?.inPhoneApp ? 'Open phone survey calls' : 'Launch as a phone survey'}
+                  data-testid="header-phone"
+                >
+                  <Phone size={15} aria-hidden="true" />
+                </button>
                 <span className="nx-undo" role="group" aria-label="Undo and redo">
                   <button
                     type="button"
@@ -562,6 +614,11 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
             Editing draft v{draft.version}
             {draft.status !== 'DRAFT' ? ` (${draft.status.toLowerCase()})` : ''} · live version: {live ? `v${live.version}` : 'none'}
           </span>
+          {isLive && phone ? (
+            <span className="badge" data-testid="launch-mode">
+              {phone.inPhoneApp ? 'phone survey' : 'online survey'}
+            </span>
+          ) : null}
           {survey.archivedAt ? <span className="badge">archived</span> : null}
           <span className="sc-autosave small" aria-live="polite" data-testid="autosave-state">
             {readOnly
@@ -581,6 +638,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           </span>
         </span>
       </PageHeader>
+      {choosingLaunch ? (
+        <LaunchModeDialog name={survey.name} onChoose={(m) => void launch(m)} onClose={() => setChoosingLaunch(false)} />
+      ) : null}
       {/* The survey link bar shows once the survey is published (Kunal, 2026-12-16); drafts use the test link in Share & manage. */}
       {links && isLive ? <SurveyLinkBar links={links} onShare={() => setTab('share')} /> : null}
       {notice ? <p className="ok-text">{notice}</p> : null}
@@ -695,13 +755,12 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       ) : null}
       {tab === 'assist' ? (
         <Assist
-          key={voiceInstruction?.n ?? 0}
           surveyId={id}
           language={def.language}
           readOnly={questionsReadOnly}
           dirty={unsaved}
           onApplied={load}
-          initialInstruction={voiceInstruction?.text ?? linkParams.get('prompt') ?? ''}
+          initialInstruction={linkParams.get('prompt') ?? ''}
           focusImport={linkParams.get('focus') === 'import'}
         />
       ) : null}
@@ -1707,19 +1766,7 @@ function SurveyManage({
                 </a>
               </>
             ) : null}
-            {can(me, 'survey.create') ? (
-              <button
-                disabled={busy}
-                onClick={() =>
-                  void act(async () => {
-                    const copy = await api<{ id: string }>(`/surveys/${survey.id}/duplicate`, { body: {} });
-                    router.push(`/surveys/${copy.id}`);
-                  })
-                }
-              >
-                Duplicate
-              </button>
-            ) : null}
+            {can(me, 'survey.create') ? <CopySurveyButton survey={survey} /> : null}
             {can(me, 'survey.delete') ? (
               <>
                 {survey.archivedAt ? (

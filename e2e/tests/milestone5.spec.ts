@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test';
 import { createSurvey, openVendors } from './survey-helper';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { autoConfirm, publishForFieldworkTabs } from './confirm-helper';
+import { autoConfirm, publishForFieldworkTabs, autoLaunchOnline } from './confirm-helper';
 
 const demo = readFileSync(join(__dirname, '../../docs/examples/demo-screener.json'), 'utf8');
 const run = `m5${Date.now().toString(36)}`;
@@ -63,6 +63,7 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   await settings.getByLabel('Minimum length (seconds)').fill('30');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.getByText(/Saved draft v\d+/)).toBeVisible();
+  await autoLaunchOnline(page);
   await page.getByRole('button', { name: 'Publish' }).click();
   await expect(page.getByText(/Published version \d+/)).toBeVisible();
   const surveyId = page.url().match(/\/surveys\/([^/?#]+)/)![1];

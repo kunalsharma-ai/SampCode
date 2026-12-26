@@ -12,6 +12,7 @@ import {
   SurveyHeader,
   SurveyWelcome,
   SurveyIntroPage,
+  SurveyEndPage,
   PageIntro,
   SurveyPage,
   SurveySide,
@@ -25,6 +26,7 @@ import {
   type DisplayQuestion,
   type FieldErrors,
   type PhotoHandler,
+  type EndPageText,
 } from '@zapx/survey-renderer';
 import type { AnswerValue, Answers, Theme } from '@zapx/survey-schema';
 import { textDirection } from '@zapx/survey-schema';
@@ -86,7 +88,16 @@ type State =
       isFirstPage: boolean;
       isTest: boolean;
     }
-  | { state: 'finished'; status: string; message: string; redirectUrl: string | null; isTest: boolean; look?: Look }
+  | {
+      state: 'finished';
+      status: string;
+      message: string;
+      redirectUrl: string | null;
+      isTest: boolean;
+      look?: Look;
+      /** End page heading, countdown and labels (older servers send none). */
+      end?: EndPageText & { delaySeconds: number; fallback: boolean };
+    }
   | { state: 'unavailable'; message: string }
   | { state: 'password'; title: string; wrong: boolean; look?: Look };
 
@@ -154,9 +165,10 @@ export function App() {
         window.scrollTo({ top: 0 });
         requestAnimationFrame(() => document.querySelector<HTMLElement>('.zx-card')?.focus());
       }
-      if (s.state === 'finished' && s.redirectUrl) {
-        const url = s.redirectUrl;
-        setTimeout(() => window.location.replace(url), 800);
+      if (s.state === 'finished') {
+        // The end page counts down and redirects itself.
+        document.title = s.end?.title || document.title;
+        window.scrollTo({ top: 0 });
       }
     },
     [resetSignals],
@@ -370,8 +382,14 @@ export function App() {
           <div className="zx-card" data-status={view.status}>
             {view.look?.theme.logo ? <SurveyHeader theme={view.look.theme} /> : null}
             {view.isTest ? <p className="zx-test-banner">Test response · status: {view.status}</p> : null}
-            <p>{view.message}</p>
-            {view.redirectUrl ? <p className="zx-help">Redirecting…</p> : null}
+            <SurveyEndPage
+              status={view.status}
+              title={view.end?.title}
+              message={view.message}
+              redirectUrl={view.redirectUrl}
+              delaySeconds={view.end?.delaySeconds ?? 1}
+              {...(view.end ? { text: view.end } : {})}
+            />
           </div>
         ) : showIntro && view.survey.intro ? (
           <div className="zx-card" tabIndex={-1} data-testid="survey-intro-card">

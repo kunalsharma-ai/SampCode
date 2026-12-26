@@ -254,7 +254,8 @@ a.btn:hover {
   align-items: center;
   gap: 4px;
   min-width: 0;
-  max-width: 280px;
+  /* 220px (was 280px) leaves room for the labelled Copy button in the row actions. */
+  max-width: 220px;
 }
 .sc-url {
   overflow: hidden;
@@ -667,4 +668,15 @@ label.field {
   border-radius: 4px;
   background: var(--accent, #2f5bea);
   vertical-align: middle;
+}
+
+/* Copy survey dialog (design only): what is copied and what is left out, side by side. */
+.sc-copy-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.sc-copy-lists ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
 }
