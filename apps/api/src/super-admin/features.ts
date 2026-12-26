@@ -251,6 +251,9 @@ const RULES: RouteRule[] = [
   { pattern: /^capi(\/|$)/, feature: 'capi' },
   { pattern: /^cati\/(cases\/:id\/dial|dials|me)(\/|$)/, feature: 'calls' },
   { pattern: /^surveys\/:id\/cati/, feature: 'cati' },
+  // The phone app (ADR 0059) is phone interviewing.
+  { pattern: /^surveys\/:id\/phone(\/|$)/, feature: 'cati' },
+  { pattern: /^phone(\/|$)/, feature: 'cati' },
   { pattern: /^cati(\/|$)/, feature: 'cati' },
   // Every survey's own permanent links are part of surveys; making vendor links stays distribution.
   { pattern: /^surveys\/:id\/links$/, feature: rw('surveys.view', 'distribution') },

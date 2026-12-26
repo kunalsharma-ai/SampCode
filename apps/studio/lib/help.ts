@@ -953,6 +953,26 @@ const entries = {
     how: ['Click a survey, then "Next case" to get someone to call.'],
     where: 'Start each calling session here.',
   },
+  'section.phoneApp': {
+    title: 'Phone interviews',
+    what: 'Whether phone calls for this survey are recorded, and the Phone button that adds the survey to the SampCode Android app.',
+    how: [
+      'Tick "Record phone calls" to record calls through the SampCode dialer (Twilio in Settings > Integrations).',
+      'Edit the notice the respondent hears before being connected.',
+      'After publishing, click Phone, then confirm to add the survey to the phone app.',
+    ],
+    where: 'After publishing and in Share & manage. Recordings play in Fieldwork calls and with each response in Quotas & data.',
+  },
+  'section.phoneAppSurveys': {
+    title: 'Phone app surveys',
+    what: 'Every survey interviewers can run from the SampCode Android app, with its status, calls, interviews, call backs and recordings.',
+    how: [
+      'Click "+ Add survey to phone app" (or a survey\'s Phone button) and confirm.',
+      'Click "View calls" to see each call: respondent, interviewer, outcome, interview and the recording to play.',
+      'Click Remove to take a survey out of the phone app (its calls and recordings stay).',
+    ],
+    where: 'Fieldwork calls. Interviewers must be assigned to the survey (Interviewers tab) to see it in the app.',
+  },
   'section.currentCall': {
     title: 'Current survey',
     what: 'The survey you are calling for, with the next case and its history.',
