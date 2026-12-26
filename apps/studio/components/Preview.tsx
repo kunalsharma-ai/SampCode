@@ -18,8 +18,10 @@ import {
   renderQuestion,
   pipeText,
   validatePage,
+  type SystemMessages,
 } from '@zapx/logic-engine';
 import {
+  SurveyEndPage,
   SurveyFooter,
   SurveyHeader,
   SurveyWelcome,
@@ -235,8 +237,16 @@ export function Preview({
           </div>
         ) : outcome ? (
           <div className="zx-card" data-testid="preview-outcome">
-            <p>
-              Interview ended: <strong>{outcome}</strong>
+            <SurveyEndPage
+              status={outcome.split(' ')[0]!}
+              title={endTitle(msg, outcome.split(' ')[0]!)}
+              message={outcomeMessage(msg, outcome.split(' ')[0]!, def.thankYou)}
+              redirectUrl={null}
+              delaySeconds={0}
+            />
+            <p className="zx-help">
+              Interview ended: <strong>{outcome}</strong>. Live respondents then go to the vendor&apos;s end link, or to www.sampledge.com
+              after 5 seconds when no end link is set.
             </p>
             <button className="zx-button" onClick={restart}>
               Start again
@@ -379,4 +389,24 @@ export function Preview({
       )}
     </div>
   );
+}
+
+const END_KEYS: Record<string, [keyof SystemMessages, keyof SystemMessages]> = {
+  complete: ['endTitleComplete', 'outcomeComplete'],
+  terminate: ['endTitleTerminate', 'outcomeTerminate'],
+  quota_full: ['endTitleQuotaFull', 'outcomeQuotaFull'],
+  quality_fail: ['endTitleQualityFail', 'outcomeQualityFail'],
+  security_reject: ['endTitleSecurityReject', 'outcomeSecurityReject'],
+  duplicate: ['endTitleDuplicate', 'outcomeDuplicate'],
+  partial: ['endTitlePartial', 'outcomePartial'],
+  technical_error: ['endTitleTechnicalError', 'outcomeTechnicalError'],
+};
+
+function endTitle(msg: SystemMessages, status: string): string {
+  return msg[(END_KEYS[status] ?? END_KEYS.terminate!)[0]];
+}
+
+function outcomeMessage(msg: SystemMessages, status: string, thankYou?: string): string {
+  if (status === 'complete' && thankYou) return thankYou;
+  return msg[(END_KEYS[status] ?? END_KEYS.terminate!)[1]];
 }

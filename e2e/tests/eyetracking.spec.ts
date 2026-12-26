@@ -9,6 +9,7 @@
  */
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { autoLaunchOnline } from './confirm-helper';
 
 const run = `eye${Date.now().toString(36)}`;
 const fixture = (f: string) => join(__dirname, '../fixtures', f);
@@ -89,6 +90,7 @@ test('eye tracking: editor, consent, camera with no face, skip, and results', as
   await expect(page.getByLabel('Area w').first()).toHaveValue(/^3[45](\.\d)?$/);
   await page.getByTestId('eyetrack-experimental').scrollIntoViewIfNeeded();
   await shot(page, 'eye-editor', page.locator('main'));
+  await autoLaunchOnline(page);
   await page.getByRole('button', { name: 'Publish' }).click();
   await expect(page.getByText(/Published version 1/)).toBeVisible();
 

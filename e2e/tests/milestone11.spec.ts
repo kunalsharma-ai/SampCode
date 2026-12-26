@@ -5,6 +5,7 @@
  */
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { autoLaunchOnline } from './confirm-helper';
 
 const run = `m11${Date.now().toString(36)}`;
 const fixture = (f: string) => join(__dirname, '../fixtures', f);
@@ -111,6 +112,8 @@ test('media in the editor, and the new question types for a respondent', async (
   await expect(rows.nth(0).locator('img.option-thumb')).toBeVisible();
   await rows.nth(1).getByLabel('Upload (file)').setInputFiles(fixture('pack-red.png'));
   await expect(rows.nth(1).locator('img.option-thumb')).toBeVisible();
+
+  await autoLaunchOnline(page);
 
   await page.getByRole('button', { name: 'Publish' }).click();
   await expect(page.getByText(/Published version 1/)).toBeVisible();

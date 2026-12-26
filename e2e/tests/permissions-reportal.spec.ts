@@ -71,7 +71,7 @@ test('users with permission checkboxes and the survey reportal link', async ({ p
   await expect(pat.getByTestId('survey-table')).toContainText('Reportal wave');
   await expect(pat.getByTestId('new-survey')).toHaveCount(0);
   await expect(pat.getByRole('button', { name: 'Archive Reportal wave' })).toHaveCount(0);
-  await expect(pat.getByRole('button', { name: 'Duplicate Reportal wave' })).toHaveCount(0);
+  await expect(pat.getByRole('button', { name: 'Copy survey Reportal wave' })).toHaveCount(0);
   // The server refuses it too.
   expect((await pat.request.post('/api/surveys', { data: { name: 'Nope' }, headers })).status()).toBe(403);
 
