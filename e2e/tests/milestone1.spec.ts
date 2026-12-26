@@ -87,7 +87,8 @@ test('program, publish, respond, redirect, export', async ({ page, context }) =>
 
   await page.getByRole('button', { name: 'Publish' }).click();
   await expect(page.getByText(/Published version 1/)).toBeVisible();
-  await expect(page.locator('.badge.live')).toBeVisible();
+  // Published: the page moves to Share & manage (Build and the other editing tabs hide), which shows the badge too.
+  await expect(page.locator('.badge.live').first()).toBeVisible();
 
   // --- Links ---
   await page.getByRole('tab', { name: 'Distribution' }).click();

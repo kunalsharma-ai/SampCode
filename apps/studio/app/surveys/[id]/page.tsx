@@ -28,6 +28,7 @@ import {
   describeLiveChanges,
   hasLiveChanges,
   LiveChangesNotice,
+  LIVE_HIDDEN_TABS,
   LiveLockBanner,
   LiveQuestionList,
   liveQuestionChanges,
@@ -416,9 +417,20 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   const locked = isLive && !unlocked;
   /** Read only for the tabs that edit questions: viewers always, everyone while a live survey is locked. */
   const questionsReadOnly = readOnly || locked;
+  /** Edit questions on a live survey: after the confirmation the editing tabs come back and Build opens. */
   const unlock = async () => {
-    if (await confirm(UNLOCK_CONFIRM)) setUnlocked(true);
+    if (await confirm(UNLOCK_CONFIRM)) {
+      setUnlocked(true);
+      setTab('build');
+    }
   };
+  /** Tabs hidden while the live survey is locked (Kunal, 2026-12-26). */
+  const hiddenTab = (t: Tab) => locked && (LIVE_HIDDEN_TABS as readonly string[]).includes(t);
+  // A hidden tab can't stay open (default tab, deep link, voice command, or the lock coming back after publishing).
+  useEffect(() => {
+    if (hiddenTab(tab)) setTab('share');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locked, tab]);
 
   /** Publish the draft; true when it went live. */
   const publishNow = async (): Promise<boolean> => {
@@ -634,6 +646,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       {notice ? <p className="ok-text">{notice}</p> : null}
       <ErrorNote error={error} />
       {isLive && !locked ? <LiveChangesNotice changes={liveChanges} /> : null}
+      {/* Share & manage has its own live bar with the same buttons. */}
+      {locked && tab !== 'share' ? <LiveLockBanner canEdit={!readOnly} onUnlock={() => void unlock()} /> : null}
 
       <div className="tabs nx-tabs nx-sticky-tabs" role="tablist" aria-label="Survey sections">
         {(
@@ -654,8 +668,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
             ['analysis', 'Analysis'],
           ] as Array<[Tab, string]>
         )
-          // Fieldwork and data tabs appear once the survey is published (live).
-          .filter(([k]) => isLive || !AFTER_PUBLISH.includes(k))
+          // Fieldwork and data tabs appear once the survey is published (live); the editing tabs then hide until Edit questions.
+          .filter(([k]) => (isLive || !AFTER_PUBLISH.includes(k)) && !hiddenTab(k))
           .map(([k, label]) => {
             const Icon = TAB_ICONS[k] ?? ClipboardCheck;
             return (
@@ -693,14 +707,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           def={def}
           locked={locked}
           onViewQuestions={() => setTab('build')}
-          onEditQuestions={() =>
-            void (async () => {
-              if (!locked || (await confirm(UNLOCK_CONFIRM))) {
-                setUnlocked(true);
-                setTab('build');
-              }
-            })()
-          }
+          onEditQuestions={() => void unlock()}
           onEndVariable={(param, previous) => def && edit(withEndVariableInDef(def, param, previous))}
           presentation={pres}
           links={links}
@@ -711,9 +718,6 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         />
       ) : null}
       {tab === 'vendors' ? <SurveyVendors projectId={survey.projectId} surveyId={id} published={isLive} /> : null}
-      {locked && ['build', 'json', 'code', 'assist'].includes(tab) ? (
-        <LiveLockBanner canEdit={!readOnly} onUnlock={() => void unlock()} />
-      ) : null}
       {tab === 'build' || tab === 'json' ? (
         <div className="editor" style={{ gridTemplateColumns: 'minmax(0,1fr) 320px' }}>
           <div>
@@ -1516,6 +1520,8 @@ function SurveyManage({
   const [templateName, setTemplateName] = useState(survey.name);
   const [templateCategory, setTemplateCategory] = useState<string>(TEMPLATE_CATEGORIES[0]);
   const [templateSaved, setTemplateSaved] = useState(false);
+  // While a live survey is locked the Build tab is hidden (2026-12-26), so its question list opens here.
+  const [showQuestions, setShowQuestions] = useState(false);
   const counts = survey.responseCounts ?? {};
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const complete = counts.COMPLETE ?? 0;
@@ -1549,17 +1555,28 @@ function SurveyManage({
           <span style={{ flex: 1, minWidth: 0 }}>
             <strong>This survey is live.</strong>{' '}
             {locked
-              ? 'Its question list is locked (view only). To change anything in the running study, click Edit questions.'
+              ? 'Its questions are locked (view only), so Build, JSON, Programmer, AI & import and Design are hidden. To change anything in the running study, click Edit questions.'
               : 'You are editing its questions: respondents keep the live version until you publish again.'}
           </span>
-          <button type="button" onClick={onViewQuestions} data-testid="view-live-questions">
-            <ListChecks size={15} aria-hidden="true" /> {locked ? 'View question list (locked)' : 'Open question list'}
+          <button
+            type="button"
+            onClick={locked ? () => setShowQuestions((v) => !v) : onViewQuestions}
+            aria-expanded={locked ? showQuestions : undefined}
+            data-testid="view-live-questions"
+          >
+            <ListChecks size={15} aria-hidden="true" />{' '}
+            {locked ? (showQuestions ? 'Hide question list' : 'View question list (locked)') : 'Open question list'}
           </button>
           {locked && !readOnly ? (
             <button type="button" onClick={onEditQuestions} data-testid="edit-live-questions">
               <PencilLine size={15} aria-hidden="true" /> Edit questions
             </button>
           ) : null}
+        </div>
+      ) : null}
+      {locked && showQuestions && def ? (
+        <div style={{ gridColumn: '1 / -1' }}>
+          <LiveQuestionList def={def} />
         </div>
       ) : null}
       <section className="panel stack">

@@ -125,7 +125,7 @@ test('cleaning, segments, dashboards, automation, governance, SMS channel and ar
   await expect(page.getByTestId('freq-SAT')).toHaveCount(0);
 
   // --- Cleaning rules in the editor ---
-  await page.getByRole('tab', { name: 'Build' }).click();
+  // Live survey: Build is hidden until Edit questions is confirmed, which opens it (2026-12-26).
   await unlockLiveQuestions(page);
   await page
     .getByRole('navigation', { name: 'Survey outline' })
