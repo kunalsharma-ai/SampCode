@@ -150,6 +150,8 @@ describe('Milestone 1 flow: create, check, publish, respond, redirect, quota, ex
     st = await answer(s.token, 'P4', { COMMENTS: '=HYPERLINK("http://x")' });
     expect(st).toMatchObject({ state: 'finished', status: 'complete' });
     expect(st.redirectUrl).toBe('https://platform.sampledge.com/response/status?status=complete&uid=RESP-1');
+    // A vendor end link: a short countdown on the end page, no Sampledge fallback.
+    expect(st.end).toMatchObject({ title: 'Survey complete!', delaySeconds: 3, fallback: false });
 
     // re-entering with the same UID is a duplicate
     const again = await startFromLink(url);
