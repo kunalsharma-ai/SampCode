@@ -65,11 +65,17 @@ test('program, publish, respond, redirect, export', async ({ page, context }) =>
   broken.pages[2].condition = 'UNKNOWN_Q == 1';
   await page.getByLabel('Survey definition JSON').fill(JSON.stringify(broken));
   await page.getByRole('button', { name: 'Apply JSON' }).click();
-  await expect(page.getByTestId('logic-report')).toContainText('"UNKNOWN_Q" is not a question in this survey');
+  // The logic check lives under QA lab (Kunal 2026-12-26); the editor only shows a notice that links there.
+  await expect(page.getByTestId('logic-notice')).toContainText('1 error(s) stop publishing');
   await expect(page.getByRole('button', { name: 'Publish' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Open logic check in QA lab' }).click();
+  await expect(page.getByTestId('logic-report')).toContainText('"UNKNOWN_Q" is not a question in this survey');
 
+  await page.getByRole('tab', { name: 'JSON' }).click();
   await page.getByLabel('Survey definition JSON').fill(demo);
   await page.getByRole('button', { name: 'Apply JSON' }).click();
+  await expect(page.getByTestId('logic-notice')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'QA lab' }).click();
   await expect(page.getByTestId('logic-report')).toContainText('Ready to publish');
 
   // Visual editor shows the same definition

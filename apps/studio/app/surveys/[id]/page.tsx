@@ -603,7 +603,11 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                   hidden={!canPublish}
                   disabled={busy || !publishable}
                   title={
-                    publishable ? '' : languageBlockers.length ? languageBlockers.join(' ') : 'Fix the errors in the logic check first'
+                    publishable
+                      ? ''
+                      : languageBlockers.length
+                        ? languageBlockers.join(' ')
+                        : 'Fix the errors in the logic check first (QA lab tab)'
                   }
                 >
                   Publish
@@ -724,19 +728,28 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       ) : null}
       {tab === 'vendors' ? <SurveyVendors projectId={survey.projectId} surveyId={id} published={isLive} /> : null}
       {tab === 'build' || tab === 'json' ? (
-        <div className="editor" style={{ gridTemplateColumns: 'minmax(0,1fr) 320px' }}>
-          <div>
-            {tab === 'build' ? (
-              locked ? (
-                <LiveQuestionList def={def} />
-              ) : (
-                <VisualEditor def={def} onChange={edit} readOnly={readOnly} surveyId={id} />
-              )
+        // Kunal 2026-12-26: no Logic check pane beside the editor, so the question card runs to the right edge.
+        // The full check lives under QA lab; here only a one-line notice shows while errors stop publishing.
+        <div className="stack">
+          {!publishable && !locked ? (
+            <div className="panel row" data-testid="logic-notice" role="status" style={{ justifyContent: 'space-between' }}>
+              <span className="error-text">
+                {report.schemaIssues.length
+                  ? 'The definition is incomplete.'
+                  : `${(report.analysis?.errors ?? 0) + languageBlockers.length} error(s) stop publishing.`}
+              </span>
+              <button onClick={() => setTab('qa')}>Open logic check in QA lab</button>
+            </div>
+          ) : null}
+          {tab === 'build' ? (
+            locked ? (
+              <LiveQuestionList def={def} />
             ) : (
-              <JsonEditor def={def} onApply={edit} readOnly={questionsReadOnly} />
-            )}
-          </div>
-          <LogicReport schemaIssues={report.schemaIssues} analysis={report.analysis} languageBlockers={languageBlockers} />
+              <VisualEditor def={def} onChange={edit} readOnly={readOnly} surveyId={id} />
+            )
+          ) : (
+            <JsonEditor def={def} onApply={edit} readOnly={questionsReadOnly} />
+          )}
         </div>
       ) : null}
       {tab === 'code' ? <Programmer surveyId={id} def={def} onApply={edit} readOnly={questionsReadOnly} /> : null}
@@ -769,7 +782,15 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           focusImport={linkParams.get('focus') === 'import'}
         />
       ) : null}
-      {tab === 'qa' ? <QaLab surveyId={id} readOnly={readOnly} dirty={dirty} hasLive={!!survey.liveVersionId} /> : null}
+      {tab === 'qa' ? (
+        <QaLab
+          surveyId={id}
+          readOnly={readOnly}
+          dirty={dirty}
+          hasLive={!!survey.liveVersionId}
+          logicCheck={<LogicReport schemaIssues={report.schemaIssues} analysis={report.analysis} languageBlockers={languageBlockers} />}
+        />
+      ) : null}
       {tab === 'distribute' && isLive ? (
         <div className="stack">
           <Distribute survey={survey} readOnly={readOnly} onChanged={() => void Promise.all([load(), reloadLinks()])} />
