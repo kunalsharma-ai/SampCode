@@ -28,7 +28,7 @@ test('saved survey cards: trash icon beside "Start a survey from it", with a Rem
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   for (const name of ['Snack study', 'Drinks study']) {
     const res = await page.request.post('/api/library', { data: { kind: 'SURVEY', name, content: definition }, headers: csrf });

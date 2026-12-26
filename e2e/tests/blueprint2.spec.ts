@@ -17,7 +17,7 @@ test('right-to-left translation, glossary and saved test cases', async ({ page }
   await page.getByLabel('Email').fill(`admin@${run}.e2e.test`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   await page.getByTestId('hero-create-survey').click();
   const dialog = page.getByRole('dialog', { name: 'Create a survey' });

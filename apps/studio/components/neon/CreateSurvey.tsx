@@ -86,11 +86,10 @@ export function CreateSurveyDialog({
   const [newCategory, setNewCategory] = useState('');
   const [clients, setClients] = useState<Array<{ id: string; name: string }> | null>(null);
   const [title, setTitle] = useState('');
-  // Title and footer respondents see (issue #135): the project's client defaults, editable here.
+  // Title and footer respondents see: set here for each survey (issue #143), not taken from the client.
   const [shownTitle, setShownTitle] = useState('');
   const [titleEdited, setTitleEdited] = useState(false);
   const [footer, setFooter] = useState('');
-  const [defaults, setDefaults] = useState<{ client: string | null; title: string; footer: string } | null>(null);
   const [mode, setMode] = useState<StartMode>(initialMode);
   const [prompt, setPrompt] = useState('');
   const [template, setTemplate] = useState('');
@@ -109,6 +108,9 @@ export function CreateSurveyDialog({
     setMode(initialTemplate ? 'template' : initialMode);
     setTemplate(initialTemplate ?? '');
     setError(null);
+    setTitleEdited(false);
+    setShownTitle('');
+    setFooter('');
     void api<Array<{ id: string; name: string }>>('/companies?kind=CLIENT').then(
       (list) => {
         setClients(list);
@@ -126,39 +128,10 @@ export function CreateSurveyDialog({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, initialMode, initialTemplate, onClose]);
 
-  // The chosen client brings its default title and footer.
-  useEffect(() => {
-    if (!open) return;
-    const none = { client: null, title: '', footer: '' };
-    if (!clientId || clientId === NO_CLIENT) {
-      setDefaults(none);
-      return;
-    }
-    let live = true;
-    const load = api<{ name: string; surveyTitle?: string | null; surveyFooter?: string | null }>(`/companies/${clientId}`).then((c) => ({
-      client: c.name,
-      title: c.surveyTitle ?? '',
-      footer: c.surveyFooter ?? '',
-    }));
-    void load.then(
-      (d) => live && setDefaults(d),
-      () => live && setDefaults(none),
-    );
-    return () => {
-      live = false;
-    };
-  }, [open, clientId]);
-  useEffect(() => {
-    if (!defaults) return;
-    setTitleEdited(false);
-    setShownTitle(defaults.title);
-    setFooter(defaults.footer);
-  }, [defaults]);
-
   if (!open) return null;
 
-  // Until it is typed, the title follows the client's default, else the survey name.
-  const respondentTitle = titleEdited ? shownTitle : defaults?.title || title;
+  // Until it is typed, the title respondents see follows the survey name.
+  const respondentTitle = titleEdited ? shownTitle : title;
 
   const chosen = locked ? (templates ?? []).find((t) => t.value === template) : undefined;
 
@@ -296,11 +269,9 @@ export function CreateSurveyDialog({
             />
           </label>
         </div>
-        {defaults?.client && (defaults.title || defaults.footer) ? (
-          <p className="muted small" style={{ marginTop: -6 }}>
-            Filled in from {defaults.client}&apos;s defaults on the Companies page. Change or clear them for this survey.
-          </p>
-        ) : null}
+        <p className="muted small" style={{ marginTop: -6 }}>
+          Each survey has its own title and footer. Change them later in the survey&apos;s Design tab.
+        </p>
         {locked ? (
           <section className="stack" style={{ gap: 6 }} aria-labelledby="chosen-template-title" data-testid="chosen-template">
             <span id="chosen-template-title" className="muted small">

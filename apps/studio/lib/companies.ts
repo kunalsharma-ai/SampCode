@@ -22,7 +22,4 @@ export interface Company {
   staticUrls: StatusMap;
   statusWords: StatusMap;
   uidParam: string | null;
-  /** Clients: default survey title and footer for their new surveys (issue #135). */
-  surveyTitle?: string | null;
-  surveyFooter?: string | null;
 }

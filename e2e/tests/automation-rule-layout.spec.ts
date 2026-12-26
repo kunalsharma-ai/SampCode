@@ -31,7 +31,7 @@ test('Automation: New rule form fields line up (issue #131)', async ({ page }) =
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   await page.goto('/automation');
   await page.getByTestId('new-rule').click();

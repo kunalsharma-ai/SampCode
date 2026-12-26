@@ -8,6 +8,8 @@
  * New project form sat under the list.
  * Issue #141: no project folders any more. Surveys are filed by client: the "Client" filter on top shows one
  * client's surveys, a new survey picks its client (not a project), and the list pages by page number.
+ * Issue #144: no folders at all. Every survey is its own row (own link, vendors, end links and tracking) with its
+ * publish information: the live version and when it was published.
  */
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -18,8 +20,9 @@ import { useMe } from '@/lib/useMe';
 import { ErrorNote, Shell, copyText } from '@/components/Shell';
 import { PageHeader } from '@/components/neon/PageHeader';
 import { CreateSurveyDialog, type StartMode } from '@/components/neon/CreateSurvey';
-import { projectCategoryLabel } from '@/components/neon/ProjectsSection';
+import { projectCategoryLabel } from '@/lib/categories';
 import { pageNumbers } from '@/lib/pageNumbers';
+import { publishInfo } from '@/lib/publishInfo';
 
 interface Row {
   id: string;
@@ -38,6 +41,8 @@ interface Row {
   createdAt: string;
   lastModified: string;
   publishedAt: string | null;
+  liveVersion?: number | null;
+  lastPublishedAt?: string | null;
   archivedAt: string | null;
   published: boolean;
   openLink: boolean;
@@ -61,7 +66,7 @@ const STATUS_LABEL: Record<string, string> = { '': 'All', DRAFT: 'Draft', LIVE: 
 /** Columns "Customize" can add (issue #133). Off by default: the list looks as before until one is ticked. */
 const OPTIONAL_COLUMNS = [
   ['client', 'Client'],
-  ['category', 'Project category'],
+  ['category', 'Category'],
   ['target', 'Completes / target'],
   ['terminates', 'Terminations'],
   ['quotaFull', 'Quota full'],
@@ -333,6 +338,7 @@ export default function SurveysPage() {
                 {show('client') ? <th scope="col">Client</th> : null}
                 {show('category') ? <th scope="col">Category</th> : null}
                 <th scope="col">Status</th>
+                <th scope="col">Published</th>
                 <th scope="col" className="num">
                   Responses
                 </th>
@@ -408,6 +414,9 @@ export default function SurveysPage() {
                         </span>
                       )}
                       {s.archivedAt ? <span className="badge">archived</span> : null}
+                    </td>
+                    <td data-label="Published" className="small" data-testid="survey-publish-info">
+                      {publishInfo(s)}
                     </td>
                     <td data-label="Responses" className="num">
                       {s.responses}

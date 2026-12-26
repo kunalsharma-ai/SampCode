@@ -53,9 +53,6 @@ export const companySchema = z
     address: optionalText(CONTACT_LIMITS.addressMax),
     country: optionalText(80),
     notes: optionalText(CONTACT_LIMITS.notesMax),
-    /** Clients: title and footer every new survey for this client starts with (issue #135). */
-    surveyTitle: optionalText(CONTACT_LIMITS.surveyTitleMax),
-    surveyFooter: optionalText(CONTACT_LIMITS.surveyFooterMax),
     /** Vendors: redirect end link per outcome status. */
     staticUrls: statusMap(URL_TEMPLATE).prefault({}),
     statusWords: statusMap(z.string().min(1).max(60)).prefault({}),
@@ -129,15 +126,12 @@ export class CompaniesController {
 
   private static data(input: z.infer<typeof companySchema>) {
     const vendor = isVendor(input.kind);
-    const client = isClient(input.kind);
     return {
       ...input,
       code: vendor ? (input.code ?? null) : null,
       uidParam: vendor ? (input.uidParam ?? null) : null,
       staticUrls: (vendor ? input.staticUrls : {}) as Prisma.InputJsonValue,
       statusWords: (vendor ? input.statusWords : {}) as Prisma.InputJsonValue,
-      surveyTitle: client ? (input.surveyTitle ?? null) : null,
-      surveyFooter: client ? (input.surveyFooter ?? null) : null,
     };
   }
 

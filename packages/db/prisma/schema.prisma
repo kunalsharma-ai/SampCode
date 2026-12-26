@@ -336,10 +336,6 @@ model Company {
   statusWords Json        @default("{}")
   /// Vendors: name of the respondent id variable that ends their links (uid, pid, rid…).
   uidParam    String?
-  /// Clients: default title shown to respondents on top of each new survey for this client (issue #135).
-  surveyTitle  String?
-  /// Clients: default small print under each new survey for this client (issue #135).
-  surveyFooter String?
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
   deletedAt   DateTime?

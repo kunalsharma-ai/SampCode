@@ -5,6 +5,7 @@
  * in and sees only the assigned project.
  */
 import { expect, test } from '@playwright/test';
+import { createSurvey } from './survey-helper';
 import { autoConfirm } from './confirm-helper';
 
 const run = `m6${Date.now().toString(36)}`;
@@ -20,15 +21,11 @@ test('project access, API keys, webhooks and the audit log', async ({ page, brow
   await page.getByLabel('Email').fill(`e2e-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
-  for (const name of ['Alpha study', 'Beta study']) {
-    await page.getByLabel('Name').fill(name);
-    await page.getByRole('button', { name: 'Create project' }).click();
-    // Stay on the list instead of opening the new project's setup.
-    await page.getByTestId('project-created-dialog').getByRole('button', { name: 'Stay here' }).click();
-    await expect(page.getByRole('link', { name })).toBeVisible();
-  }
+  // Issue #144: no project folders; each survey has its own member access.
+  const alphaId = await createSurvey(page, 'Alpha study');
+  await createSurvey(page, 'Beta study');
 
   // --- Team: a programmer with assigned project access ---
   await page.getByRole('link', { name: 'Settings' }).click();
@@ -66,14 +63,12 @@ test('project access, API keys, webhooks and the audit log', async ({ page, brow
   await hook.getByRole('button', { name: 'Show deliveries' }).click();
   await expect(hook.getByTestId('webhook-deliveries')).toContainText('webhook.test');
 
-  // --- Project access: add Pat to Alpha only ---
-  // Issue #141: survey rows no longer link a project folder; the dashboard's project list does.
-  await page.getByRole('link', { name: 'Dashboard' }).first().click();
-  await page.getByRole('link', { name: 'Alpha study' }).click();
+  // --- Survey access: add Pat to Alpha only (its Vendors & redirects tab) ---
+  await page.goto(`/surveys/${alphaId}?tab=vendors`);
   const access = page.getByTestId('project-access');
   await access.getByLabel('Member to add').selectOption({ label: 'Pat Programmer (programmer)' });
-  await access.getByRole('button', { name: 'Add to project' }).click();
-  await expect(access.getByRole('row', { name: /Pat Programmer/ })).toContainText('added to this project');
+  await access.getByRole('button', { name: 'Add to survey' }).click();
+  await expect(access.getByRole('row', { name: /Pat Programmer/ })).toContainText('added to this survey');
 
   // --- Audit log ---
   await page.goto('/settings/audit');
@@ -92,8 +87,8 @@ test('project access, API keys, webhooks and the audit log', async ({ page, brow
   await pat.getByLabel('Email').fill(patEmail);
   await pat.getByLabel('Password').fill('member-password-1');
   await pat.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(pat.getByRole('heading', { name: 'Projects' })).toBeVisible();
-  await expect(pat.getByRole('link', { name: 'Alpha study' })).toBeVisible();
+  await expect(pat.getByTestId('dashboard-surveys')).toBeVisible();
+  await expect(pat.getByTestId('dashboard-surveys').getByRole('link', { name: 'Alpha study' })).toBeVisible();
   await expect(pat.getByRole('link', { name: 'Beta study' })).toHaveCount(0);
   await expect(pat.getByRole('link', { name: 'API keys' })).toBeVisible();
 });

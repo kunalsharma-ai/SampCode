@@ -27,7 +27,7 @@ test('single sign-on, SCIM token, plan usage and disabling members', async ({ pa
   await page.getByLabel('Email').fill(`admin@${domain}`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
   await page.getByRole('link', { name: 'Settings' }).click();
 
   // --- Plan and usage ---
@@ -72,7 +72,7 @@ test('single sign-on, SCIM token, plan usage and disabling members', async ({ pa
   await other.goto('/login');
   await other.getByLabel('Email').fill(`newcomer@${domain}`);
   await other.getByRole('button', { name: 'Sign in with SSO' }).click();
-  await expect(other.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(other.getByTestId('dashboard-surveys')).toBeVisible();
   await expect(other.getByText('Nia Newcomer · viewer')).toBeVisible();
 
   // The disabled member cannot sign in.
