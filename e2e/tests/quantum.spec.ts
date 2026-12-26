@@ -77,6 +77,8 @@ test('appearance settings apply live, follow the member and fall back to the org
   await expect(page.getByText(/Royal Amethyst is now the default/)).toBeVisible();
 
   await page.goto('/settings');
+  // Issue #145: team members are on Settings > Users & permissions.
+  await page.goto('/settings/users');
   const team = page.getByTestId('team');
   await team.getByLabel('Member name').fill('Pat Programmer');
   await team.getByLabel('Member email').fill(`pat@${run}.e2e.test`);

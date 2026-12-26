@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
+import { can } from '@/lib/permissions';
 import { useThemeModule } from '@/lib/theme/ThemeProvider';
 import { ErrorNote, Shell } from '@/components/Shell';
 import { DashboardSurveys } from '@/components/neon/DashboardSurveys';
@@ -137,7 +138,8 @@ export default function DashboardPage() {
   const [ai, setAi] = useState<{ configured: boolean; model?: string } | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [dialog, setDialog] = useState<StartMode | null>(null);
-  const canEdit = !!me && me.role !== 'VIEWER';
+  // Issue #145: creating surveys needs the "Add new surveys" permission.
+  const canCreate = can(me, 'survey.create');
 
   const load = useCallback(() => api<Summary>('/dashboard').then(setData, setError), []);
   useEffect(() => {
@@ -200,7 +202,7 @@ export default function DashboardPage() {
                 ) : null}
                 .
               </p>
-              {canEdit ? (
+              {canCreate ? (
                 <div className="row nx-hero-actions">
                   <button className="primary nx-cta" onClick={() => setDialog('blank')} data-testid="hero-create-survey">
                     <Plus size={18} aria-hidden="true" /> Create survey
@@ -560,7 +562,7 @@ export default function DashboardPage() {
             </div>
           </section>
 
-          <DashboardSurveys canEdit={canEdit} onNew={() => setDialog('blank')} />
+          <DashboardSurveys canEdit={canCreate} onNew={() => setDialog('blank')} />
         </div>
 
         {/* ---- Right rail ---- */}
@@ -607,7 +609,7 @@ export default function DashboardPage() {
                   );
                 return (
                   <li key={c.label}>
-                    <button className="nx-copilot-item" onClick={c.action} disabled={!canEdit}>
+                    <button className="nx-copilot-item" onClick={c.action} disabled={!canCreate}>
                       {inner}
                     </button>
                   </li>

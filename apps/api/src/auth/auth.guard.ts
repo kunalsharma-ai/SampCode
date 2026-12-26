@@ -8,6 +8,7 @@ import { API_KEY_PREFIX, AUTH_COOKIE, CLIENT_HEADER, CSRF_HEADER, lowerRole, typ
 import { SESSION_ALGORITHMS } from './session';
 import { type PlanCatalogService } from '../super-admin/plan-catalog.service';
 import { featureForRoute, resolveEntitlements, type Entitlements } from '../super-admin/features';
+import { PERMISSIONS, permissionForRoute } from './permissions';
 
 /** lastSeenAt is written at most this often per member. */
 const LAST_SEEN_GRANULARITY_MS = 60_000;
@@ -22,6 +23,7 @@ const MEMBER_SELECT = {
   role: true,
   email: true,
   projectScope: true,
+  permissions: true,
   disabledAt: true,
   superAdmin: true,
   featureOverrides: true,
@@ -37,6 +39,7 @@ interface MemberRow {
   role: RoleName;
   email: string;
   projectScope: AuthUser['projectScope'];
+  permissions: unknown;
   superAdmin: boolean;
   featureOverrides: unknown;
   mobileAccess: boolean;
@@ -95,6 +98,22 @@ export class AuthGuard implements Authenticator {
     // (the CAPI app API), never the studio's projects, surveys, data or settings.
     if (req.user.role === 'INTERVIEWER' && !roles?.includes('INTERVIEWER')) throw new ForbiddenException('Your role cannot do this');
     if (roles && !roles.includes(req.user.role)) throw new ForbiddenException('Your role cannot do this');
+    this.checkPermission(req);
+  }
+
+  /** Issue #145: a programmer limited to some permissions (checkboxes on Users & permissions) is refused the rest. */
+  private checkPermission(req: RequestWithUser) {
+    const granted = req.user?.permissions;
+    if (req.user?.role !== 'PROGRAMMER' || !Array.isArray(granted)) return;
+    const path = (req.route?.path ?? req.path ?? '').replace(/^\/?api\//, '').replace(/\/$/, '');
+    const needed = permissionForRoute(req.method, path);
+    if (!needed || granted.includes(needed)) return;
+    const label = PERMISSIONS.find(([k]) => k === needed)?.[1] ?? needed;
+    throw new ForbiddenException({
+      message: `You do not have permission for this: ${label.toLowerCase()}. Ask your administrator.`,
+      code: 'PERMISSION_DENIED',
+      permission: needed,
+    });
   }
 
   /**
@@ -146,7 +165,15 @@ export class AuthGuard implements Authenticator {
     const member = u as MemberRow;
     return {
       member,
-      user: { id: u.id, tenantId: u.tenantId, role: u.role, email: u.email, projectScope: u.projectScope, superAdmin: u.superAdmin },
+      user: {
+        id: u.id,
+        tenantId: u.tenantId,
+        role: u.role,
+        email: u.email,
+        projectScope: u.projectScope,
+        superAdmin: u.superAdmin,
+        permissions: Array.isArray(u.permissions) ? (u.permissions as string[]) : null,
+      },
     };
   }
 
@@ -176,6 +203,8 @@ export class AuthGuard implements Authenticator {
       email: creator.email,
       projectScope: creator.projectScope,
       role: lowerRole(key.role, creator.role),
+      // A key is bound by its creator's permissions too (issue #145).
+      permissions: Array.isArray(creator.permissions) ? (creator.permissions as string[]) : null,
       apiKeyId: key.id,
       superAdmin: false,
     };

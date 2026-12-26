@@ -12,6 +12,8 @@ export interface AuthUser {
   apiKeyId?: string;
   /** Super admin of the whole installation (never through an API key). */
   superAdmin?: boolean;
+  /** Issue #145: the permissions a programmer was limited to; null or missing = everything the role allows. */
+  permissions?: string[] | null;
   /** The client that sent the request: the mobile app sends X-ZAPX-Client: mobile. */
   client?: 'web' | 'mobile';
 }

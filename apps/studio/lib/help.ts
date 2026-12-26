@@ -232,6 +232,16 @@ const entries = {
     ],
     where: 'Every survey has its own vendors, end links and tracking: there are no survey folders to group them (issue #144).',
   },
+  'section.reportal': {
+    title: 'Reportal link',
+    what: 'A link to a live status report of this survey: title, status, publish dates, completes against the target, outcomes, interview length, daily progress and vendors.',
+    how: [
+      'Switch the reportal link on.',
+      'Choose who may open it: anyone with the link, or signed-in members who can see this survey.',
+      'Copy the link and send it. "New link" stops the old link; switching off stops it too.',
+    ],
+    where: 'Share it with clients or teammates who only need to follow fieldwork. Test responses are never counted.',
+  },
   'tab.share': {
     title: 'Share & manage',
     what: "The survey's permanent links and everything about who can answer: QR code, embed code, share buttons, password, schedule, response limit, plus status, duplicate, archive and delete.",
@@ -780,10 +790,22 @@ const entries = {
 
   // ---------------------------------------------------------------- settings
   'section.team': {
-    title: 'Team',
-    what: 'Everyone in your organization and their role: admin, programmer, viewer or interviewer.',
-    how: ['Click "Add member", enter their email and choose a role.', 'Set project access to all or assigned projects.'],
-    where: 'Use it when someone joins or leaves, or needs different rights.',
+    title: 'Users and permissions',
+    what: 'Everyone in your organization, their role (admin, programmer, viewer or interviewer), which surveys they see and, for programmers, what they may do.',
+    how: [
+      'Under "Add a team member", enter the name, email and a first password and choose a role.',
+      'For a programmer, tick the permissions: add new surveys, edit, publish, delete, download data, share reportal links.',
+      "Set survey access to all surveys, or to assigned surveys only (add them in a survey's Vendors & redirects tab).",
+      'Click "Change permissions of …" on a row to change a member\'s boxes later.',
+    ],
+    where: 'Use it when someone joins or leaves, or needs different rights. Changes apply to their next action.',
+    tip: 'A viewer with assigned survey access can read only those surveys and their members-only reportal links.',
+  },
+  'page.users': {
+    title: 'Users & permissions',
+    what: 'Create users with exactly the permissions they need, as checkboxes (issue #145).',
+    how: ['Add a member and tick their permissions.', "Change a member's role, survey access or permissions from the list."],
+    where: 'Settings > Users & permissions, for administrators.',
   },
   'section.ai': {
     title: 'AI',

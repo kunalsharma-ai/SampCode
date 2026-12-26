@@ -59,6 +59,8 @@ export interface Me {
   canManageIntegrations?: boolean;
   /** Super admin of the whole installation: may open the super admin console. */
   superAdmin?: boolean;
+  /** Issue #145: what this member may do (permission checkboxes); missing on older servers = the role's default. */
+  permissions?: string[];
   /** Features of this member in the web CRM; kept up to date live by useMe. */
   entitlements?: Entitlements;
 }

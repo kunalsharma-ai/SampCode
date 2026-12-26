@@ -10,7 +10,6 @@ import { useMe } from '@/lib/useMe';
 import { useThemeModule } from '@/lib/theme/ThemeProvider';
 import { ErrorNote, Shell } from '@/components/Shell';
 import { LayerEditor, emptyLayer, type Layer } from '@/components/RedirectRules';
-import { Team } from '@/components/Team';
 import { ApiKeys } from '@/components/ApiKeys';
 import { Webhooks } from '@/components/Webhooks';
 import { DataGovernance } from '@/components/DataGovernance';
@@ -308,7 +307,15 @@ export default function SettingsPage() {
         <DataGovernance />
         <PlanUsage />
         <Billing />
-        <Team />
+        <section className="panel stack" data-testid="team-moved">
+          <h2 style={{ margin: 0 }}>Users and permissions</h2>
+          <p className="muted small" style={{ margin: 0 }}>
+            Team members, their roles, survey access and permission checkboxes are on their own page.
+          </p>
+          <Link className="btn" href="/settings/users">
+            Open Users &amp; permissions
+          </Link>
+        </section>
         <SsoSettings />
         <ScimSettings />
         <ApiKeys isAdmin />

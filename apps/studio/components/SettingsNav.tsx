@@ -6,7 +6,7 @@
  */
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { KeyRound, Monitor, Plug, ScrollText, Settings } from 'lucide-react';
+import { KeyRound, Monitor, Plug, ScrollText, Settings, UserCog } from 'lucide-react';
 import { hasFeature } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 
@@ -17,6 +17,8 @@ export function SettingsNav() {
   const on = (key: string) => hasFeature(me, key);
   const items: Array<{ href: string; label: string; icon: typeof Settings }> = [];
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings', label: 'Organization', icon: Settings });
+  // Issue #145: users with permission checkboxes have their own page.
+  if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/users', label: 'Users & permissions', icon: UserCog });
   if (me.role === 'PROGRAMMER' && on('api_keys')) items.push({ href: '/settings', label: 'API keys', icon: KeyRound });
   items.push({ href: '/settings/appearance', label: 'Application view settings', icon: Monitor });
   if (me.canManageIntegrations) items.push({ href: '/settings/integrations', label: 'Integrations', icon: Plug });
