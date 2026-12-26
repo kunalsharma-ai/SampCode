@@ -11,8 +11,6 @@ import {
   LogOut,
   Menu,
   PhoneCall,
-  ScrollText,
-  UserCog,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -58,14 +56,12 @@ function navFor(me: Me | null): NavItem[] {
   if (on('automation')) items.push({ href: '/automation', label: 'Automation', icon: Workflow });
   // Kunal 2026-12-16: "Themes & appearance" is no longer its own menu entry; it is the "Application view
   // settings" section of Settings (/settings/appearance), which every member can open.
-  const viewSettings = ['/settings/appearance', '/settings/integrations'];
+  const viewSettings = ['/settings/appearance', '/settings/integrations', '/settings/users', '/settings/audit'];
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings', label: 'Settings', icon: Settings, match: viewSettings });
-  else items.push({ href: '/settings/appearance', label: 'Settings', icon: Settings, match: ['/settings/integrations'] });
-  if (me.role === 'ADMIN') {
-    // Issue #145: create users with permission checkboxes.
-    if (on('settings')) items.push({ href: '/settings/users', label: 'Users & permissions', icon: UserCog });
-    if (on('audit_log')) items.push({ href: '/settings/audit', label: 'Audit log', icon: ScrollText });
-  } else if (me.role === 'PROGRAMMER' && on('api_keys')) items.push({ href: '/settings', label: 'API keys', icon: KeyRound });
+  else
+    items.push({ href: '/settings/appearance', label: 'Settings', icon: Settings, match: ['/settings/integrations', '/settings/audit'] });
+  // Kunal 2026-12-26: "Users & permissions" (issue #145) and "Audit log" are only under Settings, not in this menu.
+  if (me.role === 'PROGRAMMER' && on('api_keys')) items.push({ href: '/settings', label: 'API keys', icon: KeyRound });
   return items;
 }
 
