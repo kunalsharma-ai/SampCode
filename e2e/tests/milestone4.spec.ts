@@ -5,6 +5,7 @@
  * PROJEXA vendor form.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { autoLaunchOnline } from './confirm-helper';
 import { createSurvey, openVendors } from './survey-helper';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -153,6 +154,7 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await page.getByRole('button', { name: 'Apply JSON' }).click();
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.getByText(/Saved draft v1/)).toBeVisible();
+  await autoLaunchOnline(page);
   await page.getByRole('button', { name: 'Publish' }).click();
   await expect(page.getByText(/Published version 1/)).toBeVisible();
   const surveyId = page.url().match(/\/surveys\/([^/?#]+)/)![1];

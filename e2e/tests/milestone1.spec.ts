@@ -5,6 +5,7 @@
  * redirected to the Sampledge platform URLs (complete, overquota); the export holds their data.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { autoLaunchOnline } from './confirm-helper';
 import { createSurvey, openVendors } from './survey-helper';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -81,6 +82,8 @@ test('program, publish, respond, redirect, export', async ({ page, context }) =>
   await page.getByLabel('Woman', { exact: true }).check();
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(page.getByTestId('preview-outcome')).toContainText('terminate (rule T_UNDERAGE)');
+
+  await autoLaunchOnline(page);
 
   await page.getByRole('button', { name: 'Publish' }).click();
   await expect(page.getByText(/Published version 1/)).toBeVisible();
