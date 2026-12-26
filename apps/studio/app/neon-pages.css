@@ -1844,6 +1844,26 @@ input.nx-rule-message {
 .sc-launch-option input {
   margin-top: 3px;
 }
+.sc-interviewer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 4px 16px;
+  max-height: 220px;
+  overflow: auto;
+}
+.sc-interviewer-list .sc-iv-name {
+  white-space: nowrap;
+}
+.sc-interviewer-list .sc-iv-email {
+  overflow-wrap: anywhere;
+}
+.sc-interviewer-form .row input {
+  flex: 1;
+  min-width: 140px;
+}
 .sc-phone-focus > td {
   background: color-mix(in srgb, var(--q-accent) 10%, transparent);
 }

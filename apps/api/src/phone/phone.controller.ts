@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { parseBody } from '../common/validation';
 import type { AuthUser } from '../auth/auth.types';
 import { CAN_EDIT } from '../auth/decorators';
+import { isCommonPassword } from '../auth/password-policy';
 import { type PhoneService } from './phone.service';
 
 const CALLERS = ['ADMIN', 'PROGRAMMER', 'INTERVIEWER'] as const;
@@ -26,6 +27,20 @@ const startSchema = z.object({
   note: z.string().max(500).optional(),
 });
 
+const interviewersSchema = z.object({ interviewerIds: z.array(z.string().min(1).max(64)).max(500) });
+
+const newInterviewerSchema = z.object({
+  name: z.string().trim().min(1, 'Enter the interviewer’s name').max(120),
+  email: z.string().trim().email().toLowerCase(),
+  password: z
+    .string()
+    .min(10, 'The password needs at least 10 characters')
+    .max(200)
+    .refine((p) => !isCommonPassword(p), 'This password is too common. Choose another one.'),
+  /** false: only create the member (the launch pop-up assigns them when the survey is published). */
+  assign: z.boolean().default(true),
+});
+
 /** The phone app (ADR 0059): phone-app surveys in Fieldwork > Calls, and calls started in the Android app. */
 export class PhoneController {
   constructor(private readonly phone: PhoneService) {}
@@ -40,6 +55,15 @@ export class PhoneController {
   }
   calls(user: AuthUser, id: string) {
     return this.phone.calls(user, id);
+  }
+  interviewers(user: AuthUser, id: string) {
+    return this.phone.interviewers(user, id);
+  }
+  setInterviewers(user: AuthUser, id: string, body: unknown) {
+    return this.phone.setInterviewers(user, id, parseBody(interviewersSchema, body).interviewerIds);
+  }
+  addInterviewer(user: AuthUser, id: string, body: unknown) {
+    return this.phone.addInterviewer(user, id, parseBody(newInterviewerSchema, body));
   }
   surveys(user: AuthUser) {
     return this.phone.mySurveys(user);
@@ -71,6 +95,24 @@ export function phoneControllerRoutes(r: Router, c: PhoneController, kit: RouteK
     '/api/surveys/:id/phone/calls',
     ...kit.route({ controller: 'PhoneController', handler: 'calls', method: 'get', roles: [...STAFF] }, (req) =>
       c.calls(req.user as AuthUser, req.params.id),
+    ),
+  );
+  r.get(
+    '/api/surveys/:id/phone/interviewers',
+    ...kit.route({ controller: 'PhoneController', handler: 'interviewers', method: 'get', roles: [...STAFF] }, (req) =>
+      c.interviewers(req.user as AuthUser, req.params.id),
+    ),
+  );
+  r.put(
+    '/api/surveys/:id/phone/interviewers',
+    ...kit.route({ controller: 'PhoneController', handler: 'setInterviewers', method: 'put', roles: [...CAN_EDIT] }, (req) =>
+      c.setInterviewers(req.user as AuthUser, req.params.id, req.body),
+    ),
+  );
+  r.post(
+    '/api/surveys/:id/phone/interviewers',
+    ...kit.route({ controller: 'PhoneController', handler: 'addInterviewer', method: 'post', status: 201, roles: ['ADMIN'] }, (req) =>
+      c.addInterviewer(req.user as AuthUser, req.params.id, req.body),
     ),
   );
   r.get(

@@ -84,7 +84,11 @@ export class ExportRunner {
         orderBy: [{ startedAt: 'asc' }, { id: 'asc' }],
         take: PAGE,
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-        include: { vendor: { select: { code: true } }, version: { select: { version: true } }, interviewer: { select: { email: true } } },
+        include: {
+          vendor: { select: { code: true } },
+          version: { select: { version: true } },
+          interviewer: { select: { email: true, name: true } },
+        },
       });
       rows.push(...page);
       await hooks.onProgress?.(rows.length, total);

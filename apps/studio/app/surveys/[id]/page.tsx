@@ -179,7 +179,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   useThemeModule(tab === 'analysis' ? 'analysis' : ['distribute', 'capi', 'quality', 'results'].includes(tab) ? 'fieldwork' : 'build');
   // Kunal 2026-12-26: a survey is launched online or as a phone survey (phone = in the phone app).
   const [phone, setPhone] = useState<PhoneState | null>(null);
-  const [choosingLaunch, setChoosingLaunch] = useState(false);
+  /** The launch pop-up: 'any' at the first publish (online or phone), 'phone' from the phone icon. */
+  const [choosingLaunch, setChoosingLaunch] = useState<false | 'any' | 'phone'>(false);
   // Deep links from the dashboard: ?tab=assist&prompt=… or ?tab=qa.
   // Read from the router, not window.location: after a client-side link the address bar changes only once this page has rendered.
   const searchParams = useSearchParams();
@@ -471,12 +472,13 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
     }
   };
 
-  /** Add the (published) survey to the phone app, then open its calls in Fieldwork. */
-  const launchByPhone = async () => {
+  /** Add the (published) survey to the phone app with its interviewers, then open its calls in Fieldwork. */
+  const launchByPhone = async (interviewerIds: string[]) => {
     setBusy(true);
     setError(null);
     try {
       setPhone(await api<PhoneState>(`/surveys/${id}/phone`, { method: 'PUT', body: { enabled: true } }));
+      await api(`/surveys/${id}/phone/interviewers`, { method: 'PUT', body: { interviewerIds } });
       router.push(phoneSurveyHref(id));
     } catch (e) {
       setError(e);
@@ -487,27 +489,20 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
 
   /** Publish: the first launch asks whether the survey runs online or by phone; later versions keep that choice. */
   const publish = () => {
-    if (!survey?.liveVersionId && !phone?.inPhoneApp) setChoosingLaunch(true);
+    if (!survey?.liveVersionId && !phone?.inPhoneApp) setChoosingLaunch('any');
     else void publishNow();
   };
-  const launch = async (mode: LaunchMode) => {
+  const launch = async (mode: LaunchMode, interviewerIds: string[]) => {
     setChoosingLaunch(false);
-    if ((await publishNow()) && mode === 'phone') await launchByPhone();
+    if (mode === 'online') return void (await publishNow());
+    if (!survey?.liveVersionId && !(await publishNow())) return;
+    await launchByPhone(interviewerIds);
   };
 
-  /** The phone button: open the survey's calls, or confirm launching it as a phone survey first. */
-  const phoneButton = async () => {
+  /** The phone button: open the survey's calls, or launch it as a phone survey first (with its interviewers). */
+  const phoneButton = () => {
     if (phone?.inPhoneApp) return router.push(phoneSurveyHref(id));
-    const ok = await confirm({
-      title: 'Launch this survey as a phone survey?',
-      message: survey?.liveVersionId
-        ? 'It is added to the phone app: assigned interviewers call respondents and run it from the SampCode Android app. Fieldwork calls opens next.'
-        : 'The survey is published now and added to the phone app: assigned interviewers call respondents and run it from the SampCode Android app. Fieldwork calls opens next.',
-      confirmLabel: survey?.liveVersionId ? 'Yes, launch by phone' : 'Publish and launch by phone',
-    });
-    if (!ok) return;
-    if (!survey?.liveVersionId && !(await publishNow())) return;
-    await launchByPhone();
+    setChoosingLaunch('phone');
   };
 
   if (!survey || !def || !draft) {
@@ -554,7 +549,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                 <button
                   type="button"
                   className="icon"
-                  onClick={() => void phoneButton()}
+                  onClick={phoneButton}
                   disabled={busy || (!phone?.inPhoneApp && (!canPublish || (!isLive && !publishable)))}
                   title={
                     phone?.inPhoneApp
@@ -648,7 +643,14 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         </span>
       </PageHeader>
       {choosingLaunch ? (
-        <LaunchModeDialog name={survey.name} onChoose={(m) => void launch(m)} onClose={() => setChoosingLaunch(false)} />
+        <LaunchModeDialog
+          surveyId={id}
+          name={survey.name}
+          published={!!survey.liveVersionId}
+          phoneOnly={choosingLaunch === 'phone'}
+          onChoose={(m, interviewerIds) => void launch(m, interviewerIds)}
+          onClose={() => setChoosingLaunch(false)}
+        />
       ) : null}
       {/* The survey link bar shows once the survey is published (Kunal, 2026-12-16); drafts use the test link in Share & manage. */}
       {links && isLive ? <SurveyLinkBar links={links} onShare={() => setTab('share')} /> : null}
@@ -1398,6 +1400,7 @@ function Results({ surveyId, readOnly }: { surveyId: string; readOnly?: boolean 
               <tr>
                 <th>UID</th>
                 <th>Vendor</th>
+                <th>Interviewer</th>
                 <th>Language · device</th>
                 <th>Status</th>
                 <th>Reason</th>
@@ -1413,7 +1416,8 @@ function Results({ surveyId, readOnly }: { surveyId: string; readOnly?: boolean 
                   <td className="mono">
                     {r.uid} {r.isTest ? <span className="badge">test</span> : null}
                   </td>
-                  <td>{r.vendor?.code ?? (r.interviewer ? `${r.mode} · ${r.interviewer.name}` : '—')}</td>
+                  <td>{r.vendor?.code ?? (r.interviewer ? r.mode.toLowerCase() : '—')}</td>
+                  <td data-testid="response-interviewer">{r.interviewer?.name ?? '—'}</td>
                   <td>{[r.language, r.device].filter(Boolean).join(' · ') || '—'}</td>
                   <td>
                     <span className={`badge ${r.status.toLowerCase()}`}>{r.status.toLowerCase()}</span>

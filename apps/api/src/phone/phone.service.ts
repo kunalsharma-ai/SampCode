@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { hash } from 'bcryptjs';
 import { ConflictException, ForbiddenException, NotFoundException } from '../http/errors';
 import type { CatiCase, Survey } from '@zapx/db';
 import { type PrismaService } from '../common/prisma.service';
@@ -10,6 +11,7 @@ import { type TelephonyService } from '../cati/telephony.service';
 import { phoneHash } from '../cati/calling-rules';
 import { integration } from '../platform/integrations';
 import type { AuthUser } from '../auth/auth.types';
+import { type PlanService } from '../plans/plan.service';
 
 /** Statuses of a phone-app call, in the words the studio and the app show. */
 export type PhoneCallState = 'in_call' | 'interviewed' | 'callback' | 'retry' | 'closed';
@@ -37,6 +39,7 @@ export class PhoneService {
     private readonly secrets: SecretBox,
     private readonly cati: CatiService,
     private readonly telephony: TelephonyService,
+    private readonly plans: PlanService,
   ) {}
 
   private async survey(user: AuthUser, surveyId: string): Promise<Survey> {
@@ -115,6 +118,85 @@ export class PhoneService {
     return this.state(user, surveyId);
   }
 
+  // ---- Interviewers of a phone survey (Kunal 2026-12-26) -------------------------------------------
+
+  /**
+   * The organization's interviewers (team members with the interviewer role), each marked when assigned
+   * to this survey. Shown on the launch pop-up when "Phone survey" is chosen, on the phone card of the
+   * published panel and in Fieldwork > Calls. Assignments are the same ones the CAPI app uses.
+   */
+  async interviewers(user: AuthUser, surveyId: string) {
+    const s = await this.survey(user, surveyId);
+    const [people, assigned] = await Promise.all([
+      this.prisma.user.findMany({
+        where: { tenantId: user.tenantId, role: 'INTERVIEWER', disabledAt: null },
+        select: { id: true, name: true, email: true },
+        orderBy: { name: 'asc' },
+      }),
+      this.prisma.capiAssignment.findMany({ where: { surveyId: s.id, active: true }, select: { interviewerId: true } }),
+    ]);
+    const on = new Set(assigned.map((a) => a.interviewerId));
+    return {
+      interviewers: people.map((p) => ({ ...p, assigned: on.has(p.id) })),
+      /** Only administrators add new members (an interviewer is a sign-in to the Android app). */
+      canAddInterviewers: user.role === 'ADMIN',
+    };
+  }
+
+  /** Make exactly these interviewers the survey's assigned interviewers (others are ended, not deleted). */
+  async setInterviewers(user: AuthUser, surveyId: string, interviewerIds: string[]) {
+    const s = await this.survey(user, surveyId);
+    const ids = [...new Set(interviewerIds)];
+    const people = await this.prisma.user.findMany({
+      where: { id: { in: ids }, tenantId: user.tenantId, role: 'INTERVIEWER', disabledAt: null },
+      select: { id: true, email: true },
+    });
+    if (people.length !== ids.length) throw new NotFoundException('Interviewer not found');
+    const current = await this.prisma.capiAssignment.findMany({ where: { surveyId: s.id, active: true }, select: { interviewerId: true } });
+    const added = people.filter((p) => !current.some((c) => c.interviewerId === p.id));
+    const ended = current.filter((c) => !ids.includes(c.interviewerId)).map((c) => c.interviewerId);
+    for (const p of added)
+      await this.prisma.capiAssignment.upsert({
+        where: { surveyId_interviewerId: { surveyId: s.id, interviewerId: p.id } },
+        create: { tenantId: user.tenantId, surveyId: s.id, interviewerId: p.id },
+        update: { active: true },
+      });
+    if (ended.length)
+      await this.prisma.capiAssignment.updateMany({ where: { surveyId: s.id, interviewerId: { in: ended } }, data: { active: false } });
+    if (added.length || ended.length)
+      await this.audit.record(user, 'phone.interviewers_set', 'survey', s.id, { added: added.map((p) => p.email), ended: ended.length });
+    return this.interviewers(user, surveyId);
+  }
+
+  /**
+   * Add a new team member with the interviewer role (administrators only) and, unless told not to,
+   * assign them to the survey. The launch pop-up passes assign: false and assigns on publish.
+   */
+  async addInterviewer(user: AuthUser, surveyId: string, input: { name: string; email: string; password: string; assign: boolean }) {
+    const s = await this.survey(user, surveyId);
+    if (user.role !== 'ADMIN') throw new ForbiddenException('Only administrators can add team members. Ask an administrator.');
+    if (await this.prisma.user.findUnique({ where: { email: input.email } }))
+      throw new ConflictException('An account with this email already exists');
+    await this.plans.assertSeat(user.tenantId, 'INTERVIEWER');
+    const created = await this.prisma.user.create({
+      data: {
+        tenantId: user.tenantId,
+        email: input.email,
+        name: input.name,
+        role: 'INTERVIEWER',
+        projectScope: 'ALL',
+        passwordHash: await hash(input.password, 10),
+      },
+      select: { id: true, name: true, email: true },
+    });
+    await this.audit.record(user, 'user.create', 'user', created.id, { email: created.email, role: 'INTERVIEWER', from: 'phone survey' });
+    if (input.assign) {
+      await this.prisma.capiAssignment.create({ data: { tenantId: user.tenantId, surveyId: s.id, interviewerId: created.id } });
+      await this.audit.record(user, 'phone.interviewers_set', 'survey', s.id, { added: [created.email], ended: 0 });
+    }
+    return { interviewer: { ...created, assigned: input.assign }, ...(await this.interviewers(user, surveyId)) };
+  }
+
   /** Fieldwork > Calls: every phone-app survey with its status, calls, interviews and recordings. */
   async overview(user: AuthUser) {
     const surveys = await this.prisma.survey.findMany({
@@ -124,10 +206,15 @@ export class PhoneService {
     });
     return Promise.all(
       surveys.map(async (s) => {
-        const [byStatus, last, recordings] = await Promise.all([
+        const [byStatus, last, recordings, assigned] = await Promise.all([
           this.prisma.catiCase.groupBy({ by: ['status'], where: { surveyId: s.id, source: PHONE_APP }, _count: true }),
           this.prisma.catiCase.findFirst({ where: { surveyId: s.id, source: PHONE_APP }, orderBy: { updatedAt: 'desc' } }),
           this.phoneDials(s.id, { recordingStatus: 'stored' }).then((r) => r.length),
+          this.prisma.capiAssignment.findMany({
+            where: { surveyId: s.id, active: true },
+            select: { interviewer: { select: { name: true } } },
+            orderBy: { createdAt: 'asc' },
+          }),
         ]);
         const count = (st: string) => byStatus.find((r) => r.status === st)?._count ?? 0;
         return {
@@ -139,6 +226,7 @@ export class PhoneService {
           interviewed: count('DONE'),
           callbacks: count('CALLBACK'),
           recordings,
+          interviewers: assigned.map((a) => a.interviewer.name),
           lastCallAt: last?.updatedAt ?? null,
           ...(await this.recording(s.id)),
         };

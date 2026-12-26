@@ -215,7 +215,15 @@ export const PROVIDERS: Array<[Token, Factory]> = [
   [
     PhoneService,
     (get) =>
-      new PhoneService(get(PrismaService), get(AuditService), get(AccessService), get(SecretBox), get(CatiService), get(TelephonyService)),
+      new PhoneService(
+        get(PrismaService),
+        get(AuditService),
+        get(AccessService),
+        get(SecretBox),
+        get(CatiService),
+        get(TelephonyService),
+        get(PlanService),
+      ),
   ],
   [CaptureService, (get) => new CaptureService(get(PrismaService), get(FileStore), get(AuditService), get(SurveysService))],
   [

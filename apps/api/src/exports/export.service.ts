@@ -57,7 +57,7 @@ export type ExportRow = Pick<
   | 'reviewState'
 > & {
   vendor: { code: string } | null;
-  interviewer?: { email: string } | null;
+  interviewer?: { email: string; name?: string } | null;
   version: { version: number };
 };
 
@@ -88,8 +88,9 @@ export class ExportService {
       { key: 'test', label: 'Test response (1 = yes)', get: (r) => (r.isTest ? 1 : 0), values: YES_NO },
       { key: 'started_at', label: 'Started (UTC)', get: (r) => r.startedAt.toISOString() },
       { key: 'completed_at', label: 'Finished (UTC)', get: (r) => r.completedAt?.toISOString() ?? null },
-      { key: 'mode', label: 'Mode (cawi = online, capi = interviewer)', get: (r) => r.mode.toLowerCase() },
-      { key: 'interviewer', label: 'Interviewer (CAPI)', get: (r) => r.interviewer?.email ?? null },
+      { key: 'mode', label: 'Mode (cawi = online, capi = face to face, cati = phone)', get: (r) => r.mode.toLowerCase() },
+      { key: 'interviewer_name', label: 'Interviewer name (phone and CAPI)', get: (r) => r.interviewer?.name ?? null },
+      { key: 'interviewer', label: 'Interviewer email (phone and CAPI)', get: (r) => r.interviewer?.email ?? null },
       {
         key: 'loi_seconds',
         label: 'Length of interview (seconds)',

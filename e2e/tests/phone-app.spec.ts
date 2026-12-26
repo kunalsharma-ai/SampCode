@@ -95,7 +95,7 @@ test('record calls, Phone button with confirmation, and phone app surveys with t
   });
   expect(call.ok()).toBe(true);
   await page.reload();
-  await expect(row.locator('td').nth(3)).toHaveText('1');
+  await expect(row.locator('td').nth(4)).toHaveText('1');
   await row.getByRole('button', { name: 'View calls' }).click();
   const calls = page.getByTestId('phone-calls');
   await expect(calls).toContainText('Riya Sen');
@@ -150,13 +150,27 @@ test('top bar phone icon and the online or phone launch choice', async ({ page }
   await expect(page.getByRole('button', { name: 'Voice' })).toHaveCount(0);
   await shot(page, 'header-phone-icon');
   await page.getByTestId('header-phone').click();
-  const confirm = page.getByTestId('confirm-dialog');
-  await expect(confirm).toContainText('Launch this survey as a phone survey?');
+  const confirm = page.getByTestId('launch-mode-dialog');
+  await expect(confirm).toContainText('as a phone survey?');
+  await expect(confirm.getByTestId('launch-online')).toHaveCount(0);
+  // Kunal 2026-12-26: the launch pop-up lists the interviewers to assign; an admin adds a new one right there.
+  const people = confirm.getByTestId('phone-interviewers');
+  await expect(people).toContainText('No interviewers yet.');
+  await people.getByTestId('phone-interviewer-add').click();
+  await people.getByLabel('Interviewer name').fill('Neha Rao');
+  await people.getByLabel('Interviewer email').fill(`neha-${run}@test.zapx`);
+  await people.getByLabel('Interviewer password').fill('neha-phone-pass-1');
+  await people.getByTestId('phone-interviewer-save').click();
+  await expect(people.getByLabel('Assign Neha Rao')).toBeChecked();
+  await expect(people.getByTestId('phone-interviewers-count')).toHaveText('1 assigned');
   await shot(page, 'header-phone-confirm');
   await confirm.getByRole('button', { name: 'Publish and launch by phone' }).click();
   await expect(page).toHaveURL(new RegExp(`/calls\\?survey=${byIcon}`));
   const row = page.getByTestId(`phone-survey-${byIcon}`);
   await expect(row).toContainText('Launched from the phone icon');
+  await expect(row.getByTestId('phone-survey-interviewers')).toHaveText('Neha Rao');
+  // The open row lets the interviewers be changed too.
+  await expect(page.getByTestId('phone-interviewers').getByLabel('Assign Neha Rao')).toBeChecked();
   await expect(row.getByRole('button', { name: 'Hide calls' })).toBeVisible();
   await expect(page.getByText('No calls yet.')).toBeVisible();
   await shot(page, 'header-phone-calls');
@@ -173,11 +187,18 @@ test('top bar phone icon and the online or phone launch choice', async ({ page }
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   const launch = page.getByTestId('launch-mode-dialog');
   await expect(launch).toContainText('How will you launch');
+  // Online lists no interviewers; Phone survey does, with the team's interviewers to tick.
+  await expect(launch.getByTestId('phone-interviewers')).toHaveCount(0);
   await launch.getByTestId('launch-phone').check();
+  await launch.getByLabel('Assign Neha Rao').check();
   await shot(page, 'launch-mode-dialog');
   await launch.getByTestId('launch-confirm').click();
   await expect(page).toHaveURL(new RegExp(`/calls\\?survey=${byPhone}`));
   await expect(page.getByTestId(`phone-survey-${byPhone}`)).toBeVisible();
+  await expect(page.getByTestId(`phone-survey-${byPhone}`).getByTestId('phone-survey-interviewers')).toHaveText('Neha Rao');
+  // The published panel and Share & manage of a phone survey show its interviewers.
+  await page.goto(`/surveys/${byPhone}?tab=share`);
+  await expect(page.getByTestId('phone-app-card').getByLabel('Assign Neha Rao')).toBeChecked();
 
   // Online: published as before, not in the phone app.
   await page.goto(`/surveys/${online}`);
