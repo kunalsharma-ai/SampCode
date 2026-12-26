@@ -14,7 +14,7 @@ test('dashboard: real numbers, create a survey from the hero, find it with searc
   await page.getByLabel('Email').fill(`admin@${run}.e2e.test`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   // Neon AI is the default theme.
   await expect(page.locator('html')).toHaveAttribute('data-q-theme', 'neon-ai');
@@ -45,7 +45,7 @@ test('dashboard: real numbers, create a survey from the hero, find it with searc
   await expect(page.getByTestId('survey-table')).toContainText('Neon wave 1');
   await page.getByRole('link', { name: 'Dashboard' }).first().click();
   await expect(page.getByTestId('survey-status-strip')).toBeVisible();
-  await page.getByRole('combobox', { name: 'Search surveys' }).fill('wave');
+  await page.getByRole('combobox', { name: 'Search all surveys' }).fill('wave');
   await page.getByRole('option', { name: /Neon wave 1/ }).click();
   await expect(page.getByRole('heading', { name: 'Neon wave 1' })).toBeVisible();
 });

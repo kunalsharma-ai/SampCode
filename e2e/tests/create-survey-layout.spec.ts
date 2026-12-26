@@ -45,7 +45,7 @@ test('template cards in the create-survey dialog fit their content at every size
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
   // One existing project, so the project list has a choice and "+ New project…" must be picked on purpose.
   const res = await page.request.post('/api/projects', { data: { name: 'Existing project' }, headers: { 'x-zapx-csrf': '1' } });
   expect(res.ok()).toBe(true);
@@ -88,7 +88,7 @@ test('a template chosen in the question bank is final in the create-survey dialo
   await page.getByLabel('Email').fill(`admin-${id}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   await page.goto('/library');
   await page.getByRole('tab', { name: 'Built-in templates' }).click();

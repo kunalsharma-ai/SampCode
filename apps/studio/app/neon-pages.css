@@ -412,7 +412,15 @@ textarea:focus {
   gap: 8px;
   margin-top: 4px;
 }
-/* Project setup next steps (projects/[id]/page.tsx) */
+/* "Project created" acknowledgement (ProjectsSection.tsx) */
+.nx-project-created {
+  text-align: left;
+}
+.nx-success-icon {
+  color: var(--q-good, #16a34a);
+  background: color-mix(in srgb, var(--q-good, #16a34a) 14%, transparent);
+  box-shadow: 0 0 22px -6px var(--q-good, #16a34a);
+}
 .nx-setup-next {
   border-left: 3px solid var(--q-accent-text);
 }
@@ -1754,4 +1762,24 @@ input.nx-rule-message {
   .nx-rule-schedule > label.field {
     flex: 1 1 100%;
   }
+}
+
+/* Phone interviews card (ADR 0056): call recording option and the Phone button. */
+.sc-phone-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sc-phone-card .check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sc-phone-compact {
+  padding: 12px 14px;
+}
+[data-testid='phone-app-surveys'] audio,
+[data-testid='response-recording'] {
+  height: 32px;
+  max-width: 240px;
 }

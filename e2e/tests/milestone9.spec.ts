@@ -19,7 +19,7 @@ test('a call list worked by an interviewer', async ({ page, browser }) => {
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   // Set up through the API with the admin's session: a live survey and an assigned interviewer.
   const headers = { 'x-zapx-csrf': '1' };

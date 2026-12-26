@@ -29,5 +29,4 @@ a project folder, a Client filter on top shows the surveys of one client, and th
 ## Consequences
 
 - One survey per project from now on; `POST /api/projects/:id/surveys` still works for API callers and older data.
-- Kunal (2026-12-25): the dashboard's Projects list and New project form go too. The studio has no project list or
-  New project form; a project is opened from its survey (vendors, settings). `POST /api/projects` stays for API callers.
+- The dashboard still has its project list and New project form (issue #141 named only All surveys).

@@ -168,8 +168,8 @@ Example: a free-text `notes` field on projects.
 3. `apps/api/src/projects/projects.controller.ts`: add `notes: z.string().max(5000).optional()` to
    `createSchema` (and an update route if editing is needed). Controllers that `select` columns
    explicitly must list the new one.
-4. Studio: `apps/studio/app/projects/[id]/page.tsx` and the Create survey dialog
-   `apps/studio/components/neon/CreateSurvey.tsx` (it makes the survey's project, ADR 0055).
+4. Studio: `apps/studio/app/projects/[id]/page.tsx` and the create form in
+   `apps/studio/components/neon/CreateSurvey.tsx` / `ProjectsSection.tsx`.
 5. Export or analysis? Only if it is respondent data: `apps/api/src/exports/export.service.ts`.
 6. Tests: add a case to the relevant `apps/api/test/*.test.ts`.
 

@@ -1,7 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { FileText, FolderKanban, Search } from 'lucide-react';
+import { FileText, Search } from 'lucide-react';
 import { api } from '@/lib/api';
 
 interface Results {
@@ -9,7 +9,7 @@ interface Results {
   surveys: Array<{ id: string; name: string; status: string; projectId?: string; projectName: string; client?: string | null }>;
 }
 
-/** Top-bar search over the projects and surveys the member can see (GET /api/dashboard/search). Ctrl+K focuses it. */
+/** Top-bar search over the surveys the member can see (issue #144: no folders, so no projects) (GET /api/dashboard/search). Ctrl+K focuses it. */
 export function GlobalSearch() {
   const router = useRouter();
   const [q, setQ] = useState('');
@@ -58,16 +58,6 @@ export function GlobalSearch() {
           meta: `Survey · ${s.client ?? 'No client'} · ${s.status.toLowerCase()}`,
           kind: 'survey' as const,
         })),
-        // A survey made since issue #141 has its own project named after it: show the survey only.
-        ...results.projects
-          .filter((p) => !results.surveys.some((s) => s.projectId === p.id && s.name === p.name))
-          .map((p) => ({
-            key: `p${p.id}`,
-            href: `/projects/${p.id}`,
-            label: p.name,
-            meta: p.client ? `Project · ${p.client}` : 'Project',
-            kind: 'project' as const,
-          })),
       ]
     : [];
 
@@ -104,8 +94,8 @@ export function GlobalSearch() {
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={showList && items[active] ? `${listId}-${active}` : undefined}
-        aria-label="Search surveys"
-        placeholder="Search surveys and clients…"
+        aria-label="Search all surveys"
+        placeholder="Search all surveys…"
         value={q}
         onChange={(e) => {
           setQ(e.target.value);
@@ -133,7 +123,7 @@ export function GlobalSearch() {
                 go(it.href);
               }}
             >
-              {it.kind === 'survey' ? <FileText size={15} aria-hidden="true" /> : <FolderKanban size={15} aria-hidden="true" />}
+              <FileText size={15} aria-hidden="true" />
               <span>
                 <strong>{it.label}</strong>
                 <span className="muted small">{it.meta}</span>

@@ -1,6 +1,6 @@
 /**
  * Feedback of 2026-12-19:
- *  1. Projects: status tabs and sort of the dashboard project list (removed with issue #141).
+ *  1. Projects: the status tabs filled the project card; since issue #144 there is no project list at all.
  *  2. Companies: the client form is covered in milestone4.spec.ts.
  *  3. Share & manage: the Description box stays inside the Details card and resizes only in height.
  *  4. Build tab (issue #128): "+ Question", "From bank" and "Block" are real buttons, at least 36px tall,
@@ -48,7 +48,7 @@ const definition = {
   ],
 };
 
-test('Dec 19 feedback: description box and build buttons', async ({ page }) => {
+test('Dec 19 feedback: projects tabs, description box and build buttons', async ({ page }) => {
   test.setTimeout(150_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/login');
@@ -58,7 +58,7 @@ test('Dec 19 feedback: description box and build buttons', async ({ page }) => {
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   const headers = { 'x-zapx-csrf': '1' };
   const call = async (path: string, data: unknown, method: 'post' | 'put' = 'post') => {
@@ -67,12 +67,16 @@ test('Dec 19 feedback: description box and build buttons', async ({ page }) => {
     return res.json();
   };
   const project = await call('/projects', { name: 'Customer Satisfaction' });
+  await call('/projects', { name: 'Brand tracker W1' });
   const survey = await call(`/projects/${project.id}/surveys`, { name: 'Feedback check' });
   await call(`/surveys/${survey.id}/draft`, { definition }, 'put');
 
-  // --- 1. The dashboard project list (tabs and sort) went with issue #141 (surveys are filed by client).
+  // --- 1. Projects: issue #144 removed the dashboard's project list (no survey folders); surveys are listed instead.
   await page.goto('/');
   await setMode(page, 'Light');
+  await expect(page.getByRole('tablist', { name: 'Project status' })).toHaveCount(0);
+  await expect(page.locator('.nx-projects')).toHaveCount(0);
+  await expect(page.getByTestId('dashboard-surveys')).toContainText('Feedback check');
 
   // --- 2. Companies: the junk from the report is stopped with a message under each field.
   await page.goto('/companies?kind=CLIENT&new=1');

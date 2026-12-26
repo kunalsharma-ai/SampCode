@@ -20,7 +20,7 @@ test('surveys by client: client filter, page numbers, new survey picks a client'
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   const headers = { 'x-zapx-csrf': '1' };
   const call = async (path: string, data: unknown) => {
@@ -33,13 +33,6 @@ test('surveys by client: client filter, page numbers, new survey picks a client'
   // 22 Acme surveys and one without a client: more than one page of 20.
   for (let i = 1; i <= 22; i++) await call('/surveys', { name: `Acme study ${String(i).padStart(2, '0')}`, clientId: acme.id });
   await call('/surveys', { name: 'Loose study' });
-
-  // Kunal (2026-12-25): the dashboard has no Projects list or New project form either.
-  await page.goto('/');
-  await expect(page.getByTestId('hero-create-survey')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'New project' })).toHaveCount(0);
-  await expect(page.getByRole('tablist', { name: 'Project status' })).toHaveCount(0);
-  await shot(page, 'dashboard-no-projects');
 
   await page.goto('/surveys');
   const table = page.getByTestId('survey-table');

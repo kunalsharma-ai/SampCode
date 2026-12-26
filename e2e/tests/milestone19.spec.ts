@@ -72,7 +72,7 @@ test('dialing through the phone dialer', async ({ page, browser }) => {
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   const headers = { 'x-zapx-csrf': '1' };
   const post = async (path: string, data: unknown, method: 'post' | 'put' = 'post') => {

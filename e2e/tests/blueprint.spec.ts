@@ -14,7 +14,7 @@ test('template, question bank and programmer workspace', async ({ page }) => {
   await page.getByLabel('Email').fill(`admin@${run}.e2e.test`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   // --- Start from the brand health template ---
   await page.getByTestId('hero-create-survey').click();

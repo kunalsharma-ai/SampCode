@@ -1,7 +1,7 @@
 /**
- * Issue #135: a client's default survey title and footer (Companies page) fill the Create survey dialog,
- * can be changed there, and respondents see the title on top and the footer under the survey once it is
- * published. The Design tab marks the title as required.
+ * Issues #135 and #143: each survey gets its own title and footer in the Create survey dialog (the Companies
+ * page has no survey title or footer any more), and respondents see the title on top and the footer under
+ * the survey once it is published. The Design tab marks the title as required.
  * Set SHOTS=<folder> to also save screenshots.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -27,7 +27,7 @@ test('client survey title and footer reach the survey and its respondents', asyn
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   const headers = { 'x-zapx-csrf': '1' };
   const call = async (path: string, data: unknown, method: 'post' | 'put' = 'post') => {
@@ -35,21 +35,22 @@ test('client survey title and footer reach the survey and its respondents', asyn
     expect(res.ok(), `${path}: ${await res.text()}`).toBe(true);
     return res.json();
   };
-  await call('/companies', {
-    kind: 'CLIENT',
-    name: 'Acme Health',
-    surveyTitle: 'Acme customer panel',
-    surveyFooter: 'Your answers are confidential.',
-  });
+  await call('/companies', { kind: 'CLIENT', name: 'Acme Health' });
 
-  // The dialog fills the title and footer from the client; the footer is changed for this survey.
-  await page.goto('/');
-  await page.getByTestId('hero-create-survey').click();
+  // Issue #143: the company form (ticked as client) has no survey title or footer.
+  await page.goto('/companies?kind=CLIENT&new=1');
+  await expect(page.getByTestId('company-vendor').or(page.getByLabel('Notes'))).toBeVisible();
+  await expect(page.getByTestId('company-survey-defaults')).toHaveCount(0);
+  await expect(page.getByText('Default survey title')).toHaveCount(0);
+
+  // The dialog's title follows the survey name until typed; the footer starts empty.
+  await page.goto('/surveys');
+  await page.getByTestId('new-survey').click();
   const dialog = page.getByRole('dialog', { name: 'Create a survey' });
   await dialog.getByTestId('create-survey-client').selectOption({ label: 'Acme Health' });
   await dialog.getByLabel('Survey title').fill('Wave 1');
-  await expect(dialog.getByLabel('Title shown to respondents')).toHaveValue('Acme customer panel');
-  await expect(dialog.getByLabel('Footer shown to respondents')).toHaveValue('Your answers are confidential.');
+  await expect(dialog.getByLabel('Title shown to respondents')).toHaveValue('Wave 1');
+  await expect(dialog.getByLabel('Footer shown to respondents')).toHaveValue('');
   await dialog.getByLabel('Footer shown to respondents').fill('Privacy: acme.test/privacy');
   await shot(page, 'create-survey-title-footer');
   await dialog.getByLabel('Title shown to respondents').fill('');

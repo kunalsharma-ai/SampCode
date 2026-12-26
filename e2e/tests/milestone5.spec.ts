@@ -5,7 +5,7 @@
  * connection returns; the fieldwork dashboard shows both.
  */
 import { expect, test } from '@playwright/test';
-import { openNewProject } from './project-helper';
+import { createSurvey, openVendors } from './survey-helper';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { autoConfirm, publishForFieldworkTabs } from './confirm-helper';
@@ -24,7 +24,7 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   await page.getByLabel('Email').fill(`e2e-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   // --- Team: add a field interviewer ---
   await page.getByRole('link', { name: 'Settings' }).click();
@@ -36,16 +36,15 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   await team.getByRole('button', { name: 'Add member' }).click();
   await expect(team.getByRole('row', { name: /Ana Field/ })).toContainText('interviewer');
 
-  // --- Project, vendor, survey with quality rules set in the studio ---
-  await openNewProject(page, 'Field study');
-  await expect(page.getByRole('heading', { level: 1, name: 'Field study' })).toBeVisible();
+  // --- Survey, vendor and quality rules set in the studio (issue #144: no project folder) ---
   // Vendors are added from the organization's company list (Companies page).
   const made = await page.request.post('/api/companies', {
     data: { kind: 'VENDOR', name: 'Panel', code: 'PN' },
     headers: { 'x-zapx-csrf': '1' },
   });
   expect(made.ok(), await made.text()).toBe(true);
-  await page.reload();
+  await createSurvey(page, 'Field survey');
+  await openVendors(page);
   await page.getByLabel('Vendor to add').selectOption({ label: 'Panel (vid=PN)' });
   await page.getByRole('button', { name: '+ Add vendor' }).click();
   const editor = page.getByTestId('vendor-editor');
@@ -53,8 +52,6 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   await editor.getByRole('button', { name: 'Save vendor' }).click();
   await expect(page.getByRole('cell', { name: /Panel vid=PN/ })).toBeVisible();
 
-  await page.getByPlaceholder('New survey name').fill('Field survey');
-  await page.getByRole('button', { name: 'Create survey' }).click();
   await page.getByRole('tab', { name: 'JSON' }).click();
   await page.getByLabel('Survey definition JSON').fill(demo);
   await page.getByRole('button', { name: 'Apply JSON' }).click();

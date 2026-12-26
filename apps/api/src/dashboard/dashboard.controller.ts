@@ -248,8 +248,7 @@ export class DashboardController {
         take: 6,
       }),
       this.prisma.survey.findMany({
-        // Issue #141: surveys are found by their client too.
-        where: { ...this.access.surveys(user), OR: [{ name: contains }, { project: { client: contains } }] },
+        where: { ...this.access.surveys(user), name: contains },
         select: { id: true, name: true, status: true, projectId: true, project: { select: { name: true, client: true } } },
         orderBy: { updatedAt: 'desc' },
         take: 8,

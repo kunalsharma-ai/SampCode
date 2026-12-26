@@ -3,15 +3,14 @@
  * - The test link opens the questions before the first publish (no more "This survey is not available").
  * - Once published, the Build tab is a view-only list of questions; "Edit questions" asks first, and
  *   edits to questions that are live are called out until the next publish.
- * - Project status changes are made in the project, after a confirmation (the dashboard project list with
- *   quick status went with issue #141).
+ * - A published survey's status goes Live <-> Hold from All surveys (issue #144: the project list and page are gone).
  */
 import { expect, test } from '@playwright/test';
 
 const run = `lk${Date.now().toString(36)}`;
 const csrf = { 'x-zapx-csrf': '1' };
 
-test('test link before publish, live lock, and project status', async ({ page }) => {
+test('test link before publish, live lock, and quick project status', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/login');
   await page.getByRole('button', { name: 'New here? Create an organization' }).click();
@@ -20,7 +19,7 @@ test('test link before publish, live lock, and project status', async ({ page })
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /Build, program, test/ })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   const project = await (await page.request.post('/api/projects', { data: { name: `Lock ${run}` }, headers: csrf })).json();
   const survey = await (
@@ -65,14 +64,18 @@ test('test link before publish, live lock, and project status', async ({ page })
   await text.pressSequentially(' (edited)');
   await expect(page.getByTestId('live-changes-notice')).toContainText('You edited questions that are live');
 
-  // 4. Issue #141: no project list on the dashboard any more (survey Live / Hold is set in All surveys).
-  const draftProject = await (await page.request.post('/api/projects', { data: { name: `Draft ${run}` }, headers: csrf })).json();
+  // 4. Issue #144: no project list. A published survey goes Live <-> Hold from All surveys; a draft has no choice.
+  await page.goto('/surveys');
+  const row = page.getByTestId('survey-table').getByRole('row', { name: /Lock survey/ });
+  const status = row.getByTestId('survey-quick-status');
+  await expect(status).toHaveValue('LIVE');
+  await expect(status.locator('option')).toHaveText(['Live', 'Hold']);
+  await status.selectOption('PAUSED');
+  await expect(status).toHaveValue('PAUSED');
 
-  // 5. Inside the project any status can be chosen, after a confirmation.
-  await page.goto(`/projects/${draftProject.id}`);
-  await expect(page.getByLabel('Project status').locator('option[value="RUNNING"]')).toBeDisabled();
-  await page.getByLabel('Project status').selectOption('APPROVED');
-  await expect(dialog).toContainText('Change project status to Approved?');
-  await dialog.getByRole('button', { name: 'Change status' }).click();
-  await expect(page.getByLabel('Project status')).toHaveValue('APPROVED');
+  await page.request.post('/api/surveys', { data: { name: `Draft ${run}` }, headers: csrf });
+  await page.reload();
+  const draftRow = page.getByTestId('survey-table').getByRole('row', { name: new RegExp(`Draft ${run}`) });
+  await expect(draftRow.getByTestId('survey-quick-status')).toHaveCount(0);
+  await expect(draftRow).toContainText('draft');
 });
