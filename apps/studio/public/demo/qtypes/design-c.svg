@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" font-family="Inter,'Segoe UI',Roboto,Arial,sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1fa98a"/><stop offset="1" stop-color="#0f766e"/></linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".5" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>
+    <filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#000" flood-opacity=".25"/></filter>
+  </defs>
+  <rect width="400" height="400" fill="url(#bg)"/>
+  <path d="M0 40 q50 -18 100 0 t100 0 t100 0 t100 0" stroke="#fff" stroke-opacity=".16" stroke-width="6" fill="none"/><path d="M0 88 q50 -18 100 0 t100 0 t100 0 t100 0" stroke="#fff" stroke-opacity=".16" stroke-width="6" fill="none"/><path d="M0 136 q50 -18 100 0 t100 0 t100 0 t100 0" stroke="#fff" stroke-opacity=".16" stroke-width="6" fill="none"/><path d="M0 184 q50 -18 100 0 t100 0 t100 0 t100 0" stroke="#fff" stroke-opacity=".16" stroke-width="6" fill="none"/><path d="M0 232 q50 -18 100 0 t100 0 t100 0 t100 0" stroke="#fff" stroke-opacity=".16" stroke-width="6" fill="none"/><path d="M0 280 q50 -18 100 0 t100 0 t100 0 t100 0" stroke="#fff" stroke-opacity=".16" stroke-width="6" fill="none"/><path d="M0 328 q50 -18 100 0 t100 0 t100 0 t100 0" stroke="#fff" stroke-opacity=".16" stroke-width="6" fill="none"/><path d="M0 376 q50 -18 100 0 t100 0 t100 0 t100 0" stroke="#fff" stroke-opacity=".16" stroke-width="6" fill="none"/>
+  <ellipse cx="200" cy="372" rx="92" ry="12" fill="#000" opacity=".18"/>
+  <g filter="url(#sh)">
+    <rect x="176" y="34" width="48" height="26" rx="6" fill="#84cc16"/>
+    <rect x="182" y="58" width="36" height="22" fill="url(#glass)"/>
+    <path d="M182 80 C182 104 128 112 128 150 L128 340 Q128 366 154 366 L246 366 Q272 366 272 340 L272 150 C272 112 218 104 218 80 Z" fill="url(#glass)"/>
+    <path d="M136 160 L264 160 L264 334 Q264 356 242 356 L158 356 Q136 356 136 334 Z" fill="#1fa98a"/>
+    <rect x="136" y="160" width="128" height="196" rx="0" fill="url(#bg)" opacity=".55"/>
+  </g>
+  <circle cx="200" cy="260" r="40" fill="#84cc16"/><circle cx="200" cy="260" r="31" fill="#e9f9c8"/><path d="M200 260 L229.0 260.0" stroke="#84cc16" stroke-width="3"/><path d="M200 260 L220.5 280.5" stroke="#84cc16" stroke-width="3"/><path d="M200 260 L200.0 289.0" stroke="#84cc16" stroke-width="3"/><path d="M200 260 L179.5 280.5" stroke="#84cc16" stroke-width="3"/><path d="M200 260 L171.0 260.0" stroke="#84cc16" stroke-width="3"/><path d="M200 260 L179.5 239.5" stroke="#84cc16" stroke-width="3"/><path d="M200 260 L200.0 231.0" stroke="#84cc16" stroke-width="3"/><path d="M200 260 L220.5 239.5" stroke="#84cc16" stroke-width="3"/><path d="M232 222 q20 -10 30 4 q-16 8 -30 -4z" fill="#3fa34d"/>
+  <text x="200" y="196" text-anchor="middle" font-size="22" font-weight="800" fill="#fff" letter-spacing="3">BLOOM</text>
+  <text x="200" y="322" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">Lime Fresh</text>
+  <text x="200" y="341" text-anchor="middle" font-size="9" font-weight="600" fill="#fff" opacity=".85" letter-spacing="1">COLD PRESSED</text>
+  <path d="M150 168 L150 344" stroke="#fff" stroke-opacity=".35" stroke-width="6" stroke-linecap="round"/>
+</svg>

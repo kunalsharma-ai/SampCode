@@ -41,7 +41,15 @@ export function InfoTip({
    * Use this button instead of the "i" (Kunal, 2026-12-16: the question type cards of the "New question"
    * picker). Resting the mouse on it shows the card; clicking it does its own action.
    */
-  trigger?: { className?: string; ariaLabel: string; onClick: () => void; children: ReactNode; testId?: string };
+  trigger?: {
+    className?: string;
+    ariaLabel: string;
+    onClick: () => void;
+    children: ReactNode;
+    testId?: string;
+    /** false: resting the mouse on it shows nothing (the picker's "Preview on hover" switch is off). */
+    hover?: boolean;
+  };
 }) {
   const entry = custom ?? (k ? HELP[k] : undefined);
   const id = useId();
@@ -144,8 +152,8 @@ export function InfoTip({
           type="button"
           className={trigger.className}
           aria-label={trigger.ariaLabel}
-          aria-description={`Rest the mouse here to see what ${entry.title} is, with a live demo`}
-          aria-expanded={!!open}
+          aria-description={trigger.hover === false ? undefined : `Rest the mouse here to see what ${entry.title} is, with a live demo`}
+          aria-expanded={trigger.hover === false ? undefined : !!open}
           aria-controls={open ? id : undefined}
           data-testid={trigger.testId}
           onClick={() => {
@@ -153,8 +161,8 @@ export function InfoTip({
             setOpen(false);
             trigger.onClick();
           }}
-          onPointerEnter={hoverIn}
-          onPointerLeave={hoverOut}
+          onPointerEnter={trigger.hover === false ? undefined : hoverIn}
+          onPointerLeave={trigger.hover === false ? undefined : hoverOut}
         >
           {trigger.children}
         </button>

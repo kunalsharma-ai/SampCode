@@ -346,6 +346,7 @@ const BOOLEAN_KEYS = new Set([
   'integer',
   'nps',
   'randomizeRows',
+  'multiple',
   'allowUnsorted',
   'requireComplete',
   'allowBack',
@@ -796,12 +797,17 @@ export function fromDecipherStyleXml(src: string): MigrationResult {
               }
             : { ...base, type: 'single', options: list.map((r) => r.option), randomize: shuffle };
         known.set(id, { type: 'single', rows: new Map(list.map((r) => [r.label, r.option.code as number])) });
+      } else if (c.name === 'checkbox' && cols.length && rows.length) {
+        // Checkbox grid: a multiple answer grid (several columns per row).
+        q = {
+          ...base,
+          type: 'grid',
+          multiple: true,
+          rows: rows.map((r) => ({ id: toId(r.label, 'r'), label: r.option.label })),
+          columns: cols.map((x) => x.option),
+          randomizeRows: shuffle,
+        };
       } else if (c.name === 'checkbox') {
-        if (cols.length && rows.length)
-          warn(
-            c.line,
-            `${id}: a checkbox grid is imported as one multiple choice per column is not supported; it was imported over its rows only.`,
-          );
         q = { ...base, type: 'multi', options: rows.map((r) => r.option), randomize: shuffle };
         if (c.attrs.atleast) q.minSelected = Number(c.attrs.atleast);
         if (c.attrs.atmost) q.maxSelected = Number(c.attrs.atmost);

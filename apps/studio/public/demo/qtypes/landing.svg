@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" font-family="Inter,'Segoe UI',Roboto,Arial,sans-serif">
+  <defs>
+    <linearGradient id="hero" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff7ed"/><stop offset="1" stop-color="#ffe4e6"/></linearGradient>
+    <linearGradient id="cta" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f97316"/><stop offset="1" stop-color="#e11d48"/></linearGradient>
+    <filter id="sh"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-opacity=".18"/></filter>
+  </defs>
+  <rect width="800" height="500" fill="url(#hero)"/>
+  <rect width="800" height="64" fill="#fff"/>
+  <circle cx="46" cy="32" r="16" fill="url(#cta)"/>
+  <text x="70" y="40" font-size="22" font-weight="800" fill="#111827">Crisp&amp;Co</text>
+  <text x="470" y="38" font-size="14" fill="#4b5563">Flavours</text>
+  <text x="550" y="38" font-size="14" fill="#4b5563">Our story</text>
+  <text x="640" y="38" font-size="14" fill="#4b5563">Stores</text>
+  <circle cx="740" cy="32" r="14" fill="#f3f4f6"/><path d="M733 28 h14 l-2 9 h-10z" fill="#111827"/>
+  <text x="48" y="140" font-size="14" font-weight="700" fill="#e11d48" letter-spacing="3">NEW FLAVOUR</text>
+  <text x="48" y="190" font-size="44" font-weight="800" fill="#111827">Sweet chilli</text>
+  <text x="48" y="238" font-size="44" font-weight="800" fill="#111827">lentil crisps</text>
+  <text x="48" y="276" font-size="17" fill="#4b5563">Baked, not fried. 40% less fat, all of the crunch.</text>
+  <rect x="48" y="304" width="150" height="50" rx="12" fill="url(#cta)"/>
+  <text x="123" y="335" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">Shop now</text>
+  <text x="216" y="335" font-size="15" font-weight="600" fill="#111827" text-decoration="underline">Find a store</text>
+  <g filter="url(#sh)">
+    <path d="M500 110 L690 110 L700 140 L690 370 L700 400 L500 400 L490 370 L500 140 L490 110z" fill="#e11d48"/>
+    <path d="M500 110 L690 110 L700 140 L490 140z" fill="#be123c"/>
+    <path d="M490 370 L700 370 L700 400 L490 400z" fill="#be123c"/>
+  </g>
+  <text x="595" y="190" text-anchor="middle" font-size="26" font-weight="800" fill="#fff">Crisp&amp;Co</text>
+  <ellipse cx="595" cy="270" rx="62" ry="44" fill="#fde68a"/>
+  <ellipse cx="575" cy="262" rx="20" ry="14" fill="#f59e0b"/><ellipse cx="615" cy="280" rx="18" ry="12" fill="#f59e0b"/>
+  <path d="M640 230 q30 -10 26 26 q-14 -18 -26 -26z" fill="#16a34a"/>
+  <text x="595" y="345" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">SWEET CHILLI</text>
+  <circle cx="712" cy="130" r="42" fill="#facc15"/>
+  <text x="712" y="126" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">ONLY</text>
+  <text x="712" y="146" text-anchor="middle" font-size="20" font-weight="800" fill="#111827">$2.49</text>
+  <rect x="0" y="430" width="800" height="70" fill="#111827"/>
+  <text x="48" y="472" font-size="16" font-weight="600" fill="#fff">Free delivery on orders over $20</text>
+  <text x="500" y="472" font-size="15" fill="#fbbf24">★★★★★ 4.8 from 2,300 reviews</text>
+</svg>

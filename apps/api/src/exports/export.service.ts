@@ -215,6 +215,23 @@ export class ExportService {
               });
             break;
           case 'grid':
+            if (q.multiple) {
+              // Multiple answer grid: one 0/1 column per row and column, like multiple choice.
+              for (const row of q.rows)
+                for (const c of q.columns)
+                  add({
+                    key: `${q.id}_${row.id}_${c.code}`,
+                    label: `${q.id}: ${row.label} - ${c.label}`,
+                    values: PICKED,
+                    get: (r) => {
+                      const a = ans(r)[q.id];
+                      if (!a || typeof a !== 'object' || Array.isArray(a)) return null;
+                      const cell = (a as Record<string, unknown>)[row.id];
+                      return Array.isArray(cell) && cell.includes(c.code) ? 1 : 0;
+                    },
+                  });
+              break;
+            }
             for (const row of q.rows)
               add({
                 key: `${q.id}_${row.id}`,

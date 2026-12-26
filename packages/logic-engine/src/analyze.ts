@@ -528,17 +528,21 @@ export function analyzeSurvey(source: SurveyDefinition): AnalysisReport {
       const s = symbols.get(r.name);
       if (!s) return true; // reported elsewhere
       const q = s.question;
-      if (q.type === 'single' || (q.type === 'grid' && r.member) || (q.type === 'cardsort' && r.member)) {
+      if (q.type === 'single' || (q.type === 'grid' && r.member && !q.multiple) || (q.type === 'cardsort' && r.member)) {
         const opts = q.type === 'single' ? q.options : q.type === 'grid' ? q.columns : q.type === 'cardsort' ? q.groups : [];
         domains.push({ key, values: [null, ...opts.map((o) => o.code)] });
       } else if (q.type === 'scale' && !r.member) {
         domains.push({ key, values: [null, ...scaleCodes(q)] });
       } else if (q.type === 'ranking' && r.member) {
         domains.push({ key, values: [null, ...q.options.map((_, i) => i + 1)] });
-      } else if ((q.type === 'multi' && q.options.length <= 10) || (q.type === 'hotspot' && q.regions.length <= 10)) {
+      } else if (
+        (q.type === 'multi' && q.options.length <= 10) ||
+        (q.type === 'hotspot' && q.regions.length <= 10) ||
+        (q.type === 'grid' && q.multiple && r.member && q.columns.length <= 10)
+      ) {
         // every subset of the options
         const subsets: Value[] = [];
-        const opts = q.type === 'multi' ? q.options : q.type === 'hotspot' ? q.regions : [];
+        const opts = q.type === 'multi' ? q.options : q.type === 'hotspot' ? q.regions : q.type === 'grid' ? q.columns : [];
         const n = opts.length;
         for (let mask = 0; mask < 1 << n; mask++) subsets.push(opts.filter((_, i) => mask & (1 << i)).map((o) => o.code));
         domains.push({ key, values: [null, ...subsets] });

@@ -1833,8 +1833,20 @@ function QuestionForm({
             />
           </div>
           <Check label="Randomize rows" value={q.randomizeRows} onChange={(v) => onChange({ ...q, randomizeRows: v })} />
-          <h3>Scale columns</h3>
-          <OptionsEditor options={q.columns} onChange={(columns) => onChange({ ...q, columns })} />
+          <Check
+            label="Several answers per row (multiple answer grid, checkboxes)"
+            value={!!q.multiple}
+            onChange={(v) =>
+              onChange({
+                ...q,
+                multiple: v || undefined,
+                // "Only this answer" columns only mean something with checkboxes.
+                columns: v ? q.columns : q.columns.map(({ exclusive: _e, ...c }) => c),
+              })
+            }
+          />
+          <h3>{q.multiple ? 'Columns (tick any in each row)' : 'Columns (one per row)'}</h3>
+          <OptionsEditor options={q.columns} multi={!!q.multiple} onChange={(columns) => onChange({ ...q, columns })} />
         </>
       ) : null}
       <section className="panel stack q-logic" id={`logic-${q.id}`} data-testid="question-logic" aria-label="Logic and validation">

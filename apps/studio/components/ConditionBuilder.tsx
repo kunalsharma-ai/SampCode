@@ -89,7 +89,7 @@ function subjectsOf(q: Question): ConditionSubject[] {
       return q.rows.map((r) => ({
         ref: `${q.id}.${r.id}`,
         label: `${q.id} · ${plain(r.label).slice(0, 60)}`,
-        kind: 'choice',
+        kind: q.multiple ? 'multi' : 'choice',
         options: q.columns,
       }));
     case 'info':

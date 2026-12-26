@@ -69,6 +69,8 @@ export interface RendererMessages extends EyeTrackMessages {
   choiceOption: string;
   useLocation: string;
   locationUnavailable: string;
+  /** Multiple answer grid: shown above the table. */
+  gridMultiHint: string;
 }
 export const DEFAULT_RENDERER_MESSAGES: RendererMessages = {
   ...DEFAULT_EYE_MESSAGES,
@@ -94,6 +96,7 @@ export const DEFAULT_RENDERER_MESSAGES: RendererMessages = {
   choiceSet: 'Set {n} of {total}',
   choiceTask: 'Choice {n} of {total}',
   choiceOption: 'Option {n}',
+  gridMultiHint: 'Select all that apply in each row.',
 };
 
 /** Where media files are loaded from: the API's public media endpoint by default. */
@@ -517,7 +520,7 @@ export function QuestionView({
           )}
         </DontKnowWrap>
       ) : null}
-      {q.type === 'grid' ? <Grid question={q} name={id} value={value} onChange={onChange} /> : null}
+      {q.type === 'grid' ? <Grid question={q} name={id} value={value} onChange={onChange} hint={messages.gridMultiHint} /> : null}
       {q.type === 'cardsort' ? <CardSort question={q} value={value} onChange={onChange} messages={messages} /> : null}
       {q.type === 'hotspot' ? <Hotspot question={q} value={value} onChange={onChange} mediaUrl={mediaUrl} /> : null}
       {q.type === 'eyetrack' ? (
@@ -1499,15 +1502,38 @@ function Grid({
   name,
   value,
   onChange,
+  hint,
 }: {
   question: Extract<Question, { type: 'grid' }>;
   name: string;
   value: AnswerValue;
   onChange: (v: AnswerValue) => void;
+  hint?: string;
 }) {
-  const current = value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, number>) : {};
+  const multiple = !!question.multiple;
+  const current = value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, number | number[]>) : {};
+  const ticked = (rowId: string): number[] => {
+    const v = current[rowId];
+    return Array.isArray(v) ? v : typeof v === 'number' ? [v] : [];
+  };
+  const toggle = (rowId: string, col: (typeof question.columns)[number]) => {
+    const was = ticked(rowId);
+    let next: number[];
+    if (was.includes(col.code)) next = was.filter((c) => c !== col.code);
+    else if (col.exclusive) next = [col.code];
+    else {
+      const exclusive = new Set(question.columns.filter((c) => c.exclusive).map((c) => c.code));
+      next = [...was.filter((c) => !exclusive.has(c)), col.code].sort((a, b) => a - b);
+    }
+    const out: Record<string, number[]> = {};
+    for (const [k, v] of Object.entries(current)) if (Array.isArray(v) && v.length) out[k] = v;
+    if (next.length) out[rowId] = next;
+    else delete out[rowId];
+    onChange(Object.keys(out).length ? out : null);
+  };
   return (
-    <div className="zx-grid-wrap">
+    <div className={`zx-grid-wrap${multiple ? ' zx-grid-multi' : ''}`}>
+      {multiple && hint ? <p className="zx-help">{hint}</p> : null}
       <table className="zx-grid">
         <thead>
           <tr>
@@ -1527,13 +1553,23 @@ function Grid({
               <th scope="row">{r.label}</th>
               {question.columns.map((c) => (
                 <td key={c.code} data-label={c.label}>
-                  <input
-                    type="radio"
-                    name={`${name}-${r.id}`}
-                    aria-label={`${r.label}: ${c.label}`}
-                    checked={current[r.id] === c.code}
-                    onChange={() => onChange({ ...current, [r.id]: c.code })}
-                  />
+                  {multiple ? (
+                    <input
+                      type="checkbox"
+                      name={`${name}-${r.id}`}
+                      aria-label={`${r.label}: ${c.label}`}
+                      checked={ticked(r.id).includes(c.code)}
+                      onChange={() => toggle(r.id, c)}
+                    />
+                  ) : (
+                    <input
+                      type="radio"
+                      name={`${name}-${r.id}`}
+                      aria-label={`${r.label}: ${c.label}`}
+                      checked={current[r.id] === c.code}
+                      onChange={() => onChange({ ...(current as Record<string, number>), [r.id]: c.code })}
+                    />
+                  )}
                 </td>
               ))}
             </tr>
@@ -1774,7 +1810,7 @@ p.zx-intro-instructions{padding-left:16px;white-space:pre-line;}
 .zx-rank{background:var(--zx-accent);color:var(--zx-on-accent,#fff);}
 .zx-rank-next{border:1px dashed var(--zx-border);color:var(--zx-muted);}
 .zx-rank-label{flex:1;}
-.zx-rank-img{width:44px;height:44px;object-fit:contain;border-radius:6px;}
+.zx-rank-img{width:56px;height:56px;object-fit:contain;border-radius:6px;}
 .zx-rank-actions{display:flex;gap:4px;}
 .zx-icon-button{font:inherit;width:36px;height:36px;border:1px solid var(--zx-border);border-radius:8px;background:var(--zx-card);color:var(--zx-text);cursor:pointer;}
 .zx-icon-button:disabled{opacity:.35;cursor:default;}

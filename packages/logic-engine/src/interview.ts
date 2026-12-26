@@ -27,15 +27,16 @@ import { evaluate, parseCached, references, truthy, type EvalContext, type Value
 import { hasNoOptions, pageOrder, withDynamicOptions } from './flow.js';
 
 /**
- * The value of `Q.member`: a grid row's column code, a constant sum option's amount, or a ranked
- * option's rank (1 = first; null when not ranked). Ranking answers are the only arrays with members.
+ * The value of `Q.member`: a grid row's column code (a list of codes in a multiple answer grid), a
+ * constant sum option's amount, or a ranked option's rank (1 = first; null when not ranked). Ranking
+ * answers are the only arrays with members.
  */
 function memberOf(v: unknown, member: string): Value {
   if (Array.isArray(v)) {
     const i = v.findIndex((c) => String(c) === member);
     return i < 0 ? null : i + 1;
   }
-  if (v && typeof v === 'object') return (v as Record<string, number>)[member] ?? null;
+  if (v && typeof v === 'object') return (v as Record<string, number | number[]>)[member] ?? null;
   return null;
 }
 
@@ -264,6 +265,7 @@ export const SYSTEM_MESSAGES = {
   max: 'Enter a number no greater than {n}.',
   answerRows: 'Answer every row.',
   gridListed: 'Choose one of the listed options in each row.',
+  gridMultiHint: 'Select all that apply in each row.',
   chooseScale: 'Choose a point on the scale.',
   rankAll: 'Rank all {n} items.',
   rankTop: 'Rank your top {n}.',
@@ -472,6 +474,23 @@ export function normalizeAnswer(
       if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { error: msg.answerRows };
       const cols = optionCodes(q.columns);
       const rows = new Set(q.rows.map((r) => r.id));
+      if (q.multiple) {
+        const multiOut: Record<string, number[]> = {};
+        for (const [rowId, v] of Object.entries(raw as Record<string, unknown>)) {
+          if (!rows.has(rowId)) return { error: msg.answerRows };
+          if (v === null || v === undefined || v === '') continue;
+          const list = Array.isArray(v) ? v : [v];
+          const vals = list.map((x) => (typeof x === 'string' ? Number(x) : x));
+          if (!vals.every((n): n is number => typeof n === 'number' && cols.has(n))) return { error: msg.chooseOnlyListed };
+          const unique = [...new Set(vals)].sort((a, b) => a - b);
+          if (!unique.length) continue;
+          const excl = q.columns.find((c) => c.exclusive && unique.includes(c.code));
+          if (excl && unique.length > 1) return { error: fillMessage(msg.exclusive, { label: excl.label }) };
+          multiOut[rowId] = unique;
+        }
+        if (q.required && q.rows.some((r) => !multiOut[r.id]?.length)) return { error: msg.answerRows };
+        return { value: Object.keys(multiOut).length ? multiOut : null };
+      }
       const out: Record<string, number> = {};
       for (const [rowId, v] of Object.entries(raw as Record<string, unknown>)) {
         if (!rows.has(rowId)) return { error: msg.answerRows };

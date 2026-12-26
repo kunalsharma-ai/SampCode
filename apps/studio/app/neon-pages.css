@@ -1247,6 +1247,44 @@ button.nx-mode-item.on {
 .q-pick-desc {
   overflow-wrap: anywhere;
 }
+/* Question type picker (2026-12-26): (i) in each card's corner, and the "Preview on hover" switch. */
+.q-pick-card .q-pick-main {
+  padding-right: 34px;
+}
+.q-pick-info {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+}
+.q-hover-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  font-weight: 600;
+}
+.q-hover-switch input {
+  width: 30px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--q-accent);
+}
+
+/* Question type demos (hover card and pop-up): sample pictures sized to fit beside the help text. */
+.nx-info-demo .zx-image-options,
+.q-demo .zx-image-options {
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+}
+.nx-info-demo .zx-media-img,
+.q-demo .zx-media-img {
+  max-height: 220px;
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto;
+  display: block;
+}
 .sc-live-questions button {
   white-space: nowrap;
 }

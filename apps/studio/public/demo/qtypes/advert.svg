@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450" font-family="Inter,'Segoe UI',Roboto,Arial,sans-serif">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f172a"/><stop offset="1" stop-color="#312e81"/></linearGradient>
+    <radialGradient id="glow" cx=".72" cy=".5" r=".5"><stop offset="0" stop-color="#f472b6" stop-opacity=".7"/><stop offset="1" stop-color="#f472b6" stop-opacity="0"/></radialGradient>
+    <linearGradient id="phone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#6366f1"/></linearGradient>
+    <filter id="sh"><feDropShadow dx="0" dy="18" stdDeviation="18" flood-opacity=".45"/></filter>
+  </defs>
+  <rect width="800" height="450" fill="url(#g)"/>
+  <rect width="800" height="450" fill="url(#glow)"/>
+  <circle cx="60" cy="40" r="1.6" fill="#fff" opacity=".5"/><circle cx="140" cy="380" r="1.6" fill="#fff" opacity=".5"/><circle cx="330" cy="60" r="1.6" fill="#fff" opacity=".5"/><circle cx="420" cy="410" r="1.6" fill="#fff" opacity=".5"/><circle cx="520" cy="30" r="1.6" fill="#fff" opacity=".5"/><circle cx="760" cy="90" r="1.6" fill="#fff" opacity=".5"/><circle cx="700" cy="400" r="1.6" fill="#fff" opacity=".5"/><circle cx="250" cy="250" r="1.6" fill="#fff" opacity=".5"/><circle cx="30" cy="300" r="1.6" fill="#fff" opacity=".5"/>
+  <text x="56" y="92" font-size="14" font-weight="700" fill="#a5b4fc" letter-spacing="4">INTRODUCING</text>
+  <text x="56" y="150" font-size="54" font-weight="800" fill="#fff">Nova X1</text>
+  <text x="56" y="196" font-size="24" font-weight="500" fill="#e0e7ff">All-day battery.</text>
+  <text x="56" y="228" font-size="24" font-weight="500" fill="#e0e7ff">Camera that sees the night.</text>
+  <rect x="56" y="270" width="168" height="50" rx="25" fill="#f472b6"/>
+  <text x="140" y="302" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">Pre-order now</text>
+  <text x="248" y="302" font-size="16" fill="#c7d2fe">from $499</text>
+  <g filter="url(#sh)" transform="rotate(-8 590 225)">
+    <rect x="500" y="60" width="180" height="330" rx="30" fill="#111827"/>
+    <rect x="510" y="70" width="160" height="310" rx="22" fill="url(#phone)"/>
+    <circle cx="590" cy="190" r="56" fill="#fff" opacity=".18"/>
+    <circle cx="590" cy="190" r="34" fill="#fff" opacity=".28"/>
+    <rect x="560" y="80" width="60" height="10" rx="5" fill="#111827"/>
+    <rect x="530" y="300" width="120" height="12" rx="6" fill="#fff" opacity=".6"/>
+    <rect x="550" y="322" width="80" height="10" rx="5" fill="#fff" opacity=".4"/>
+  </g>
+</svg>
