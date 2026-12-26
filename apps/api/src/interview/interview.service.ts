@@ -63,6 +63,7 @@ import type { BrowserSignals } from '@zapx/quality-core';
 import { type PlanService } from '../plans/plan.service';
 import { signingKey } from '../common/signing-keys';
 import { checkPassword, entryBlocked, readAccess, validTestLinkKey, withEndVariable } from '../surveys/survey-access';
+import { countryEntry, readCountries } from '../surveys/survey-countries';
 
 /** Messages for the public link settings (shown when a visitor is turned away). */
 const ACCESS_MESSAGE = {
@@ -516,6 +517,17 @@ export class InterviewService {
         : await this.prisma.response.findFirst({ where: { surveyId, vendorId: null, uid } });
     if (existing) return this.reenter(existing, vendor);
 
+    // Multi-country survey (ADR 0061): the respondent's country must be one of the survey's countries and
+    // the vendor must send to it. The country comes from the link (cc=) or the respondent's location.
+    // Respondents resuming an interview (above) are not cut off when the countries change.
+    const countries = readCountries(survey.countries);
+    const geoCountry = meta.geoCountry && /^[A-Za-z]{2}$/.test(meta.geoCountry) ? meta.geoCountry.toUpperCase() : null;
+    const countryCheck = countryEntry(countries, params.cc, geoCountry, vendor?.id ?? null);
+    if (countries.list.length && countryCheck.country) params.cc = countryCheck.country;
+    if (!countryCheck.ok && !isTest) {
+      return this.rejectWithoutRecord(survey, vendor, uid, params, 'terminate', `${countryCheck.reason}:${countryCheck.country}`, ctx);
+    }
+
     // One response per device (open link): a device that already finished is turned away.
     if (openLink && access.onePerDevice) {
       const deviceHash = this.quality.deviceHash(survey.tenantId, meta.userAgent, meta.client?.traits);
@@ -579,7 +591,7 @@ export class InterviewService {
           durationMs: 0,
           ipHash: this.quality.networkHash(survey.tenantId, meta.ip),
           deviceHash: this.quality.deviceHash(survey.tenantId, meta.userAgent, meta.client?.traits),
-          geoCountry: meta.geoCountry && /^[A-Za-z]{2}$/.test(meta.geoCountry) ? meta.geoCountry.toUpperCase() : null,
+          geoCountry,
           signals: (meta.client?.automation ? { automation: true } : {}) as Prisma.InputJsonValue,
           entryParams: entryParams as Prisma.InputJsonValue,
           returnUrl,
