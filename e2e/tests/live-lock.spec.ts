@@ -1,8 +1,9 @@
 /**
  * Live survey lock and quick project status (Kunal, 2026-12-16).
  * - The test link opens the questions before the first publish (no more "This survey is not available").
- * - Once published, the Build tab is a view-only list of questions; "Edit questions" asks first, and
- *   edits to questions that are live are called out until the next publish.
+ * - Once published, the questions are locked: Build, JSON, Programmer, AI & import and Design are hidden
+ *   (Kunal, 2026-12-26) and the view-only question list opens in Share & manage. "Edit questions" asks
+ *   first and brings the tabs back; edits to questions that are live are called out until the next publish.
  * - A published survey's status goes Live <-> Hold from All surveys (issue #144: the project list and page are gone).
  */
 import { expect, test } from '@playwright/test';
@@ -39,21 +40,36 @@ test('test link before publish, live lock, and quick project status', async ({ p
   await expect(page.getByTestId('live-lock-banner')).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Survey outline' })).toBeVisible();
 
-  // 3. After publishing: view-only list, and editing asks first.
+  // 3. After publishing: the editing tabs are hidden, the list is view only, and editing asks first.
   expect((await page.request.post(`/api/surveys/${survey.id}/publish`, { headers: csrf })).ok()).toBe(true);
   await page.reload();
-  await expect(page.getByTestId('live-question-list')).toBeVisible();
-  await expect(page.getByTestId('live-lock-banner')).toBeVisible();
+  const tabs = page.getByRole('tablist', { name: 'Survey sections' });
+  const editingTabs = ['Build', 'JSON', 'Programmer', 'AI & import', 'Design'];
+  await expect(tabs.getByRole('tab', { name: 'Share & manage' })).toHaveAttribute('aria-selected', 'true');
+  for (const name of editingTabs) await expect(tabs.getByRole('tab', { name, exact: true })).toHaveCount(0);
+  await expect(tabs.getByRole('tab', { name: 'Languages' })).toBeVisible();
+  await expect(tabs.getByRole('tab', { name: 'Analysis' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Survey outline' })).toHaveCount(0);
+  await page.getByTestId('view-live-questions').click();
+  await expect(page.getByTestId('live-question-list')).toBeVisible();
 
+  // A link to a hidden tab opens Share & manage instead.
+  await page.goto(`/surveys/${survey.id}?tab=design`);
+  await expect(tabs.getByRole('tab', { name: 'Share & manage' })).toHaveAttribute('aria-selected', 'true');
+
+  // Other tabs say why the editing tabs are gone, with Edit questions.
+  await tabs.getByRole('tab', { name: 'QA lab' }).click();
+  await expect(page.getByTestId('live-lock-banner')).toContainText('Build, JSON, Programmer, AI & import and Design are hidden');
   await page.getByTestId('unlock-questions').click();
   const dialog = page.getByTestId('confirm-dialog');
   await expect(dialog).toContainText('Edit the questions of a live survey?');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByTestId('live-question-list')).toBeVisible();
+  for (const name of editingTabs) await expect(tabs.getByRole('tab', { name, exact: true })).toHaveCount(0);
 
   await page.getByTestId('unlock-questions').click();
   await dialog.getByRole('button', { name: 'Yes, edit questions' }).click();
+  await expect(tabs.getByRole('tab', { name: 'Build', exact: true })).toHaveAttribute('aria-selected', 'true');
+  for (const name of editingTabs) await expect(tabs.getByRole('tab', { name, exact: true })).toBeVisible();
   await expect(page.getByTestId('live-question-list')).toHaveCount(0);
   await expect(page.getByTestId('live-lock-banner')).toHaveCount(0);
   const outline = page.getByRole('navigation', { name: 'Survey outline' });

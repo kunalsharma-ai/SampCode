@@ -251,6 +251,7 @@ const entries = {
       'Use Pause, Resume and Close to control when new respondents are accepted.',
     ],
     where: 'Whenever you need the survey link, or want to change who can take the survey and when.',
+    tip: 'Once the survey is live, Build, JSON, Programmer, AI & import and Design are hidden. Click Edit questions and confirm to bring them back.',
   },
   'tab.build': {
     title: 'Build',

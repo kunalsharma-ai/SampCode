@@ -168,10 +168,10 @@ test('dashboard link, new question picker, new page pane, live lock and end vari
   await expect(confirmDialog).toContainText('new columns stay empty');
   await shot(page, 'builder-05-edit-live-warning', confirmDialog);
   await confirmDialog.getByRole('button', { name: 'Cancel' }).click();
+  // The Build tab is hidden while locked (2026-12-26), so the view-only list opens in Share & manage.
+  await expect(page.getByRole('tab', { name: 'Build', exact: true })).toHaveCount(0);
   await bar.getByTestId('view-live-questions').click();
   await expect(page.getByTestId('live-question-list')).toBeVisible();
-  await expect(page.getByTestId('live-lock-banner')).toBeVisible();
-  await page.getByRole('tab', { name: 'Share & manage' }).click();
   await page.getByTestId('edit-live-questions').click();
   await confirmDialog.getByRole('button', { name: 'Yes, edit questions' }).click();
   await expect(page.getByRole('navigation', { name: 'Survey outline' })).toBeVisible();

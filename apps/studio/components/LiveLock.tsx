@@ -74,14 +74,20 @@ export const UNLOCK_CONFIRM = {
   tone: 'danger' as const,
 };
 
-/** Banner on the editing tabs while the questions are locked. */
+/**
+ * Tabs that change the questionnaire (Kunal, 2026-12-26). Once a survey is live they are hidden from the
+ * tab bar, and they come back only after the user chooses Edit questions and confirms.
+ */
+export const LIVE_HIDDEN_TABS = ['build', 'json', 'code', 'assist', 'design'] as const;
+
+/** Banner above the tabs while a live survey's questions are locked. */
 export function LiveLockBanner({ onUnlock, canEdit }: { onUnlock: () => void; canEdit: boolean }) {
   return (
-    <div className="issue warning row live-lock-banner" role="status" data-testid="live-lock-banner">
+    <div className="issue warning row live-lock-banner" role="note" data-testid="live-lock-banner">
       <Lock size={16} aria-hidden="true" />
       <span style={{ flex: 1, minWidth: 0 }}>
-        <strong>This survey is live, so its questions are view only.</strong> To change, update or delete a question, click Edit questions
-        and confirm.
+        <strong>This survey is live, so its questions are locked.</strong> Build, JSON, Programmer, AI &amp; import and Design are hidden.
+        {canEdit ? ' To change, update or delete a question, click Edit questions and confirm.' : null}
       </span>
       {canEdit ? (
         <button type="button" onClick={onUnlock} data-testid="unlock-questions">
@@ -92,7 +98,7 @@ export function LiveLockBanner({ onUnlock, canEdit }: { onUnlock: () => void; ca
   );
 }
 
-/** View-only list of the survey's pages and questions, shown on the Build tab of a live survey. */
+/** View-only list of the survey's pages and questions, shown in Share & manage while a live survey is locked. */
 export function LiveQuestionList({ def }: { def: SurveyDefinition }) {
   const total = def.pages.reduce((n, p) => n + p.questions.length, 0);
   return (

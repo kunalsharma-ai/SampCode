@@ -213,6 +213,8 @@ test('choice modelling, derived variables, assistant tables, suggested cases and
   await shot(page, 'p4-suggested-cases', page.getByTestId('test-cases'));
 
   // --- Preview (Design tab): the MaxDiff and conjoint screens, and the device matrix ---
+  // Live survey: Design and the other editing tabs are hidden until Edit questions is confirmed (2026-12-26).
+  await unlockLiveQuestions(page);
   await page.getByRole('tab', { name: 'Design', exact: true }).click();
   const frame = page.getByTestId('preview-frame');
   await frame.getByLabel('How old are you?').fill('30');
@@ -243,7 +245,6 @@ test('choice modelling, derived variables, assistant tables, suggested cases and
 
   // --- Build: recode and quota group editors; a page saved as a bank block and inserted again ---
   await page.getByRole('tab', { name: 'Build' }).click();
-  await unlockLiveQuestions(page);
   // The builder opens on a question; optional survey settings are + tabs, one open at a time (2026-12-16).
   await page
     .getByRole('navigation', { name: 'Survey outline' })

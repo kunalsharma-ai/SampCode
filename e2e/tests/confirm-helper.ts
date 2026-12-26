@@ -14,13 +14,15 @@ export async function autoConfirm(page: Page): Promise<void> {
 }
 
 /**
- * A published survey's Build tab is a view-only question list (2026-12-16). Specs that edit a live
- * survey's questions click "Edit questions" and confirm, as a person would.
+ * A published survey's questions are locked (2026-12-16), and Build, JSON, Programmer, AI & import and
+ * Design are hidden (2026-12-26). Specs that edit a live survey's questions click "Edit questions" and
+ * confirm, as a person would; that brings the tabs back and opens Build.
  */
 export async function unlockLiveQuestions(page: Page): Promise<void> {
   await page.getByTestId('unlock-questions').click();
   await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Yes, edit questions' }).click();
   await page.getByTestId('live-lock-banner').waitFor({ state: 'detached' });
+  await expect(page.getByRole('tab', { name: 'Build' })).toHaveAttribute('aria-selected', 'true');
 }
 
 /**
