@@ -212,7 +212,8 @@ const entries = {
     title: 'Redirect defaults',
     what: 'Fallback redirect links used by direct vendors when a status or link is left empty.',
     how: ['Fill in the links for complete, terminate, over quota and quality fail.', 'Save.'],
-    where: 'Set them once per survey (or once for the organization in Settings) so no respondent hits a blank page.',
+    where:
+      "Set them while the survey is a draft (or once for the organization in Settings). After publishing they are hidden: end links come from each vendor's details on the Companies page.",
   },
   'section.projectAccess': {
     title: 'Survey access',
@@ -227,7 +228,7 @@ const entries = {
     what: "This survey's client and category, the sample vendors that send respondents, their redirect end links and who may open the survey.",
     how: [
       'Pick a vendor from your Companies list (or a built-in one) and click "+ Add vendor"; check its end links and save.',
-      'Set the survey redirect defaults used when a vendor leaves a status empty.',
+      'Before publishing, optionally set survey redirect defaults for statuses a vendor leaves empty; after publishing, end links come from the vendor details on the Companies page.',
       'Add members with assigned survey access under Survey access.',
     ],
     where: 'Every survey has its own vendors, end links and tracking: there are no survey folders to group them (issue #144).',

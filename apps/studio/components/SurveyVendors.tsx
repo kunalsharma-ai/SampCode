@@ -25,7 +25,7 @@ interface ProjectInfo {
   surveys: Array<{ id: string; name: string }>;
 }
 
-export function SurveyVendors({ projectId, surveyId }: { projectId: string; surveyId: string }) {
+export function SurveyVendors({ projectId, surveyId, published = false }: { projectId: string; surveyId: string; published?: boolean }) {
   const confirm = useConfirm();
   const me = useMe();
   const readOnly = me?.role === 'VIEWER';
@@ -237,31 +237,41 @@ export function SurveyVendors({ projectId, surveyId }: { projectId: string; surv
         </table>
       </section>
 
-      <section className="panel stack" data-testid="project-redirect-defaults">
-        <div className="row">
-          <h2 style={{ margin: 0 }}>
-            Survey redirect defaults
-            <InfoTip k="section.redirectDefaults" />
-          </h2>
-          <span className="muted small">
-            This survey&apos;s own default end links: used by every vendor of the survey for any status or word it leaves empty.
-            {defaults && Object.keys(defaults.urls).length ? ` ${Object.keys(defaults.urls).length} link(s) set.` : ' None set yet.'}
-          </span>
-          <div style={{ flex: 1 }} />
-          <button onClick={() => setShowDefaults(!showDefaults)} aria-expanded={showDefaults}>
-            {showDefaults ? 'Hide' : 'Edit defaults'}
-          </button>
-        </div>
-        {showDefaults && defaults ? (
-          <LayerEditor
-            scope="project"
-            initial={defaults}
-            onSave={async (l) => {
-              setDefaults(await api<Layer>(`/projects/${projectId}/redirect-defaults`, { method: 'PUT', body: l }));
-            }}
-          />
-        ) : null}
-      </section>
+      {/* Once the survey is published, end links come from each vendor's details entered on the Companies page
+          (the vendor's own links, then its company's), so the survey's own redirect defaults are not shown. */}
+      {published ? (
+        <p className="muted small" data-testid="end-links-from-companies">
+          End links for this published survey come from each vendor&apos;s details on the{' '}
+          <Link href="/companies?kind=VENDOR">Companies page</Link>.
+        </p>
+      ) : (
+        <section className="panel stack" data-testid="project-redirect-defaults">
+          <div className="row">
+            <h2 style={{ margin: 0 }}>
+              Survey redirect defaults
+              <InfoTip k="section.redirectDefaults" />
+            </h2>
+            <span className="muted small">
+              This survey&apos;s own default end links: used for any status or word that neither the vendor nor its company (Companies page)
+              sets.
+              {defaults && Object.keys(defaults.urls).length ? ` ${Object.keys(defaults.urls).length} link(s) set.` : ' None set yet.'}
+            </span>
+            <div style={{ flex: 1 }} />
+            <button onClick={() => setShowDefaults(!showDefaults)} aria-expanded={showDefaults}>
+              {showDefaults ? 'Hide' : 'Edit defaults'}
+            </button>
+          </div>
+          {showDefaults && defaults ? (
+            <LayerEditor
+              scope="project"
+              initial={defaults}
+              onSave={async (l) => {
+                setDefaults(await api<Layer>(`/projects/${projectId}/redirect-defaults`, { method: 'PUT', body: l }));
+              }}
+            />
+          ) : null}
+        </section>
+      )}
       <ProjectAccess projectId={projectId} isAdmin={me?.role === 'ADMIN'} />
       {editing ? (
         <VendorEditor
