@@ -170,7 +170,7 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
   await outline.getByTestId('new-question').click();
   const picker = page.getByRole('dialog', { name: 'New question' });
   await page.mouse.move(2, 2);
-  await picker.getByTestId('question-type-card').first().getByRole('button').hover();
+  await picker.getByTestId('question-type-card').first().getByRole('button', { name: /^Add / }).hover();
   const peek = page.getByTestId('type-demo-peek');
   await expect(peek.locator('.zx-card')).toBeVisible();
   await shot(page, 'fb2-05-type-demo');
