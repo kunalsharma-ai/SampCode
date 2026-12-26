@@ -592,7 +592,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                     <Redo2 size={15} aria-hidden="true" />
                   </button>
                 </span>
-                <RandomDataButton surveyId={id} hasLive={isLive} unsaved={unsaved} onSave={() => save()} />
+                {/* RDG only once the survey has been published (Kunal 2026-12-26): never shown on a draft. */}
+                {isLive ? <RandomDataButton surveyId={id} hasLive={isLive} unsaved={unsaved} onSave={() => save()} /> : null}
                 <button onClick={() => void save()} disabled={busy} title={unsaved ? 'Save now' : 'Everything is saved'}>
                   Save draft
                 </button>
