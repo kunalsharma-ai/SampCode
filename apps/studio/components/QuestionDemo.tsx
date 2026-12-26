@@ -77,7 +77,7 @@ export function DemoDialog({
           {note ?? 'Try it as a respondent would. This is a live demo: answers are checked but nothing is saved.'}
         </p>
         {def ? (
-          <Preview key={JSON.stringify(def).length} def={def} compact devices={false} mediaUrl={demoMediaUrl} />
+          <Preview key={JSON.stringify(def).length} def={def} compact devices={false} restartButton={false} mediaUrl={demoMediaUrl} />
         ) : (
           <p className="error-text">{problem ?? 'No demo for this type.'}</p>
         )}
@@ -140,7 +140,7 @@ function TypeDemoPeek({ typeKey }: { typeKey: NewTypeKey }) {
         <span className="muted small">How respondents see it. Try it; nothing is saved.</span>
       </div>
       {def ? (
-        <Preview def={def} compact devices={false} mediaUrl={demoMediaUrl} />
+        <Preview def={def} compact devices={false} restartButton={false} mediaUrl={demoMediaUrl} />
       ) : (
         <p className="muted small">No live demo for this type.</p>
       )}

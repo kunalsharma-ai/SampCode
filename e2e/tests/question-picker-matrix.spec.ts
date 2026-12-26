@@ -2,6 +2,7 @@
  * Kunal, 2026-12-26 (points 4 to 7):
  * - "Multiple Answer Matrix" is one grid of rows and columns where each row takes several answers (checkboxes).
  * - The question view pop-up has no Desktop / Tablet / Phone switch.
+ * - Later the same day: the question pop-ups and the picker's live demos have no Restart button either.
  * - The "New question" picker has a "Preview on hover" switch, and a small (i) on each type for its demo.
  * - Visual and interactive types demo with sample pictures, a video and an audio clip.
  */
@@ -55,6 +56,7 @@ test('multiple answer grid, hover switch, (i) per type and visual demos', async 
   await expect(imagePeek.locator('.zx-option-img')).toHaveCount(3);
   await imagesLoaded(imagePeek);
   await expect(imagePeek).toContainText('Berry Burst');
+  await expect(imagePeek.getByRole('button', { name: 'Restart' })).toHaveCount(0);
   await shot(page, 'picker-01-info-icon-image-selection');
   await page.mouse.move(2, 2);
   await expect(imagePeek).toBeHidden();
@@ -102,6 +104,7 @@ test('multiple answer grid, hover switch, (i) per type and visual demos', async 
   const demo = page.getByTestId('question-demo');
   await expect(demo.getByText('Select all that apply in each row.')).toBeVisible();
   await expect(demo.getByRole('button', { name: /^(Desktop|Tablet|Phone)/ })).toHaveCount(0);
+  await expect(demo.getByRole('button', { name: 'Restart' })).toHaveCount(0);
   await demo.getByLabel('Brand A: Quality').check();
   await demo.getByLabel('Brand A: Modern').check();
   await expect(demo.getByLabel('Brand A: Quality')).toBeChecked();
