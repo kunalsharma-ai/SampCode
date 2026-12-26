@@ -125,11 +125,14 @@ describe('dashboard', () => {
     expect((await http.get('/api/dashboard/search?q=brand').set(other).expect(200)).body).toEqual({ projects: [], surveys: [] });
   });
 
-  it('searches projects (by name or client) and surveys', async () => {
+  it('searches projects (by name or client) and surveys (by name or client)', async () => {
     const r = (await http.get('/api/dashboard/search?q=BRAND').set(admin).expect(200)).body;
     expect(r.projects.map((p: { name: string }) => p.name)).toEqual(['Brand tracker']);
     expect(r.surveys.map((s: { name: string }) => s.name)).toEqual(['Brand health']);
-    expect((await http.get('/api/dashboard/search?q=acme').set(admin).expect(200)).body.projects).toHaveLength(1);
+    const byClient = (await http.get('/api/dashboard/search?q=acme').set(admin).expect(200)).body;
+    expect(byClient.projects).toHaveLength(1);
+    // A survey is found by its client's name too (issue #141: surveys are filed by client).
+    expect(byClient.surveys.map((s: { name: string }) => s.name).sort()).toEqual(['Ad recall', 'Brand health']);
     expect((await http.get('/api/dashboard/search?q=').set(admin).expect(200)).body).toEqual({ projects: [], surveys: [] });
   });
 });
