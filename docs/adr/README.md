@@ -65,6 +65,5 @@ they are accepted; a later record supersedes an earlier one.
 | [0058](0058-survey-welcome-page.md)                   | Survey welcome page with instructions and a Start button                      | Accepted                                               |
 | [0059](0059-phone-app-call-recording.md)              | Phone app surveys and call recording through the dialer                       | Accepted                                               |
 | [0060](0060-interactive-end-pages.md)                 | Interactive end pages with a Sampledge fallback redirect                      | Accepted                                               |
-| [0063](0063-multiple-answer-grid.md)                  | Multiple answer grid (several answers per row)                                | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.
