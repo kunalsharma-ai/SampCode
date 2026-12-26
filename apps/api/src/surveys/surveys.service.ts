@@ -430,7 +430,7 @@ export class SurveysService {
 
   async responses(user: AuthUser, id: string, opts: { includeTest: boolean; take: number }) {
     await this.getSurvey(user, id);
-    return this.prisma.forTenant(user.tenantId).response.findMany({
+    const rows = await this.prisma.forTenant(user.tenantId).response.findMany({
       where: { surveyId: id, ...(opts.includeTest ? {} : { isTest: false }) },
       orderBy: { startedAt: 'desc' },
       take: opts.take,
@@ -452,7 +452,17 @@ export class SurveysService {
         interviewer: { select: { name: true } },
         vendor: { select: { code: true, name: true } },
         version: { select: { version: true } },
+        // Call and interview recordings (phone app, dialer, CAPI): played with each response (ADR 0059).
+        captures: {
+          where: { kind: 'audio', deletedAt: null },
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, contentType: true, createdAt: true },
+        },
       },
     });
+    return rows.map(({ captures, ...r }) => ({
+      ...r,
+      recordings: captures.map((c) => ({ id: c.id, url: `/api/captures/${c.id}`, contentType: c.contentType, createdAt: c.createdAt })),
+    }));
   }
 }

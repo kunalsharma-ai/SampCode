@@ -45,6 +45,8 @@ import { CatiController, catiControllerRoutes } from './cati/cati.controller';
 import { CatiService } from './cati/cati.service';
 import { TelephonyController, telephonyControllerRoutes } from './cati/telephony.controller';
 import { TelephonyService } from './cati/telephony.service';
+import { PhoneController, phoneControllerRoutes } from './phone/phone.controller';
+import { PhoneService } from './phone/phone.service';
 import { ChangeSetsController, changeSetsControllerRoutes } from './changesets/changesets.controller';
 import { ChangeSetsService } from './changesets/changesets.service';
 import { AccessService } from './common/access.service';
@@ -209,6 +211,11 @@ export const PROVIDERS: Array<[Token, Factory]> = [
   ],
   [NetworkReputationService, (get) => new NetworkReputationService(get(PrismaService))],
   [TranscriptionService, (get) => new TranscriptionService(get(PrismaService), get(FileStore))],
+  [
+    PhoneService,
+    (get) =>
+      new PhoneService(get(PrismaService), get(AuditService), get(AccessService), get(SecretBox), get(CatiService), get(TelephonyService)),
+  ],
   [CaptureService, (get) => new CaptureService(get(PrismaService), get(FileStore), get(AuditService), get(SurveysService))],
   [
     CapiService,
@@ -307,6 +314,7 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
   [UsersController, (get) => new UsersController(get(PrismaService), get(AuditService), get(PlanService), get(PasswordResetService))],
   [PreferencesController, (get) => new PreferencesController(get(PrismaService), get(AuditService))],
   [CatiController, (get) => new CatiController(get(CatiService))],
+  [PhoneController, (get) => new PhoneController(get(PhoneService))],
   [AnalysisController, (get) => new AnalysisController(get(AnalysisService), get(ResearchAssistantService))],
   [MediaController, (get) => new MediaController(get(MediaService))],
   [SsoController, (get) => new SsoController(get(SsoService), get(JwtService), get(SamlService))],
@@ -383,6 +391,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => usersControllerRoutes(r, get(UsersController), kit),
   (r, get, kit) => preferencesControllerRoutes(r, get(PreferencesController), kit),
   (r, get, kit) => catiControllerRoutes(r, get(CatiController), kit),
+  (r, get, kit) => phoneControllerRoutes(r, get(PhoneController), kit),
   (r, get, kit) => analysisControllerRoutes(r, get(AnalysisController), kit),
   (r, get, kit) => mediaControllerRoutes(r, get(MediaController), kit),
   (r, get, kit) => ssoControllerRoutes(r, get(SsoController), kit),

@@ -1763,3 +1763,23 @@ input.nx-rule-message {
     flex: 1 1 100%;
   }
 }
+
+/* Phone interviews card (ADR 0056): call recording option and the Phone button. */
+.sc-phone-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sc-phone-card .check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sc-phone-compact {
+  padding: 12px 14px;
+}
+[data-testid='phone-app-surveys'] audio,
+[data-testid='response-recording'] {
+  height: 32px;
+  max-width: 240px;
+}
