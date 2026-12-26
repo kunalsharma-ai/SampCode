@@ -20,6 +20,7 @@ import { CopyField, ErrorNote, Shell } from '@/components/Shell';
 import { PhoneAppCard } from '@/components/PhoneApp';
 import { VisualEditor } from '@/components/VisualEditor';
 import { RandomDataButton } from '@/components/RandomData';
+import { CopySurveyButton } from '@/components/CopySurvey';
 import { fixPageIds, friendlyPath } from '@/lib/ids';
 import { SurveyLinkBar, SurveyShare, useSurveyLinks, type SurveyLinkInfo } from '@/components/SurveyShare';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
@@ -484,6 +485,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
               {fullPage ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}
               {fullPage ? 'Exit full page' : 'Full page'}
             </button>
+            {can(me, 'survey.create') ? (
+              <CopySurveyButton survey={survey} beforeCopy={!readOnly && unsaved ? () => save() : undefined} />
+            ) : null}
             {!readOnly ? (
               <>
                 <VoiceCommandButton
@@ -1690,19 +1694,7 @@ function SurveyManage({
                 </a>
               </>
             ) : null}
-            {can(me, 'survey.create') ? (
-              <button
-                disabled={busy}
-                onClick={() =>
-                  void act(async () => {
-                    const copy = await api<{ id: string }>(`/surveys/${survey.id}/duplicate`, { body: {} });
-                    router.push(`/surveys/${copy.id}`);
-                  })
-                }
-              >
-                Duplicate
-              </button>
-            ) : null}
+            {can(me, 'survey.create') ? <CopySurveyButton survey={survey} /> : null}
             {can(me, 'survey.delete') ? (
               <>
                 {survey.archivedAt ? (
