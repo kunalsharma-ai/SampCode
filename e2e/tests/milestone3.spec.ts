@@ -4,6 +4,7 @@
  * can switch language, and phones are screened out.
  */
 import { devices, expect, test, type Page } from '@playwright/test';
+import { autoLaunchOnline } from './confirm-helper';
 import { createSurvey } from './survey-helper';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -73,6 +74,7 @@ test('theme, translation and device rules reach respondents', async ({ page, bro
 
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.getByText(/Saved draft v1/)).toBeVisible();
+  await autoLaunchOnline(page);
   await page.getByRole('button', { name: 'Publish' }).click();
   await expect(page.getByText(/Published version 1/)).toBeVisible();
 

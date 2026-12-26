@@ -8,6 +8,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { autoLaunchOnline } from './confirm-helper';
 
 const run = `st${Date.now().toString(36)}`;
 const csrf = { 'x-zapx-csrf': '1' };
@@ -156,7 +157,9 @@ test('more options, welcome image, RDG, analysis after publish and dashboard wit
   await rdg.getByRole('button', { name: 'Close' }).click();
 
   // --- Analysis after publish: opens with frequencies, no Dashboard, crosstab cross-break picker ---
+  await autoLaunchOnline(page);
   await page.getByRole('button', { name: 'Publish' }).click();
+  await expect(page.getByText(/Published version \d+/)).toBeVisible();
   const dialog = page.getByRole('dialog').filter({ hasText: /published/i });
   if (await dialog.count()) await page.keyboard.press('Escape');
   await page.reload();

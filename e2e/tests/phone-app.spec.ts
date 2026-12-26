@@ -117,3 +117,78 @@ test('record calls, Phone button with confirmation, and phone app surveys with t
   await row.getByRole('button', { name: 'Take Car owners by phone out of the phone app' }).click();
   await expect(page.getByTestId(`phone-survey-${surveyId}`)).toHaveCount(0);
 });
+
+/**
+ * Kunal 2026-12-26: the survey top bar has a phone icon instead of Voice. A phone survey opens its
+ * calls in Fieldwork; any other survey first asks to launch as a phone survey. Every survey is
+ * launched either online or by phone, chosen at its first publish.
+ */
+test('top bar phone icon and the online or phone launch choice', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'New here? Create an organization' }).click();
+  await page.getByLabel('Organization').fill(`E2E Launch mode ${run}`);
+  await page.getByLabel('Your name').fill('E2E Admin');
+  await page.getByLabel('Email').fill(`launch-${run}@test.zapx`);
+  await page.getByLabel('Password').fill('e2e-password-123');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
+
+  const project = await (await page.request.post('/api/projects', { data: { name: 'Launch study' }, headers: csrf })).json();
+  const make = async (name: string) => {
+    const s = await (await page.request.post(`/api/projects/${project.id}/surveys`, { data: { name }, headers: csrf })).json();
+    expect((await page.request.put(`/api/surveys/${s.id}/draft`, { data: { definition }, headers: csrf })).ok()).toBe(true);
+    return s.id as string;
+  };
+  const byIcon = await make('Launched from the phone icon');
+  const byPhone = await make('Launched as phone survey');
+  const online = await make('Launched online');
+
+  // No Voice button any more; the phone icon asks first, publishes and opens the survey's calls.
+  await page.goto(`/surveys/${byIcon}`);
+  await expect(page.getByRole('button', { name: 'Voice' })).toHaveCount(0);
+  await shot(page, 'header-phone-icon');
+  await page.getByTestId('header-phone').click();
+  const confirm = page.getByTestId('confirm-dialog');
+  await expect(confirm).toContainText('Launch this survey as a phone survey?');
+  await shot(page, 'header-phone-confirm');
+  await confirm.getByRole('button', { name: 'Publish and launch by phone' }).click();
+  await expect(page).toHaveURL(new RegExp(`/calls\\?survey=${byIcon}`));
+  const row = page.getByTestId(`phone-survey-${byIcon}`);
+  await expect(row).toContainText('Launched from the phone icon');
+  await expect(row.getByRole('button', { name: 'Hide calls' })).toBeVisible();
+  await expect(page.getByText('No calls yet.')).toBeVisible();
+  await shot(page, 'header-phone-calls');
+
+  // Already a phone survey: the icon goes straight to its calls.
+  await page.goto(`/surveys/${byIcon}`);
+  await expect(page.getByTestId('launch-mode')).toHaveText('phone survey');
+  await page.getByTestId('header-phone').click();
+  await expect(page.getByTestId('confirm-dialog')).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/calls\\?survey=${byIcon}`));
+
+  // The first Publish asks online or phone. Phone adds it to the phone app and opens its calls.
+  await page.goto(`/surveys/${byPhone}`);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  const launch = page.getByTestId('launch-mode-dialog');
+  await expect(launch).toContainText('How will you launch');
+  await launch.getByTestId('launch-phone').check();
+  await shot(page, 'launch-mode-dialog');
+  await launch.getByTestId('launch-confirm').click();
+  await expect(page).toHaveURL(new RegExp(`/calls\\?survey=${byPhone}`));
+  await expect(page.getByTestId(`phone-survey-${byPhone}`)).toBeVisible();
+
+  // Online: published as before, not in the phone app.
+  await page.goto(`/surveys/${online}`);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.getByTestId('launch-mode-dialog').getByTestId('launch-confirm').click();
+  await expect(page.getByTestId('published-dialog')).toBeVisible();
+  await expect(page.getByTestId('launch-mode')).toHaveText('online survey');
+  const state = await (await page.request.get(`/api/surveys/${online}/phone`)).json();
+  expect(state.inPhoneApp).toBe(false);
+  // A second publish keeps the launch choice and does not ask again.
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText(/Published version 2/)).toBeVisible();
+  await expect(page.getByTestId('launch-mode-dialog')).toHaveCount(0);
+});
