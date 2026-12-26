@@ -6,6 +6,7 @@
  * kept under the project status, with live links ending in uid=.
  */
 import { expect, test } from '@playwright/test';
+import { autoLaunchOnline } from './confirm-helper';
 
 const run = `fb2${Date.now().toString(36)}`;
 const shot = async (p: import('@playwright/test').Page, name: string, el?: import('@playwright/test').Locator) => {
@@ -187,6 +188,7 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
 
   // --- 10, 11 and 12. Publish: test and live links shown ---
   await call(`/projects/${project.id}/vendors`, { name: 'Panel', code: 'PN' });
+  await autoLaunchOnline(page);
   await page
     .getByRole('button', { name: /^Publish/ })
     .first()

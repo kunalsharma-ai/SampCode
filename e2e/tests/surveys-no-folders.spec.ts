@@ -56,7 +56,8 @@ test('surveys without folders: dashboard list, own vendors tab, own copy, publis
     .getByRole('row', { name: new RegExp(`Wave ${run}`) })
     .first();
   await expect(row.getByTestId('survey-publish-info')).toContainText('Version 1');
-  await row.getByRole('button', { name: `Duplicate Wave ${run}` }).click();
+  await row.getByRole('button', { name: `Copy survey Wave ${run}` }).click();
+  await page.getByTestId('copy-survey-dialog').getByRole('button', { name: 'Copy survey', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: `Wave ${run} (copy)` })).toBeVisible();
   await openVendors(page);
   await expect(page.getByTestId('vendors-shared-note')).toHaveCount(0);
