@@ -379,6 +379,8 @@ model Survey {
   /// Public link settings (see apps/api/src/surveys/survey-access.ts): open link on/off, password,
   /// schedule, response limit, one response per device, redirect after completion.
   access          Json?
+  /// Multi-country survey (ADR 0061, apps/api/src/surveys/survey-countries.ts): {linkMode, list: [{code, target, vendorIds}]}.
+  countries       Json?
   /// When the survey was first published.
   firstPublishedAt DateTime?
   /// Last edit of the survey's questions or design (draft saves), for "last modified".

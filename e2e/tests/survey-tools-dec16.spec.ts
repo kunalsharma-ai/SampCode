@@ -2,7 +2,7 @@
  * Kunal's survey tool points (2026-12-16):
  * - Survey settings: optional parts (terminations, quotas, variables…) folded behind a + sign; a logo or
  *   image can be uploaded with the welcome text.
- * - RDG button: random data that follows the survey logic, downloaded as Excel or CSV.
+ * - RDG button (only after publishing): random data that follows the survey logic, downloaded as Excel or CSV.
  * - Analysis only once the survey is published; it opens with a frequencies view and has no Dashboard.
  * - The main dashboard has no survey preview any more.
  */
@@ -135,7 +135,20 @@ test('more options, welcome image, RDG, analysis after publish and dashboard wit
   await expect(page.getByTestId('survey-welcome').getByRole('img', { name: 'Acme logo' }).first()).toBeVisible();
   await expect(page.getByTestId('survey-welcome').first()).toContainText('Welcome to our coffee study.');
 
-  // --- RDG: random data that follows the logic ---
+  // --- RDG is hidden while the survey is a draft that was never published ---
+  await expect(page.getByRole('button', { name: 'RDG' })).toHaveCount(0);
+
+  // --- Analysis after publish: opens with frequencies, no Dashboard, crosstab cross-break picker ---
+  await autoLaunchOnline(page);
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await expect(page.getByText(/Published version \d+/)).toBeVisible();
+  const dialog = page.getByRole('dialog').filter({ hasText: /published/i });
+  if (await dialog.count()) await page.keyboard.press('Escape');
+  await page.reload();
+  for (const name of ['Distribution', 'Interviewers', 'Quality & fieldwork', 'Quotas & data'])
+    await expect(page.getByRole('tab', { name })).toBeVisible();
+
+  // --- RDG appears once the survey is published: random data that follows the logic ---
   await page.getByRole('button', { name: 'RDG' }).click();
   const rdg = page.getByTestId('rdg-dialog');
   await rdg.getByLabel('Respondents', { exact: true }).fill('40');
@@ -156,15 +169,6 @@ test('more options, welcome image, RDG, analysis after publish and dashboard wit
   await shot(page, 'rdg-dialog', rdg);
   await rdg.getByRole('button', { name: 'Close' }).click();
 
-  // --- Analysis after publish: opens with frequencies, no Dashboard, crosstab cross-break picker ---
-  await autoLaunchOnline(page);
-  await page.getByRole('button', { name: 'Publish' }).click();
-  await expect(page.getByText(/Published version \d+/)).toBeVisible();
-  const dialog = page.getByRole('dialog').filter({ hasText: /published/i });
-  if (await dialog.count()) await page.keyboard.press('Escape');
-  await page.reload();
-  for (const name of ['Distribution', 'Interviewers', 'Quality & fieldwork', 'Quotas & data'])
-    await expect(page.getByRole('tab', { name })).toBeVisible();
   await page.getByRole('tab', { name: 'Analysis' }).click();
   await expect(page.getByTestId('analysis-results')).toContainText('0 interviews');
   await expect(page.getByRole('radio', { name: 'Dashboard' })).toHaveCount(0);

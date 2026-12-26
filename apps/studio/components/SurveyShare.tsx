@@ -46,6 +46,11 @@ export interface SurveyLinkInfo {
     /** Live link plus the test key, before the respondent id. Older servers leave it out. */
     testTemplate?: string;
   }>;
+  /** Multi-country survey (ADR 0061): the link mode and each country's links. Older servers leave it out. */
+  countries?: {
+    linkMode: 'COMMON' | 'PER_COUNTRY';
+    list: Array<{ code: string; name: string; publicUrl: string; testUrl: string; live: SurveyLinkInfo['live'] }>;
+  };
 }
 
 /**
@@ -593,8 +598,20 @@ export function SurveyShare({
           <span className="muted small">
             Give each sample vendor its live link: they add the respondent id at the end. Use the test link to try the same path yourself.
           </span>
-          {links.live.length ? (
-            links.live.map((l) => <VendorLinkPair key={l.vendorId} link={l} />)
+          {links.countries?.list.length && links.countries.linkMode === 'PER_COUNTRY' ? (
+            <CountryLinks countries={links.countries.list} openLink={links.access.open} />
+          ) : links.live.length ? (
+            <>
+              {links.countries?.list.length ? (
+                <span className="small" data-testid="common-country-links">
+                  One common link for all countries ({links.countries.list.map((c) => c.name).join(', ')}). Vendors may add{' '}
+                  <span className="mono">&amp;cc=&lt;country&gt;</span>; otherwise the country comes from where the respondent is.
+                </span>
+              ) : null}
+              {links.live.map((l) => (
+                <VendorLinkPair key={l.vendorId} link={l} />
+              ))}
+            </>
           ) : (
             <p className="muted small">
               No sample vendor yet. <a href={`/surveys/${surveyId}?tab=vendors`}>Add a vendor in the Vendors &amp; redirects tab</a> to get
@@ -603,6 +620,42 @@ export function SurveyShare({
           )}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** A different link for each country (ADR 0061): the country's survey link and its vendors' links. */
+function CountryLinks({ countries, openLink }: { countries: NonNullable<SurveyLinkInfo['countries']>['list']; openLink: boolean }) {
+  return (
+    <div className="stack" data-testid="country-links">
+      {countries.map((c) => (
+        <section
+          key={c.code}
+          className="panel stack"
+          style={{ gap: 8 }}
+          data-testid={`country-links-${c.code}`}
+          aria-label={`Links for ${c.name}`}
+        >
+          <strong>
+            {c.name} <span className="mono muted">cc={c.code}</span>
+          </strong>
+          {openLink ? (
+            <>
+              <span className="muted small">Survey link for {c.name} (open link)</span>
+              <CopyField label={`Survey link for ${c.name}`} value={c.publicUrl} />
+            </>
+          ) : null}
+          <span className="muted small">Test link for {c.name}</span>
+          <CopyField label={`Test link for ${c.name}`} value={c.testUrl} />
+          {c.live.length ? (
+            c.live.map((l) => <VendorLinkPair key={l.vendorId} link={{ ...l, vendor: `${l.vendor} · ${c.name}` }} />)
+          ) : (
+            <p className="muted small" style={{ margin: 0 }}>
+              No vendor sends to {c.name} yet. Add one under Countries in the Vendors &amp; redirects tab.
+            </p>
+          )}
+        </section>
+      ))}
     </div>
   );
 }

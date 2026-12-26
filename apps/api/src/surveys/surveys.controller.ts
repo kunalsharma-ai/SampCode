@@ -16,6 +16,7 @@ import { type SurveysService } from './surveys.service';
 import { ExportRunner } from '../exports/export-runner.service';
 import { signParams } from '@zapx/redirect-core';
 import { testSignature } from '../interview/interview.service';
+import { countriesUpdateSchema, countryName, readCountries } from './survey-countries';
 import { accessUpdateSchema, applyAccessUpdate, publicAccess, readAccess, slugProblem, testLinkKey } from './survey-access';
 
 /** Runtime address of a survey: the permanent `/s/<id>` and, when set, the custom `/s/<slug>`. */
@@ -187,6 +188,55 @@ export class SurveysController {
     await this.prisma.survey.update({ where: { id }, data: { targetCompletes } });
     await this.audit.record(user, 'survey.target', 'survey', id, { before: survey.targetCompletes ?? null, after: targetCompletes });
     return { id, targetCompletes };
+  }
+
+  /**
+   * Multi-country survey (ADR 0061): the survey's countries, the link mode, each country's vendors and
+   * its completes so far. Vendors that were deleted drop out of the lists.
+   */
+  async countries(user: AuthUser, id: string) {
+    const survey = await this.surveys.getSurvey(user, id);
+    const cfg = readCountries(survey.countries);
+    const live = new Set(
+      (
+        await this.prisma.vendor.findMany({
+          where: { projectId: survey.projectId, tenantId: user.tenantId, deletedAt: null },
+          select: { id: true },
+        })
+      ).map((v) => v.id),
+    );
+    const done = cfg.list.length
+      ? await this.prisma.response.groupBy({
+          by: ['country'],
+          where: { surveyId: id, isTest: false, status: 'COMPLETE', country: { in: cfg.list.map((c) => c.code) } },
+          _count: { _all: true },
+        })
+      : [];
+    return {
+      linkMode: cfg.linkMode,
+      list: cfg.list.map((c) => ({
+        ...c,
+        name: countryName(c.code),
+        vendorIds: c.vendorIds.filter((v) => live.has(v)),
+        completes: done.find((d) => d.country === c.code)?._count._all ?? 0,
+      })),
+    };
+  }
+
+  async setCountries(user: AuthUser, id: string, body: unknown) {
+    const input = parseBody(countriesUpdateSchema, body);
+    const survey = await this.surveys.getSurvey(user, id);
+    const vendorIds = [...new Set(input.list.flatMap((c) => c.vendorIds))];
+    if (vendorIds.length) {
+      const found = await this.prisma.vendor.count({
+        where: { id: { in: vendorIds }, projectId: survey.projectId, tenantId: user.tenantId, deletedAt: null },
+      });
+      if (found !== vendorIds.length) throw new NotFoundException('A chosen vendor is not a vendor of this survey');
+    }
+    const value = { linkMode: input.linkMode, list: input.list.map((c) => ({ ...c, vendorIds: [...new Set(c.vendorIds)] })) };
+    await this.prisma.survey.update({ where: { id }, data: { countries: value as Prisma.InputJsonValue } });
+    await this.audit.record(user, 'survey.countries', 'survey', id, { before: readCountries(survey.countries), after: value });
+    return this.countries(user, id);
   }
 
   /**
@@ -529,6 +579,7 @@ export class SurveysController {
     });
     const urls = surveyUrls(survey);
     const testKey = testLinkKey(survey.id);
+    const countries = readCountries(survey.countries);
     return {
       surveyId: survey.id,
       published: !!survey.liveVersionId,
@@ -549,6 +600,27 @@ export class SurveysController {
         /** The same link with the survey's test key added before the respondent id. */
         testTemplate: testLinkTemplate(base, v, testKey),
       })),
+      countries: {
+        linkMode: countries.linkMode,
+        list: countries.list.map((c) => ({
+          code: c.code,
+          name: countryName(c.code),
+          /** The survey link for this country (it carries cc=<country>). */
+          publicUrl: urls.idUrl ? withCountry(urls.idUrl, c.code) : `${urls.customUrl ?? urls.publicUrl}?cc=${c.code}`,
+          testUrl: withCountry(urls.testUrl, c.code),
+          live: vendors
+            .filter((v) => c.vendorIds.includes(v.id))
+            .map((v) => ({
+              vendorId: v.id,
+              vendor: v.name,
+              code: v.code,
+              integration: v.integration,
+              idParam: respondentIdParam(v),
+              template: liveLinkTemplate(base, v, c.code),
+              testTemplate: testLinkTemplate(base, v, testKey, c.code),
+            })),
+        })),
+      },
     };
   }
 
@@ -577,8 +649,18 @@ export function respondentIdParam(vendor: { uidParam?: string | null }): string 
   return vendor.uidParam || 'uid';
 }
 
-function linkStart(base: string, vendor: LinkVendor): string {
+/** A link with `cc=<country>` added before its last parameter (the respondent id stays last). */
+function withCountry(url: string, country: string): string {
+  const q = url.indexOf('?');
+  if (q < 0) return `${url}?cc=${country}`;
+  const last = url.lastIndexOf('&');
+  return last > q ? `${url.slice(0, last)}&cc=${country}${url.slice(last)}` : `${url.slice(0, q + 1)}cc=${country}&${url.slice(q + 1)}`;
+}
+
+/** Starts a vendor link; a per-country link (ADR 0061) carries `cc=<country>` right after the vendor ID. */
+function linkStart(base: string, vendor: LinkVendor, country?: string): string {
   let t = `${base}?vid=${encodeURIComponent(vendor.code)}`;
+  if (country) t += `&cc=${country}`;
   if (vendor.redirectMode !== 'STATIC') t += `&${vendor.dynamicParam}=[RETURN_URL]`;
   if (vendor.requireSignedEntry) t += '&exp=[UNIX_SECONDS]&sig=[HMAC_SHA256]';
   return t;
@@ -589,8 +671,8 @@ function linkStart(base: string, vendor: LinkVendor): string {
  * The respondent id goes last, empty, so the vendor's system can simply append it (the usual market
  * research link format). Its name is the vendor's choice (uid=, pid=, rid=…).
  */
-export function liveLinkTemplate(base: string, vendor: LinkVendor): string {
-  return `${linkStart(base, vendor)}&${respondentIdParam(vendor)}=`;
+export function liveLinkTemplate(base: string, vendor: LinkVendor, country?: string): string {
+  return `${linkStart(base, vendor, country)}&${respondentIdParam(vendor)}=`;
 }
 
 /**
@@ -598,8 +680,8 @@ export function liveLinkTemplate(base: string, vendor: LinkVendor): string {
  * (Kunal, 2026-12-11), so the two are easy to compare. The key is the survey's permanent test key:
  * a plain `&test` would let anyone holding a live link enter as a tester, past quotas and closed status.
  */
-export function testLinkTemplate(base: string, vendor: LinkVendor, testKey: string): string {
-  return `${linkStart(base, vendor)}&test=${testKey}&${respondentIdParam(vendor)}=`;
+export function testLinkTemplate(base: string, vendor: LinkVendor, testKey: string, country?: string): string {
+  return `${linkStart(base, vendor, country)}&test=${testKey}&${respondentIdParam(vendor)}=`;
 }
 
 /** Puts the respondent id (`uid`, or the vendor's name for it) at the end of the link's parameters (keys keep insertion order). */
@@ -646,6 +728,18 @@ export function surveysControllerRoutes(r: Router, c: SurveysController, kit: Ro
     '/api/surveys/:id',
     ...kit.route({ controller: 'SurveysController', handler: 'rename', method: 'patch', roles: [...CAN_EDIT] }, (req) =>
       c.rename(req.user as AuthUser, req.params.id, req.body),
+    ),
+  );
+  r.get(
+    '/api/surveys/:id/countries',
+    ...kit.route({ controller: 'SurveysController', handler: 'countries', method: 'get' }, (req) =>
+      c.countries(req.user as AuthUser, req.params.id),
+    ),
+  );
+  r.put(
+    '/api/surveys/:id/countries',
+    ...kit.route({ controller: 'SurveysController', handler: 'setCountries', method: 'put', roles: [...CAN_EDIT] }, (req) =>
+      c.setCountries(req.user as AuthUser, req.params.id, req.body),
     ),
   );
   r.put(
