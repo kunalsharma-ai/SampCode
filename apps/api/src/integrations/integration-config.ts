@@ -4,7 +4,7 @@
  * an unexpected redirect.
  */
 import { z } from 'zod';
-import type { Project, Tenant, Vendor } from '@zapx/db';
+import type { Company, Project, Tenant, Vendor } from '@zapx/db';
 import {
   REDIRECT_STATUSES,
   isRedirectStatus,
@@ -65,11 +65,18 @@ export function vendorLayer(v: Pick<Vendor, 'staticUrls' | 'statusWords' | 'coun
   };
 }
 
+/** Company columns (Companies page vendor) → company layer: the end links entered when the vendor company was set up. */
+export function companyLayer(c: Pick<Company, 'staticUrls' | 'statusWords'>): RedirectRules {
+  return readRules({ urls: c.staticUrls, words: c.statusWords });
+}
+
 export function toIntegrationConfig(
   vendor: Vendor,
   project: Pick<Project, 'redirectDefaults'> | null,
   tenant: Pick<Tenant, 'redirectDefaults'> | null,
   box: SecretBox,
+  /** The vendor's company from the Companies page, when it was added from that list. */
+  company: Pick<Company, 'staticUrls' | 'statusWords'> | null = null,
 ): IntegrationConfig {
   if (vendor.integration === 'PROJEXA' || vendor.integration === 'SAMPLEON') {
     let clientSecret: string | null = null;
@@ -87,6 +94,7 @@ export function toIntegrationConfig(
     redirectMode: vendor.redirectMode,
     layers: {
       vendor: vendorLayer(vendor),
+      company: company ? companyLayer(company) : undefined,
       project: project ? readLayer(project.redirectDefaults) : undefined,
       organization: tenant ? readLayer(tenant.redirectDefaults) : undefined,
     },

@@ -1,4 +1,4 @@
-import type { CallbackState, OutboundCallback, Prisma, Project, Response, Tenant, Vendor } from '@zapx/db';
+import type { CallbackState, Company, OutboundCallback, Prisma, Project, Response, Tenant, Vendor } from '@zapx/db';
 import { type PrismaService } from '../common/prisma.service';
 import { claim, createManySkipDuplicates } from '../common/mongo-compat';
 
@@ -6,6 +6,8 @@ export interface VendorContext {
   vendor: Vendor;
   project: Project;
   tenant: Tenant;
+  /** The vendor's company (Companies page) when it was added from that list and is still there. */
+  company: Company | null;
 }
 
 export interface NewRedirectEvent {
@@ -51,7 +53,10 @@ export class RedirectRepository {
     if (!vendor) return null;
     const { project, ...v } = vendor;
     const { tenant, ...p } = project;
-    return { vendor: v as Vendor, project: p as Project, tenant };
+    const company = v.companyId
+      ? await this.prisma.company.findFirst({ where: { id: v.companyId, tenantId: v.tenantId, deletedAt: null } })
+      : null;
+    return { vendor: v as Vendor, project: p as Project, tenant, company };
   }
 
   /** Recorded once per response and status; rejections without a response are always recorded. */

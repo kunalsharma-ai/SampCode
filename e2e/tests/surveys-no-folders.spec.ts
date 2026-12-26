@@ -48,6 +48,11 @@ test('surveys without folders: dashboard list, own vendors tab, own copy, publis
   const headers = { 'x-zapx-csrf': '1' };
   expect((await page.request.put(`/api/surveys/${id}/draft`, { data: { definition }, headers })).ok()).toBe(true);
   expect((await page.request.post(`/api/surveys/${id}/publish`, { headers })).ok()).toBe(true);
+  // Once published, the survey's own redirect defaults are hidden: end links come from the Companies page vendor details.
+  await page.goto(`/surveys/${id}?tab=vendors`);
+  await expect(page.getByTestId('survey-vendors')).toBeVisible();
+  await expect(page.getByTestId('end-links-from-companies')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Survey redirect defaults' })).toHaveCount(0);
 
   // All surveys: publish information per row; a copy is its own survey (not in a shared folder).
   await page.goto('/surveys');
