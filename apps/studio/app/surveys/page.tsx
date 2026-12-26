@@ -22,7 +22,7 @@ import { ErrorNote, Shell, copyText } from '@/components/Shell';
 import { PageHeader } from '@/components/neon/PageHeader';
 import { CreateSurveyDialog, type StartMode } from '@/components/neon/CreateSurvey';
 import { projectCategoryLabel } from '@/lib/categories';
-import { pageNumbers } from '@/lib/pageNumbers';
+import { Pager, usePageSize } from '@/components/neon/Pager';
 import { publishInfo } from '@/lib/publishInfo';
 
 interface Row {
@@ -119,6 +119,8 @@ export default function SurveysPage() {
   }, []);
   const [sort, setSort] = useState<string>('edited');
   const [pageNo, setPageNo] = useState(1);
+  // Rows per page under the list (10, 20, 30, 50, 100), remembered in this browser.
+  const [pageSize, setPageSize] = usePageSize('sampcode.surveys.pageSize', 20);
   const [data, setData] = useState<Page | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -164,7 +166,7 @@ export default function SurveysPage() {
   }, [q]);
 
   const load = useCallback(async () => {
-    const p = new URLSearchParams({ sort, page: String(pageNo), pageSize: '20' });
+    const p = new URLSearchParams({ sort, page: String(pageNo), pageSize: String(pageSize) });
     if (query) p.set('q', query);
     if (status) p.set('status', status);
     if (archived) p.set('archived', 'true');
@@ -175,7 +177,7 @@ export default function SurveysPage() {
     } catch (e) {
       setError(e);
     }
-  }, [query, status, archived, clientId, sort, pageNo]);
+  }, [query, status, archived, clientId, sort, pageNo, pageSize]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -188,7 +190,6 @@ export default function SurveysPage() {
       setError(e);
     }
   };
-  const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
     <Shell>
@@ -513,36 +514,16 @@ export default function SurveysPage() {
               })}
             </tbody>
           </table>
-          <div className="sc-pager">
-            <span className="muted small">
-              {data.total} survey{data.total === 1 ? '' : 's'} · page {data.page} of {pages}
-            </span>
-            <nav className="row sc-pages" style={{ gap: 6 }} aria-label="Pages" data-testid="survey-pages">
-              <button disabled={pageNo <= 1} onClick={() => setPageNo((p) => p - 1)}>
-                Previous
-              </button>
-              {pageNumbers(data.page, pages).map((n, i) =>
-                n === '…' ? (
-                  <span key={`gap${i}`} className="muted" aria-hidden="true">
-                    …
-                  </span>
-                ) : (
-                  <button
-                    key={n}
-                    className={n === data.page ? 'primary' : undefined}
-                    aria-current={n === data.page ? 'page' : undefined}
-                    aria-label={`Page ${n}`}
-                    onClick={() => setPageNo(n)}
-                  >
-                    {n}
-                  </button>
-                ),
-              )}
-              <button disabled={pageNo >= pages} onClick={() => setPageNo((p) => p + 1)}>
-                Next
-              </button>
-            </nav>
-          </div>
+          <Pager
+            total={data.total}
+            page={data.page}
+            pageSize={pageSize}
+            onPage={setPageNo}
+            onPageSize={(n) => {
+              setPageSize(n);
+              setPageNo(1);
+            }}
+          />
         </div>
       )}
       <CreateSurveyDialog open={dialog !== null} mode={dialog ?? 'blank'} onClose={closeDialog} />

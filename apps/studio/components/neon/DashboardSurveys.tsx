@@ -2,6 +2,7 @@
 /**
  * Issue #144: no survey folders. The dashboard lists the latest surveys, each on its own row with its
  * client and publish information, instead of a project list with a New project form.
+ * Kunal 2026-12-26: a pagination bar under the list (rows per page 10/20/30/50/100 and page numbers).
  */
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -10,6 +11,7 @@ import { api } from '@/lib/api';
 import { ErrorNote } from '@/components/Shell';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { publishInfo, type PublishFields } from '@/lib/publishInfo';
+import { Pager, usePageSize } from '@/components/neon/Pager';
 
 interface Row extends PublishFields {
   id: string;
@@ -26,8 +28,10 @@ export function DashboardSurveys({ canEdit, onNew }: { canEdit: boolean; onNew: 
   const [rows, setRows] = useState<Row[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<unknown>(null);
+  const [pageNo, setPageNo] = useState(1);
+  const [pageSize, setPageSize] = usePageSize('sampcode.dashboard.pageSize', 10);
   useEffect(() => {
-    void api<{ total: number; items: Row[] }>('/surveys?sort=edited&page=1&pageSize=8').then(
+    void api<{ total: number; items: Row[] }>(`/surveys?sort=edited&page=${pageNo}&pageSize=${pageSize}`).then(
       (p) => {
         setRows(p.items);
         setTotal(p.total);
@@ -37,7 +41,7 @@ export function DashboardSurveys({ canEdit, onNew }: { canEdit: boolean; onNew: 
         setRows([]);
       },
     );
-  }, []);
+  }, [pageNo, pageSize]);
   return (
     <section className="panel nx-card" aria-labelledby="dash-surveys-title" data-testid="dashboard-surveys">
       <div className="nx-card-head">
@@ -98,6 +102,17 @@ export function DashboardSurveys({ canEdit, onNew }: { canEdit: boolean; onNew: 
               ))}
             </tbody>
           </table>
+          <Pager
+            total={total}
+            page={pageNo}
+            pageSize={pageSize}
+            onPage={setPageNo}
+            onPageSize={(n) => {
+              setPageSize(n);
+              setPageNo(1);
+            }}
+            testId="dashboard-survey-pages"
+          />
         </div>
       )}
     </section>
