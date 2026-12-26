@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { ErrorNote } from '@/components/Shell';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { publishInfo, type PublishFields } from '@/lib/publishInfo';
+import { CopySurveyButton } from '@/components/CopySurvey';
 
 interface Row extends PublishFields {
   id: string;
@@ -72,6 +73,7 @@ export function DashboardSurveys({ canEdit, onNew }: { canEdit: boolean; onNew: 
                 <th scope="col" className="num">
                   Responses
                 </th>
+                {canEdit ? <th scope="col">Actions</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -94,6 +96,11 @@ export function DashboardSurveys({ canEdit, onNew }: { canEdit: boolean; onNew: 
                     {s.responses}
                     <div className="muted small">{s.completes} complete</div>
                   </td>
+                  {canEdit ? (
+                    <td data-label="Actions">
+                      <CopySurveyButton survey={s} />
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>

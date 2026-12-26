@@ -419,6 +419,16 @@ const entries = {
     ],
     where: 'Use it after building the survey and before launch. Nothing is saved: no responses are created and quotas stay untouched.',
   },
+  'section.copySurvey': {
+    title: 'Copy survey',
+    what: 'Makes a new draft survey with the same design: every page (section), question, logic, quota, variable, welcome page, thank-you text, language and theme.',
+    how: [
+      'Press Copy on any survey (in All surveys, on the dashboard or at the top of the survey), type a name and press Copy survey.',
+      'The copy opens in the builder as a draft. Add its vendors, completes target and launch type (online link, phone app or CAPI), then publish it.',
+    ],
+    where:
+      'Nothing about sample or launch is copied: no respondents or data, no vendors or end links, no completes target, no phone-app or CAPI fieldwork settings, no password or schedule, and it is not published.',
+  },
   'section.companyClient': {
     title: 'Client details',
     what: 'A client company: its name, how to reach it, and the survey title and footer its new surveys start with.',

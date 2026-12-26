@@ -67,6 +67,15 @@ const renameSchema = z.object({
   description: z.string().max(1000).nullable().optional(),
 });
 const targetSchema = z.object({ targetCompletes: z.number().int().min(1).max(10_000_000).nullable() });
+/** The survey definition without its launch settings: CAPI fieldwork (GPS, recording, geofences) goes back to the defaults. */
+function designOnly(definition: unknown): unknown {
+  if (!definition || typeof definition !== 'object' || Array.isArray(definition)) return definition;
+  const def = definition as { settings?: Record<string, unknown> };
+  if (!def.settings || typeof def.settings !== 'object') return definition;
+  const { capi: _capi, ...settings } = def.settings;
+  return { ...def, settings };
+}
+
 const duplicateSchema = z.object({ name: z.string().trim().min(1).max(200).optional(), projectId: z.string().max(60).optional() });
 const SURVEY_SORTS = ['edited', 'created', 'name', 'responses'] as const;
 const draftSchema = z.object({ definition: z.unknown(), presentation: z.unknown().optional(), expectedUpdatedAt: z.string().optional() });
@@ -396,14 +405,23 @@ export class SurveysController {
     return this.linkTemplates(user, id);
   }
 
-  /** Copy the survey (its latest questions and design) as a new draft survey with its own links. */
+  /**
+   * Copy survey (Kunal, 2026-12-26): a new draft survey with the design only: every page (section), question,
+   * logic, quota, variable, welcome page, thank-you text, languages and theme of the latest version. Nothing about
+   * sample or launch comes along: no respondents or data, no vendors or end links, no completes target, no
+   * phone-app or face-to-face (CAPI) fieldwork settings, no password/schedule/custom link, and it is not published.
+   */
   async duplicate(user: AuthUser, id: string, body: unknown) {
     const b = parseBody(duplicateSchema, body);
     const survey = await this.surveys.getSurvey(user, id);
     const latest = await this.prisma.surveyVersion.findFirst({ where: { surveyId: id }, orderBy: { version: 'desc' } });
     if (!latest) throw new NotFoundException('Survey has no versions');
     const name = b.name ?? `${survey.name} (copy)`;
-    const from = { definition: latest.definition, presentation: latest.presentation, description: survey.description ?? undefined };
+    const from = {
+      definition: designOnly(latest.definition),
+      presentation: latest.presentation,
+      description: survey.description ?? undefined,
+    };
     // Issue #144: a copy is a survey of its own (own link, vendors, end links and tracking), for the same client
     // and category; it joins another project only when an API caller names one.
     const source = await this.prisma.project.findUniqueOrThrow({ where: { id: survey.projectId } });

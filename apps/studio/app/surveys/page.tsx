@@ -12,9 +12,8 @@
  * publish information: the live version and when it was published.
  */
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Archive, Building2, ClipboardList, Copy, CopyPlus, ExternalLink, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { Archive, Building2, ClipboardList, Copy, ExternalLink, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { can } from '@/lib/permissions';
@@ -24,6 +23,7 @@ import { CreateSurveyDialog, type StartMode } from '@/components/neon/CreateSurv
 import { projectCategoryLabel } from '@/lib/categories';
 import { pageNumbers } from '@/lib/pageNumbers';
 import { publishInfo } from '@/lib/publishInfo';
+import { CopySurveyButton } from '@/components/CopySurvey';
 
 interface Row {
   id: string;
@@ -93,7 +93,6 @@ const SORTS = [
 
 export default function SurveysPage() {
   const me = useMe();
-  const router = useRouter();
   // Issue #145: the member's permission checkboxes decide which actions show.
   const canCreate = can(me, 'survey.create');
   const canPublish = can(me, 'survey.publish');
@@ -479,21 +478,7 @@ export default function SurveysPage() {
                       <Link className="btn" href={`/surveys/${s.id}`}>
                         Edit
                       </Link>
-                      {canCreate ? (
-                        <button
-                          className="icon"
-                          title="Duplicate"
-                          aria-label={`Duplicate ${s.name}`}
-                          onClick={() =>
-                            void act(async () => {
-                              const c = await api<{ id: string }>(`/surveys/${s.id}/duplicate`, { body: {} });
-                              router.push(`/surveys/${c.id}`);
-                            })
-                          }
-                        >
-                          <CopyPlus size={14} aria-hidden="true" />
-                        </button>
-                      ) : null}
+                      {canCreate ? <CopySurveyButton survey={s} /> : null}
                       {!canDelete ? null : s.archivedAt ? (
                         <button onClick={() => void act(() => api(`/surveys/${s.id}/restore`, { body: {} }))}>Restore</button>
                       ) : (

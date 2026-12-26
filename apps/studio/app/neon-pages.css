@@ -1783,3 +1783,29 @@ input.nx-rule-message {
   height: 32px;
   max-width: 240px;
 }
+
+/* Launch mode (Kunal 2026-12-26): each survey is launched online or by phone. */
+.sc-launch-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--q-border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.sc-launch-option.is-on {
+  border-color: var(--q-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--q-accent) 25%, transparent);
+}
+.sc-launch-option > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sc-launch-option input {
+  margin-top: 3px;
+}
+.sc-phone-focus > td {
+  background: color-mix(in srgb, var(--q-accent) 10%, transparent);
+}

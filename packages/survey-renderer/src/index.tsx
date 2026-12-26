@@ -11,8 +11,10 @@ import type { AnswerValue, Answers, DeviceSettings, Option, Question, QuestionMe
 import { formatNumber, instructionLines, textDirection } from '@zapx/survey-schema';
 import { DEFAULT_EYE_MESSAGES, EYETRACK_CSS, EyeTrack, type EyeTrackMessages, type EyeTrackingHost } from './eyetrack';
 import { sanitizeQuestionHtml } from './html';
+import { ENDPAGE_CSS } from './endpage';
 
 export * from './gaze';
+export { DEFAULT_END_TEXT, SurveyEndPage, displayHost, type EndPageText, type EndStatus } from './endpage';
 export { sanitizeQuestionHtml, textToHtml } from './html';
 export { DEFAULT_EYE_MESSAGES, EyeTrack, type EyeTrackMessages, type EyeTrackingHost, type FaceLandmarkSource } from './eyetrack';
 
@@ -1827,6 +1829,7 @@ p.zx-intro-instructions{padding-left:16px;white-space:pre-line;}
 }
 @media (prefers-reduced-motion:reduce){.zx-root *{transition:none!important;animation:none!important;}}
 ${EYETRACK_CSS}
+${ENDPAGE_CSS}
 .zx-card-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;}
 .zx-card-options .zx-option{flex-direction:column;align-items:flex-start;justify-content:center;min-height:84px;padding:16px;font-weight:600;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease;}
 .zx-card-options .zx-option:hover{transform:translateY(-2px);box-shadow:0 10px 24px -14px rgba(0,0,0,.35);}

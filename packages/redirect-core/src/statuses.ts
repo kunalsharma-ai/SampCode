@@ -51,3 +51,13 @@ export const STATUS_FALLBACK: Partial<Record<RedirectStatus, RedirectStatus>> = 
 export function isRedirectStatus(value: unknown): value is RedirectStatus {
   return typeof value === 'string' && (REDIRECT_STATUSES as readonly string[]).includes(value);
 }
+
+/**
+ * Where a live respondent goes after the end page when no end link is set for the status (no vendor
+ * link at any level, and no open-link redirect address). ADR 0060.
+ */
+export const DEFAULT_END_REDIRECT_URL = 'https://www.sampledge.com';
+
+/** Seconds the end page counts down before the fallback redirect and before a vendor end link. */
+export const END_PAGE_FALLBACK_SECONDS = 5;
+export const END_PAGE_VENDOR_SECONDS = 3;

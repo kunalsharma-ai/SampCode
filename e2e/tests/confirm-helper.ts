@@ -38,3 +38,15 @@ export async function publishForFieldworkTabs(page: Page): Promise<void> {
   await page.reload();
   await page.getByRole('tab', { name: 'Distribution' }).waitFor();
 }
+
+/**
+ * Kunal 2026-12-26: the first publish asks whether the survey is launched online or as a phone
+ * survey. Specs that publish through the Publish button call this before it to launch online.
+ * phone-app.spec.ts tests the choice itself.
+ */
+export async function autoLaunchOnline(page: Page): Promise<void> {
+  await page.addLocatorHandler(page.getByTestId('launch-mode-dialog'), async (d) => {
+    await d.getByTestId('launch-online').check();
+    await d.getByTestId('launch-confirm').click();
+  });
+}

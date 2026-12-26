@@ -48,7 +48,13 @@ import {
 import { firstFullSlot, takeQuotaPlaces } from '../quotas/quota-places';
 import { type PrismaService } from '../common/prisma.service';
 import { type AuditService } from '../common/audit.service';
-import { isAllowedReturnUrl, verifySignedParams } from '@zapx/redirect-core';
+import {
+  DEFAULT_END_REDIRECT_URL,
+  END_PAGE_FALLBACK_SECONDS,
+  END_PAGE_VENDOR_SECONDS,
+  isAllowedReturnUrl,
+  verifySignedParams,
+} from '@zapx/redirect-core';
 import { type RedirectService } from '../integrations/redirect.service';
 import { MAX_PAGE_MS, type QualityService, type DeviceTraits } from '../quality/quality.service';
 import { type NetworkReputationService } from '../quality/network-reputation.service';
@@ -164,7 +170,16 @@ export type InterviewState =
       isFirstPage: boolean;
       isTest: boolean;
     }
-  | { state: 'finished'; status: OutcomeStatus; message: string; redirectUrl: string | null; isTest: boolean; look?: Look }
+  | {
+      state: 'finished';
+      status: OutcomeStatus;
+      message: string;
+      redirectUrl: string | null;
+      isTest: boolean;
+      look?: Look;
+      /** What the end page shows: its heading, the countdown before redirectUrl and its button labels. */
+      end: EndPage;
+    }
   | { state: 'unavailable'; message: string }
   /** The open link is password protected: ask for it (wrong: the last one did not match). */
   | { state: 'password'; title: string; wrong: boolean; look?: Look };
@@ -197,6 +212,30 @@ const OUTCOME_MESSAGE: Record<OutcomeStatus, keyof SystemMessages> = {
   partial: 'outcomePartial',
   technical_error: 'outcomeTechnicalError',
 };
+
+const END_TITLE: Record<OutcomeStatus, keyof SystemMessages> = {
+  complete: 'endTitleComplete',
+  terminate: 'endTitleTerminate',
+  quota_full: 'endTitleQuotaFull',
+  quality_fail: 'endTitleQualityFail',
+  security_reject: 'endTitleSecurityReject',
+  duplicate: 'endTitleDuplicate',
+  partial: 'endTitlePartial',
+  technical_error: 'endTitleTechnicalError',
+};
+
+/** The interactive end page (ADR 0060). */
+export interface EndPage {
+  title: string;
+  /** Seconds before the browser goes to redirectUrl (0 when there is no redirect). */
+  delaySeconds: number;
+  /** true: no end link was set for this status, so redirectUrl is the Sampledge site. */
+  fallback: boolean;
+  redirecting: string;
+  continueLabel: string;
+  stayLabel: string;
+  paused: string;
+}
 
 /** A survey version as one respondent sees it: localized definition, messages and look. */
 interface Ctx {
@@ -746,7 +785,20 @@ export class InterviewService {
       : { url: await this.openLinkRedirect(r, status) };
     let text = message ?? ctx.msg[OUTCOME_MESSAGE[status]];
     if (status === 'complete' && !message && ctx.def.thankYou) text = ctx.def.thankYou;
-    return { state: 'finished', status, message: text, redirectUrl: r.isTest ? null : redirect.url, isTest: r.isTest, look: ctx.look };
+    // Live respondents always leave the end page: to the end link when one is set, otherwise to the Sampledge
+    // site. Test responses stay on the end page so testers can read the outcome.
+    const fallback = !r.isTest && !redirect.url;
+    const redirectUrl = r.isTest ? null : (redirect.url ?? DEFAULT_END_REDIRECT_URL);
+    const end: EndPage = {
+      title: ctx.msg[END_TITLE[status]],
+      delaySeconds: redirectUrl ? (fallback ? END_PAGE_FALLBACK_SECONDS : END_PAGE_VENDOR_SECONDS) : 0,
+      fallback,
+      redirecting: ctx.msg.endRedirecting,
+      continueLabel: ctx.msg.endContinue,
+      stayLabel: ctx.msg.endStay,
+      paused: ctx.msg.endPaused,
+    };
+    return { state: 'finished', status, message: text, redirectUrl, isTest: r.isTest, look: ctx.look, end };
   }
 
   /** Open-link respondents who complete go to the survey's redirect address, when one is set. */
