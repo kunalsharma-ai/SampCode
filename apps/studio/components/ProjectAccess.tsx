@@ -1,5 +1,5 @@
 'use client';
-/** Who can see this project. Admins add and remove members who have assigned-project access. */
+/** Who can see this survey (issue #144: no folders). Admins add and remove members who have assigned-survey access. */
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { ErrorNote } from './Shell';
@@ -46,12 +46,12 @@ export function ProjectAccess({ projectId, isAdmin }: { projectId: string; isAdm
   return (
     <section className="panel stack" style={{ marginTop: 16 }} data-testid="project-access">
       <h2 style={{ margin: 0 }}>
-        Project access
+        Survey access
         <InfoTip k="section.projectAccess" />
       </h2>
       <p className="muted small" style={{ margin: 0 }}>
-        Administrators and members with access to all projects always see this project. Members with assigned project access see it only
-        when they are added here.
+        Administrators and members with access to all surveys always see this survey. Members with assigned survey access see it only when
+        they are added here.
       </p>
       <table className="data small">
         <tbody>
@@ -62,7 +62,7 @@ export function ProjectAccess({ projectId, isAdmin }: { projectId: string; isAdm
               <td>
                 <span className="badge">{p.role.toLowerCase()}</span>
               </td>
-              <td>{p.access === 'organization' ? <span className="muted">all projects</span> : 'added to this project'}</td>
+              <td>{p.access === 'organization' ? <span className="muted">all surveys</span> : 'added to this survey'}</td>
               <td>
                 {isAdmin && p.access === 'member' ? (
                   <button
@@ -111,12 +111,12 @@ export function ProjectAccess({ projectId, isAdmin }: { projectId: string; isAdm
               ))}
             </select>
             <button className="primary" disabled={!pick}>
-              Add to project
+              Add to survey
             </button>
           </form>
         ) : (
           <p className="muted small" style={{ margin: 0 }}>
-            Everyone with assigned project access is already on this project. Set a member to assigned projects in Settings → Team.
+            Everyone with assigned survey access is already on this survey. Set a member to assigned surveys in Settings → Team.
           </p>
         )
       ) : null}

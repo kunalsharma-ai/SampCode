@@ -6,7 +6,6 @@
  * permanent test link. They come from the server, never from this browser, and they do not change when
  * the survey is saved, edited, republished, paused or reopened.
  */
-import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import { Code2, Copy, Download, ExternalLink, FlaskConical, Link2, Lock, Mail, QrCode, Share2 } from 'lucide-react';
@@ -466,7 +465,6 @@ function EndVariable({
 /** Full sharing panel: links, QR code, embed code, share buttons, access settings and vendor links. */
 export function SurveyShare({
   surveyId,
-  projectId,
   name,
   readOnly,
   links: given,
@@ -474,7 +472,6 @@ export function SurveyShare({
   takenNames,
 }: {
   surveyId: string;
-  projectId: string;
   name: string;
   readOnly: boolean;
   links?: SurveyLinkInfo | null;
@@ -600,7 +597,8 @@ export function SurveyShare({
             links.live.map((l) => <VendorLinkPair key={l.vendorId} link={l} />)
           ) : (
             <p className="muted small">
-              No sample vendor yet. <Link href={`/projects/${projectId}`}>Add a vendor on the project page</Link> to get vendor links.
+              No sample vendor yet. <a href={`/surveys/${surveyId}?tab=vendors`}>Add a vendor in the Vendors &amp; redirects tab</a> to get
+              vendor links.
             </p>
           )}
         </div>

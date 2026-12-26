@@ -26,7 +26,7 @@ const startSchema = z.object({
   note: z.string().max(500).optional(),
 });
 
-/** The phone app (ADR 0056): phone-app surveys in Fieldwork > Calls, and calls started in the Android app. */
+/** The phone app (ADR 0059): phone-app surveys in Fieldwork > Calls, and calls started in the Android app. */
 export class PhoneController {
   constructor(private readonly phone: PhoneService) {}
   state(user: AuthUser, id: string) {

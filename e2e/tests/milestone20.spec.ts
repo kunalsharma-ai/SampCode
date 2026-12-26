@@ -35,7 +35,7 @@ test('security headers, weak passwords and sign out everywhere', async ({ page, 
   await expect(page.getByText(/too common/)).toBeVisible();
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   // A second browser signed in as the same person.
   const other = await browser.newContext();
@@ -44,7 +44,7 @@ test('security headers, weak passwords and sign out everywhere', async ({ page, 
   await second.getByLabel('Email').fill(email);
   await second.getByLabel('Password').fill(password);
   await second.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(second.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(second.getByTestId('dashboard-surveys')).toBeVisible();
 
   // The neon confirm dialog (not window.confirm): focus starts on Cancel, Cancel and Escape do nothing.
   const confirm = page.getByRole('alertdialog', { name: 'Sign out on every device?' });

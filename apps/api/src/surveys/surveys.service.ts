@@ -59,9 +59,9 @@ export class SurveysService {
       definition?: unknown;
       presentation?: unknown;
       description?: string;
-      /** Title shown to respondents on top of the survey (issue #135). Default: the client's, else the survey name. */
+      /** Title shown to respondents on top of the survey (issues #135, #143). Default: the survey name. */
       title?: string;
-      /** Small print under the survey; '' removes it. Default: the client's default footer. */
+      /** Small print under the survey; '' or nothing = no footer. */
       footer?: string;
     } = {},
   ) {
@@ -72,12 +72,11 @@ export class SurveysService {
     const startPresentation = from.presentation !== undefined ? from.presentation : design ? { theme: design } : {};
     const p = parsePresentation(startPresentation);
     if (!p.ok) throw new BadRequestException({ message: 'The design settings are not valid', issues: p.issues });
-    // Every survey has a title for respondents, and the footer the client asked for (issue #135):
-    // what the person typed, else what the copied design already has, else the client's defaults.
-    const defaults = await this.defaultsFor(user, project.clientId);
+    // Every survey has its own title for respondents and its own footer, set when it is created (issue #143:
+    // not a client default any more): what the person typed, else what the copied design has, else the survey name.
     const theme = p.presentation.theme;
-    const title = from.title?.trim() || theme.headerText?.trim() || defaults.title || name;
-    const footer = from.footer !== undefined ? from.footer.trim() : theme.footerText?.trim() || defaults.footer;
+    const title = from.title?.trim() || theme.headerText?.trim() || name;
+    const footer = from.footer !== undefined ? from.footer.trim() : (theme.footerText?.trim() ?? '');
     const presentation = {
       ...p.presentation,
       theme: { ...theme, headerText: title.slice(0, 200), footerText: footer ? footer.slice(0, 400) : undefined },
@@ -114,23 +113,6 @@ export class SurveysService {
       return s;
     });
     return survey;
-  }
-
-  /** The survey title and footer a project's client wants on its surveys (Companies page, issue #135). */
-  private async defaultsFor(user: AuthUser, clientId: string | null | undefined): Promise<{ title: string; footer: string }> {
-    if (!clientId) return { title: '', footer: '' };
-    const c = await this.prisma.company.findFirst({
-      where: { id: clientId, tenantId: user.tenantId, deletedAt: null },
-      select: { surveyTitle: true, surveyFooter: true },
-    });
-    return { title: c?.surveyTitle?.trim() ?? '', footer: c?.surveyFooter?.trim() ?? '' };
-  }
-
-  /** What the Create survey dialog fills in for a project: its client's default title and footer. */
-  async surveyDefaults(user: AuthUser, projectId: string) {
-    const project = await this.prisma.project.findFirst({ where: { id: projectId, ...this.access.projects(user) } });
-    if (!project) throw new NotFoundException('Project not found');
-    return { client: project.client ?? null, ...(await this.defaultsFor(user, project.clientId)) };
   }
 
   /**
@@ -470,7 +452,7 @@ export class SurveysService {
         interviewer: { select: { name: true } },
         vendor: { select: { code: true, name: true } },
         version: { select: { version: true } },
-        // Call and interview recordings (phone app, dialer, CAPI): played with each response (ADR 0056).
+        // Call and interview recordings (phone app, dialer, CAPI): played with each response (ADR 0059).
         captures: {
           where: { kind: 'audio', deletedAt: null },
           orderBy: { createdAt: 'asc' },

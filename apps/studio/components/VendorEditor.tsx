@@ -94,8 +94,9 @@ interface RedirectEvent {
 const LEVEL_NAMES: Record<string, string> = {
   vendor_country: 'vendor + country',
   vendor: 'vendor',
-  project_country: 'project + country',
-  project: 'project',
+  // Issue #144: the project record is the survey's own (no folders), so its level is shown as the survey's.
+  project_country: 'survey + country',
+  project: 'survey',
   organization: 'organization',
 };
 
@@ -255,7 +256,7 @@ export function VendorEditor({
       ) : (
         <>
           <p className="muted small">
-            Placeholders: <span className="mono">[UID] [VID] [CC] [STATUS] [RID] [param:name]</span>. Empty fields use the project defaults,
+            Placeholders: <span className="mono">[UID] [VID] [CC] [STATUS] [RID] [param:name]</span>. Empty fields use the survey defaults,
             then the organization defaults.
           </p>
           {v.redirectMode !== 'DYNAMIC' ? (

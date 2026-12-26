@@ -60,7 +60,7 @@ test('SAML single sign-on from the login page, and the billing panel', async ({ 
   await page.getByLabel('Email').fill(`admin@${domain}`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
   await page.getByRole('link', { name: 'Settings' }).click();
 
   await expect(page.getByTestId('billing')).toContainText('Online billing is not turned on for this SampCode installation.');
@@ -85,7 +85,7 @@ test('SAML single sign-on from the login page, and the billing panel', async ({ 
   await other.goto('/login');
   await other.getByLabel('Email').fill(`sam@${domain}`);
   await other.getByRole('button', { name: 'Sign in with SSO' }).click();
-  await expect(other.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(other.getByTestId('dashboard-surveys')).toBeVisible();
   await expect(other.getByText('Sam Saml · viewer')).toBeVisible();
 
   // Someone outside the configured domains is sent back to the login page with the reason.

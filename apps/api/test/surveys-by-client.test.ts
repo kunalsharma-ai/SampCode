@@ -49,8 +49,7 @@ afterAll(async () => {
 
 describe('surveys by client (issue #141)', () => {
   it('creates a survey for a client without a project folder and filters the list by client', async () => {
-    const acme = (await http.post('/api/companies').set(auth).send({ kind: 'CLIENT', name: 'Acme', surveyTitle: 'Acme panel' }).expect(201))
-      .body;
+    const acme = (await http.post('/api/companies').set(auth).send({ kind: 'CLIENT', name: 'Acme' }).expect(201)).body;
     const beta = (await http.post('/api/companies').set(auth).send({ kind: 'CLIENT', name: 'Beta' }).expect(201)).body;
 
     const a = (await http.post('/api/surveys').set(auth).send({ name: 'Acme wave 1', clientId: acme.id, category: 'B2C' }).expect(201))
@@ -58,11 +57,9 @@ describe('surveys by client (issue #141)', () => {
     const b = (await http.post('/api/surveys').set(auth).send({ name: 'Beta check', clientId: beta.id }).expect(201)).body;
     const n = (await http.post('/api/surveys').set(auth).send({ name: 'No client survey' }).expect(201)).body;
 
-    // The project behind it carries the client and category; the client's default title applies.
+    // The project behind it carries the client and category.
     const detail = (await http.get(`/api/projects/${a.projectId}`).set(auth).expect(200)).body;
     expect(detail).toMatchObject({ name: 'Acme wave 1', client: 'Acme', clientId: acme.id, category: 'B2C' });
-    const defaults = (await http.get(`/api/projects/${a.projectId}/survey-defaults`).set(auth).expect(200)).body;
-    expect(defaults).toMatchObject({ client: 'Acme', title: 'Acme panel' });
 
     const names = async (clientId?: string) =>
       (
@@ -87,5 +84,31 @@ describe('surveys by client (issue #141)', () => {
     const before = (await http.get('/api/projects').set(auth).expect(200)).body.length;
     await http.post('/api/surveys').set(auth).send({ name: 'Bad template', template: 'no-such-template' }).expect(400);
     expect((await http.get('/api/projects').set(auth).expect(200)).body.length).toBe(before);
+  });
+
+  it('issue #144: a duplicate is a survey of its own and the list shows publish information', async () => {
+    const acme = (await http.post('/api/companies').set(auth).send({ kind: 'CLIENT', name: `Dup client` }).expect(201)).body;
+    const src = (await http.post('/api/surveys').set(auth).send({ name: 'Dup source', clientId: acme.id, category: 'B2B' }).expect(201))
+      .body;
+    const definition = {
+      schemaVersion: 1,
+      title: 'Dup',
+      pages: [{ id: 'P1', questions: [{ id: 'Q1', type: 'numeric', text: 'Age?', min: 0, max: 120 }] }],
+    };
+    await http.put(`/api/surveys/${src.id}/draft`).set(auth).send({ definition }).expect(200);
+    await http.post(`/api/surveys/${src.id}/publish`).set(auth).expect(201);
+    const copy = (await http.post(`/api/surveys/${src.id}/duplicate`).set(auth).send({}).expect(201)).body;
+    // Its own project record (own vendors, end links and tracking), same client and category.
+    expect(copy.projectId).not.toBe(src.projectId);
+    expect((await http.get(`/api/projects/${copy.projectId}`).set(auth).expect(200)).body).toMatchObject({
+      name: 'Dup source (copy)',
+      clientId: acme.id,
+      category: 'B2B',
+    });
+    const rows = (await http.get(`/api/surveys?clientId=${acme.id}`).set(auth).expect(200)).body.items;
+    const pub = rows.find((r: { id: string }) => r.id === src.id);
+    expect(pub).toMatchObject({ published: true, liveVersion: 1 });
+    expect(pub.lastPublishedAt).toBeTruthy();
+    expect(rows.find((r: { id: string }) => r.id === copy.id)).toMatchObject({ published: false, liveVersion: null });
   });
 });

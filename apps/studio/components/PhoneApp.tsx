@@ -1,6 +1,6 @@
 'use client';
 /**
- * The phone app (ADR 0056), studio side:
+ * The phone app (ADR 0059), studio side:
  * - PhoneAppCard: the survey's call recording option and the "Phone" button (published panel and
  *   Share & manage). The button opens Fieldwork > Calls with the add-to-phone-app pop-up.
  * - AddToPhoneAppDialog: the confirmation pop-up that adds a published survey to the phone app.

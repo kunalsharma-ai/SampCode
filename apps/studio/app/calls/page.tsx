@@ -98,7 +98,7 @@ export default function CallsPage() {
   const [myPhone, setMyPhone] = useState('');
   const [dial, setDial] = useState<Dial | null>(null);
   const member = useMe();
-  // The Phone button of a published survey opens this page with ?add=<survey id> (ADR 0056).
+  // The Phone button of a published survey opens this page with ?add=<survey id> (ADR 0059).
   const [addSurveyId, setAddSurveyId] = useState<string | null | undefined>(undefined);
   useEffect(() => setAddSurveyId(new URLSearchParams(window.location.search).get('add')), []);
 

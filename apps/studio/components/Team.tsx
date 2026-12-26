@@ -187,7 +187,8 @@ export function Team() {
         </div>
       ) : null}
       <p className="muted small" style={{ margin: 0 }}>
-        Members with assigned project access only see projects an administrator adds them to, on the project page under Project access.
+        Members with assigned survey access only see the surveys an administrator adds them to, in the survey's Vendors &amp; redirects tab
+        under Survey access.
       </p>
       {note ? (
         <p className="ok-text small" role="status" style={{ margin: 0 }}>

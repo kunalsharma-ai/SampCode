@@ -38,7 +38,7 @@ export function normalizePhone(raw: string): string | null {
 }
 const CODE = /^[A-Za-z0-9_.-]{1,64}$/;
 
-/** CatiCase.source of calls started in the phone app (ADR 0056). */
+/** CatiCase.source of calls started in the phone app (ADR 0059). */
 export const PHONE_APP = 'phone_app';
 /** Cases from call lists (older cases have no source field at all, which MongoDB filters need spelled out). */
 const FROM_CALL_LIST: Prisma.CatiCaseWhereInput = { OR: [{ source: { isSet: false } }, { source: null }, { source: { not: PHONE_APP } }] };
@@ -73,7 +73,7 @@ export class CatiService {
     return this.survey(user, surveyId);
   }
 
-  /** Present a case the member has just opened (for phone-app calls, ADR 0056). */
+  /** Present a case the member has just opened (for phone-app calls, ADR 0059). */
   openedCase(user: AuthUser, c: CatiCase) {
     return this.opened(user, c);
   }
@@ -345,7 +345,7 @@ export class CatiService {
             ],
           };
     for (const group of ['CALLBACK', 'OTHER'] as const) {
-      // Phone-app calls (ADR 0056) belong to the interviewer who started them: never offered from the queue.
+      // Phone-app calls (ADR 0059) belong to the interviewer who started them: never offered from the queue.
       const where: Prisma.CatiCaseWhereInput = {
         AND: [{ surveyId, phoneSealed: { not: '' } }, FROM_CALL_LIST, due(group)],
       };

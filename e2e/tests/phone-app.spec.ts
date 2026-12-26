@@ -1,5 +1,5 @@
 /**
- * The phone app (ADR 0056), through the real UI: the survey's "Record phone calls" option, the Phone
+ * The phone app (ADR 0059), through the real UI: the survey's "Record phone calls" option, the Phone
  * button (only once published) that opens Fieldwork calls with a confirmation pop-up, and the phone
  * app survey list with status, calls and recording per survey. Twilio is the stand-in from global-setup.
  */
@@ -42,7 +42,7 @@ test('record calls, Phone button with confirmation, and phone app surveys with t
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   const project = await (await page.request.post('/api/projects', { data: { name: 'Phone study' }, headers: csrf })).json();
   const make = async (name: string) => {

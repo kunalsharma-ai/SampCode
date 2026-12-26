@@ -23,7 +23,7 @@ function stateOf(c: Pick<CatiCase, 'status' | 'lockedUntil'>): PhoneCallState {
 }
 
 /**
- * The phone app (ADR 0056). A published survey is added to the phone app from Fieldwork > Calls
+ * The phone app (ADR 0059). A published survey is added to the phone app from Fieldwork > Calls
  * (after a confirmation). Interviewers then start calls in the Android app by typing the respondent's
  * details: each call is a CATI case of source "phone_app", so dialling, the interview, outcomes and
  * call recording reuse the CATI and dialer code. Recordings are made by the dialer (Twilio) on the

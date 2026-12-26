@@ -47,8 +47,6 @@ const empty = (kind: CompanyKind): Draft => ({
   staticUrls: {},
   statusWords: {},
   uidParam: 'uid',
-  surveyTitle: '',
-  surveyFooter: '',
 });
 
 const kindOf = (client: boolean, vendor: boolean): CompanyKind | null =>
@@ -234,8 +232,6 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
     ...initial,
     code: initial.code ?? '',
     uidParam: initial.uidParam ?? 'uid',
-    surveyTitle: initial.surveyTitle ?? '',
-    surveyFooter: initial.surveyFooter ?? '',
     country: findCountry(initial.country)?.name ?? initial.country,
   }));
   const [client, setClient] = useState(isClientKind(initial.kind));
@@ -325,8 +321,6 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
         uidParam: vendor ? d.uidParam : null,
         staticUrls: vendor ? cleanMap(d.staticUrls) : {},
         statusWords: vendor ? cleanMap(d.statusWords) : {},
-        surveyTitle: client ? d.surveyTitle : null,
-        surveyFooter: client ? d.surveyFooter : null,
       };
       const c = id ? await api<Company>(`/companies/${id}`, { method: 'PUT', body }) : await api<Company>('/companies', { body });
       onSaved(c);
@@ -478,35 +472,6 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
           {(d.notes ?? '').length}/{CONTACT_LIMITS.notesMax}
         </span>
       </label>
-      {client ? (
-        <section className="stack" aria-label="Survey defaults" data-testid="company-survey-defaults">
-          <h3>Survey title and footer</h3>
-          <p className="muted small">
-            New surveys for this client start with this title on top and this small print at the bottom. Both can be changed or removed on
-            each survey.
-          </p>
-          <div className="sc-company-grid">
-            <label className="field">
-              Default survey title
-              <input
-                value={d.surveyTitle ?? ''}
-                maxLength={CONTACT_LIMITS.surveyTitleMax}
-                placeholder="e.g. Acme customer panel"
-                onChange={(e) => set({ surveyTitle: e.target.value })}
-              />
-            </label>
-            <label className="field">
-              Default survey footer
-              <input
-                value={d.surveyFooter ?? ''}
-                maxLength={CONTACT_LIMITS.surveyFooterMax}
-                placeholder="e.g. Your answers are confidential. Privacy: acme.com/privacy"
-                onChange={(e) => set({ surveyFooter: e.target.value })}
-              />
-            </label>
-          </div>
-        </section>
-      ) : null}
       {vendor ? (
         <section className="stack" aria-label="Vendor redirects" data-testid="company-vendor">
           <h3>Vendor ID and redirect end links</h3>

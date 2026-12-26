@@ -52,6 +52,7 @@ import { PageHeader } from '@/components/neon/PageHeader';
 import {
   BarChart3,
   Braces,
+  Building2,
   ClipboardCheck,
   ClipboardList,
   Code2,
@@ -75,9 +76,11 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { InfoTip } from '@/components/neon/InfoTip';
+import { SurveyVendors } from '@/components/SurveyVendors';
 
 const TAB_ICONS: Record<string, LucideIcon> = {
   share: Share2,
+  vendors: Building2,
   build: PencilRuler,
   json: Braces,
   code: Code2,
@@ -118,6 +121,7 @@ interface DraftVersion {
 
 const TABS = [
   'share',
+  'vendors',
   'build',
   'json',
   'code',
@@ -431,7 +435,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       await load();
       void reloadLinks();
       // Client feedback 2026-11: show the test and live links right away, then go on to the reports.
-      // They stay on the project page under the project status too (Studio feedback V2).
+      // They stay in Share & manage too (Studio feedback V2).
       setPublished({ version: r.version.version });
     } catch (e) {
       setError(e);
@@ -455,7 +459,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
     <Shell
       crumbs={
         <>
-          <Link href="/">Dashboard</Link> / <Link href={`/projects/${survey.projectId}`}>Project</Link>
+          <Link href="/">Dashboard</Link> / <Link href="/surveys">All surveys</Link>
         </>
       }
     >
@@ -570,6 +574,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         {(
           [
             ['share', 'Share & manage'],
+            ['vendors', 'Vendors & redirects'],
             ['build', 'Build'],
             ['json', 'JSON'],
             ['code', 'Programmer'],
@@ -640,6 +645,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           reloadLinks={reloadLinks}
         />
       ) : null}
+      {tab === 'vendors' ? <SurveyVendors projectId={survey.projectId} surveyId={id} /> : null}
       {locked && ['build', 'json', 'code', 'assist'].includes(tab) ? (
         <LiveLockBanner canEdit={!readOnly} onUnlock={() => void unlock()} />
       ) : null}
@@ -859,7 +865,6 @@ function PublishedDialog({
   onLinks,
   name,
   surveyId,
-  projectId,
   target,
   onTargetSaved,
   onReports,
@@ -893,7 +898,7 @@ function PublishedDialog({
       </p>
       <TargetField surveyId={surveyId} initial={target} onSaved={onTargetSaved} prominent />
       <PhoneAppCard surveyId={surveyId} compact />
-      <SurveyShare surveyId={surveyId} projectId={projectId} name={name} readOnly={false} links={links} onChanged={onLinks} />
+      <SurveyShare surveyId={surveyId} name={name} readOnly={false} links={links} onChanged={onLinks} />
       <div className="row" style={{ marginTop: 8 }}>
         <button className="primary" onClick={onReports} data-testid="go-to-reports">
           Go to reports to collect data
@@ -1039,7 +1044,7 @@ function Distribute({ survey, readOnly, onChanged }: { survey: SurveyDetail; rea
           </h2>
           {vendors.length === 0 ? (
             <p className="muted">
-              Add a vendor on the <Link href={`/projects/${survey.projectId}`}>project page</Link> first.
+              Add a vendor in the <a href={`/surveys/${survey.id}?tab=vendors`}>Vendors &amp; redirects</a> tab first.
             </p>
           ) : (
             <>
@@ -1158,7 +1163,7 @@ interface ResponseRow {
   qualityScore: number | null;
   reviewState: string;
   interviewer: { name: string } | null;
-  /** Call and interview recordings of the response (ADR 0056). */
+  /** Call and interview recordings of the response (ADR 0059). */
   recordings?: Array<{ id: string; url: string; contentType: string }>;
 }
 
@@ -1498,7 +1503,6 @@ function SurveyManage({
         </h2>
         <SurveyShare
           surveyId={survey.id}
-          projectId={survey.projectId}
           name={survey.name}
           readOnly={readOnly}
           links={links}
@@ -1719,7 +1723,7 @@ function SurveyManage({
                       return;
                     await act(async () => {
                       await api(`/surveys/${survey.id}`, { method: 'DELETE' });
-                      router.push(`/projects/${survey.projectId}`);
+                      router.push('/surveys');
                     });
                   }}
                 >
