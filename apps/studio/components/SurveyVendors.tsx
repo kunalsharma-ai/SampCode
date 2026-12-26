@@ -11,6 +11,7 @@ import { ErrorNote } from '@/components/Shell';
 import { VendorEditor, emptyVendor, type Vendor, type VendorDraft } from '@/components/VendorEditor';
 import { LayerEditor, emptyLayer, type Layer } from '@/components/RedirectRules';
 import { ProjectAccess } from '@/components/ProjectAccess';
+import { SurveyCountries } from '@/components/SurveyCountries';
 import { useMe } from '@/lib/useMe';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { InfoTip } from '@/components/neon/InfoTip';
@@ -236,6 +237,16 @@ export function SurveyVendors({ projectId, surveyId }: { projectId: string; surv
           </tbody>
         </table>
       </section>
+
+      <SurveyCountries
+        surveyId={surveyId}
+        projectId={projectId}
+        vendors={vendors}
+        vendorCompanies={vendorList}
+        readOnly={readOnly}
+        onEditVendor={setEditing}
+        onVendorsChanged={load}
+      />
 
       <section className="panel stack" data-testid="project-redirect-defaults">
         <div className="row">

@@ -188,6 +188,10 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { links, setLinks, reload: reloadLinks } = useSurveyLinks(id);
+  // Vendors and countries change in the Vendors & redirects tab: Share & manage shows their links fresh.
+  useEffect(() => {
+    if (tab === 'share') void reloadLinks();
+  }, [tab, reloadLinks]);
   // Undo and redo of question and design edits (2026-12 revamp). Rapid edits (typing) count as one step.
   const history = useRef<{ past: Snapshot[]; future: Snapshot[]; lastAt: number }>({ past: [], future: [], lastAt: 0 });
   const [, setHistoryTick] = useState(0);
