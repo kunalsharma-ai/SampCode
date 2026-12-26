@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { QaReport } from '@zapx/logic-engine';
 import { TestCases } from './TestCases';
 import { api, waitForJob, type Job } from '@/lib/api';
@@ -31,7 +31,20 @@ const OUTCOME_LABELS: Array<[keyof QaReport['outcomes'], string]> = [
 ];
 
 /** QA Laboratory: run synthetic respondents through the survey and review coverage and defects. */
-export function QaLab({ surveyId, readOnly, dirty, hasLive }: { surveyId: string; readOnly: boolean; dirty: boolean; hasLive: boolean }) {
+/** `logicCheck`: the live Logic check of the open draft (moved here from the Build tab, Kunal 2026-12-26). */
+export function QaLab({
+  surveyId,
+  readOnly,
+  dirty,
+  hasLive,
+  logicCheck,
+}: {
+  surveyId: string;
+  readOnly: boolean;
+  dirty: boolean;
+  hasLive: boolean;
+  logicCheck?: ReactNode;
+}) {
   const [respondents, setRespondents] = useState(500);
   const [seed, setSeed] = useState('');
   const [target, setTarget] = useState<'draft' | 'live'>('draft');
@@ -87,6 +100,7 @@ export function QaLab({ surveyId, readOnly, dirty, hasLive }: { surveyId: string
   return (
     <div className="editor" style={{ gridTemplateColumns: 'minmax(0,1fr) 300px' }}>
       <div className="stack">
+        {logicCheck}
         <div className="panel stack">
           <h2>
             QA Laboratory

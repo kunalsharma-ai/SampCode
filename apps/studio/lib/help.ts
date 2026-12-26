@@ -535,7 +535,8 @@ const entries = {
     title: 'Logic check',
     what: 'Live checks of the draft: missing options, broken conditions, unknown variables and other errors that would stop publishing.',
     how: ['Click a problem to jump to it, fix it, and the list updates.'],
-    where: 'Keep an eye on it while building. Publish stays disabled while errors remain.',
+    where:
+      'In the QA lab tab, above the synthetic-respondent test. Check it before publishing; Publish stays disabled while errors remain.',
   },
 
   // ---------------------------------------------------------------- AI & import

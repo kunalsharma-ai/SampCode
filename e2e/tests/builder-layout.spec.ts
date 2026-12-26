@@ -1,6 +1,6 @@
 /**
  * Builder layout at every common screen width (client feedback 2026-12): every field and button of the
- * question card stays inside its box, the logic check never covers the question card or its buttons,
+ * question card stays inside its box, the question card runs to the right edge (the logic check moved to QA lab, 2026-12-26),
  * the page never scrolls sideways, and the question type in the outline stays on one line.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -97,7 +97,17 @@ test('the builder fits its boxes at every width', async ({ page }) => {
     if (await expand.isVisible()) await expand.click();
     await page.getByRole('button', { name: /^Q1 / }).click();
     await expect(page.getByLabel('Variable name')).toHaveValue('Q1');
-    await expect(page.getByTestId('logic-report')).toBeVisible();
+    await expect(page.getByTestId('logic-report')).toHaveCount(0);
+    // No side pane: the question card ends where the page header ends.
+    const card = await page
+      .locator('.q-head')
+      .first()
+      .evaluate((e) => e.closest('.panel')!.getBoundingClientRect().right);
+    const head = await page
+      .locator('.nx-head')
+      .first()
+      .evaluate((e) => e.getBoundingClientRect().right);
+    expect(Math.abs(card - head), `question card right edge at ${width}px`).toBeLessThan(4);
     expect(await layoutProblems(page), `question card at ${width}px`).toEqual([]);
 
     // With Page 1 open, the question type in the outline is one line ("single", never "sing" over "le").
