@@ -1809,3 +1809,12 @@ input.nx-rule-message {
 .sc-phone-focus > td {
   background: color-mix(in srgb, var(--q-accent) 10%, transparent);
 }
+
+/* Question "Logic & validation" panel (2026-12-26): the header button scrolls here, clear of the sticky bars. */
+.q-logic {
+  scroll-margin-top: 140px;
+}
+.skip-rule {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}

@@ -762,7 +762,7 @@ export function DynamicListEditor({
   return (
     <div className="row">
       <label className="field">
-        Dynamic list: offer only the options
+        Show only the options
         <select
           aria-label="Dynamic list"
           value={from ? `${from.include}:${from.question}` : ''}
