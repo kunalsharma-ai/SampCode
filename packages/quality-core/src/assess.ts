@@ -186,7 +186,8 @@ export function assessQuality(input: QualityInput): QualityResult {
   // Straightlining and open ends
   for (const question of allQuestions(input.def)) {
     const value = input.answers[question.id];
-    if (question.type === 'grid' && value && typeof value === 'object' && !Array.isArray(value)) {
+    // Multiple answer grids are left out: the same set of ticks in every row is often honest.
+    if (question.type === 'grid' && !question.multiple && value && typeof value === 'object' && !Array.isArray(value)) {
       const given = Object.values(value);
       if (given.length >= q.straightlineMinRows && question.rows.length >= q.straightlineMinRows && new Set(given).size === 1) {
         const column = question.columns.find((c) => c.code === given[0]);

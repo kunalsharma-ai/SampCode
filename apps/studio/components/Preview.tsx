@@ -123,11 +123,20 @@ export function Preview({
   presentation = defaultPresentation(),
   compact = false,
   fullPage = false,
+  devices = true,
+  mediaUrl,
   language: startLanguage,
 }: {
   def: SurveyDefinition;
   presentation?: Presentation;
   compact?: boolean;
+  /**
+   * Show the Desktop / Tablet / Phone switch. Off in the question pop-ups (Kunal, 2026-12-26): a question
+   * there is shown at the pop-up's own width; devices are checked in the full survey preview.
+   */
+  devices?: boolean;
+  /** Where media files load from (the question type demos use the studio's sample files). */
+  mediaUrl?: (id: string) => string;
   /** The question preview tab: the whole width, no device matrix or answers panel. */
   fullPage?: boolean;
   /** Language to show first (a tag of the survey's languages); the survey's own language by default. */
@@ -143,7 +152,7 @@ export function Preview({
   const [pageAnswers, setPageAnswers] = useState<Answers>({});
   const [errors, setErrors] = useState<FieldErrors>({});
   const [outcome, setOutcome] = useState<string | null>(null);
-  const [device, setDevice] = useState<Device>(compact ? 'mobile' : 'desktop');
+  const [device, setDevice] = useState<Device>(compact && devices ? 'mobile' : 'desktop');
   const [matrix, setMatrix] = useState(false);
   const [played, setPlayed] = useState<ReadonlySet<string>>(new Set());
   /** One-question-at-a-time designs: the question of the page on screen. */
@@ -300,6 +309,7 @@ export function Preview({
               language={def.language}
               messages={msg}
               photos={photos}
+              mediaUrl={mediaUrl}
             />
             {questions.some((q) => q.type === 'photo') ? (
               <p className="zx-media-wait">Preview: photos stay in this browser and are not uploaded.</p>
@@ -333,11 +343,21 @@ export function Preview({
     >
       <div>
         <div className="row" style={{ marginBottom: 8 }}>
-          {(Object.keys(WIDTHS) as Device[]).map((d) => (
-            <button key={d} aria-pressed={device === d} onClick={() => setDevice(d)} className={compact ? 'small' : undefined}>
-              {d === 'desktop' ? 'Desktop' : d === 'tablet' ? (compact ? 'Tablet' : 'Tablet (768px)') : compact ? 'Phone' : 'Phone (375px)'}
-            </button>
-          ))}
+          {devices
+            ? (Object.keys(WIDTHS) as Device[]).map((d) => (
+                <button key={d} aria-pressed={device === d} onClick={() => setDevice(d)} className={compact ? 'small' : undefined}>
+                  {d === 'desktop'
+                    ? 'Desktop'
+                    : d === 'tablet'
+                      ? compact
+                        ? 'Tablet'
+                        : 'Tablet (768px)'
+                      : compact
+                        ? 'Phone'
+                        : 'Phone (375px)'}
+                </button>
+              ))
+            : null}
           {languages.length > 1 ? (
             <select aria-label="Preview language" value={language} onChange={(e) => setLanguage(e.target.value)}>
               {languages.map((l) => (

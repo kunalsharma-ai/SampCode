@@ -61,14 +61,15 @@ test('help cards explain pages, sections, tabs and question types', async ({ pag
   await expect(page.getByRole('dialog', { name: 'Build' })).toContainText('visual questionnaire builder');
   await page.keyboard.press('Escape');
 
-  // Question types: "New question" opens every type as a card in the middle of the screen. There is no
-  // (i) or Demo button on the cards (Kunal, 2026-12-16): resting the mouse on a card shows its help and a live demo.
+  // Question types: "New question" opens every type as a card in the middle of the screen. Resting the mouse
+  // on a card shows its help and a live demo (Kunal, 2026-12-16); each card also has a small (i) for the same
+  // (2026-12-26), for when "Preview on hover" is switched off.
   await page.getByTestId('new-question').click();
   const library = page.getByRole('dialog', { name: 'New question' });
   await expect(library.getByRole('heading', { name: 'More types' })).toBeVisible();
   const rows = library.getByTestId('question-type-card');
   expect(await rows.count()).toBeGreaterThan(20);
-  await expect(library.getByRole('button', { name: 'Help' })).toHaveCount(0);
+  await expect(library.getByRole('button', { name: 'Help' })).toHaveCount(await rows.count());
   await expect(library.getByRole('button', { name: /^Demo of / })).toHaveCount(0);
   await page.mouse.move(2, 2);
   await library.getByRole('button', { name: 'Add Best-Worst Scaling (MaxDiff)' }).hover();

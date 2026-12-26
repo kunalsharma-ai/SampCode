@@ -1037,8 +1037,11 @@ const entries = {
   },
   'qtype.grid': {
     title: 'Grid',
-    what: 'Several statements rated on the same answer scale, one row each.',
-    how: ['Add the rows (statements) and the columns (scale points).'],
+    what: 'Several statements rated on the same answer scale, one row each. As a multiple answer grid, each row can take several columns.',
+    how: [
+      'Add the rows (statements) and the columns (scale points).',
+      'Tick "Several answers per row" for checkboxes; mark a column like "None of these" as exclusive so it clears the others in its row.',
+    ],
     where: 'Use it for attribute ratings. Keep grids short: they are tiring on phones.',
   },
   'qtype.scale': {

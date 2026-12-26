@@ -159,7 +159,8 @@ export function variables(def: SurveyDefinition, records: AnalysisRecord[] = [],
           out.push({
             id: `${q.id}_${row.id}`,
             label: `${strip(q.text)}: ${row.label}`,
-            kind: 'single',
+            // A multiple answer grid row is reported like a multiple choice question.
+            kind: q.multiple ? 'multi' : 'single',
             categories: q.columns.map((o) => ({ code: o.code, label: o.label })),
             source: 'grid_row',
             grid: { question: q.id, row: row.id },

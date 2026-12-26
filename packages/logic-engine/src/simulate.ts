@@ -268,6 +268,18 @@ function generateAnswer(q: Question, g: GenContext): AnswerValue | undefined {
       return tries.find((t) => re.test(t));
     }
     case 'grid':
+      if (q.multiple) {
+        // One or two columns per row (an exclusive column alone).
+        return Object.fromEntries(
+          q.rows.map((r) => {
+            const first = pickOption(q, q.columns, g);
+            if (first.exclusive) return [r.id, [first.code]];
+            const others = q.columns.filter((c) => !c.exclusive && c.code !== first.code);
+            const codes = others.length && g.rng.chance(0.5) ? [first.code, g.rng.pick(others).code] : [first.code];
+            return [r.id, codes.sort((a, b) => a - b)];
+          }),
+        );
+      }
       return Object.fromEntries(q.rows.map((r) => [r.id, pickOption(q, q.columns, g).code]));
     case 'scale': {
       const codes = scaleCodes(q);
@@ -459,7 +471,7 @@ export function simulateSurvey(source: SurveyDefinition, opts: SimulationOptions
               : typeof v === 'number' && q.type === 'single'
                 ? [v]
                 : (q.type === 'grid' || q.type === 'cardsort') && typeof v === 'object'
-                  ? Object.values(v as Record<string, number>)
+                  ? Object.values(v as Record<string, number | number[]>).flat()
                   : [];
             for (const c of codes) {
               const key = `${q.id}=${c}`;

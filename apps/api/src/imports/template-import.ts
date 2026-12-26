@@ -367,7 +367,10 @@ export function importTemplateRows(table: string[][], title: string): TemplateIm
         confidence -= 0.1;
       }
       if (type === 'grid') {
-        q.columns = options.map(({ exclusive: _e, ...o }) => o);
+        // "multiple" / "checkbox" in the notes: a multiple answer grid (several columns per row).
+        const multiple = /multi|checkbox/.test(notes);
+        q.columns = multiple ? options : options.map(({ exclusive: _e, ...o }) => o);
+        if (multiple) q.multiple = true;
         q.rows = parseRows(get(row, 'Rows'), issues);
         if (!(q.rows as unknown[]).length) issues.push('Grid has no rows');
         if (/random/.test(notes)) q.randomizeRows = true;
@@ -571,7 +574,7 @@ export async function buildTemplateWorkbook(): Promise<Buffer> {
     'Scale: Min and Max give the range; options label the ends (e.g. 1=Poor;5=Excellent) and a code outside the range is "don\'t know".',
     'Ranking: Max ranks only the top N. Sum: Max is the total to share (default 100).',
     'Options: one per line (or separated by ;) as code=label. Add [exclusive] or [anchor] after a label.',
-    'Rows: grid rows, one per line, as id=label.',
+    'Rows: grid rows, one per line, as id=label. Write "multiple" in Notes for a multiple answer grid (several columns per row).',
     'Condition: for questions, show only when true. For terminate rows, end the interview when true. For quotas, who counts.',
     '  Examples: AGE >= 18   GENDER == 2   selected(AWARE, 3)   not selected(AWARE, 99)   Q1 in [1, 2]',
     'Required: yes (default) or no.',

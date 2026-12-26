@@ -248,9 +248,14 @@ export const gridQuestionSchema = z.object({
   ...baseQuestion,
   type: z.literal('grid'),
   rows: z.array(gridRowSchema).min(1),
-  /** Scale columns shared by every row (single choice per row). */
+  /** Columns shared by every row (one choice per row, or several when `multiple` is on). */
   columns: z.array(optionSchema).min(1),
   randomizeRows: z.boolean().default(false),
+  /**
+   * Multiple answer grid: checkboxes, so each row can take several columns. Stored as
+   * rowId -> column codes (sorted). A column marked `exclusive` (e.g. "None") clears the others in its row.
+   */
+  multiple: z.boolean().optional(),
 });
 
 /**
@@ -963,6 +968,7 @@ export type AnswerValue =
   | number[] // multi; ranking (codes in rank order); hotspot (region codes)
   | string // open; photo (capture reference); signature; barcode; eyetrack (see parseEyeTrack)
   | Record<string, number> // grid: rowId -> column code; sum: option code -> amount; cardsort: card -> group; maxdiff/conjoint: v, b1/w1 or t1
+  | Record<string, number[]> // multiple answer grid: rowId -> column codes
   | null;
 
 export type Answers = Record<string, AnswerValue>;

@@ -436,12 +436,16 @@ export const QUESTION_CATALOG: CatalogType[] = [
     no: 36,
     category: 'matrix',
     name: 'Multiple Answer Matrix',
-    description: 'Multiple answers per row',
-    note: 'Built as one multiple choice question per row, shown together on the page.',
-    build: (id) =>
-      many(id, ['Item 1: which of these apply?', 'Item 2: which of these apply?', 'Item 3: which of these apply?'], (q, t) =>
-        multi(q, t, opts('Quality', 'Price', 'Design', 'Service')),
-      ),
+    description: 'A grid of rows and columns where each row can take several answers (checkboxes)',
+    build: (id) => [
+      {
+        ...grid(id, 'Which of these words describe each brand?', rows('Brand A', 'Brand B', 'Brand C'), [
+          ...opts('Quality', 'Value for money', 'Modern', 'Trustworthy'),
+          { code: 99, label: 'None of these', exclusive: true },
+        ]),
+        multiple: true,
+      } as QuestionInput,
+    ],
   },
   {
     key: 'likert-matrix',

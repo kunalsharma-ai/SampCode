@@ -77,6 +77,29 @@ export function buildFromLibrary(
   }
 }
 
+const HOVER_KEY = 'sampcode-picker-hover-preview';
+
+/** The picker's "Preview on hover" switch, remembered in this browser (on unless switched off). */
+function useHoverPreview(): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(HOVER_KEY) === 'off') setOn(false);
+    } catch {
+      // storage blocked: keep the default
+    }
+  }, []);
+  const set = (v: boolean) => {
+    setOn(v);
+    try {
+      localStorage.setItem(HOVER_KEY, v ? 'on' : 'off');
+    } catch {
+      // storage blocked: only this pop-up remembers it
+    }
+  };
+  return [on, set];
+}
+
 /** A select with the library's categories (and the remaining core types) as groups. */
 export function TypeSelect({ value, onChange }: { value: NewTypeKey; onChange: (k: NewTypeKey) => void }) {
   return (
@@ -145,15 +168,21 @@ export function QuestionPicker({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   const title = forNewPage ? 'New page: choose its first question' : 'New question';
-  // One card per type (Kunal, 2026-12-16): no (i) or Demo buttons. Resting the mouse on a card shows what the
-  // type is for with a live demo; clicking it adds the question.
+  const [hoverPreview, setHoverPreview] = useHoverPreview();
+  // One card per type: clicking it adds the question. Resting the mouse on a card shows what the type is for
+  // with a live demo, unless "Preview on hover" is off (Kunal, 2026-12-26); the small (i) in the corner of
+  // each card always shows it, on hover or click.
   const card = (key: NewTypeKey, name: string, description: string, note?: string, no?: number) => (
     <div key={key} className="q-pick-card" data-testid="question-type-card">
+      <span className="q-pick-info">
+        <QuestionTypeInfo typeKey={key} size={14} />
+      </span>
       <QuestionTypeInfo
         typeKey={key}
         trigger={{
           className: 'q-pick-main',
           ariaLabel: `Add ${name}`,
+          hover: hoverPreview,
           onClick: () => onPick(key),
           children: (
             <>
@@ -211,10 +240,24 @@ export function QuestionPicker({
             </label>
           ) : null}
         </div>
-        <p className="muted small" style={{ margin: 0 }}>
-          Click a question type to add it{forNewPage ? ' as the first question of the new page' : ''}. Rest the mouse on a type to see what
-          it is, with a live demo.
-        </p>
+        <div className="row q-picker-hint" style={{ gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <p className="muted small" style={{ margin: 0, flex: '1 1 320px' }}>
+            Click a question type to add it{forNewPage ? ' as the first question of the new page' : ''}.{' '}
+            {hoverPreview
+              ? 'Rest the mouse on a type to see what it is, with a live demo.'
+              : 'Rest the mouse on the (i) of a type to see what it is, with a live demo.'}
+          </p>
+          <label className="q-hover-switch small" title="Show what each type is, with a live demo, when the mouse rests on its card">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={hoverPreview}
+              onChange={(e) => setHoverPreview(e.target.checked)}
+              data-testid="picker-hover-preview"
+            />{' '}
+            Preview on hover
+          </label>
+        </div>
         <div className="q-library-scroll">
           {CATALOG_CATEGORIES.map((c) => {
             const types = shown.filter((t) => t.category === c.key);

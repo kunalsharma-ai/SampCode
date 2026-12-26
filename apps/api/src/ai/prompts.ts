@@ -41,7 +41,7 @@ Types:
   Stored as the codes in rank order. In expressions RANK.2 is the rank given to code 2 (1 = first).
 - "sum": constant sum: "options": Option[], "total": number (default 100), "integer": boolean, "unit"?,
   "randomize": boolean. In expressions SPEND.1 is the amount given to code 1.
-- "grid": "rows": [{ "id": "r1", "label": string }], "columns": Option[] (single choice per row),
+- "grid": "rows": [{ "id": "r1", "label": string }], "columns": Option[] (single choice per row; add "multiple": true for checkboxes, several columns per row),
   "randomizeRows": boolean. Each row is stored as <questionId>_<rowId>.
 - "photo": the respondent or interviewer takes a photo (a receipt, a shelf). No extra fields. Only use it
   when the questionnaire asks for a photo; it is stored privately.

@@ -14,6 +14,7 @@ import { buildFromLibrary, MORE_TYPES, newTypeHelp, type NewTypeKey } from './Qu
 import { InfoTip } from './neon/InfoTip';
 import { newQuestion } from './newQuestion';
 import { previewable } from './PreviewTab';
+import { demoMediaUrl, dressDemo } from './demoMedia';
 
 const EMPTY = (() => {
   const r = parseSurveyDefinition({
@@ -33,7 +34,9 @@ export function typeName(key: NewTypeKey): string {
 /** A one-page survey with the sample question(s) of a type, or null if the type can't be built. */
 export function demoSurvey(key: NewTypeKey): SurveyDefinition | null {
   try {
-    const questions = buildFromLibrary({ ...EMPTY, pages: [] }, key, (t, id) => newQuestion(id, t));
+    const built = buildFromLibrary({ ...EMPTY, pages: [] }, key, (t, id) => newQuestion(id, t));
+    // Visual types get sample pictures, video and audio, so the demo looks like a real study.
+    const questions = key.startsWith('lib:') ? dressDemo(key.slice(4), built) : built;
     const parsed = parseSurveyDefinition({ ...EMPTY, title: typeName(key), pages: [{ id: 'P1', questions }] });
     return parsed.ok ? { ...parsed.definition, settings: { ...parsed.definition.settings, showProgress: false } } : null;
   } catch {
@@ -74,7 +77,7 @@ export function DemoDialog({
           {note ?? 'Try it as a respondent would. This is a live demo: answers are checked but nothing is saved.'}
         </p>
         {def ? (
-          <Preview key={JSON.stringify(def).length} def={def} compact />
+          <Preview key={JSON.stringify(def).length} def={def} compact devices={false} mediaUrl={demoMediaUrl} />
         ) : (
           <p className="error-text">{problem ?? 'No demo for this type.'}</p>
         )}
@@ -136,7 +139,11 @@ function TypeDemoPeek({ typeKey }: { typeKey: NewTypeKey }) {
         <strong>Live demo</strong>
         <span className="muted small">How respondents see it. Try it; nothing is saved.</span>
       </div>
-      {def ? <Preview def={def} compact /> : <p className="muted small">No live demo for this type.</p>}
+      {def ? (
+        <Preview def={def} compact devices={false} mediaUrl={demoMediaUrl} />
+      ) : (
+        <p className="muted small">No live demo for this type.</p>
+      )}
     </div>
   );
 }
@@ -145,6 +152,14 @@ function TypeDemoPeek({ typeKey }: { typeKey: NewTypeKey }) {
  * The (i) of a question type in the "add question" picker and the question library. Hover (mouse)
  * or tap (touch) shows what the type is for, how to use it, and a working demo of it.
  */
-export function QuestionTypeInfo({ typeKey, trigger }: { typeKey: NewTypeKey; trigger?: Parameters<typeof InfoTip>[0]['trigger'] }) {
-  return <InfoTip {...newTypeHelp(typeKey)} trigger={trigger} demo={() => <TypeDemoPeek typeKey={typeKey} />} />;
+export function QuestionTypeInfo({
+  typeKey,
+  trigger,
+  size,
+}: {
+  typeKey: NewTypeKey;
+  trigger?: Parameters<typeof InfoTip>[0]['trigger'];
+  size?: number;
+}) {
+  return <InfoTip {...newTypeHelp(typeKey)} trigger={trigger} size={size} demo={() => <TypeDemoPeek typeKey={typeKey} />} />;
 }

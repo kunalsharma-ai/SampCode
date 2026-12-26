@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" font-family="Inter,'Segoe UI',Roboto,Arial,sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a3c"/><stop offset="1" stop-color="#ff5f6d"/></linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".5" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>
+    <filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#000" flood-opacity=".25"/></filter>
+  </defs>
+  <rect width="400" height="400" fill="url(#bg)"/>
+  <path d="M200 200 L600 200 L594 272z" fill="#fff" opacity=".09"/><path d="M200 200 L570 353 L536 417z" fill="#fff" opacity=".09"/><path d="M200 200 L483 483 L428 529z" fill="#fff" opacity=".09"/><path d="M200 200 L353 570 L284 591z" fill="#fff" opacity=".09"/><path d="M200 200 L200 600 L128 594z" fill="#fff" opacity=".09"/><path d="M200 200 L47 570 L-17 536z" fill="#fff" opacity=".09"/><path d="M200 200 L-83 483 L-129 428z" fill="#fff" opacity=".09"/><path d="M200 200 L-170 353 L-191 284z" fill="#fff" opacity=".09"/><path d="M200 200 L-200 200 L-194 128z" fill="#fff" opacity=".09"/><path d="M200 200 L-170 47 L-136 -17z" fill="#fff" opacity=".09"/><path d="M200 200 L-83 -83 L-28 -129z" fill="#fff" opacity=".09"/><path d="M200 200 L47 -170 L116 -191z" fill="#fff" opacity=".09"/><path d="M200 200 L200 -200 L272 -194z" fill="#fff" opacity=".09"/><path d="M200 200 L353 -170 L417 -136z" fill="#fff" opacity=".09"/><path d="M200 200 L483 -83 L529 -28z" fill="#fff" opacity=".09"/><path d="M200 200 L570 47 L591 116z" fill="#fff" opacity=".09"/>
+  <ellipse cx="200" cy="372" rx="92" ry="12" fill="#000" opacity=".18"/>
+  <g filter="url(#sh)">
+    <rect x="176" y="34" width="48" height="26" rx="6" fill="#ffc93c"/>
+    <rect x="182" y="58" width="36" height="22" fill="url(#glass)"/>
+    <path d="M182 80 C182 104 128 112 128 150 L128 340 Q128 366 154 366 L246 366 Q272 366 272 340 L272 150 C272 112 218 104 218 80 Z" fill="url(#glass)"/>
+    <path d="M136 160 L264 160 L264 334 Q264 356 242 356 L158 356 Q136 356 136 334 Z" fill="#ff9a3c"/>
+    <rect x="136" y="160" width="128" height="196" rx="0" fill="url(#bg)" opacity=".55"/>
+  </g>
+  <ellipse cx="200" cy="262" rx="46" ry="38" fill="#ffc93c"/><path d="M200 224 q14 -22 34 -18 q-12 14 -34 18z" fill="#3fa34d"/><ellipse cx="186" cy="250" rx="12" ry="8" fill="#fff" opacity=".45"/>
+  <text x="200" y="196" text-anchor="middle" font-size="22" font-weight="800" fill="#fff" letter-spacing="3">BLOOM</text>
+  <text x="200" y="322" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">Mango Sunrise</text>
+  <text x="200" y="341" text-anchor="middle" font-size="9" font-weight="600" fill="#fff" opacity=".85" letter-spacing="1">NO ADDED SUGAR</text>
+  <path d="M150 168 L150 344" stroke="#fff" stroke-opacity=".35" stroke-width="6" stroke-linecap="round"/>
+</svg>
