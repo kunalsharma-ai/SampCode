@@ -2,7 +2,11 @@
  * Configurable redirects and status mappings at several levels. The most specific level that
  * defines something wins, in this order (the same order PROJEXA uses):
  *
- *   vendor + country  >  vendor  >  project + country  >  project  >  organization
+ *   vendor + country  >  vendor  >  company  >  project + country  >  project  >  organization
+ *
+ * "company" is the vendor's entry on the organization's Companies page: the end links entered when
+ * the vendor company was set up. They apply to every survey that vendor is added to, so a survey
+ * needs no redirect defaults of its own once its vendors come from the company list.
  *
  * URLs and status words are resolved independently, so a project can set the URLs once and a
  * vendor can rename only the status words it needs.
@@ -22,10 +26,12 @@ export interface RedirectLayer extends RedirectRules {
   countries?: Record<string, RedirectRules>;
 }
 
-export type LayerLevel = 'vendor_country' | 'vendor' | 'project_country' | 'project' | 'organization';
+export type LayerLevel = 'vendor_country' | 'vendor' | 'company' | 'project_country' | 'project' | 'organization';
 
 export interface LayerStack {
   vendor?: RedirectLayer;
+  /** The vendor company's links from the Companies page (no per-country overrides). */
+  company?: RedirectRules;
   project?: RedirectLayer;
   organization?: RedirectLayer;
 }
@@ -44,6 +50,7 @@ export function orderedRules(stack: LayerStack, country: string | null | undefin
   };
   if (cc) push('vendor_country', stack.vendor?.countries?.[cc]);
   push('vendor', stack.vendor);
+  push('company', stack.company);
   if (cc) push('project_country', stack.project?.countries?.[cc]);
   push('project', stack.project);
   push('organization', stack.organization);

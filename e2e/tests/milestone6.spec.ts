@@ -73,8 +73,12 @@ test('project access, API keys, webhooks and the audit log', async ({ page, brow
   await access.getByRole('button', { name: 'Add to survey' }).click();
   await expect(access.getByRole('row', { name: /Pat Programmer/ })).toContainText('added to this survey');
 
-  // --- Audit log ---
-  await page.goto('/settings/audit');
+  // --- Audit log: under Settings only, not in the left menu (Kunal 2026-12-26) ---
+  const sidebar = page.getByRole('complementary', { name: 'Main' });
+  await expect(sidebar.getByRole('link', { name: 'Audit log' })).toHaveCount(0);
+  await sidebar.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByTestId('settings-nav').getByRole('link', { name: 'Audit log' }).click();
+  await expect(page).toHaveURL(/\/settings\/audit$/);
   const table = page.getByTestId('audit-table');
   await expect(table).toContainText('project.member_add');
   await expect(table).toContainText('api_key.revoke');

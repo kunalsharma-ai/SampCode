@@ -717,7 +717,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           reloadLinks={reloadLinks}
         />
       ) : null}
-      {tab === 'vendors' ? <SurveyVendors projectId={survey.projectId} surveyId={id} /> : null}
+      {tab === 'vendors' ? <SurveyVendors projectId={survey.projectId} surveyId={id} published={isLive} /> : null}
       {tab === 'build' || tab === 'json' ? (
         <div className="editor" style={{ gridTemplateColumns: 'minmax(0,1fr) 320px' }}>
           <div>

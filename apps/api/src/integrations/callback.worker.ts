@@ -110,7 +110,7 @@ export class CallbackWorker implements OnApplicationBootstrap, OnModuleDestroy {
       await finish('FAILED', null, 'vendor no longer exists', 0);
       return 'failed';
     }
-    const cfg = toIntegrationConfig(ctx.vendor, ctx.project, ctx.tenant, this.box);
+    const cfg = toIntegrationConfig(ctx.vendor, ctx.project, ctx.tenant, this.box, ctx.company);
     if (cfg.kind !== cb.integration) {
       await finish('FAILED', null, `vendor integration changed to ${cfg.kind}`, 0);
       return 'failed';

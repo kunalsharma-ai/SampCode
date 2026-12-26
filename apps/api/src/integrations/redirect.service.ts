@@ -54,7 +54,7 @@ export class LocalRedirectService extends RedirectService {
 
   private async configFor(vendor: Vendor) {
     const ctx = await this.repo.vendorContext(vendor.id);
-    return toIntegrationConfig(ctx?.vendor ?? vendor, ctx?.project ?? null, ctx?.tenant ?? null, this.box);
+    return toIntegrationConfig(ctx?.vendor ?? vendor, ctx?.project ?? null, ctx?.tenant ?? null, this.box, ctx?.company ?? null);
   }
 
   async preview(vendor: Vendor, respondent: RespondentRedirectContext, status: RedirectStatus) {
@@ -92,7 +92,7 @@ export class LocalRedirectService extends RedirectService {
     try {
       const ctx = await this.repo.vendorContext(response.vendorId);
       if (!ctx) return;
-      const config = toIntegrationConfig(ctx.vendor, ctx.project, ctx.tenant, this.box);
+      const config = toIntegrationConfig(ctx.vendor, ctx.project, ctx.tenant, this.box, ctx.company);
       const planned = planCallback(
         config,
         {
