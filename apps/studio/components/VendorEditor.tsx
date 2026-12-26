@@ -94,6 +94,7 @@ interface RedirectEvent {
 const LEVEL_NAMES: Record<string, string> = {
   vendor_country: 'vendor + country',
   vendor: 'vendor',
+  company: 'vendor company (Companies page)',
   // Issue #144: the project record is the survey's own (no folders), so its level is shown as the survey's.
   project_country: 'survey + country',
   project: 'survey',

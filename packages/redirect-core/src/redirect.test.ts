@@ -110,6 +110,21 @@ describe('configuration precedence', () => {
     });
     expect(resolveRedirect(layered, resp(), 'quota_full')).toMatchObject({ url: 'https://org.test/q?s=oq', level: 'organization' });
   });
+  it('uses the vendor company (Companies page) links after the vendor and before the project', () => {
+    const withCompany = direct({
+      layers: {
+        vendor: { urls: { complete: 'https://vendor.test/c' } },
+        company: {
+          urls: { complete: 'https://company.test/c', terminate: 'https://company.test/t?s=[STATUS]' },
+          words: { terminate: 'ts' },
+        },
+        project: { urls: { terminate: 'https://project.test/t' }, countries: { FR: { urls: { terminate: 'https://project-fr.test/t' } } } },
+      },
+    });
+    expect(resolveRedirect(withCompany, resp(), 'complete').level).toBe('vendor');
+    expect(resolveRedirect(withCompany, resp(), 'terminate')).toMatchObject({ url: 'https://company.test/t?s=ts', level: 'company' });
+    expect(resolveRedirect(withCompany, resp({ country: 'FR' }), 'terminate').level).toBe('company');
+  });
   it('ignores malformed country codes', () => {
     expect(resolveRedirect(layered, resp({ country: 'D E' }), 'complete').level).toBe('vendor');
   });

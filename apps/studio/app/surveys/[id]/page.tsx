@@ -650,7 +650,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           reloadLinks={reloadLinks}
         />
       ) : null}
-      {tab === 'vendors' ? <SurveyVendors projectId={survey.projectId} surveyId={id} /> : null}
+      {tab === 'vendors' ? <SurveyVendors projectId={survey.projectId} surveyId={id} published={isLive} /> : null}
       {locked && ['build', 'json', 'code', 'assist'].includes(tab) ? (
         <LiveLockBanner canEdit={!readOnly} onUnlock={() => void unlock()} />
       ) : null}
