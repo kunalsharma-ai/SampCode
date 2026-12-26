@@ -246,6 +246,9 @@ model User {
   passwordHash      String
   role              Role             @default(PROGRAMMER)
   projectScope      ProjectScope     @default(ALL)
+  /// Issue #145: permissions a programmer is limited to (keys from apps/api/src/auth/permissions.ts);
+  /// null = everything the role allows.
+  permissions       Json?
   /// Disabled members cannot sign in, and their sessions and API keys stop working at once.
   disabledAt        DateTime?
   /// Personal preferences, e.g. {appearance: {...}} (Quantum Design System). Follows the member across devices.
@@ -382,6 +385,10 @@ model Survey {
   editedAt        DateTime?
   /// Archived: hidden from the survey lists (until restored); entries are turned away.
   archivedAt      DateTime?
+  /// Issue #145: secret of the survey's reportal link (status report page /reportal/<token>); null = no link.
+  reportalToken   String?          @unique
+  /// Who may open the reportal link: PUBLIC (anyone with the link) or MEMBERS (signed-in members who can see the survey).
+  reportalMode    String?
   /// When the survey was added to the phone app (Fieldwork > Calls, ADR 0059). Null: not in the phone app.
   phoneAppAt      DateTime?
   phoneAppById    String?

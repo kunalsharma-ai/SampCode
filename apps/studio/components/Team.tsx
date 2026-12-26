@@ -1,7 +1,7 @@
 'use client';
 /**
- * Team members of the organization (administrators): list, add, and change a member's role and
- * project access. Changes apply to the member's next request.
+ * Users & permissions (administrators): list, add, and change a member's role, survey access and, for
+ * programmers, the permissions they have as checkboxes (issue #145). Changes apply to the member's next request.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
@@ -9,6 +9,7 @@ import { useMe } from '@/lib/useMe';
 import { ErrorNote } from './Shell';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { InfoTip } from '@/components/neon/InfoTip';
+import { ALL_PERMISSIONS, PERMISSIONS, type Permission } from '@/lib/permissions';
 
 type Role = 'ADMIN' | 'PROGRAMMER' | 'VIEWER' | 'INTERVIEWER';
 type Scope = 'ALL' | 'ASSIGNED';
@@ -22,6 +23,8 @@ interface Member {
   disabledAt: string | null;
   ssoSubject: string | null;
   scimExternalId: string | null;
+  /** Ticked permissions of a programmer; null = all of them. */
+  permissions?: Permission[] | null;
   createdAt: string;
   _count?: { projects: number };
 }
@@ -35,11 +38,52 @@ const ROLE_HELP: Record<Role, string> = {
 
 const scoped = (role: Role) => role === 'PROGRAMMER' || role === 'VIEWER';
 
+/** The permission checkboxes of one programmer (or of the new member form). */
+function PermissionBoxes({ value, onChange, who }: { value: Permission[]; onChange: (next: Permission[]) => void; who: string }) {
+  return (
+    <fieldset className="sc-permissions" aria-label={`Permissions of ${who}`} data-testid="permission-boxes">
+      <legend className="muted small">Permissions</legend>
+      {PERMISSIONS.map(([k, label]) => (
+        <label key={k} className="check small">
+          <input
+            type="checkbox"
+            checked={value.includes(k)}
+            onChange={(e) => onChange(ALL_PERMISSIONS.filter((p) => (p === k ? e.target.checked : value.includes(p))))}
+          />
+          {label}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+const permissionSummary = (m: Member) =>
+  m.role === 'ADMIN'
+    ? 'Everything'
+    : m.role !== 'PROGRAMMER'
+      ? m.role === 'VIEWER'
+        ? 'View only'
+        : 'Interviews only'
+      : !m.permissions
+        ? 'All permissions'
+        : m.permissions.length
+          ? `${m.permissions.length} of ${ALL_PERMISSIONS.length}`
+          : 'None (view only)';
+
 export function Team() {
   const confirm = useConfirm();
   const me = useMe();
   const [members, setMembers] = useState<Member[]>([]);
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'PROGRAMMER' as Role, projectScope: 'ALL' as Scope });
+  const [form, setForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    role: 'PROGRAMMER' as Role,
+    projectScope: 'ALL' as Scope,
+    permissions: ALL_PERMISSIONS,
+  });
+  // The member whose permission checkboxes are open, and the boxes ticked so far.
+  const [editing, setEditing] = useState<{ id: string; permissions: Permission[] } | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [note, setNote] = useState<string | null>(null);
   const [resetLink, setResetLink] = useState<{ name: string; url: string; expiresAt: string; emailed: boolean } | null>(null);
@@ -55,7 +99,10 @@ export function Team() {
     void load();
   }, [load]);
 
-  const change = async (m: Member, body: Partial<Pick<Member, 'role' | 'projectScope'>> & { disabled?: boolean }) => {
+  const change = async (
+    m: Member,
+    body: Partial<Pick<Member, 'role' | 'projectScope'>> & { disabled?: boolean; permissions?: Permission[] | null },
+  ) => {
     setError(null);
     setNote(null);
     try {
@@ -95,7 +142,7 @@ export function Team() {
   return (
     <section className="panel stack wide" data-testid="team">
       <h2>
-        Team
+        Users and permissions
         <InfoTip k="section.team" />
       </h2>
       <table className="data">
@@ -104,7 +151,8 @@ export function Team() {
             <th>Name</th>
             <th>Email</th>
             <th>Role</th>
-            <th>Project access</th>
+            <th>Survey access</th>
+            <th>Permissions</th>
             <th>Status</th>
           </tr>
         </thead>
@@ -145,16 +193,49 @@ export function Team() {
               <td>
                 {scoped(m.role) ? (
                   <select
-                    aria-label={`Project access of ${m.name}`}
+                    aria-label={`Survey access of ${m.name}`}
                     value={m.projectScope}
                     onChange={(e) => void change(m, { projectScope: e.target.value as Scope })}
                   >
-                    <option value="ALL">All projects</option>
-                    <option value="ASSIGNED">Assigned projects ({m._count?.projects ?? 0})</option>
+                    <option value="ALL">All surveys</option>
+                    <option value="ASSIGNED">Assigned surveys ({m._count?.projects ?? 0})</option>
                   </select>
                 ) : (
-                  <span className="muted small">{m.role === 'INTERVIEWER' ? 'Assigned surveys only' : 'All projects'}</span>
+                  <span className="muted small">{m.role === 'INTERVIEWER' ? 'Assigned surveys only' : 'All surveys'}</span>
                 )}
+              </td>
+              <td data-testid="member-permissions">
+                <span className="small">{permissionSummary(m)}</span>
+                {m.role === 'PROGRAMMER' && m.id !== me?.id ? (
+                  editing?.id === m.id ? (
+                    <div className="stack" style={{ gap: 4 }}>
+                      <PermissionBoxes
+                        who={m.name}
+                        value={editing.permissions}
+                        onChange={(p) => setEditing({ id: m.id, permissions: p })}
+                      />
+                      <span className="row" style={{ gap: 6 }}>
+                        <button
+                          className="primary"
+                          onClick={async () => {
+                            await change(m, { permissions: editing.permissions });
+                            setEditing(null);
+                          }}
+                        >
+                          Save permissions
+                        </button>
+                        <button onClick={() => setEditing(null)}>Cancel</button>
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      {' '}
+                      <button className="link" onClick={() => setEditing({ id: m.id, permissions: m.permissions ?? ALL_PERMISSIONS })}>
+                        Change permissions of {m.name}
+                      </button>
+                    </>
+                  )
+                ) : null}
               </td>
               <td>
                 {m.disabledAt ? <span className="badge bad">disabled</span> : <span className="badge good">active</span>}{' '}
@@ -203,9 +284,10 @@ export function Team() {
           setError(null);
           setNote(null);
           try {
-            const m = await api<Member>('/users', { body: form });
+            const { permissions, ...rest } = form;
+            const m = await api<Member>('/users', { body: { ...rest, ...(rest.role === 'PROGRAMMER' ? { permissions } : {}) } });
             setNote(`Added ${m.email}`);
-            setForm({ ...form, name: '', email: '', password: '' });
+            setForm({ ...form, name: '', email: '', password: '', permissions: ALL_PERMISSIONS });
             await load();
           } catch (err) {
             setError(err);
@@ -244,18 +326,21 @@ export function Team() {
           </label>
           {scoped(form.role) ? (
             <label className="field">
-              Project access
+              Survey access
               <select
-                aria-label="Project access"
+                aria-label="Survey access"
                 value={form.projectScope}
                 onChange={(e) => setForm({ ...form, projectScope: e.target.value as Scope })}
               >
-                <option value="ALL">All projects</option>
-                <option value="ASSIGNED">Assigned projects only</option>
+                <option value="ALL">All surveys</option>
+                <option value="ASSIGNED">Assigned surveys only</option>
               </select>
             </label>
           ) : null}
         </div>
+        {form.role === 'PROGRAMMER' ? (
+          <PermissionBoxes who="the new member" value={form.permissions} onChange={(p) => setForm({ ...form, permissions: p })} />
+        ) : null}
         <p className="muted small" style={{ margin: 0 }}>
           {form.role.toLowerCase()}: {ROLE_HELP[form.role]}. Passwords need at least 10 characters; share them privately.
         </p>

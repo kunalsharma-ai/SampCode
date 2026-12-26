@@ -17,6 +17,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Archive, Building2, ClipboardList, Copy, CopyPlus, ExternalLink, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
+import { can } from '@/lib/permissions';
 import { ErrorNote, Shell, copyText } from '@/components/Shell';
 import { PageHeader } from '@/components/neon/PageHeader';
 import { CreateSurveyDialog, type StartMode } from '@/components/neon/CreateSurvey';
@@ -93,7 +94,10 @@ const SORTS = [
 export default function SurveysPage() {
   const me = useMe();
   const router = useRouter();
-  const readOnly = me?.role === 'VIEWER';
+  // Issue #145: the member's permission checkboxes decide which actions show.
+  const canCreate = can(me, 'survey.create');
+  const canPublish = can(me, 'survey.publish');
+  const canDelete = can(me, 'survey.delete');
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<(typeof STATUSES)[number]>('');
@@ -193,7 +197,7 @@ export default function SurveysPage() {
         eyebrow="Workspace"
         title="All surveys"
         actions={
-          !readOnly ? (
+          canCreate ? (
             <button className="primary" onClick={() => setDialog('blank')} data-testid="new-survey">
               <Plus size={15} aria-hidden="true" /> New survey
             </button>
@@ -320,7 +324,7 @@ export default function SurveysPage() {
           <p className="muted">
             {query || status || archived || clientId ? 'Try another search or filter.' : 'Start from scratch or pick one of the templates.'}
           </p>
-          {!readOnly && !(query || status || archived || clientId) ? (
+          {canCreate && !(query || status || archived || clientId) ? (
             <div className="row" style={{ justifyContent: 'center' }}>
               <button className="primary" onClick={() => setDialog('blank')}>
                 Create from scratch
@@ -388,7 +392,7 @@ export default function SurveysPage() {
                     {show('client') ? <td data-label="Client">{s.client ?? '—'}</td> : null}
                     {show('category') ? <td data-label="Category">{projectCategoryLabel(s.category) ?? '—'}</td> : null}
                     <td data-label="Status">
-                      {!readOnly && quickChoices(s).length ? (
+                      {canPublish && quickChoices(s).length ? (
                         <select
                           className={`nx-quick-status survey-${s.status.toLowerCase()}`}
                           value={s.status}
@@ -475,36 +479,34 @@ export default function SurveysPage() {
                       <Link className="btn" href={`/surveys/${s.id}`}>
                         Edit
                       </Link>
-                      {!readOnly ? (
-                        <>
-                          <button
-                            className="icon"
-                            title="Duplicate"
-                            aria-label={`Duplicate ${s.name}`}
-                            onClick={() =>
-                              void act(async () => {
-                                const c = await api<{ id: string }>(`/surveys/${s.id}/duplicate`, { body: {} });
-                                router.push(`/surveys/${c.id}`);
-                              })
-                            }
-                          >
-                            <CopyPlus size={14} aria-hidden="true" />
-                          </button>
-                          {s.archivedAt ? (
-                            <button onClick={() => void act(() => api(`/surveys/${s.id}/restore`, { body: {} }))}>Restore</button>
-                          ) : (
-                            <button
-                              className="icon"
-                              title={s.status === 'LIVE' ? 'Pause or close it first' : 'Archive'}
-                              aria-label={`Archive ${s.name}`}
-                              disabled={s.status === 'LIVE'}
-                              onClick={() => void act(() => api(`/surveys/${s.id}/archive`, { body: {} }))}
-                            >
-                              <Archive size={14} aria-hidden="true" />
-                            </button>
-                          )}
-                        </>
+                      {canCreate ? (
+                        <button
+                          className="icon"
+                          title="Duplicate"
+                          aria-label={`Duplicate ${s.name}`}
+                          onClick={() =>
+                            void act(async () => {
+                              const c = await api<{ id: string }>(`/surveys/${s.id}/duplicate`, { body: {} });
+                              router.push(`/surveys/${c.id}`);
+                            })
+                          }
+                        >
+                          <CopyPlus size={14} aria-hidden="true" />
+                        </button>
                       ) : null}
+                      {!canDelete ? null : s.archivedAt ? (
+                        <button onClick={() => void act(() => api(`/surveys/${s.id}/restore`, { body: {} }))}>Restore</button>
+                      ) : (
+                        <button
+                          className="icon"
+                          title={s.status === 'LIVE' ? 'Pause or close it first' : 'Archive'}
+                          aria-label={`Archive ${s.name}`}
+                          disabled={s.status === 'LIVE'}
+                          onClick={() => void act(() => api(`/surveys/${s.id}/archive`, { body: {} }))}
+                        >
+                          <Archive size={14} aria-hidden="true" />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );

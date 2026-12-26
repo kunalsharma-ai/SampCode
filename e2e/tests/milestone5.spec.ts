@@ -28,6 +28,8 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
 
   // --- Team: add a field interviewer ---
   await page.getByRole('link', { name: 'Settings' }).click();
+  // Issue #145: team members are on Settings > Users & permissions.
+  await page.goto('/settings/users');
   const team = page.getByTestId('team');
   await team.getByLabel('Member name').fill('Ana Field');
   await team.getByLabel('Member email').fill(interviewerEmail);

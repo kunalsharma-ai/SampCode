@@ -14,6 +14,7 @@ import {
 } from '@zapx/survey-schema';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
+import { can } from '@/lib/permissions';
 import { useThemeModule } from '@/lib/theme/ThemeProvider';
 import { CopyField, ErrorNote, Shell } from '@/components/Shell';
 import { PhoneAppCard } from '@/components/PhoneApp';
@@ -77,6 +78,7 @@ import {
 } from 'lucide-react';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { SurveyVendors } from '@/components/SurveyVendors';
+import { ReportalLink } from '@/components/ReportalLink';
 
 const TAB_ICONS: Record<string, LucideIcon> = {
   share: Share2,
@@ -158,7 +160,9 @@ const TAB_LABEL: Partial<Record<Tab, string>> = {
 export default function SurveyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const me = useMe();
-  const readOnly = me?.role === 'VIEWER';
+  // Issue #145: without the "Edit surveys" permission a programmer sees the survey read only.
+  const readOnly = me?.role === 'VIEWER' || (!!me && !can(me, 'survey.edit'));
+  const canPublish = can(me, 'survey.publish');
   const confirm = useConfirm();
   const [survey, setSurvey] = useState<SurveyDetail | null>(null);
   const [draft, setDraft] = useState<DraftVersion | null>(null);
@@ -527,6 +531,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                 <button
                   className="primary"
                   onClick={publish}
+                  hidden={!canPublish}
                   disabled={busy || !publishable}
                   title={
                     publishable ? '' : languageBlockers.length ? languageBlockers.join(' ') : 'Fix the errors in the logic check first'
@@ -1441,6 +1446,7 @@ function SurveyManage({
   onLinks: (l: SurveyLinkInfo) => void;
   reloadLinks: () => Promise<void>;
 }) {
+  const me = useMe();
   const router = useRouter();
   const confirm = useConfirm();
   const [error, setError] = useState<unknown>(null);
@@ -1515,6 +1521,7 @@ function SurveyManage({
           takenNames={namesInUse(def)}
         />
       </section>
+      <ReportalLink surveyId={survey.id} />
       <div className="stack">
         <section className="panel stack">
           <h2 style={{ margin: 0 }}>Status</h2>
@@ -1670,28 +1677,34 @@ function SurveyManage({
         <section className="panel stack">
           <h2 style={{ margin: 0 }}>Actions</h2>
           <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-            <a className="btn" href={`/api/surveys/${survey.id}/export?format=xlsx`}>
-              Export responses (Excel)
-            </a>
-            <a className="btn" href={`/api/surveys/${survey.id}/export?format=csv`}>
-              Export responses (CSV)
-            </a>
-            <a className="btn" href={`/api/surveys/${survey.id}/export?format=sav`}>
-              Export responses (SPSS .sav)
-            </a>
-            {!readOnly ? (
+            {can(me, 'data.export') ? (
               <>
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    void act(async () => {
-                      const copy = await api<{ id: string }>(`/surveys/${survey.id}/duplicate`, { body: {} });
-                      router.push(`/surveys/${copy.id}`);
-                    })
-                  }
-                >
-                  Duplicate
-                </button>
+                <a className="btn" href={`/api/surveys/${survey.id}/export?format=xlsx`}>
+                  Export responses (Excel)
+                </a>
+                <a className="btn" href={`/api/surveys/${survey.id}/export?format=csv`}>
+                  Export responses (CSV)
+                </a>
+                <a className="btn" href={`/api/surveys/${survey.id}/export?format=sav`}>
+                  Export responses (SPSS .sav)
+                </a>
+              </>
+            ) : null}
+            {can(me, 'survey.create') ? (
+              <button
+                disabled={busy}
+                onClick={() =>
+                  void act(async () => {
+                    const copy = await api<{ id: string }>(`/surveys/${survey.id}/duplicate`, { body: {} });
+                    router.push(`/surveys/${copy.id}`);
+                  })
+                }
+              >
+                Duplicate
+              </button>
+            ) : null}
+            {can(me, 'survey.delete') ? (
+              <>
                 {survey.archivedAt ? (
                   <button disabled={busy} onClick={() => void act(() => api(`/surveys/${survey.id}/restore`, { body: {} }))}>
                     Restore from archive

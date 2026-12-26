@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, HttpException, HttpStatus, UnauthorizedException } from '../http/errors';
 import { type JwtService } from '../http/jwt';
+import { effectivePermissions } from './permissions';
 import type { Router } from 'express';
 import type { RouteKit } from '../http/routes';
 import { compare, hash, hashSync } from 'bcryptjs';
@@ -223,6 +224,7 @@ export class AuthController {
         role: true,
         projectScope: true,
         superAdmin: true,
+        permissions: true,
         tenant: { select: { id: true, name: true, platformOperator: true } },
       },
     });
@@ -232,6 +234,8 @@ export class AuthController {
       ...u,
       tenant,
       role: user.role,
+      // Issue #145: what this member may do (checkboxes); the studio hides what is not granted.
+      permissions: effectivePermissions(user.role, u.permissions),
       viaApiKey: user.apiKeyId ?? null,
       // Administrators of the organization that runs the installation manage Settings > Integrations.
       canManageIntegrations:

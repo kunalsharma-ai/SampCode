@@ -12,6 +12,7 @@ import {
   Menu,
   PhoneCall,
   ScrollText,
+  UserCog,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -61,6 +62,8 @@ function navFor(me: Me | null): NavItem[] {
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings', label: 'Settings', icon: Settings, match: viewSettings });
   else items.push({ href: '/settings/appearance', label: 'Settings', icon: Settings, match: ['/settings/integrations'] });
   if (me.role === 'ADMIN') {
+    // Issue #145: create users with permission checkboxes.
+    if (on('settings')) items.push({ href: '/settings/users', label: 'Users & permissions', icon: UserCog });
     if (on('audit_log')) items.push({ href: '/settings/audit', label: 'Audit log', icon: ScrollText });
   } else if (me.role === 'PROGRAMMER' && on('api_keys')) items.push({ href: '/settings', label: 'API keys', icon: KeyRound });
   return items;
