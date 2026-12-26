@@ -28,8 +28,11 @@ test('users with permission checkboxes and the survey reportal link', async ({ p
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
-  // --- Users & permissions: its own page, a programmer without "add" and "delete" ---
-  await page.getByRole('navigation').getByRole('link', { name: 'Users & permissions' }).first().click();
+  // --- Users & permissions: its own page under Settings (not in the left menu), a programmer without "add" and "delete" ---
+  const sidebar = page.getByRole('complementary', { name: 'Main' });
+  await expect(sidebar.getByRole('link', { name: 'Users & permissions' })).toHaveCount(0);
+  await sidebar.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByTestId('settings-nav').getByRole('link', { name: 'Users & permissions' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Users & permissions' })).toBeVisible();
   const team = page.getByTestId('team');
   await team.getByLabel('Member name').fill('Pat Programmer');
