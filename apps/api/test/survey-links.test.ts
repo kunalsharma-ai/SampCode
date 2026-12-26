@@ -194,6 +194,7 @@ describe('permanent survey link', () => {
         .expect(200)
     ).body;
     expect(finished.redirectUrl).toBe('https://example.com/thanks');
+    expect(finished.end).toMatchObject({ fallback: false, delaySeconds: 3 });
     expect((await enter(url)).message).toMatch(/all the responses/);
 
     await http.put(`/api/surveys/${id}/access`).set(auth).send({ responseLimit: null, onePerDevice: true }).expect(200);
