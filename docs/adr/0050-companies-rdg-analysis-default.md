@@ -29,7 +29,7 @@ Kunal asked (2026-12-16) for six changes after reviewing the studio:
 - **Tabs after publish.** Distribution, Interviewers, Quality & fieldwork, Quotas & data and Analysis
   appear only once the survey has a live version (Kunal's follow-up, same day); a deep link to one of them
   on a draft shows a short note. QA lab stays visible in draft (Kunal's second follow-up) so the logic can
-  be tested before launch, together with Preview and RDG.
+  be tested before launch, together with Preview.
 - **Analysis.** The tab is hidden until the survey has a live version. `Report.isDefault` (optional boolean,
   one per survey, set with `isDefault: true` on create/update) marks the view the tab opens with; without one
   it opens with frequencies of every question. The Dashboard type is no longer offered in the studio; saved
@@ -38,6 +38,8 @@ Kunal asked (2026-12-16) for six changes after reviewing the studio:
   draft or live version and returns CSV or Excel in the data export's layout (`ExportService.columns`), rows
   `RDG-00001…`, `test = 1`. Nothing is stored: no responses, no quota counts. A seed reproduces the data. Up to
   5,000 respondents per download; the summary is in the `X-Rdg-Summary` header.
+  Update 2026-12-26 (Kunal): the RDG button is hidden while the survey is a never-published draft and appears
+  once it has a live version (paused or closed surveys keep it). The API is unchanged.
 - **Main dashboard.** The live draft preview card and the "Device preview" shortcut are removed.
 - **Companies.** New `Company` model (kind CLIENT or VENDOR, name, vendor ID, contact details, notes, vendor
   redirect end links, status words and respondent id variable), soft deleted, unique name per kind and vendor

@@ -401,11 +401,12 @@ const entries = {
     title: 'RDG (random data generator)',
     what: 'Makes random test data by sending random respondents through the survey with its real logic: skips, terminations, quotas, validation and calculated variables. The file has the same columns as the data export.',
     how: [
-      'Press RDG next to Save draft, choose how many respondents and the file type, then Generate and download.',
+      'Once the survey is published, press RDG next to Save draft, choose how many respondents and the file type, then Generate and download.',
       'Open the file and check that skips, terminations and quotas behave as the questionnaire says.',
       'Type a seed to get exactly the same data again.',
     ],
-    where: 'Use it after building the survey and before launch. Nothing is saved: no responses are created and quotas stay untouched.',
+    where:
+      'The RDG button appears after the first publish; it is hidden while the survey is a draft that was never published. Nothing is saved: no responses are created and quotas stay untouched.',
   },
   'section.copySurvey': {
     title: 'Copy survey',
