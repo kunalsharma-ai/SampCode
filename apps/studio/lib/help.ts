@@ -208,6 +208,19 @@ const entries = {
     where: 'Set vendors up before launch, on each survey: every survey has its own vendors, end links and tracking.',
     tip: 'Use the test link first: test responses never redirect to the vendor.',
   },
+  'section.countries': {
+    title: 'Countries',
+    what: 'The countries this survey runs in, the vendors that send respondents to each country, and an optional target of completes per country.',
+    how: [
+      'Choose a country and click "+ Add country". It starts with all the survey\'s vendors.',
+      'Choose one common link for all countries, or a different link for each country (the links carry cc=<country>).',
+      'Per country, add a vendor from the survey or your company list, edit it, or remove it from that country.',
+      'Click "End links" to give a vendor different end links in one country; otherwise its common end links are used.',
+    ],
+    where:
+      "Before launch. Respondents from other countries, or from a vendor that does not send to their country, are screened out with the vendor's terminate link.",
+    tip: 'Test links are never screened out, so you can try every country.',
+  },
   'section.redirectDefaults': {
     title: 'Redirect defaults',
     what: 'Fallback redirect links used by direct vendors when a status or link is left empty.',
@@ -402,11 +415,12 @@ const entries = {
     title: 'RDG (random data generator)',
     what: 'Makes random test data by sending random respondents through the survey with its real logic: skips, terminations, quotas, validation and calculated variables. The file has the same columns as the data export.',
     how: [
-      'Press RDG next to Save draft, choose how many respondents and the file type, then Generate and download.',
+      'Once the survey is published, press RDG next to Save draft, choose how many respondents and the file type, then Generate and download.',
       'Open the file and check that skips, terminations and quotas behave as the questionnaire says.',
       'Type a seed to get exactly the same data again.',
     ],
-    where: 'Use it after building the survey and before launch. Nothing is saved: no responses are created and quotas stay untouched.',
+    where:
+      'The RDG button appears after the first publish; it is hidden while the survey is a draft that was never published. Nothing is saved: no responses are created and quotas stay untouched.',
   },
   'section.copySurvey': {
     title: 'Copy survey',
