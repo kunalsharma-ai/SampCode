@@ -540,6 +540,7 @@ function Text({
   mono,
   placeholder,
   area,
+  rows = 3,
 }: {
   label: string;
   value: string | undefined;
@@ -547,13 +548,14 @@ function Text({
   mono?: boolean;
   placeholder?: string;
   area?: boolean;
+  rows?: number;
 }) {
   return (
     <label className="field">
       {label}
       {area ? (
         <textarea
-          rows={3}
+          rows={rows}
           value={value ?? ''}
           placeholder={placeholder}
           style={mono ? undefined : { fontFamily: 'inherit', fontSize: 14 }}
@@ -714,6 +716,52 @@ function MoreOptions({ items }: { items: Array<{ title: string; help: HelpKey; c
   );
 }
 
+/**
+ * Welcome page (Kunal, 2026-12-25): one place for the survey's introduction and instructions, shown
+ * on a screen of its own before the first question, with a Start button. The welcome text and image
+ * above move onto it.
+ */
+function WelcomePageEditor({ def, onChange }: { def: SurveyDefinition; onChange: (d: SurveyDefinition) => void }) {
+  const intro = def.intro ?? { enabled: false };
+  const set = (patch: Partial<NonNullable<SurveyDefinition['intro']>>) => onChange({ ...def, intro: { ...intro, ...patch } });
+  return (
+    <section className="page-intro-editor stack" aria-label="Welcome page" data-testid="welcome-page-section">
+      <h3 style={{ margin: 0 }}>
+        Welcome page
+        <InfoTip k="section.welcomePage" />
+      </h3>
+      <Check
+        label="Show a welcome page with instructions before the first question"
+        value={intro.enabled}
+        onChange={(enabled) => set({ enabled })}
+      />
+      {intro.enabled ? (
+        <>
+          <p className="muted small" style={{ margin: 0 }}>
+            Respondents see the welcome image, the heading, the welcome text and these instructions, then press Start to go to the first
+            question. Translations, themes, test links and the preview all use it.
+          </p>
+          <Text label="Welcome page heading" value={intro.title} placeholder={def.title} onChange={(title) => set({ title })} />
+          <Text
+            label="Instructions (one per line)"
+            area
+            rows={5}
+            value={intro.instructions}
+            placeholder={'The survey takes about 10 minutes.\nThere are no right or wrong answers.\nPlease answer every question honestly.'}
+            onChange={(instructions) => set({ instructions })}
+          />
+          <Text
+            label="Start button text"
+            value={intro.startLabel}
+            placeholder="Start survey"
+            onChange={(startLabel) => set({ startLabel })}
+          />
+        </>
+      ) : null}
+    </section>
+  );
+}
+
 function SurveySettings({ def, onChange }: { def: SurveyDefinition; onChange: (d: SurveyDefinition) => void }) {
   return (
     <>
@@ -722,8 +770,14 @@ function SurveySettings({ def, onChange }: { def: SurveyDefinition; onChange: (d
         <InfoTip k="section.surveySettings" />
       </h2>
       <Text label="Title" value={def.title} onChange={(v) => onChange({ ...def, title: v ?? '' })} />
-      <Text label="Welcome text (first page)" area value={def.welcome} onChange={(v) => onChange({ ...def, welcome: v })} />
+      <Text
+        label={def.intro?.enabled ? 'Welcome text (welcome page)' : 'Welcome text (first page)'}
+        area
+        value={def.welcome}
+        onChange={(v) => onChange({ ...def, welcome: v })}
+      />
       <WelcomeImageEditor image={def.welcomeImage} onChange={(welcomeImage) => onChange({ ...def, welcomeImage })} />
+      <WelcomePageEditor def={def} onChange={onChange} />
       <Text label="Thank-you text (completes)" area value={def.thankYou} onChange={(v) => onChange({ ...def, thankYou: v })} />
       <div className="row">
         <Check

@@ -317,6 +317,7 @@ export const SYSTEM_MESSAGES = {
   conjointOption: 'Option {n}',
   readAloud: 'Read aloud',
   stopReading: 'Stop reading',
+  start: 'Start survey',
   next: 'Next',
   back: 'Back',
   saving: 'Saving…',

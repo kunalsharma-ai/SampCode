@@ -40,6 +40,7 @@ const XML_ELEMENTS: ElementSpec[] = [
     children: [
       'welcome',
       'welcomeImage',
+      'intro',
       'thankYou',
       'settings',
       'variable',
@@ -127,6 +128,7 @@ const XML_ELEMENTS: ElementSpec[] = [
   { name: 'aoi', attributes: ['code', 'x', 'y', 'w', 'h'] },
   { name: 'optionsFrom', attributes: ['question', { name: 'include', values: ['selected', 'not_selected'] }] },
   { name: 'validate', attributes: ['message'] },
+  { name: 'intro', attributes: [{ name: 'enabled', values: ['true', 'false'] }, 'title', 'startLabel'] },
   { name: 'variable', attributes: ['id', 'label'] },
   { name: 'recode', attributes: ['id', 'label', 'source'], children: ['group', 'otherwise'] },
   // Blueprint phase 5: cleaning rule; the condition (when) is the element text.

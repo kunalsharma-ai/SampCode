@@ -11,6 +11,7 @@ import {
   SurveyFooter,
   SurveyHeader,
   SurveyWelcome,
+  SurveyIntroPage,
   PageIntro,
   SurveyPage,
   SurveySide,
@@ -35,6 +36,7 @@ interface Look {
   language: string;
   languages: Array<{ tag: string; name: string }>;
   ui: {
+    start?: string;
     next: string;
     back: string;
     saving: string;
@@ -65,6 +67,8 @@ type State =
         title: string;
         welcome?: string;
         welcomeImage?: { id: string; alt?: string; caption?: string };
+        /** Welcome page before the first question (sent with the first page only). */
+        intro?: { title?: string; instructions?: string; startLabel?: string };
         showProgress: boolean;
         allowBack: boolean;
         language: string;
@@ -122,6 +126,8 @@ export function App() {
   const [fatal, setFatal] = useState<string | null>(null);
   /** One-question-at-a-time layouts: the question of the page on screen. */
   const [step, setStep] = useState(0);
+  /** The respondent pressed Start on the welcome page (kept when the language changes). */
+  const [started, setStarted] = useState(false);
 
   const [look, setLook] = useState<Look | null>(null);
   /** Questions on this page whose video or audio has been played to the end. */
@@ -291,6 +297,35 @@ export function App() {
     },
   };
 
+  // Welcome page: before the first question of a fresh interview, until Start is pressed. Going back to
+  // the first page, or resuming with answers on it, shows the questions directly.
+  const showIntro =
+    view?.state === 'in_progress' && !!view.survey.intro && view.isFirstPage && Object.keys(view.answers ?? {}).length === 0 && !started;
+  const start = () => {
+    setStarted(true);
+    // Time on the first page (speeder checks) starts now, not when the welcome page opened.
+    resetSignals();
+    window.scrollTo({ top: 0 });
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.zx-card')?.focus());
+  };
+  const languageMenu =
+    view?.state === 'in_progress' && view.look.languages.length > 1 ? (
+      <div className="zx-lang">
+        <select
+          aria-label={view.look.ui.language}
+          value={view.look.language}
+          onChange={(e) => void switchLanguage(e.target.value)}
+          disabled={busy}
+        >
+          {view.look.languages.map((l) => (
+            <option key={l.tag} value={l.tag} lang={l.tag}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+      </div>
+    ) : null;
+
   const waiting = view?.state === 'in_progress' && pendingMedia(view.page.questions, answers, view.context, played).length > 0;
 
   return (
@@ -338,6 +373,24 @@ export function App() {
             <p>{view.message}</p>
             {view.redirectUrl ? <p className="zx-help">Redirecting…</p> : null}
           </div>
+        ) : showIntro && view.survey.intro ? (
+          <div className="zx-card" tabIndex={-1} data-testid="survey-intro-card">
+            {languageMenu}
+            {view.isTest ? (
+              <p className="zx-test-banner">Test mode: this response is flagged as a test and does not count toward quotas.</p>
+            ) : null}
+            <SurveyHeader theme={view.look.theme} />
+            <SurveyIntroPage
+              title={view.survey.intro.title || view.survey.title}
+              text={view.survey.welcome}
+              image={view.survey.welcomeImage}
+              instructions={view.survey.intro.instructions}
+              startLabel={view.survey.intro.startLabel || view.look.ui.start || 'Start survey'}
+              onStart={start}
+              disabled={busy}
+            />
+            <SurveyFooter theme={view.look.theme} />
+          </div>
         ) : (
           <form
             className="zx-card"
@@ -349,22 +402,7 @@ export function App() {
             }}
             noValidate
           >
-            {view.look.languages.length > 1 ? (
-              <div className="zx-lang">
-                <select
-                  aria-label={view.look.ui.language}
-                  value={view.look.language}
-                  onChange={(e) => void switchLanguage(e.target.value)}
-                  disabled={busy}
-                >
-                  {view.look.languages.map((l) => (
-                    <option key={l.tag} value={l.tag} lang={l.tag}>
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : null}
+            {languageMenu}
             {view.isTest ? (
               <p className="zx-test-banner">Test mode: this response is flagged as a test and does not count toward quotas.</p>
             ) : null}
@@ -373,7 +411,7 @@ export function App() {
               progress={view.survey.showProgress ? view.progress : undefined}
               progressLabel="Progress"
             />
-            {(view.survey.welcome || view.survey.welcomeImage) && (!isOneAtATime(view.look.theme) || step === 0) ? (
+            {(view.survey.welcome || view.survey.welcomeImage) && !view.survey.intro && (!isOneAtATime(view.look.theme) || step === 0) ? (
               <SurveyWelcome text={view.survey.welcome} image={view.survey.welcomeImage} />
             ) : null}
             <PageIntro title={view.page.title} description={view.page.description} image={view.page.image} />

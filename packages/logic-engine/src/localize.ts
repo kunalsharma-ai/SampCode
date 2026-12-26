@@ -23,6 +23,10 @@ export function textKeys(def: SurveyDefinition, presentation?: Pick<Presentation
   };
   add('survey.title', def.title, 'Survey title');
   add('survey.welcome', def.welcome, 'Welcome text');
+  add('survey.welcomeImage.alt', def.welcomeImage?.alt, 'Welcome picture description');
+  add('survey.intro.title', def.intro?.title, 'Welcome page heading');
+  add('survey.intro.instructions', def.intro?.instructions, 'Welcome page instructions (one per line)');
+  add('survey.intro.startLabel', def.intro?.startLabel, 'Welcome page Start button');
   add('survey.thankYou', def.thankYou, 'Thank-you text');
   for (const l of def.loops ?? []) l.items.forEach((it) => add(`loop.${l.id}.item.${it.code}`, it.label, `Loop ${l.id} item ${it.code}`));
   for (const p of def.pages) {
@@ -94,6 +98,17 @@ export function localizeDefinition(def: SurveyDefinition, lang: Language | undef
     title: t('survey.title', def.title),
     welcome: tOpt('survey.welcome', def.welcome),
     thankYou: tOpt('survey.thankYou', def.thankYou),
+    ...(def.intro
+      ? {
+          intro: {
+            ...def.intro,
+            title: tOpt('survey.intro.title', def.intro.title),
+            instructions: tOpt('survey.intro.instructions', def.intro.instructions),
+            startLabel: tOpt('survey.intro.startLabel', def.intro.startLabel),
+          },
+        }
+      : {}),
+    ...(def.welcomeImage ? { welcomeImage: { ...def.welcomeImage, alt: t('survey.welcomeImage.alt', def.welcomeImage.alt) } } : {}),
     loops: (def.loops ?? []).map((l) => ({
       ...l,
       items: l.items.map((it) => ({ ...it, label: t(`loop.${l.id}.item.${it.code}`, it.label) })),

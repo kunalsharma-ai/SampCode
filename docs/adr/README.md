@@ -62,6 +62,7 @@ they are accepted; a later record supersedes an earlier one.
 | [0055](0055-surveys-by-client.md)                     | Surveys filed by client, not by project folder; client filter; page numbers   | Accepted                                               |
 | [0056](0056-surveys-without-folders.md)               | Surveys without folders (vendors tab per survey); title and footer per survey | Accepted                                               |
 | [0057](0057-permissions-and-reportal.md)              | Permission checkboxes for users; a reportal link per survey                   | Accepted                                               |
+| [0058](0058-survey-welcome-page.md)                   | Survey welcome page with instructions and a Start button                      | Accepted                                               |
 | [0059](0059-phone-app-call-recording.md)              | Phone app surveys and call recording through the dialer                       | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.

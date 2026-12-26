@@ -31,6 +31,7 @@ import {
 } from '@zapx/logic-engine';
 import {
   defaultPresentation,
+  introPageOf,
   parsePresentation,
   qualitySettingsOf,
   urlVariableAnswers,
@@ -71,6 +72,13 @@ const MAX_PARAM_LENGTH = 2000;
 const UID_PATTERN = /^[\x21-\x7e]{1,200}$/; // printable ASCII, no spaces
 const RESERVED = new Set(['vid', 'uid', 'cc', 'sig', 'exp', 'test', 'tsig', 'tk', 'lang']);
 
+/** The welcome page as the respondent screens get it (no `enabled` flag: present means shown). */
+function introFor(def: SurveyDefinition): { title?: string; instructions?: string; startLabel?: string } | undefined {
+  const intro = introPageOf(def);
+  if (!intro) return undefined;
+  return { title: intro.title || undefined, instructions: intro.instructions || undefined, startLabel: intro.startLabel || undefined };
+}
+
 export type PublicQuestion = Question & {
   renderedText: string;
   /** Present only when visibility depends on other answers on the same page. */
@@ -85,6 +93,7 @@ export interface Look {
   languages: Array<{ tag: string; name: string }>;
   ui: Pick<
     SystemMessages,
+    | 'start'
     | 'next'
     | 'back'
     | 'saving'
@@ -133,6 +142,8 @@ export type InterviewState =
         title: string;
         welcome?: string;
         welcomeImage?: { kind: 'image'; id: string; alt: string; caption?: string };
+        /** Welcome page before the first question (first page only); the runtime shows it until Start. */
+        intro?: { title?: string; instructions?: string; startLabel?: string };
         showProgress: boolean;
         allowBack: boolean;
         language: string;
@@ -217,6 +228,7 @@ export function interviewContext(version: { definition: unknown; presentation: u
           ]
         : [],
       ui: {
+        start: msg.start,
         next: msg.next,
         back: msg.back,
         saving: msg.saving,
@@ -773,6 +785,7 @@ export class InterviewService {
         title: def.title,
         welcome: r.currentPage === first ? def.welcome : undefined,
         welcomeImage: r.currentPage === first ? def.welcomeImage : undefined,
+        intro: r.currentPage === first ? introFor(def) : undefined,
         showProgress: def.settings.showProgress,
         allowBack: def.settings.allowBack,
         language: def.language,

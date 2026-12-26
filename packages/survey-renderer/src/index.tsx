@@ -8,7 +8,7 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { conditionHoldsFor, conjointTasksFor, maxDiffSetsFor } from '@zapx/logic-engine';
 import type { AnswerValue, Answers, DeviceSettings, Option, Question, QuestionMedia, Theme } from '@zapx/survey-schema';
-import { formatNumber, textDirection } from '@zapx/survey-schema';
+import { formatNumber, instructionLines, textDirection } from '@zapx/survey-schema';
 import { DEFAULT_EYE_MESSAGES, EYETRACK_CSS, EyeTrack, type EyeTrackMessages, type EyeTrackingHost } from './eyetrack';
 import { sanitizeQuestionHtml } from './html';
 
@@ -1693,6 +1693,16 @@ export const defaultThemeCss = `
 .zx-page-figure{margin:0 0 12px;}
 .zx-page-img{display:block;max-width:100%;max-height:240px;height:auto;object-fit:contain;border-radius:calc(var(--zx-radius,8px) / 2);}
 .zx-page-desc{color:var(--zx-muted);margin:0;white-space:pre-line;}
+.zx-intro{display:flex;flex-direction:column;gap:12px;}
+.zx-intro .zx-welcome-figure{margin:0;}
+.zx-intro-title{font-size:1.5rem;font-weight:700;line-height:1.25;margin:0;color:var(--zx-text);}
+.zx-intro .zx-welcome{margin:0;white-space:pre-line;}
+.zx-intro-instructions{margin:0;padding:14px 16px 14px 36px;background:var(--zx-accent-soft);border-radius:calc(var(--zx-radius,8px) / 1.5);display:flex;flex-direction:column;gap:6px;}
+.zx-intro-instructions li{padding-left:2px;}
+.zx-intro-instructions li::marker{color:var(--zx-accent);font-weight:700;}
+p.zx-intro-instructions{padding-left:16px;white-space:pre-line;}
+.zx-intro .zx-actions{margin-top:8px;}
+.zx-intro-start{min-width:160px;}
 .zx-progress{height:6px;border-radius:3px;background:var(--zx-accent-soft);overflow:hidden;margin:0 0 20px;}
 .zx-progress>div{height:100%;background:var(--zx-accent);transition:width .3s ease;}
 .zx-page{display:flex;flex-direction:column;gap:20px;}
@@ -2156,6 +2166,65 @@ export function SurveyWelcome({
       ) : null}
       {text ? <p className="zx-welcome">{text}</p> : null}
     </div>
+  );
+}
+
+/**
+ * Welcome page (Kunal, 2026-12-25): shown before the first question when the survey turns it on.
+ * The welcome picture, a heading (the survey title by default), the welcome text and the instructions
+ * (two or more lines become a numbered list), then the Start button. Theme colours come from the
+ * same CSS variables as the question pages.
+ */
+export function SurveyIntroPage({
+  title,
+  text,
+  image,
+  instructions,
+  startLabel,
+  onStart,
+  disabled,
+  mediaUrl = defaultMediaUrl,
+}: {
+  title: string;
+  text?: string;
+  image?: { id: string; alt?: string; caption?: string };
+  instructions?: string;
+  startLabel: string;
+  onStart: () => void;
+  disabled?: boolean;
+  mediaUrl?: (id: string) => string;
+}) {
+  const lines = instructionLines(instructions);
+  return (
+    <section className="zx-intro" data-testid="survey-intro" aria-labelledby="zx-intro-title">
+      {image ? (
+        <figure className="zx-welcome-figure zx-media">
+          <img className="zx-welcome-img" src={mediaUrl(image.id)} alt={image.alt ?? ''} />
+          {image.caption ? <figcaption>{image.caption}</figcaption> : null}
+        </figure>
+      ) : null}
+      <h1 className="zx-intro-title" id="zx-intro-title">
+        {title}
+      </h1>
+      {text ? <p className="zx-welcome">{text}</p> : null}
+      {lines.length > 1 ? (
+        <ol className="zx-intro-instructions" data-testid="survey-instructions">
+          {lines.map((l, i) => (
+            <li key={i}>{l}</li>
+          ))}
+        </ol>
+      ) : lines.length === 1 ? (
+        <p className="zx-intro-instructions" data-testid="survey-instructions">
+          {lines[0]}
+        </p>
+      ) : null}
+      <div className="zx-actions">
+        <span />
+        <button type="button" className="zx-button zx-intro-start" onClick={onStart} disabled={disabled}>
+          {startLabel}
+        </button>
+      </div>
+    </section>
   );
 }
 

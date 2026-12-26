@@ -6,6 +6,7 @@ const full = surveyDefinitionSchema.parse({
   schemaVersion: 1,
   title: 'Brand & "health" <tracker>',
   welcome: 'Welcome!\nTwo lines.',
+  intro: { enabled: true, title: 'Before you begin', instructions: '1. Read & "answer"\n2. <Press> Next', startLabel: 'Go' },
   pages: [
     {
       id: 'P1',

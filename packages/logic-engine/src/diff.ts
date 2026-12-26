@@ -70,6 +70,7 @@ export function diffSurveys(before: SurveyDefinition, after: SurveyDefinition): 
       language: before.language,
       welcome: before.welcome,
       welcomeImage: before.welcomeImage?.id,
+      welcomePage: before.intro,
       thankYou: before.thankYou,
     },
     {
@@ -77,6 +78,7 @@ export function diffSurveys(before: SurveyDefinition, after: SurveyDefinition): 
       language: after.language,
       welcome: after.welcome,
       welcomeImage: after.welcomeImage?.id,
+      welcomePage: after.intro,
       thankYou: after.thankYou,
     },
   );

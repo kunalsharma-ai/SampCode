@@ -244,6 +244,8 @@ export function toZapxXml(def: SurveyDefinition): string {
   let out = `<?xml version="1.0" encoding="UTF-8"?>\n<survey${attr('schemaVersion', def.schemaVersion)}${attr('title', def.title)}${attr('language', def.language)}>\n`;
   out += textEl('welcome', def.welcome, '  ');
   if (def.welcomeImage) out += `  <welcomeImage${scalarAttrs(def.welcomeImage as unknown as Record<string, unknown>, [])}/>\n`;
+  if (def.intro)
+    out += `  <intro${attr('enabled', def.intro.enabled)}${attr('title', def.intro.title)}${attr('startLabel', def.intro.startLabel)}>${def.intro.instructions ? esc(def.intro.instructions) : ''}</intro>\n`;
   out += textEl('thankYou', def.thankYou, '  ');
   const st = def.settings;
   out += `  <settings${attr('allowBack', st.allowBack)}${attr('showProgress', st.showProgress)}>\n`;
@@ -438,6 +440,12 @@ export function fromZapxXml(src: string): XmlReadResult {
       case 'welcomeImage':
         def.welcomeImage = attrsTo(el, new Set(['kind', 'id', 'alt', 'caption']));
         break;
+      case 'intro': {
+        const intro = attrsTo(el, new Set(['enabled', 'title', 'startLabel']));
+        const instructions = textOf(el);
+        def.intro = { enabled: false, ...intro, ...(instructions ? { instructions } : {}) };
+        break;
+      }
       case 'settings': {
         const settings = attrsTo(el, new Set(['allowBack', 'showProgress']));
         for (const s of elements(el)) {

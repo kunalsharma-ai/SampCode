@@ -870,6 +870,38 @@ export function capiSettingsOf(def: { settings?: { capi?: unknown } }): CapiSett
   return parsed.success ? parsed.data : capiSettingsSchema.parse({});
 }
 
+export const surveyIntroSchema = z.object({
+  enabled: z.boolean().default(false),
+  /** Heading of the welcome page; the survey title when empty. */
+  title: z.string().max(300).optional(),
+  /** Instructions, one per line; two or more lines are shown as a numbered list. */
+  instructions: z.string().max(10000).optional(),
+  /** Text of the Start button; the "Start survey" system message (translatable) when empty. */
+  startLabel: z.string().max(80).optional(),
+});
+export type SurveyIntro = z.infer<typeof surveyIntroSchema>;
+
+/** The welcome page to show before the first question, or null when the survey has none. */
+export function introPageOf(def: { intro?: SurveyIntro }): SurveyIntro | null {
+  return def.intro?.enabled ? def.intro : null;
+}
+
+/**
+ * Instruction lines of the welcome page: one per non-empty line, without a typed bullet or number
+ * ("- ", "• ", "1. ", "2) ") since the page numbers them itself.
+ */
+export function instructionLines(text: string | undefined): string[] {
+  return (text ?? '')
+    .split(/\r?\n/)
+    .map((l) =>
+      l
+        .trim()
+        .replace(/^(?:[-*•▪◦]|\d{1,3}[.)])\s+/, '')
+        .trim(),
+    )
+    .filter(Boolean);
+}
+
 export const surveyDefinitionSchema = z.object({
   schemaVersion: z.literal(1),
   title: z.string().min(1),
@@ -878,6 +910,12 @@ export const surveyDefinitionSchema = z.object({
   welcome: z.string().optional(),
   /** Picture shown with the welcome text on the first page (an uploaded survey image, e.g. a logo or banner). */
   welcomeImage: mediaRefSchema.extend({ kind: z.literal('image') }).optional(),
+  /**
+   * Welcome page (Kunal, 2026-12-25): a screen before the first question with a heading, the welcome
+   * text and image, a list of instructions and a Start button. Off: the welcome text and image stay at
+   * the top of the first page, as before.
+   */
+  intro: surveyIntroSchema.optional(),
   thankYou: z.string().optional(),
   pages: z.array(pageSchema).min(1),
   terminations: z.array(terminationSchema).default([]),
