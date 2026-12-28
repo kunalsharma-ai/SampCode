@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ClipboardList, Plus } from 'lucide-react';
 import { api } from '@/lib/api';
+import { surveyStatusLabel } from '@/lib/surveyStatus';
 import { ErrorNote } from '@/components/Shell';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { publishInfo, type PublishFields } from '@/lib/publishInfo';
@@ -22,8 +23,6 @@ interface Row extends PublishFields {
   responses: number;
   completes: number;
 }
-
-const STATUS_LABEL: Record<string, string> = { DRAFT: 'draft', LIVE: 'live', PAUSED: 'hold', CLOSED: 'closed' };
 
 export function DashboardSurveys({ canEdit, onNew }: { canEdit: boolean; onNew: () => void }) {
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -98,7 +97,7 @@ export function DashboardSurveys({ canEdit, onNew }: { canEdit: boolean; onNew: 
                     <div className="muted small">{s.client ?? 'No client'}</div>
                   </td>
                   <td data-label="Status">
-                    <span className={`badge ${s.status.toLowerCase()}`}>{STATUS_LABEL[s.status] ?? s.status.toLowerCase()}</span>
+                    <span className={`badge ${s.status.toLowerCase()}`}>{surveyStatusLabel(s.status)}</span>
                   </td>
                   <td data-label="Published" className="small" data-testid="survey-publish-info">
                     {publishInfo(s)}

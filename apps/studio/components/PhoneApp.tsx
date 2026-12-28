@@ -14,6 +14,7 @@ import { useRouter } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Globe, Mic, Phone, Smartphone } from 'lucide-react';
 import { api } from '@/lib/api';
+import { surveyStatusLabel } from '@/lib/surveyStatus';
 import { ErrorNote } from '@/components/Shell';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { PhoneInterviewers } from '@/components/PhoneInterviewers';
@@ -36,9 +37,6 @@ export interface PhoneState {
 
 /** Fieldwork > Calls, opened on this survey's calls. */
 export const phoneSurveyHref = (surveyId: string) => `/calls?survey=${encodeURIComponent(surveyId)}`;
-
-const STATUS_LABEL: Record<string, string> = { DRAFT: 'Draft', LIVE: 'Live', PAUSED: 'Hold', CLOSED: 'Closed' };
-export const surveyStatusLabel = (s: string) => STATUS_LABEL[s] ?? s.toLowerCase();
 
 /** Call recording option + the Phone button. */
 export function PhoneAppCard({ surveyId, readOnly, compact }: { surveyId: string; readOnly?: boolean; compact?: boolean }) {

@@ -95,5 +95,5 @@ test('test link before publish, live lock, and quick project status', async ({ p
   await page.reload();
   const draftRow = page.getByTestId('survey-table').getByRole('row', { name: new RegExp(`Draft ${run}`) });
   await expect(draftRow.getByTestId('survey-quick-status')).toHaveCount(0);
-  await expect(draftRow).toContainText('draft');
+  await expect(draftRow).toContainText('Draft');
 });

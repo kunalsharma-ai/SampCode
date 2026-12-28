@@ -76,7 +76,7 @@ test('one pane for surveys and projects with status, customize and new project',
   await expect(liveRow.getByTestId('survey-quick-status')).toHaveValue('LIVE');
   const draftRow = page.getByRole('row', { name: /Cardio wave 2/ });
   await expect(draftRow.getByTestId('survey-quick-status')).toHaveCount(0);
-  await expect(draftRow).toContainText('draft');
+  await expect(draftRow).toContainText('Draft');
 
   // Customize: tick extra columns; they stay after a reload; back to the default view.
   await page.getByTestId('customize-columns').click();
