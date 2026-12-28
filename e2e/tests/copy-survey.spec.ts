@@ -61,7 +61,13 @@ test('copy a survey with its design only, from every survey list and the survey 
   await shot(page, 'copy-dialog');
   await dialog.getByRole('button', { name: 'Copy survey', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: `Coffee wave 2 ${run}` })).toBeVisible();
-  await expect(page.getByTestId('autosave-state').locator('..')).toContainText('live version: none');
+  await expect(page.getByTestId('autosave-state').locator('..')).toContainText('Draft');
+  // Kunal 2026-12-28: no version line or survey ID in the top bar; Copy and Full page are icon-only with a hover hint.
+  await expect(page.getByTestId('autosave-state').locator('..')).not.toContainText('live version');
+  await expect(page.getByTestId('autosave-state').locator('..')).not.toContainText(/ID [a-z0-9]{20,}/);
+  await expect(page.getByTestId('full-page-toggle')).toHaveText('');
+  await expect(page.getByTestId('full-page-toggle')).toHaveAttribute('data-tip', /Full page/);
+  await expect(page.getByTestId('copy-survey')).toHaveText('');
   await shot(page, 'copy-opened');
 
   const copyId = page.url().split('/surveys/')[1].split(/[?#]/)[0];
