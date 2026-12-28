@@ -36,3 +36,18 @@ nothing like a vendor's live link `…/s/<id>?vid=<code>&uid=`, and every link u
   settings in place.
 - Older studio builds ignore `testTemplate` and `idParam`; older servers do not send them, and the
   studio then shows the live link alone.
+
+## Addendum (2026-12-28): respondent id on the open survey link
+
+Kunal wants `…/s/<survey>?uid=SAMP328745327465` to keep the id, so data can be matched to a panel's ids
+without a vendor set up. The open link used to drop any `uid=` (an anonymous `P-…` id instead), because
+a typed id could resume someone else's interview. Now:
+
+- A valid `uid=` (or the survey's custom end variable, `?pid=`) on the open link becomes the response's
+  respondent id (export column `uid`). Without one, or with an invalid one, the visitor gets a `P-…` id.
+- The open link still never resumes by id: an id already used on the open link is turned away with
+  "This respondent ID has already been used for this survey".
+- The links API's `idUrl` is now always set: `…/s/<survey>?uid=` (or `?<endParam>=`); per-country links
+  end with `&uid=` too. Share & manage > Links shows it as "Survey link with respondent ID", and the top
+  link bar shows it.
+- Vendor links are unchanged: `?vid=<code>&uid=` keeps the vendor (export column `vendor`) and the id.

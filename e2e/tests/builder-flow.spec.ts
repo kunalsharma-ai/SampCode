@@ -132,12 +132,15 @@ test('dashboard link, new question picker, new page pane, live lock and end vari
   // 5. Custom end variable on the survey link: ?pid= and a variable pid in the questionnaire.
   await page.getByRole('tab', { name: 'Share & manage' }).click();
   const endVar = page.getByTestId('end-variable');
+  // By default the survey link ends with ?uid= (2026-12-28).
+  const idLink = page.getByTestId('survey-id-link').getByLabel('Survey link with respondent ID');
+  await expect(idLink).toHaveValue(new RegExp(`/s/${survey.id}\\?uid=$`));
   await endVar.getByLabel('End variable name').fill('uid');
   await expect(endVar).toContainText('used by SampCode links');
   await endVar.getByLabel('End variable name').fill('pid');
   await endVar.getByRole('button', { name: 'Add variable' }).click();
   await expect(endVar.getByRole('status')).toContainText('Variable pid created');
-  await expect(endVar.getByLabel('Survey link with respondent ID')).toHaveValue(new RegExp(`/s/${survey.id}\\?pid=$`));
+  await expect(idLink).toHaveValue(new RegExp(`/s/${survey.id}\\?pid=$`));
   await expect(page.getByLabel('Test link')).toHaveValue(/&pid=$/);
   await shot(page, 'builder-03-end-variable', endVar);
   // The variable is in the questionnaire (saved with the draft).
