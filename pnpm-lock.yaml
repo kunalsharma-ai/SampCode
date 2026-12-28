@@ -107,8 +107,8 @@ importers:
         specifier: 2.5.0
         version: 2.5.0
       nodemailer:
-        specifier: 10.6.7
-        version: 10.6.7
+        specifier: 11.2.0
+        version: 11.2.0
       undici:
         specifier: 8.14.1
         version: 8.14.1
@@ -2808,6 +2808,10 @@ packages:
 
   nodemailer@10.6.7:
     resolution: {integrity: sha512-oM3qCUHeOdWD7Y88IymeI/zl33dbg585hKl49e1inGhb5Z9fSOGSdrXXTCkbw6389t6Dhwf369nyF1z2tGnvLQ==}
+    engines: {node: '>=20.0.0'}
+
+  nodemailer@11.2.0:
+    resolution: {integrity: sha512-JZ4P/tTPelOob20ST41L/4VxkE8PST2lAgTSPsWds0mzy0tT/k3gT7tQiAYrhT72YHIY5wgx4qGGNM/pQgT6Tg==}
     engines: {node: '>=20.0.0'}
 
   normalize-path@3.0.0:
@@ -5839,6 +5843,8 @@ snapshots:
   node-releases@2.0.67: {}
 
   nodemailer@10.6.7: {}
+
+  nodemailer@11.2.0: {}
 
   normalize-path@3.0.0: {}
 
