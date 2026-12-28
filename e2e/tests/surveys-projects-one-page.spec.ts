@@ -90,6 +90,10 @@ test('one pane for surveys and projects with status, customize and new project',
   await expect(liveRow.locator('td[data-label="Terminations"]')).toHaveText('0');
   await expect(liveRow.locator('td[data-label="Quota full"]')).toHaveText('0');
   await expect(liveRow.locator('td[data-label="Incidence rate"]')).toHaveText('—');
+  // Kunal 2026-12-28: the link cell has the copy and open buttons only, no link text.
+  const linkCell = liveRow.locator('td[data-label="Survey link"]');
+  await expect(linkCell.getByRole('link', { name: /^Open / })).toBeVisible();
+  await expect(linkCell).toHaveText('');
   await shot(page, 'surveys-extra-columns');
   await page.reload();
   await expect(page.getByTestId('survey-table').getByRole('columnheader', { name: 'Incidence rate' })).toBeVisible();
