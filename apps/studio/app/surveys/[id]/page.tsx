@@ -22,6 +22,7 @@ import { LaunchModeDialog, PhoneAppCard, phoneSurveyHref, type LaunchMode, type 
 import { VisualEditor } from '@/components/VisualEditor';
 import { RandomDataButton } from '@/components/RandomData';
 import { CopySurveyButton } from '@/components/CopySurvey';
+import { SurveyStatusSwitch } from '@/components/SurveyStatusSwitch';
 import { fixPageIds, friendlyPath } from '@/lib/ids';
 import { SurveyLinkBar, SurveyShare, useSurveyLinks, type SurveyLinkInfo } from '@/components/SurveyShare';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
@@ -500,6 +501,34 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
     await launchByPhone(interviewerIds);
   };
 
+  /** Top bar status switcher (Kunal, 2026-12-28): Live on a draft publishes; Hold, Close and reopening change the field status. */
+  const switchStatus = async (to: 'LIVE' | 'PAUSED' | 'CLOSED') => {
+    if (!survey) return;
+    if (to === 'LIVE' && !survey.liveVersionId) return publish();
+    if (
+      to === 'CLOSED' &&
+      !(await confirm({
+        title: 'Close this survey?',
+        message:
+          'New respondents go to the quota-full redirect. Respondents already in progress can finish. You can set it Live again later.',
+        confirmLabel: 'Close survey',
+        tone: 'danger',
+      }))
+    )
+      return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/surveys/${id}/status`, { body: { status: to } });
+      setNotice(`Survey status: ${surveyStatusLabel(to)}.`);
+      await load();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   /** The phone button: open the survey's calls, or launch it as a phone survey first (with its interviewers). */
   const phoneButton = () => {
     if (phone?.inPhoneApp) return router.push(phoneSurveyHref(id));
@@ -532,6 +561,16 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         help="page.survey"
         actions={
           <>
+            {!readOnly && !survey.archivedAt ? (
+              <SurveyStatusSwitch
+                status={survey.status}
+                published={isLive}
+                canPublish={canPublish}
+                publishable={publishable}
+                busy={busy}
+                onChange={(to) => void switchStatus(to)}
+              />
+            ) : null}
             <button
               type="button"
               aria-pressed={fullPage}

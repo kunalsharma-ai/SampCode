@@ -89,3 +89,42 @@
 [data-q-contrast='high'] .tabs button.status-tab[aria-selected='true'] {
   box-shadow: 0 0 0 2px var(--st) inset;
 }
+
+/* Status switcher in the survey top bar (Draft / Live / Hold / Closed). A joined button group: each button in its
+   status colour, the current one filled; a status that can't be chosen now is faded. */
+.nx-status-switch {
+  display: inline-flex;
+  align-items: stretch;
+}
+.nx-status-switch button.status-btn {
+  border-radius: 0;
+  margin: 0;
+  padding-inline: 0.7rem;
+}
+.nx-status-switch button.status-btn + button.status-btn {
+  margin-left: -1px;
+}
+.nx-status-switch button.status-btn:first-child {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+.nx-status-switch button.status-btn:last-child {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.nx-status-switch button.status-btn:disabled:not([aria-pressed='true']) {
+  color: var(--st);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--st) 30%, transparent);
+  box-shadow: none;
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.nx-status-switch button.status-btn[aria-pressed='true'] {
+  position: relative;
+  z-index: 1;
+  opacity: 1;
+  color: var(--q-surface);
+  background: var(--st);
+  border-color: var(--st);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--st) 22%, transparent);
+  cursor: default;
+}
