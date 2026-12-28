@@ -544,8 +544,6 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
     );
   }
 
-  const live = survey.versions.find((v) => v.id === survey.liveVersionId);
-
   return (
     <Shell
       crumbs={
@@ -571,19 +569,6 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                 onChange={(to) => void switchStatus(to)}
               />
             ) : null}
-            <button
-              type="button"
-              aria-pressed={fullPage}
-              onClick={() => setFullPage((f) => !f)}
-              title={fullPage ? 'Show the menu and top bar again' : 'Hide the menu and top bar to use the whole page'}
-              data-testid="full-page-toggle"
-            >
-              {fullPage ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}
-              {fullPage ? 'Exit full page' : 'Full page'}
-            </button>
-            {can(me, 'survey.create') ? (
-              <CopySurveyButton survey={survey} beforeCopy={!readOnly && unsaved ? () => save() : undefined} />
-            ) : null}
             {!readOnly ? (
               <>
                 <button
@@ -591,7 +576,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                   className="icon"
                   onClick={phoneButton}
                   disabled={busy || (!phone?.inPhoneApp && (!canPublish || (!isLive && !publishable)))}
-                  title={
+                  data-tip={
                     phone?.inPhoneApp
                       ? 'Phone survey: open its calls in Fieldwork'
                       : !canPublish
@@ -611,7 +596,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                     className="icon"
                     onClick={() => travel('undo')}
                     disabled={!canUndo}
-                    title="Undo (Ctrl+Z)"
+                    data-tip="Undo (Ctrl+Z)"
                     aria-label="Undo"
                   >
                     <Undo2 size={15} aria-hidden="true" />
@@ -621,7 +606,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                     className="icon"
                     onClick={() => travel('redo')}
                     disabled={!canRedo}
-                    title="Redo (Ctrl+Shift+Z)"
+                    data-tip="Redo (Ctrl+Shift+Z)"
                     aria-label="Redo"
                   >
                     <Redo2 size={15} aria-hidden="true" />
@@ -649,15 +634,31 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                 </button>
               </>
             ) : null}
+            {/* Icon-only tools at the right end, explained on mouse hover (Kunal 2026-12-28). */}
+            {can(me, 'survey.create') ? (
+              <CopySurveyButton
+                iconOnly
+                className="nx-tip-end"
+                survey={survey}
+                beforeCopy={!readOnly && unsaved ? () => save() : undefined}
+              />
+            ) : null}
+            <button
+              type="button"
+              className="icon nx-tip-end"
+              aria-pressed={fullPage}
+              aria-label={fullPage ? 'Exit full page' : 'Full page'}
+              onClick={() => setFullPage((f) => !f)}
+              data-tip={fullPage ? 'Exit full page: show the menu and top bar again' : 'Full page: hide the menu and top bar'}
+              data-testid="full-page-toggle"
+            >
+              {fullPage ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}
+            </button>
           </>
         }
       >
         <span className="row small">
           <span className={`badge ${survey.status.toLowerCase()}`}>{surveyStatusLabel(survey.status)}</span>
-          <span>
-            Editing draft v{draft.version}
-            {draft.status !== 'DRAFT' ? ` (${draft.status.toLowerCase()})` : ''} · live version: {live ? `v${live.version}` : 'none'}
-          </span>
           {isLive && phone ? (
             <span className="badge" data-testid="launch-mode">
               {phone.inPhoneApp ? 'phone survey' : 'online survey'}
@@ -676,9 +677,6 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                     : autosave === 'saved'
                       ? 'All changes saved'
                       : null}
-          </span>
-          <span className="muted small mono" title="Survey ID">
-            ID {survey.id}
           </span>
         </span>
       </PageHeader>
