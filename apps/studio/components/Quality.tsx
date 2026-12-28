@@ -16,27 +16,12 @@ import {
   type SurveyDefinition,
 } from '@zapx/survey-schema';
 import { api } from '@/lib/api';
+import { FIELDWORK_LOADED_EVENT, loi, pct, type Fieldwork } from '@/lib/fieldwork';
 import { useMe } from '@/lib/useMe';
 import { ErrorNote } from './Shell';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { InfoTip } from '@/components/neon/InfoTip';
 
-interface Summary {
-  starts: number;
-  counts: Record<string, number>;
-  incidence: number | null;
-  completionRate: number | null;
-  medianLoiSeconds: number | null;
-  averageQualityScore: number | null;
-  pendingReview: number;
-  rejectedInReview: number;
-}
-interface Fieldwork {
-  total: Summary;
-  vendors: Array<{ vendor: string; summary: Summary }>;
-  dropOff: Array<{ pageId: string; count: number }>;
-  modes: { cawi: number; capi: number; cati?: number };
-}
 interface Flag {
   code: string;
   ref?: string;
@@ -92,9 +77,6 @@ const coords = (p: Point) => `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}${p.accura
 const AUDIO_WORDS = { recorded: 'recorded with consent', declined: 'respondent declined recording', unavailable: 'no microphone' };
 type Filter = 'pending' | 'flagged' | 'accepted' | 'rejected';
 
-const pct = (n: number | null) => (n === null ? '—' : `${n}%`);
-const loi = (s: number | null) => (s === null ? '—' : s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`);
-
 export function Quality({
   surveyId,
   def,
@@ -124,7 +106,9 @@ function FieldworkPanel({ surveyId }: { surveyId: string }) {
   const [error, setError] = useState<unknown>(null);
   const load = useCallback(async () => {
     try {
-      setF(await api<Fieldwork>(`/surveys/${surveyId}/fieldwork`));
+      const data = await api<Fieldwork>(`/surveys/${surveyId}/fieldwork`);
+      setF(data);
+      window.dispatchEvent(new CustomEvent(FIELDWORK_LOADED_EVENT, { detail: { surveyId, data } }));
     } catch (e) {
       setError(e);
     }

@@ -680,3 +680,99 @@ label.field {
   margin: 6px 0 0;
   padding-left: 18px;
 }
+
+/* ---- Pinned fieldwork strip (under the survey top bar once published, every tab) ---- */
+.sc-fwstrip {
+  display: flex;
+  align-items: center;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+  margin: 6px 0 4px;
+  padding: 6px 12px;
+  border: 1px solid var(--q-border);
+  border-left: 4px solid var(--q-accent, var(--q-info));
+  border-radius: var(--radius);
+  background: var(--q-surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+.sc-fwstrip-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: var(--q-text-sm);
+  color: var(--q-accent-text);
+  white-space: nowrap;
+}
+.sc-fwstrip-note {
+  font-weight: 400;
+  font-size: var(--q-text-xs);
+  color: var(--q-text-muted);
+}
+.sc-fwstrip-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  margin: 0;
+  flex: 1 1 420px;
+  min-width: 0;
+}
+.sc-fwstrip-stat {
+  display: flex;
+  flex-direction: column;
+  padding: 0 14px;
+  border-left: 1px solid var(--q-border);
+  min-width: 0;
+}
+.sc-fwstrip-stat:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+.sc-fwstrip-stat dt {
+  font-size: var(--q-text-xs);
+  color: var(--q-text-muted);
+  white-space: nowrap;
+}
+.sc-fwstrip-stat dd {
+  margin: 0;
+  font-weight: 700;
+  font-size: var(--q-text-md, 1rem);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.sc-fwstrip-warn dd {
+  color: var(--q-warn);
+}
+.sc-fwstrip-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.sc-fwstrip-time {
+  font-size: var(--q-text-xs);
+  color: var(--q-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.sc-fwstrip .sc-fwstrip-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+.sc-fwstrip .sc-fwstrip-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px 4px 10px;
+  font-size: var(--q-text-sm);
+}
+.sc-spin {
+  animation: q-spin 0.9s linear infinite;
+}
+@media (max-width: 860px) {
+  .sc-fwstrip-stat {
+    padding: 0 10px;
+  }
+}
