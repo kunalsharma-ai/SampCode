@@ -165,3 +165,75 @@ export function skipRulesFrom(def: SurveyDefinition, source: string): SkipRule[]
   }
   return [...rules.values()];
 }
+
+/**
+ * Terminate from skip logic (Kunal 2026-12-28): "terminate if this answer is chosen", set on the question
+ * itself. It is stored as a normal survey termination (`def.terminations`) with the condition
+ * `selected(Q1, 2, 3)`, so the live survey, the CAPI app, Preview, QA lab, exports and fieldwork counts
+ * treat it like any other terminate. Rules are found again by that exact condition.
+ */
+export interface TerminateRule {
+  /** The termination's id in `def.terminations`. */
+  id: string;
+  source: string;
+  codes: number[];
+  status: 'terminate' | 'quality_fail';
+  label?: string;
+}
+
+export function terminateCondition(source: string, codes: number[]): string {
+  const sorted = [...new Set(codes)].sort((a, b) => a - b);
+  return `selected(${source}, ${sorted.join(', ')})`;
+}
+
+function usedIds(def: SurveyDefinition): Set<string> {
+  const ids = new Set<string>();
+  const add = (id: string | undefined) => id && ids.add(id.toLowerCase());
+  for (const p of def.pages) {
+    add(p.id);
+    for (const q of p.questions) add(q.id);
+  }
+  for (const t of def.terminations) add(t.id);
+  for (const q of def.quotas) add(q.id);
+  for (const v of def.variables) add(v.id);
+  return ids;
+}
+
+/** A free termination id for a rule on `source`: TERM_Q1, then TERM_Q1_2, … (max 64 characters). */
+export function terminateId(def: SurveyDefinition, source: string): string {
+  const used = usedIds(def);
+  const base = `TERM_${source}`.slice(0, 58);
+  if (!used.has(base.toLowerCase())) return base;
+  for (let n = 2; ; n++) if (!used.has(`${base}_${n}`.toLowerCase())) return `${base}_${n}`;
+}
+
+/** Add "terminate when one of `codes` is chosen at `source`" as a survey termination. */
+export function addTerminateRule(
+  def: SurveyDefinition,
+  source: string,
+  codes: number[],
+  status: 'terminate' | 'quality_fail' = 'terminate',
+): SurveyDefinition {
+  if (codes.length === 0) return def;
+  const condition = terminateCondition(source, codes);
+  if (def.terminations.some((t) => t.condition.trim() === condition && t.status === status)) return def;
+  const id = terminateId(def, source);
+  return { ...def, terminations: [...def.terminations, { id, condition, status, label: `Terminated at ${source}` }] };
+}
+
+/** Take a terminate rule (by termination id) out of the survey. */
+export function removeTerminateRule(def: SurveyDefinition, id: string): SurveyDefinition {
+  return { ...def, terminations: def.terminations.filter((t) => t.id !== id) };
+}
+
+/** The terminations written for `source` by {@link addTerminateRule} (condition is exactly `selected(source, …)`). */
+export function terminateRulesFrom(def: SurveyDefinition, source: string): TerminateRule[] {
+  const re = new RegExp(`^selected\\(\\s*${escapeRe(source)}\\s*,\\s*(-?\\d+(?:\\s*,\\s*-?\\d+)*)\\s*\\)$`, 'i');
+  const out: TerminateRule[] = [];
+  for (const t of def.terminations) {
+    const m = re.exec(t.condition.trim());
+    if (!m) continue;
+    out.push({ id: t.id, source, codes: m[1]!.split(',').map((c) => Number(c.trim())), status: t.status, label: t.label });
+  }
+  return out;
+}
