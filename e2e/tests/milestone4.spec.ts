@@ -54,6 +54,8 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await page.getByRole('button', { name: '+ Add company' }).click();
   let company = page.getByTestId('company-editor');
   await expect(company.getByLabel(/^Client/)).toBeChecked();
+  // 2026-12-28: "+ Add company" is hidden while a company is being added or edited.
+  await expect(page.getByRole('button', { name: '+ Add company' })).toHaveCount(0);
   await company.getByLabel('Company name').fill('Acme Pharma');
   await company.getByLabel('Contact person').fill('Asha Rao');
   await company.getByLabel('Email').fill('asha@acme.test');
@@ -75,6 +77,10 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await expect(list).toContainText('+91 98765 43210');
   await expect(list).toContainText('asha@acme.test');
   await expect(page.getByTestId('company-Acme Pharma').getByTestId('company-kind')).toHaveText('Client');
+  await page.getByRole('button', { name: 'Edit Acme Pharma' }).click();
+  await expect(page.getByTestId('company-editor')).toBeVisible();
+  await expect(page.getByRole('button', { name: '+ Add company' })).toHaveCount(0);
+  await page.getByTestId('company-editor').getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: '+ Add company' }).click();
   company = page.getByTestId('company-editor');
   await company.getByLabel(/^Client/).uncheck();
