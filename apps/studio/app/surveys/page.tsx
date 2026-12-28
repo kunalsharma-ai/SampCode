@@ -470,9 +470,12 @@ export default function SurveysPage() {
                         <a href={url} target="_blank" rel="noreferrer" className="icon btn" aria-label={`Open ${s.name}`} title="Open">
                           <ExternalLink size={14} aria-hidden="true" />
                         </a>
-                        <span className="mono small sc-url" title={url}>
-                          {copied === s.id ? 'Copied' : url.replace(/^https?:\/\//, '')}
-                        </span>
+                        {/* Kunal 2026-12-28: the link text is hidden; the copy and open buttons are enough. */}
+                        {copied === s.id ? (
+                          <span className="small sc-url" role="status">
+                            Copied
+                          </span>
+                        ) : null}
                       </div>
                     </td>
                     <td data-label="Actions" className="sc-row-actions">
