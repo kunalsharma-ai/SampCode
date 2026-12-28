@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { ensureLaunchCountry } from './confirm-helper';
 
 const run = `m10${Date.now().toString(36)}`;
 const demo = JSON.parse(readFileSync(join(__dirname, '../../docs/examples/demo-screener.json'), 'utf8'));
@@ -33,6 +34,7 @@ test('frequencies, a significance-tested crosstab, and a saved report', async ({
   const project = await call('/projects', { name: 'Brand tracker' });
   const survey = await call(`/projects/${project.id}/surveys`, { name: 'Brand awareness wave 1' });
   await call(`/surveys/${survey.id}/draft`, { definition }, 'put');
+  await ensureLaunchCountry(page, survey.id);
   await call(`/surveys/${survey.id}/publish`, {});
   const live = await (await page.request.get(`/api/surveys/${survey.id}`)).json();
   const ivy = await call('/users', {

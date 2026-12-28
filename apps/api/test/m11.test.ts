@@ -17,6 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
 import { importTemplateRows, parseCsv } from '../src/imports/template-import';
 import { sniffMedia } from '../src/media/media.service';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `m11${Date.now().toString(36)}`;
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(200, 7)]);
@@ -170,6 +171,7 @@ describe('a survey with media and the new question types', () => {
       .set(admin)
       .send({ definition: definition('aaaaaaaaaaaaaaaaaaaaaa', video) })
       .expect(200);
+    await ensureLaunchCountry(http, surveyId, admin);
     const res = await http.post(`/api/surveys/${surveyId}/publish`).set(admin).expect(422);
     expect(res.body.message).toContain('aaaaaaaaaaaaaaaaaaaaaa');
   });
@@ -180,6 +182,7 @@ describe('a survey with media and the new question types', () => {
       .set(admin)
       .send({ definition: definition(image, video) })
       .expect(200);
+    await ensureLaunchCountry(http, surveyId, admin);
     await http.post(`/api/surveys/${surveyId}/publish`).set(admin).expect(201);
     const res = await http.delete(`/api/media/${image}`).set(admin).expect(409);
     expect(res.body.message).toContain('version 1');

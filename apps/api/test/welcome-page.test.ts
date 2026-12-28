@@ -15,6 +15,7 @@ vi.hoisted(() => {
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `wp${Date.now().toString(36)}`;
 let app: ApiApp;
@@ -76,6 +77,7 @@ afterAll(async () => {
 async function publishedLinkKey(def: unknown) {
   const s = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name: 'Welcome page' }).expect(201)).body;
   await http.put(`/api/surveys/${s.id}/draft`).set(auth).send({ definition: def }).expect(200);
+  await ensureLaunchCountry(http, s.id, auth);
   await http.post(`/api/surveys/${s.id}/publish`).set(auth).expect(201);
   const links = (await http.get(`/api/surveys/${s.id}/links`).set(auth).expect(200)).body;
   return { id: s.id as string, key: new URL(links.publicUrl).pathname.split('/').pop()! };

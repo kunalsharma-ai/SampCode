@@ -6,6 +6,7 @@
  */
 import { expect, test, type Locator } from '@playwright/test';
 import { createSurvey, openVendors } from './survey-helper';
+import { ensureLaunchCountry } from './confirm-helper';
 
 const run = `mc${Date.now().toString(36)}`;
 const shot = async (part: Locator, name: string) => {
@@ -48,24 +49,22 @@ test('multi-country survey: countries, link per country, vendors per country', a
     expect(r.ok(), await r.text()).toBe(true);
   }
   expect((await page.request.put(`/api/surveys/${id}/draft`, { data: { definition }, headers })).ok()).toBe(true);
+  // Launched in Germany (ADR 0064: no launch without a country), with Alpha and Beta.
+  await ensureLaunchCountry(page, id, ['DE']);
   expect((await page.request.post(`/api/surveys/${id}/publish`, { headers })).ok()).toBe(true);
 
   await page.reload();
   await openVendors(page);
   const panel = page.getByTestId('survey-countries');
   await expect(panel.getByRole('heading', { name: 'Countries' })).toBeVisible();
-  await expect(panel).toContainText('No countries yet');
+  await expect(panel).toContainText('1 country');
+  await expect(panel.getByTestId('country-DE')).toBeVisible();
   await expect(panel).toContainText('needs no special redirect links');
 
-  // Add two countries: each starts with all the survey's vendors, with their common end links.
-  for (const [name, code] of [
-    ['Germany (DE)', 'DE'],
-    ['France (FR)', 'FR'],
-  ]) {
-    await panel.getByLabel('Country to add').selectOption({ label: name });
-    await panel.getByRole('button', { name: '+ Add country' }).click();
-    await expect(panel.getByTestId(`country-${code}`)).toBeVisible();
-  }
+  // Add a second country: it starts with all the survey's vendors, with their common end links.
+  await panel.getByLabel('Country to add').selectOption({ label: 'France (FR)' });
+  await panel.getByRole('button', { name: '+ Add country' }).click();
+  await expect(panel.getByTestId('country-FR')).toBeVisible();
   const de = panel.getByTestId('country-DE');
   const fr = panel.getByTestId('country-FR');
   await expect(de.getByRole('cell', { name: /Alpha vid=AL/ })).toBeVisible();

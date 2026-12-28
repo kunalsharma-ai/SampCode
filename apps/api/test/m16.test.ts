@@ -21,6 +21,7 @@ import { assessQuality } from '@zapx/quality-core';
 import { createApp, type ApiApp } from '../src/http/app';
 import { PrismaService } from '../src/common/prisma.service';
 import { IpinfoProvider, NetworkReputationService, isPrivateAddress } from '../src/quality/network-reputation.service';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `m16${Date.now().toString(36)}`;
 let app: ApiApp;
@@ -87,6 +88,7 @@ beforeAll(async () => {
   await http.post(`/api/projects/${pid}/vendors`).set(admin).send({ name: 'Panel', code: 'PN' }).expect(201);
   surveyId = (await http.post(`/api/projects/${pid}/surveys`).set(admin).send({ name: 'Net' }).expect(201)).body.id;
   await http.put(`/api/surveys/${surveyId}/draft`).set(admin).send({ definition }).expect(200);
+  await ensureLaunchCountry(http, surveyId, admin);
   await http.post(`/api/surveys/${surveyId}/publish`).set(admin).expect(201);
 });
 

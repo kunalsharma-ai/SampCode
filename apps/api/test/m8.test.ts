@@ -20,6 +20,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
 import { PrismaService } from '../src/common/prisma.service';
 import { MockOidc } from './support/mock-oidc';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const demo = JSON.parse(readFileSync(join(__dirname, '../../../docs/examples/demo-screener.json'), 'utf8'));
 const run = `m8${Date.now().toString(36)}`;
@@ -434,13 +435,17 @@ describe('plans and limits', () => {
       await http.put(`/api/surveys/${id}/draft`).set(t.auth).send({ definition: demo }).expect(200);
       ids.push(id);
     }
+    await ensureLaunchCountry(http, ids[0], t.auth);
     await http.post(`/api/surveys/${ids[0]}/publish`).set(t.auth).expect(201);
+    await ensureLaunchCountry(http, ids[1], t.auth);
     await http.post(`/api/surveys/${ids[1]}/publish`).set(t.auth).expect(201);
+    await ensureLaunchCountry(http, ids[2], t.auth);
     const third = await http.post(`/api/surveys/${ids[2]}/publish`).set(t.auth);
     expect(third.status).toBe(403);
     expect(third.body.limit).toBe('liveSurveys');
     // Pausing one makes room; putting it live again is then refused.
     await http.post(`/api/surveys/${ids[1]}/status`).set(t.auth).send({ status: 'PAUSED' }).expect(201);
+    await ensureLaunchCountry(http, ids[2], t.auth);
     await http.post(`/api/surveys/${ids[2]}/publish`).set(t.auth).expect(201);
     expect((await http.post(`/api/surveys/${ids[1]}/status`).set(t.auth).send({ status: 'LIVE' })).status).toBe(403);
 

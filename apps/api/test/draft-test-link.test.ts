@@ -14,6 +14,7 @@ vi.hoisted(() => {
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `dt${Date.now().toString(36)}`;
 let app: ApiApp;
@@ -81,6 +82,7 @@ describe('test link before the first publish (2026-12-16)', () => {
     expect(detail.status).toBe('DRAFT');
 
     // After publishing, the test link runs the live version.
+    await ensureLaunchCountry(http, s.id, auth);
     await http.post(`/api/surveys/${s.id}/publish`).set(auth).expect(201);
     expect(await enter(links.testUrl)).toMatchObject({ state: 'in_progress', isTest: true });
   });

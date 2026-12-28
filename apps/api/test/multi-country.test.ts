@@ -16,6 +16,7 @@ vi.hoisted(() => {
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `mc${Date.now().toString(36)}`;
 let app: ApiApp;
@@ -53,6 +54,7 @@ beforeAll(async () => {
   const s = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name: 'Countries' }).expect(201)).body;
   surveyId = s.id;
   await http.put(`/api/surveys/${surveyId}/draft`).set(auth).send({ definition }).expect(200);
+  await ensureLaunchCountry(http, surveyId, auth, ['DE']);
   await http.post(`/api/surveys/${surveyId}/publish`).set(auth).expect(201);
   const all = { complete: ALPHA_END, terminate: ALPHA_END, quota_full: ALPHA_END, security_reject: ALPHA_END };
   alpha = (
@@ -86,9 +88,34 @@ async function enter(link: string, uid: string) {
 }
 
 describe('Multi-country surveys', () => {
-  it('saves countries with their vendors; no country means no change', async () => {
-    const empty = (await http.get(`/api/surveys/${surveyId}/countries`).set(auth).expect(200)).body;
-    expect(empty).toEqual({ linkMode: 'COMMON', list: [] });
+  it('a survey launches only with a country (ADR 0064)', async () => {
+    const s = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name: 'No market yet' }).expect(201)).body;
+    await http.put(`/api/surveys/${s.id}/draft`).set(auth).send({ definition }).expect(200);
+    const refused = await http.post(`/api/surveys/${s.id}/publish`).set(auth).expect(422);
+    expect(refused.body).toMatchObject({ code: 'COUNTRY_REQUIRED', message: expect.stringMatching(/at least one country/) });
+    await http
+      .put(`/api/surveys/${s.id}/countries`)
+      .set(auth)
+      .send({ linkMode: 'COMMON', list: [{ code: 'IN', target: 50, vendorIds: [alpha.id] }] })
+      .expect(200);
+    await http.post(`/api/surveys/${s.id}/publish`).set(auth).expect(201);
+    // A launched survey keeps at least one country; republishing works as before.
+    await http.put(`/api/surveys/${s.id}/countries`).set(auth).send({ linkMode: 'COMMON', list: [] }).expect(422);
+    await http
+      .put(`/api/surveys/${s.id}/draft`)
+      .set(auth)
+      .send({ definition: { ...definition, title: 'Version 2' } })
+      .expect(200);
+    await http.post(`/api/surveys/${s.id}/publish`).set(auth).expect(201);
+  });
+
+  it('saves countries with their vendors; vendors added after launch join its countries', async () => {
+    // Launched in Germany before the vendors existed: both joined Germany when they were added.
+    const first = (await http.get(`/api/surveys/${surveyId}/countries`).set(auth).expect(200)).body;
+    expect(first).toEqual({
+      linkMode: 'COMMON',
+      list: [{ code: 'DE', name: 'Germany', target: null, vendorIds: [alpha.id, beta.id], completes: 0 }],
+    });
 
     await http
       .put(`/api/surveys/${surveyId}/countries`)

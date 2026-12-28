@@ -32,6 +32,7 @@ import { AiError, AiProvider, type ArchitectRequest, type ArchitectResult, type 
 import { redactPii } from '../src/ai/redact';
 import { costMicroUsd } from '../src/ai/ai-gateway';
 import { clearIntegrations, saveIntegration } from './support/integrations';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const demo = JSON.parse(readFileSync(join(__dirname, '../../../docs/examples/demo-screener.json'), 'utf8'));
 const run = `m4${Date.now().toString(36)}`;
@@ -199,6 +200,7 @@ beforeAll(async () => {
   projectId = (await http.post('/api/projects').set(auth).send({ name: 'Integrations' }).expect(201)).body.id;
   surveyId = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name: 'M4 survey' }).expect(201)).body.id;
   await http.put(`/api/surveys/${surveyId}/draft`).set(auth).send({ definition: demo }).expect(200);
+  await ensureLaunchCountry(http, surveyId, auth, ['DE', 'FR', 'US']);
   await http.post(`/api/surveys/${surveyId}/publish`).set(auth).expect(201);
 });
 
@@ -527,6 +529,7 @@ describe('soft delete', () => {
     const pid = (await http.post('/api/projects').set(auth).send({ name: 'Disposable' }).expect(201)).body.id;
     const sid = (await http.post(`/api/projects/${pid}/surveys`).set(auth).send({ name: 'Old' }).expect(201)).body.id;
     await http.put(`/api/surveys/${sid}/draft`).set(auth).send({ definition: demo }).expect(200);
+    await ensureLaunchCountry(http, sid, auth);
     await http.post(`/api/surveys/${sid}/publish`).set(auth).expect(201);
     await http.delete(`/api/surveys/${sid}`).set(auth).expect(409);
     await http.delete(`/api/projects/${pid}`).set(auth).expect(409);

@@ -15,6 +15,7 @@ vi.hoisted(() => {
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `cp${Date.now().toString(36)}`;
 let app: ApiApp;
@@ -86,6 +87,7 @@ describe('Copy survey (design only)', () => {
       .set(auth)
       .send({ presentation, expectedUpdatedAt: v.updatedAt })
       .expect(200);
+    await ensureLaunchCountry(http, src.id, auth);
     await http.post(`/api/surveys/${src.id}/publish`).set(auth).expect(201);
     // Sample and launch settings on the source.
     await http.post(`/api/projects/${projectId}/vendors`).set(auth).send({ name: 'Panel', code: 'PNL' }).expect(201);

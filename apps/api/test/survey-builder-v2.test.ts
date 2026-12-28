@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SURVEY_TEMPLATES, TEMPLATE_CATEGORIES, THEME_PRESETS } from '@zapx/survey-schema';
 import { createApp, type ApiApp } from '../src/http/app';
 import { fontFor, themeFromCss, toHex } from '../src/library/design-import';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `bv${Date.now().toString(36)}`;
 let app: ApiApp;
@@ -242,6 +243,7 @@ describe('new question settings at the respondent', () => {
       ],
     };
     const s = await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name: 'Checks', definition }).expect(201);
+    await ensureLaunchCountry(http, s.body.id, auth);
     await http.post(`/api/surveys/${s.body.id}/publish`).set(auth).expect(201);
     const links = (await http.get(`/api/surveys/${s.body.id}/links`).set(auth).expect(200)).body;
     const u = new URL(links.publicUrl);

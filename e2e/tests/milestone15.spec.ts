@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { ensureLaunchCountry } from './confirm-helper';
 
 const run = `m15${Date.now().toString(36)}`;
 const demo = JSON.parse(readFileSync(join(__dirname, '../../docs/examples/demo-screener.json'), 'utf8'));
@@ -32,6 +33,7 @@ test('rim weighting by gender, checked and applied', async ({ page, playwright }
   const project = await call('/projects', { name: 'Tracker' });
   const survey = await call(`/projects/${project.id}/surveys`, { name: 'Weighted wave' });
   await call(`/surveys/${survey.id}/draft`, { definition }, 'put');
+  await ensureLaunchCountry(page, survey.id);
   await call(`/surveys/${survey.id}/publish`, {});
   const live = await (await page.request.get(`/api/surveys/${survey.id}`)).json();
   const ivy = await call('/users', {

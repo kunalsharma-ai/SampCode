@@ -31,16 +31,23 @@ export function DashboardSurveys({ canEdit, onNew }: { canEdit: boolean; onNew: 
   const [pageNo, setPageNo] = useState(1);
   const [pageSize, setPageSize] = usePageSize('sampcode.dashboard.pageSize', 10);
   useEffect(() => {
+    // A newer page or size replaces this request: its late answer must not show.
+    let stale = false;
     void api<{ total: number; items: Row[] }>(`/surveys?sort=edited&page=${pageNo}&pageSize=${pageSize}`).then(
       (p) => {
+        if (stale) return;
         setRows(p.items);
         setTotal(p.total);
       },
       (e) => {
+        if (stale) return;
         setError(e);
         setRows([]);
       },
     );
+    return () => {
+      stale = true;
+    };
   }, [pageNo, pageSize]);
   return (
     <section className="panel nx-card" aria-labelledby="dash-surveys-title" data-testid="dashboard-surveys">

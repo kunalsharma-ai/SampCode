@@ -4,6 +4,7 @@
  * app survey list with status, calls and recording per survey. Twilio is the stand-in from global-setup.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { ensureLaunchCountry } from './confirm-helper';
 
 const run = `pha${Date.now().toString(36)}`;
 const csrf = { 'x-zapx-csrf': '1' };
@@ -52,6 +53,7 @@ test('record calls, Phone button with confirmation, and phone app surveys with t
   };
   const draftId = await make('Draft phone survey');
   const surveyId = await make('Car owners by phone');
+  await ensureLaunchCountry(page, surveyId);
   expect((await page.request.post(`/api/surveys/${surveyId}/publish`, { headers: csrf })).ok()).toBe(true);
 
   // Before publishing: the recording option is there, the Phone button is not usable yet.
@@ -163,6 +165,14 @@ test('top bar phone icon and the online or phone launch choice', async ({ page }
   await people.getByTestId('phone-interviewer-save').click();
   await expect(people.getByLabel('Assign Neha Rao')).toBeChecked();
   await expect(people.getByTestId('phone-interviewers-count')).toHaveText('1 assigned');
+  // Kunal 2026-12-28 (ADR 0064): no survey launches without a market; the pop-up asks for the first country.
+  const market = confirm.getByTestId('launch-country');
+  await expect(market).toBeVisible();
+  await expect(confirm.getByTestId('launch-country-hint')).toHaveText('Choose a country to launch this survey.');
+  await expect(confirm.getByRole('button', { name: 'Publish and launch by phone' })).toBeDisabled();
+  await market.getByTestId('launch-country-select').selectOption('IN');
+  await market.getByLabel('Completes wanted in this country').fill('200');
+  await expect(confirm.getByTestId('launch-country-hint')).toHaveCount(0);
   await shot(page, 'header-phone-confirm');
   await confirm.getByRole('button', { name: 'Publish and launch by phone' }).click();
   await expect(page).toHaveURL(new RegExp(`/calls\\?survey=${byIcon}`));
@@ -191,6 +201,7 @@ test('top bar phone icon and the online or phone launch choice', async ({ page }
   await expect(launch.getByTestId('phone-interviewers')).toHaveCount(0);
   await launch.getByTestId('launch-phone').check();
   await launch.getByLabel('Assign Neha Rao').check();
+  await launch.getByTestId('launch-country-select').selectOption('GB');
   await shot(page, 'launch-mode-dialog');
   await launch.getByTestId('launch-confirm').click();
   await expect(page).toHaveURL(new RegExp(`/calls\\?survey=${byPhone}`));
@@ -199,10 +210,14 @@ test('top bar phone icon and the online or phone launch choice', async ({ page }
   // The published panel and Share & manage of a phone survey show its interviewers.
   await page.goto(`/surveys/${byPhone}?tab=share`);
   await expect(page.getByTestId('phone-app-card').getByLabel('Assign Neha Rao')).toBeChecked();
+  // The country chosen at launch is the survey's first country, with its completes target.
+  const countries = await (await page.request.get(`/api/surveys/${byIcon}/countries`)).json();
+  expect(countries.list).toEqual([expect.objectContaining({ code: 'IN', name: 'India', target: 200 })]);
 
   // Online: published as before, not in the phone app.
   await page.goto(`/surveys/${online}`);
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.getByTestId('launch-mode-dialog').getByTestId('launch-country-select').selectOption('US');
   await page.getByTestId('launch-mode-dialog').getByTestId('launch-confirm').click();
   await expect(page.getByTestId('published-dialog')).toBeVisible();
   await expect(page.getByTestId('launch-mode')).toHaveText('online survey');
