@@ -5,6 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { createSurvey } from './survey-helper';
+import { ensureLaunchCountry } from './confirm-helper';
 
 const run = `cs${Date.now().toString(36)}`;
 const shot = async (page: Page, name: string) => {
@@ -37,6 +38,7 @@ test('copy a survey with its design only, from every survey list and the survey 
   const id = await createSurvey(page, `Coffee ${run}`);
   const headers = { 'x-zapx-csrf': '1' };
   expect((await page.request.put(`/api/surveys/${id}/draft`, { data: { definition }, headers })).ok()).toBe(true);
+  await ensureLaunchCountry(page, id);
   expect((await page.request.post(`/api/surveys/${id}/publish`, { headers })).ok()).toBe(true);
   expect((await page.request.put(`/api/surveys/${id}/target`, { data: { targetCompletes: 200 }, headers })).ok()).toBe(true);
   expect((await page.request.put(`/api/surveys/${id}/phone`, { data: { enabled: true }, headers })).ok()).toBe(true);

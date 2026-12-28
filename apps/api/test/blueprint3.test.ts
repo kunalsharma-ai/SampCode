@@ -19,6 +19,7 @@ import { createApp, type ApiApp } from '../src/http/app';
 import { PrismaService } from '../src/common/prisma.service';
 import { DistributionService } from '../src/distribution/distribution.service';
 import type { EmailProvider, OutgoingEmail } from '../src/distribution/mailer';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `bp3${Date.now().toString(36)}`;
 let app: ApiApp;
@@ -39,6 +40,7 @@ async function member(role: 'VIEWER' | 'INTERVIEWER', name: string = role) {
 async function publish(name: string, definition: unknown) {
   const id = (await http.post(`/api/projects/${projectId}/surveys`).set(admin).send({ name }).expect(201)).body.id as string;
   await http.put(`/api/surveys/${id}/draft`).set(admin).send({ definition }).expect(200);
+  await ensureLaunchCountry(http, id, admin);
   await http.post(`/api/surveys/${id}/publish`).set(admin).expect(201);
   return id;
 }

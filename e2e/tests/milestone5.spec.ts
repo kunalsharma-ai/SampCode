@@ -47,7 +47,7 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   expect(made.ok(), await made.text()).toBe(true);
   await createSurvey(page, 'Field survey');
   await openVendors(page);
-  await page.getByLabel('Vendor to add').selectOption({ label: 'Panel (vid=PN)' });
+  await page.getByLabel('Vendor to add', { exact: true }).selectOption({ label: 'Panel (vid=PN)' });
   await page.getByRole('button', { name: '+ Add vendor' }).click();
   const editor = page.getByTestId('vendor-editor');
   await expect(editor.getByLabel('Vendor ID on links (vid)')).toHaveValue('PN');

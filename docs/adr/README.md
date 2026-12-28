@@ -68,5 +68,6 @@ they are accepted; a later record supersedes an earlier one.
 | [0061](0061-multi-country-surveys.md)                 | Multi-country surveys: common or per-country links, vendors per country       | Accepted                                               |
 | [0062](0062-skip-logic-and-logic-panel.md)            | Skip logic as display conditions, one Logic & validation panel per question   | Accepted                                               |
 | [0063](0063-multiple-answer-grid.md)                  | Multiple answer grid (several answers per row)                                | Accepted                                               |
+| [0064](0064-country-required-to-launch.md)            | A survey launches only with at least one country                              | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.

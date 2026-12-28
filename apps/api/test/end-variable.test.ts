@@ -16,6 +16,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
 import { withEndVariable } from '../src/surveys/survey-access';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `ev${Date.now().toString(36)}`;
 let app: ApiApp;
@@ -58,6 +59,7 @@ async function enter(url: string) {
 describe('custom end variable on the survey link', () => {
   it('ends the links with ?pid=, saves the id in variable pid and exports it', async () => {
     const s = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name: 'End variable' }).expect(201)).body;
+    await ensureLaunchCountry(http, s.id, auth);
     await http.post(`/api/surveys/${s.id}/publish`).set(auth).expect(201);
 
     const before = (await http.get(`/api/surveys/${s.id}/links`).set(auth).expect(200)).body;
@@ -121,6 +123,7 @@ describe('custom end variable on the survey link', () => {
     const s = (await http.post(`/api/projects/${p.id}/surveys`).set(auth).send({ name: 'Open me' }).expect(201)).body;
     list = (await http.get('/api/projects').set(auth).expect(200)).body;
     expect(list.find((x) => x.id === p.id)!.openSurvey).toEqual({ id: s.id, published: false });
+    await ensureLaunchCountry(http, s.id, auth);
     await http.post(`/api/surveys/${s.id}/publish`).set(auth).expect(201);
     list = (await http.get('/api/projects').set(auth).expect(200)).body;
     expect(list.find((x) => x.id === p.id)!.openSurvey).toEqual({ id: s.id, published: true });

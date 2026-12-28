@@ -54,6 +54,8 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await page.getByRole('button', { name: '+ Add company' }).click();
   let company = page.getByTestId('company-editor');
   await expect(company.getByLabel(/^Client/)).toBeChecked();
+  // 2026-12-28: "+ Add company" is hidden while a company is being added or edited.
+  await expect(page.getByRole('button', { name: '+ Add company' })).toHaveCount(0);
   await company.getByLabel('Company name').fill('Acme Pharma');
   await company.getByLabel('Contact person').fill('Asha Rao');
   await company.getByLabel('Email').fill('asha@acme.test');
@@ -75,6 +77,10 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await expect(list).toContainText('+91 98765 43210');
   await expect(list).toContainText('asha@acme.test');
   await expect(page.getByTestId('company-Acme Pharma').getByTestId('company-kind')).toHaveText('Client');
+  await page.getByRole('button', { name: 'Edit Acme Pharma' }).click();
+  await expect(page.getByTestId('company-editor')).toBeVisible();
+  await expect(page.getByRole('button', { name: '+ Add company' })).toHaveCount(0);
+  await page.getByTestId('company-editor').getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: '+ Add company' }).click();
   company = page.getByTestId('company-editor');
   await company.getByLabel(/^Client/).uncheck();
@@ -114,7 +120,7 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await expect(defaults.getByText('Saved')).toBeVisible();
 
   // --- Direct vendor from the company list, with a German override and callbacks ---
-  await page.getByLabel('Vendor to add').selectOption({ label: 'Panel (vid=PN)' });
+  await page.getByLabel('Vendor to add', { exact: true }).selectOption({ label: 'Panel (vid=PN)' });
   await page.getByRole('button', { name: '+ Add vendor' }).click();
   const editor = page.getByTestId('vendor-editor');
   // Name, vendor ID and end links come from the Companies page.
@@ -154,7 +160,8 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await page.getByRole('button', { name: 'Apply JSON' }).click();
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.getByText(/Saved draft v1/)).toBeVisible();
-  await autoLaunchOnline(page);
+  // The German respondent below needs Germany as the survey's market (ADR 0064).
+  await autoLaunchOnline(page, 'DE');
   await page.getByRole('button', { name: 'Publish' }).click();
   await expect(page.getByText(/Published version 1/)).toBeVisible();
   const surveyId = page.url().match(/\/surveys\/([^/?#]+)/)![1];
@@ -172,9 +179,10 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
 
   // --- Vendor logs: the redirect, and the queued callback ---
   await page.goto(`/surveys/${surveyId}?tab=vendors`);
+  // Exact: the survey's country (Germany) lists the vendor too, with an "Edit vendor" button.
   await page
     .getByRole('row', { name: /Panel vid=PN/ })
-    .getByRole('button', { name: 'Edit' })
+    .getByRole('button', { name: 'Edit', exact: true })
     .click();
   const logs = page.getByTestId('vendor-logs');
   await expect(logs.getByRole('row', { name: /complete/ }).first()).toContainText('https://panel.test/postback?uid=E2E-DE&s=complete');
@@ -184,7 +192,7 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
 
   // --- PROJEXA vendor form ---
   await page.getByTestId('vendor-editor').getByRole('button', { name: 'Close' }).click();
-  await page.getByLabel('Vendor to add').selectOption('preset:samptrek');
+  await page.getByLabel('Vendor to add', { exact: true }).selectOption('preset:samptrek');
   await page.getByRole('button', { name: '+ Add vendor' }).click();
   const px = page.getByTestId('projexa-settings');
   await expect(px).toContainText('has not been tested against a running SampTrek yet');
@@ -193,10 +201,11 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await px.getByLabel('SampTrek base URL').fill('https://projexa.example.com');
   await px.getByLabel(/SampTrek client secret/).fill('a-client-secret-from-projexa');
   await page.getByRole('button', { name: 'Save vendor' }).click();
-  await expect(page.getByRole('cell', { name: /SampTrek vid=PX/ })).toBeVisible();
+  // Added after launch, it also joined the survey's country (Germany), so it shows twice.
+  await expect(page.getByTestId('country-DE').getByRole('cell', { name: /SampTrek vid=PX/ })).toBeVisible();
   await page
     .getByRole('row', { name: /SampTrek vid=PX/ })
-    .getByRole('button', { name: 'Edit' })
+    .getByRole('button', { name: 'Edit', exact: true })
     .click();
   await expect(page.getByTestId('projexa-settings').getByText('(saved; leave empty to keep)')).toBeVisible();
   await expect(page.getByTestId('projexa-settings').getByLabel(/SampTrek client secret/)).toHaveValue('');

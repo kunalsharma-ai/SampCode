@@ -8,6 +8,7 @@
  */
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { ensureLaunchCountry } from './confirm-helper';
 
 const run = `bf${Date.now().toString(36)}`;
 const csrf = { 'x-zapx-csrf': '1' };
@@ -149,6 +150,7 @@ test('dashboard link, new question picker, new page pane, live lock and end vari
     .toContain('pid:pid');
 
   // Live: the dashboard link opens the survey link page; the question list is locked but viewable.
+  await ensureLaunchCountry(page, survey.id);
   expect((await page.request.post(`/api/surveys/${survey.id}/publish`, { headers: csrf })).ok()).toBe(true);
   const confirmDialog = page.getByTestId('confirm-dialog');
   await page.goto('/');

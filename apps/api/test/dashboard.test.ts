@@ -19,6 +19,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
 import { PrismaService } from '../src/common/prisma.service';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const demo = JSON.parse(readFileSync(join(__dirname, '../../../docs/examples/demo-screener.json'), 'utf8'));
 const run = `d${Date.now().toString(36)}`;
@@ -82,6 +83,7 @@ describe('dashboard', () => {
     surveyId = (await http.post(`/api/projects/${project.id}/surveys`).set(admin).send({ name: 'Brand health' }).expect(201)).body.id;
     await http.post(`/api/projects/${project.id}/surveys`).set(admin).send({ name: 'Ad recall' }).expect(201);
     await http.put(`/api/surveys/${surveyId}/draft`).set(admin).send({ definition: demo }).expect(200);
+    await ensureLaunchCountry(http, surveyId, admin);
     versionId = (await http.post(`/api/surveys/${surveyId}/publish`).set(admin).expect(201)).body.version.id;
 
     const now = new Date();

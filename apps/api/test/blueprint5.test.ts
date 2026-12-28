@@ -28,6 +28,7 @@ import { WebhookService } from '../src/integrations/webhook.service';
 import { GovernanceService } from '../src/governance/governance.service';
 import { DistributionService } from '../src/distribution/distribution.service';
 import { TwilioSmsProvider, normalizePhone, type OutgoingSms, type SmsProvider } from '../src/distribution/sms';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const demo = JSON.parse(readFileSync(join(__dirname, '../../../docs/examples/demo-screener.json'), 'utf8'));
 const run = `bp5${Date.now().toString(36)}`;
@@ -90,6 +91,7 @@ beforeAll(async () => {
   projectId = (await http.post('/api/projects').set(admin).send({ name: 'P5' }).expect(201)).body.id;
   surveyId = (await http.post(`/api/projects/${projectId}/surveys`).set(admin).send({ name: 'Enterprise' }).expect(201)).body.id;
   await http.put(`/api/surveys/${surveyId}/draft`).set(admin).send({ definition: def }).expect(200);
+  await ensureLaunchCountry(http, surveyId, admin);
   await http.post(`/api/surveys/${surveyId}/publish`).set(admin).expect(201);
   await http.post(`/api/surveys/${surveyId}/status`).set(admin).send({ status: 'LIVE' });
 });

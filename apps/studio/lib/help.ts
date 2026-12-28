@@ -218,7 +218,7 @@ const entries = {
       'Click "End links" to give a vendor different end links in one country; otherwise its common end links are used.',
     ],
     where:
-      "Before launch. Respondents from other countries, or from a vendor that does not send to their country, are screened out with the vendor's terminate link.",
+      "Before launch: every survey needs at least one country to launch, and the launch pop-up asks for it. Respondents from other countries, or from a vendor that does not send to their country, are screened out with the vendor's terminate link.",
     tip: 'Test links are never screened out, so you can try every country.',
   },
   'section.redirectDefaults': {

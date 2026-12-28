@@ -158,24 +158,32 @@ export default function SurveysPage() {
   }, [customizing]);
   // Search as you type, a moment after the last key.
   useEffect(() => {
+    // Only a changed search goes back to page 1; on first render this would undo a quick page click.
+    if (q.trim() === query) return;
     const t = setTimeout(() => {
       setQuery(q.trim());
       setPageNo(1);
     }, 300);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, query]);
 
+  // Only the latest request may show: an older, slower answer (for example the default page size,
+  // before the remembered one is read) must not replace it.
+  const latest = useRef(0);
   const load = useCallback(async () => {
+    const ticket = ++latest.current;
     const p = new URLSearchParams({ sort, page: String(pageNo), pageSize: String(pageSize) });
     if (query) p.set('q', query);
     if (status) p.set('status', status);
     if (archived) p.set('archived', 'true');
     if (clientId) p.set('clientId', clientId);
     try {
-      setData(await api<Page>(`/surveys?${p}`));
+      const page = await api<Page>(`/surveys?${p}`);
+      if (ticket !== latest.current) return;
+      setData(page);
       setError(null);
     } catch (e) {
-      setError(e);
+      if (ticket === latest.current) setError(e);
     }
   }, [query, status, archived, clientId, sort, pageNo, pageSize]);
   useEffect(() => {
@@ -473,9 +481,12 @@ export default function SurveysPage() {
                         <a href={url} target="_blank" rel="noreferrer" className="icon btn" aria-label={`Open ${s.name}`} title="Open">
                           <ExternalLink size={14} aria-hidden="true" />
                         </a>
-                        <span className="mono small sc-url" title={url}>
-                          {copied === s.id ? 'Copied' : url.replace(/^https?:\/\//, '')}
-                        </span>
+                        {/* Kunal 2026-12-28: the link text is hidden; the copy and open buttons are enough. */}
+                        {copied === s.id ? (
+                          <span className="small sc-url" role="status">
+                            Copied
+                          </span>
+                        ) : null}
                       </div>
                     </td>
                     <td data-label="Actions" className="sc-row-actions">

@@ -8,6 +8,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
 import { AiProvider, type TranslateRequest, type TranslateResult } from '../src/ai/ai-provider';
+import { ensureLaunchCountry } from './support/launch-country';
 
 process.env.ALLOW_SIGNUP = 'true';
 const demo = JSON.parse(readFileSync(join(__dirname, '../../../docs/examples/demo-screener.json'), 'utf8'));
@@ -118,6 +119,7 @@ describe('Languages', () => {
     const d = await draft();
     expect(d.check.publishable).toBe(false);
     expect(d.check.languageBlockers[0]).toContain('Français (fr)');
+    await ensureLaunchCountry(http, surveyId, auth);
     const res = await http.post(`/api/surveys/${surveyId}/publish`).set(auth).expect(422);
     expect(res.body.message).toContain('Finish the translations');
   });
@@ -143,6 +145,7 @@ describe('Languages', () => {
     pres.languages[0].texts['ui.required'].text = 'Réponse obligatoire.';
     const saved = await savePresentation(pres);
     expect(saved.check.publishable).toBe(true);
+    await ensureLaunchCountry(http, surveyId, auth);
     await http.post(`/api/surveys/${surveyId}/publish`).set(auth).expect(201);
   });
 
@@ -183,6 +186,7 @@ describe('Devices', () => {
   it('screens out devices that are not allowed, without creating a response', async () => {
     const d = await draft();
     await savePresentation({ ...d.version.presentation, devices: { allowed: ['desktop'], gridOnMobile: 'scroll' } });
+    await ensureLaunchCountry(http, surveyId, auth);
     await http.post(`/api/surveys/${surveyId}/publish`).set(auth).expect(201);
     const before = (await http.get(`/api/surveys/${surveyId}/responses?includeTest=true`).set(auth).expect(200)).body.length;
 

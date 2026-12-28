@@ -14,6 +14,7 @@ import { CAN_EDIT } from '../auth/decorators';
 import { type RedirectService } from '../integrations/redirect.service';
 import { type SecretBox } from '../platform/secret-box';
 import { URL_TEMPLATE, countryRulesSchema, statusMap } from '../integrations/integration-config';
+import { addVendorToSurveyCountries } from '../surveys/survey-countries';
 
 const httpsBase = z
   .string()
@@ -184,6 +185,7 @@ export class VendorsController {
     const vendor = await this.prisma.vendor.create({
       data: { ...data, tenantId: user.tenantId, projectId, secret: randomBytes(32).toString('hex') },
     });
+    await addVendorToSurveyCountries(this.prisma, user.tenantId, projectId, vendor.id);
     await this.audit.record(user, 'vendor.create', 'vendor', vendor.id, { code: vendor.code, ...VendorsController.summary(vendor) });
     return presentVendor(vendor, user);
   }

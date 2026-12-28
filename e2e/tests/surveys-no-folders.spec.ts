@@ -6,6 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { createSurvey, openVendors } from './survey-helper';
+import { ensureLaunchCountry } from './confirm-helper';
 
 const run = `nf${Date.now().toString(36)}`;
 const shot = async (page: Page, name: string) => {
@@ -47,6 +48,7 @@ test('surveys without folders: dashboard list, own vendors tab, own copy, publis
 
   const headers = { 'x-zapx-csrf': '1' };
   expect((await page.request.put(`/api/surveys/${id}/draft`, { data: { definition }, headers })).ok()).toBe(true);
+  await ensureLaunchCountry(page, id);
   expect((await page.request.post(`/api/surveys/${id}/publish`, { headers })).ok()).toBe(true);
   // Once published, the survey's own redirect defaults are hidden: end links come from the Companies page vendor details.
   await page.goto(`/surveys/${id}?tab=vendors`);

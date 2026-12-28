@@ -16,7 +16,9 @@
  * redirect. Test links are never turned away. A survey without countries works as before.
  */
 import { z } from 'zod';
+import type { Prisma } from '@zapx/db';
 import { findCountry } from '@zapx/survey-schema';
+import type { PrismaService } from '../common/prisma.service';
 
 export type CountryLinkMode = 'COMMON' | 'PER_COUNTRY';
 
@@ -97,4 +99,20 @@ export function countryEntry(
   if (!entry) return { ok: false, country, reason: 'country_not_in_survey' };
   if (vendorId && !entry.vendorIds.includes(vendorId)) return { ok: false, country, reason: 'vendor_not_in_country' };
   return { ok: true, country };
+}
+
+/**
+ * Every survey is launched in at least one country (ADR 0064), so a vendor added to a project afterwards
+ * would be screened out in every country it is not listed in. A new vendor therefore joins every country
+ * of the project's surveys, the same way a new country starts with all of the survey's vendors. It can be
+ * taken out of a country in Vendors & redirects › Countries.
+ */
+export async function addVendorToSurveyCountries(store: PrismaService, tenantId: string, projectId: string, vendorId: string) {
+  const surveys = await store.survey.findMany({ where: { tenantId, projectId, deletedAt: null }, select: { id: true, countries: true } });
+  for (const s of surveys) {
+    const cfg = readCountries(s.countries);
+    if (!cfg.list.length) continue;
+    const list = cfg.list.map((c) => (c.vendorIds.includes(vendorId) ? c : { ...c, vendorIds: [...c.vendorIds, vendorId] }));
+    await store.survey.update({ where: { id: s.id }, data: { countries: { ...cfg, list } as unknown as Prisma.InputJsonValue } });
+  }
 }

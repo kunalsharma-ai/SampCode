@@ -12,7 +12,7 @@ import {
   type Presentation,
   type SurveyDefinition,
 } from '@zapx/survey-schema';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { surveyStatusLabel } from '@/lib/surveyStatus';
 import { useMe } from '@/lib/useMe';
 import { can } from '@/lib/permissions';
@@ -467,7 +467,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       setPublished({ version: r.version.version });
       return true;
     } catch (e) {
-      setError(e);
+      // No country yet (ADR 0064): ask for it in the launch pop-up instead of showing the error.
+      if (e instanceof ApiError && e.body?.code === 'COUNTRY_REQUIRED') setChoosingLaunch(phone?.inPhoneApp ? 'phone' : 'any');
+      else setError(e);
       return false;
     } finally {
       setBusy(false);
@@ -683,6 +685,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       {choosingLaunch ? (
         <LaunchModeDialog
           surveyId={id}
+          projectId={survey.projectId}
           name={survey.name}
           published={!!survey.liveVersionId}
           phoneOnly={choosingLaunch === 'phone'}

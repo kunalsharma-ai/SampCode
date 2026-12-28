@@ -22,6 +22,7 @@ import { PrismaService } from '../src/common/prisma.service';
 import { JobWorker } from '../src/jobs/job.worker';
 import { FileStore } from '../src/jobs/file-store';
 import { AiProvider, type ArchitectRequest, type ArchitectResult, type TranslateResult } from '../src/ai/ai-provider';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const demo = JSON.parse(readFileSync(join(__dirname, '../../../docs/examples/demo-screener.json'), 'utf8'));
 const run = `m7${Date.now().toString(36)}`;
@@ -104,6 +105,7 @@ beforeAll(async () => {
   await http.post(`/api/projects/${projectId}/vendors`).set(auth).send({ name: 'Job vendor', code: 'JV' }).expect(201);
   surveyId = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name: 'Jobs survey' }).expect(201)).body.id;
   await http.put(`/api/surveys/${surveyId}/draft`).set(auth).send({ definition: demo }).expect(200);
+  await ensureLaunchCountry(http, surveyId, auth);
   await http.post(`/api/surveys/${surveyId}/publish`).set(auth).expect(201);
   for (let i = 0; i < 5; i++) await respond(`J-${i}`);
 });

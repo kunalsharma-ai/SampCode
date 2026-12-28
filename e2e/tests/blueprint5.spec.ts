@@ -6,7 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { unlockLiveQuestions } from './confirm-helper';
+import { unlockLiveQuestions, ensureLaunchCountry } from './confirm-helper';
 
 const run = `p5${Date.now().toString(36)}`;
 const shot = async (p: import('@playwright/test').Page, name: string, el?: import('@playwright/test').Locator) => {
@@ -65,6 +65,7 @@ test('cleaning, segments, dashboards, automation, governance, SMS channel and ar
   const project = await call('/projects', { name: 'Trackers' });
   const survey = await call(`/projects/${project.id}/surveys`, { name: 'Brand tracker' });
   await call(`/surveys/${survey.id}/draft`, { definition }, 'put');
+  await ensureLaunchCountry(page, survey.id);
   await call(`/surveys/${survey.id}/publish`, {});
   const live = await (await page.request.get(`/api/surveys/${survey.id}`)).json();
 
@@ -158,6 +159,7 @@ test('cleaning, segments, dashboards, automation, governance, SMS channel and ar
     actions: [{ type: 'notify', to: 'admins', message: 'A new version of the brand tracker is live.' }],
   });
   await call(`/surveys/${survey.id}/draft`, { definition: { ...definition, title: 'Brand tracker, wave 2' } }, 'put');
+  await ensureLaunchCountry(page, survey.id);
   await call(`/surveys/${survey.id}/publish`, {});
   // The background worker runs the rule within a few seconds.
   await expect(async () => {

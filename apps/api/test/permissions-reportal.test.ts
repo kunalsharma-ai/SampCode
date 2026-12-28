@@ -15,6 +15,7 @@ vi.hoisted(() => {
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `prm${Date.now().toString(36)}`;
 let app: ApiApp;
@@ -77,6 +78,7 @@ describe('permissions (issue #145)', () => {
     // Ticking every box again stores "all" (null); a role change away from programmer clears them.
     const all = ['survey.create', 'survey.edit', 'survey.publish', 'survey.delete', 'data.export', 'reportal.manage'];
     expect((await http.patch(`/api/users/${made.id}`).set(admin).send({ permissions: all }).expect(200)).body.permissions).toBeNull();
+    await ensureLaunchCountry(http, s.id, pat);
     await http.post(`/api/surveys/${s.id}/publish`).set(pat).expect(201);
     await http
       .patch(`/api/users/${made.id}`)
@@ -100,6 +102,7 @@ describe('reportal link (issue #145)', () => {
   it('shares a survey status report publicly or with signed-in members only', async () => {
     const s = (await http.post('/api/surveys').set(admin).send({ name: 'Report survey', title: 'Acme panel' }).expect(201)).body;
     await http.put(`/api/surveys/${s.id}/draft`).set(admin).send({ definition }).expect(200);
+    await ensureLaunchCountry(http, s.id, admin);
     await http.post(`/api/surveys/${s.id}/publish`).set(admin).expect(201);
     await http.put(`/api/surveys/${s.id}/target`).set(admin).send({ targetCompletes: 50 }).expect(200);
     expect((await http.get(`/api/surveys/${s.id}/reportal`).set(admin).expect(200)).body).toMatchObject({ enabled: false, url: null });

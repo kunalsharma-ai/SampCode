@@ -215,5 +215,11 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
   // Issue #144: no project page any more; its old address opens the survey's own Vendors & redirects tab.
   await page.goto(`/projects/${project.id}`);
   await expect(page).toHaveURL(new RegExp(`/surveys/${survey.id}\\?tab=vendors`));
-  await expect(page.getByTestId('survey-vendors').getByRole('cell', { name: /Panel vid=PN/ })).toBeVisible();
+  // The vendor also shows under the survey's launch country, so take the vendor table's row.
+  await expect(
+    page
+      .getByTestId('survey-vendors')
+      .getByRole('cell', { name: /Panel vid=PN/ })
+      .first(),
+  ).toBeVisible();
 });
