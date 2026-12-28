@@ -5,6 +5,7 @@
  * - Once published, Draft can't be chosen again; Live, Hold and Closed switch the field status (Close asks first).
  */
 import { expect, test, type Page } from '@playwright/test';
+import { LAUNCH_COUNTRY } from './confirm-helper';
 
 const run = `ss${Date.now().toString(36)}`;
 const csrf = { 'x-zapx-csrf': '1' };
@@ -47,6 +48,8 @@ test('survey top bar status switcher', async ({ page }) => {
   // 2. Live publishes, with the same online / phone choice as Publish.
   await btn('Live').click();
   const launch = page.getByTestId('launch-mode-dialog');
+  // A survey's first launch needs a country (ADR 0064).
+  await launch.getByTestId('launch-country-select').selectOption(LAUNCH_COUNTRY);
   await launch.getByTestId('launch-online').check();
   await launch.getByTestId('launch-confirm').click();
   await expect(page.getByTestId('published-dialog')).toBeVisible();
