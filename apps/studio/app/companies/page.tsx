@@ -141,7 +141,8 @@ export default function CompaniesPage() {
           ))}
         </div>
         <div style={{ flex: 1 }} />
-        {canEdit ? (
+        {/* Kunal 2026-12-28: hidden while the editor is open, so nobody leaves unsaved changes by starting a new company. */}
+        {canEdit && !editing ? (
           <button className="primary" onClick={() => setEditing(empty(filter === 'VENDOR' ? 'VENDOR' : 'CLIENT'))}>
             + Add company
           </button>
