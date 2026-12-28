@@ -18,6 +18,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
 import { PrismaService } from '../src/common/prisma.service';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const demo = JSON.parse(readFileSync(join(__dirname, '../../../docs/examples/demo-screener.json'), 'utf8'));
 const run = `m15${Date.now().toString(36)}`;
@@ -58,6 +59,7 @@ beforeAll(async () => {
   const pid = (await http.post('/api/projects').set(admin).send({ name: 'Tracker' }).expect(201)).body.id;
   surveyId = (await http.post(`/api/projects/${pid}/surveys`).set(admin).send({ name: 'Wave 2' }).expect(201)).body.id;
   await http.put(`/api/surveys/${surveyId}/draft`).set(admin).send({ definition: demo }).expect(200);
+  await ensureLaunchCountry(http, surveyId, admin);
   await http.post(`/api/surveys/${surveyId}/publish`).set(admin).expect(201);
 
   // 90 men (aware of brand 1, age 20) and 30 women (aware of brand 2, age 40): 75% men unweighted.

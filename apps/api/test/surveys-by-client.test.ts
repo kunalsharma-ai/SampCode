@@ -15,6 +15,7 @@ vi.hoisted(() => {
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `sbc${Date.now().toString(36)}`;
 let app: ApiApp;
@@ -96,6 +97,7 @@ describe('surveys by client (issue #141)', () => {
       pages: [{ id: 'P1', questions: [{ id: 'Q1', type: 'numeric', text: 'Age?', min: 0, max: 120 }] }],
     };
     await http.put(`/api/surveys/${src.id}/draft`).set(auth).send({ definition }).expect(200);
+    await ensureLaunchCountry(http, src.id, auth);
     await http.post(`/api/surveys/${src.id}/publish`).set(auth).expect(201);
     const copy = (await http.post(`/api/surveys/${src.id}/duplicate`).set(auth).send({}).expect(201)).body;
     // Its own project record (own vendors, end links and tracking), same client and category.

@@ -7,7 +7,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { unlockLiveQuestions } from './confirm-helper';
+import { unlockLiveQuestions, ensureLaunchCountry } from './confirm-helper';
 
 const run = `p4${Date.now().toString(36)}`;
 /** Set SHOTS to a folder to keep screenshots of the new screens (used for the pull request). */
@@ -120,6 +120,7 @@ test('choice modelling, derived variables, assistant tables, suggested cases and
   const project = await call('/projects', { name: 'Snacks' });
   const survey = await call(`/projects/${project.id}/surveys`, { name: 'Snack study' });
   await call(`/surveys/${survey.id}/draft`, { definition }, 'put');
+  await ensureLaunchCountry(page, survey.id);
   await call(`/surveys/${survey.id}/publish`, {});
   const live = await (await page.request.get(`/api/surveys/${survey.id}`)).json();
 

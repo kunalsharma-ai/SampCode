@@ -9,6 +9,7 @@ import { createServer, type Server } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { ensureLaunchCountry } from './confirm-helper';
 
 const run = `m19${Date.now().toString(36)}`;
 const demo = JSON.parse(readFileSync(join(__dirname, '../../docs/examples/demo-screener.json'), 'utf8'));
@@ -89,6 +90,7 @@ test('dialing through the phone dialer', async ({ page, browser }) => {
   });
   const s = await post(`/projects/${project.id}/surveys`, { name: 'Dialled wave' });
   await post(`/surveys/${s.id}/draft`, { definition: demo }, 'put');
+  await ensureLaunchCountry(page, s.id);
   await post(`/surveys/${s.id}/publish`, {});
   await post(`/surveys/${s.id}/capi/assignments`, { interviewerId: ivy.id });
   await post(`/surveys/${s.id}/cati/cases`, { cases: [{ code: 'D-1', phone: '+44 20 7946 0111', name: 'Asha Rao' }] });

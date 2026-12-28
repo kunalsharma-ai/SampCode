@@ -8,6 +8,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
 import { signParams } from '@zapx/redirect-core';
+import { ensureLaunchCountry } from './support/launch-country';
 
 process.env.ALLOW_SIGNUP = 'true';
 const demo = JSON.parse(readFileSync(join(__dirname, '../../../docs/examples/demo-screener.json'), 'utf8'));
@@ -78,12 +79,14 @@ describe('Milestone 1 flow: create, check, publish, respond, redirect, quota, ex
     const saved = (await http.put(`/api/surveys/${surveyId}/draft`).set(auth).send({ definition: broken }).expect(200)).body;
     expect(saved.check.publishable).toBe(false);
     expect(saved.check.analysis.issues[0].code).toBe('UNDEFINED_VARIABLE');
+    await ensureLaunchCountry(http, surveyId, auth, ['US']);
     const pub = await http.post(`/api/surveys/${surveyId}/publish`).set(auth).expect(422);
     expect(pub.body.check.analysis.errors).toBe(1);
   });
 
   it('publishes a clean survey', async () => {
     await http.put(`/api/surveys/${surveyId}/draft`).set(auth).send({ definition: demo }).expect(200);
+    await ensureLaunchCountry(http, surveyId, auth, ['US']);
     const pub = (await http.post(`/api/surveys/${surveyId}/publish`).set(auth).expect(201)).body;
     expect(pub.version.status).toBe('PUBLISHED');
     const detail = (await http.get(`/api/surveys/${surveyId}`).set(auth).expect(200)).body;

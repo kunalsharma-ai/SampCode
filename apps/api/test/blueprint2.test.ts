@@ -8,6 +8,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
 import { AiProvider, type TranslateRequest, type TranslateResult } from '../src/ai/ai-provider';
+import { ensureLaunchCountry } from './support/launch-country';
 
 process.env.ALLOW_SIGNUP = 'true';
 const demo = JSON.parse(readFileSync(join(__dirname, '../../../docs/examples/demo-screener.json'), 'utf8'));
@@ -162,6 +163,7 @@ describe('URL variables and least-fill blocks in live interviews', () => {
   beforeAll(async () => {
     surveyId = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name: 'Concepts' }).expect(201)).body.id;
     await http.put(`/api/surveys/${surveyId}/draft`).set(auth).send({ definition: def }).expect(200);
+    await ensureLaunchCountry(http, surveyId, auth);
     await http.post(`/api/surveys/${surveyId}/publish`).set(auth).expect(201);
     vendorId = (await http.post(`/api/projects/${projectId}/vendors`).set(auth).send({ name: 'Panel', code: 'PNL' }).expect(201)).body.id;
   });

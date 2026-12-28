@@ -40,6 +40,7 @@ import { addressOnly } from '../src/bootstrap';
 import { QualityService } from '../src/quality/quality.service';
 import { MockS3 } from './support/mock-s3';
 import { TEST_IDP_ISSUER, TEST_IDP_SSO_URL, readAuthnRequest, samlResponse, testIdpKeys } from './support/mock-saml';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `m13${Date.now().toString(36)}`;
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(300, 9)]);
@@ -579,6 +580,7 @@ describe('running on AWS', () => {
     const definition = { schemaVersion: 1, title: 'Edge', pages: [{ id: 'P1', questions: [{ id: 'Q1', type: 'open', text: 'Hi' }] }] };
     const surveyId = (await http.post(`/api/projects/${projectId}/surveys`).set(admin).send({ name: 'Edge' }).expect(201)).body.id;
     await http.put(`/api/surveys/${surveyId}/draft`).set(admin).send({ definition }).expect(200);
+    await ensureLaunchCountry(http, surveyId, admin, ['DE']);
     await http.post(`/api/surveys/${surveyId}/publish`).set(admin).expect(201);
     const quality = app.get(QualityService);
     const start = (uid: string, headers: Record<string, string>) =>

@@ -15,6 +15,7 @@ vi.hoisted(() => {
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `bp${Date.now().toString(36)}`;
 let app: ApiApp;
@@ -123,6 +124,7 @@ describe('templates and question bank', () => {
 
 describe('a live interview with a loop and a dynamic list', () => {
   it('asks the loop once per chosen brand and offers only chosen brands', async () => {
+    await ensureLaunchCountry(http, surveyId, admin);
     await http.post(`/api/surveys/${surveyId}/publish`).set(admin).expect(201);
     const s = await start('LOOP-1');
     expect(s.page.id).toBe('S1');

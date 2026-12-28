@@ -5,6 +5,7 @@
  * Set SHOTS=<folder> to also save screenshots.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { ensureLaunchCountry } from './confirm-helper';
 
 const run = `ct${Date.now().toString(36)}`;
 const shot = async (page: Page, name: string) => {
@@ -75,6 +76,7 @@ test('client survey title and footer reach the survey and its respondents', asyn
 
   // Respondents see the title on top and the footer under the survey.
   await call(`/surveys/${surveyId}/draft`, { definition }, 'put');
+  await ensureLaunchCountry(page, surveyId);
   await call(`/surveys/${surveyId}/publish`, {});
   const ctx = await browser.newContext({ baseURL: 'http://localhost:5173' });
   const r = await ctx.newPage();

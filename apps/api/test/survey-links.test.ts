@@ -17,6 +17,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
 import { checkPassword, hashPassword, slugProblem } from '../src/surveys/survey-access';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `sl${Date.now().toString(36)}`;
 let app: ApiApp;
@@ -63,6 +64,7 @@ async function enter(url: string, extra: Record<string, unknown> = {}) {
 
 async function newPublishedSurvey(name: string) {
   const s = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name }).expect(201)).body;
+  await ensureLaunchCountry(http, s.id, auth);
   await http.post(`/api/surveys/${s.id}/publish`).set(auth).expect(201);
   return s.id as string;
 }
@@ -97,11 +99,13 @@ describe('permanent survey link', () => {
     // Not published yet: the link answers "not available" and records nothing.
     expect((await enter(links.publicUrl)).state).toBe('unavailable');
 
+    await ensureLaunchCountry(http, surveyId, auth);
     await http.post(`/api/surveys/${surveyId}/publish`).set(auth).expect(201);
     // Save and edit the draft, republish, pause and reopen: the links stay the same.
     const draft = (await http.get(`/api/surveys/${surveyId}/draft`).set(auth).expect(200)).body.version;
     const def = { ...draft.definition, title: 'Links, edited' };
     await http.put(`/api/surveys/${surveyId}/draft`).set(auth).send({ definition: def, expectedUpdatedAt: draft.updatedAt }).expect(200);
+    await ensureLaunchCountry(http, surveyId, auth);
     await http.post(`/api/surveys/${surveyId}/publish`).set(auth).expect(201);
     await http.post(`/api/surveys/${surveyId}/status`).set(auth).send({ status: 'PAUSED' }).expect(201);
     await http.post(`/api/surveys/${surveyId}/status`).set(auth).send({ status: 'LIVE' }).expect(201);

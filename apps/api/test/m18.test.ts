@@ -20,6 +20,7 @@ import { createApp, type ApiApp } from '../src/http/app';
 import { PrismaService } from '../src/common/prisma.service';
 import { casesFromCsv, phonesFromCsv } from '../src/cati/cati.controller';
 import { isTimeZone, withinHours } from '../src/cati/calling-rules';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const demo = JSON.parse(readFileSync(join(__dirname, '../../../docs/examples/demo-screener.json'), 'utf8'));
 const run = `m18${Date.now().toString(36)}`;
@@ -42,6 +43,7 @@ async function member(name: string, role: string) {
 async function phoneSurvey(name: string, interviewerId: string) {
   const id = (await http.post(`/api/projects/${projectId}/surveys`).set(admin).send({ name }).expect(201)).body.id as string;
   await http.put(`/api/surveys/${id}/draft`).set(admin).send({ definition: demo }).expect(200);
+  await ensureLaunchCountry(http, id, admin);
   await http.post(`/api/surveys/${id}/publish`).set(admin).expect(201);
   await http.post(`/api/surveys/${id}/capi/assignments`).set(admin).send({ interviewerId }).expect(201);
   return id;

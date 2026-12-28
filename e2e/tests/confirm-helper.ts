@@ -34,7 +34,8 @@ export async function publishForFieldworkTabs(page: Page): Promise<void> {
   const save = page.getByRole('button', { name: 'Save draft' });
   if (await save.isVisible()) await save.click();
   await expect(page.getByTestId('autosave-state')).not.toHaveText(/Unsaved|Saving/);
-  const id = new URL(page.url()).pathname.split('/')[2];
+  const id = new URL(page.url()).pathname.split('/')[2] ?? '';
+  await ensureLaunchCountry(page, id);
   const res = await page.request.post(`/api/surveys/${id}/publish`, { headers: { 'x-zapx-csrf': '1' } });
   if (!res.ok()) throw new Error(`Publishing ${id} failed: ${res.status()} ${await res.text()}`);
   await page.reload();
@@ -46,9 +47,36 @@ export async function publishForFieldworkTabs(page: Page): Promise<void> {
  * survey. Specs that publish through the Publish button call this before it to launch online.
  * phone-app.spec.ts tests the choice itself.
  */
-export async function autoLaunchOnline(page: Page): Promise<void> {
+export async function autoLaunchOnline(page: Page, country: string = LAUNCH_COUNTRY): Promise<void> {
   await page.addLocatorHandler(page.getByTestId('launch-mode-dialog'), async (d) => {
+    // A survey without a country asks for one first (Kunal, 2026-12-28, ADR 0064).
+    const picker = d.getByTestId('launch-country-select');
+    const confirm = d.getByTestId('launch-confirm');
+    await expect.poll(async () => (await picker.count()) > 0 || (await confirm.isEnabled())).toBe(true);
+    if (await picker.count()) await picker.selectOption(country);
     await d.getByTestId('launch-online').check();
-    await d.getByTestId('launch-confirm').click();
+    await confirm.click();
   });
+}
+
+/** The country specs launch their surveys in. */
+export const LAUNCH_COUNTRY = 'IN';
+
+/**
+ * A survey's first launch needs at least one country (Kunal, 2026-12-28, ADR 0064). Specs that publish
+ * through the API call this first; a survey that already has countries keeps them.
+ */
+export async function ensureLaunchCountry(page: Page, surveyId: string, codes: string[] = [LAUNCH_COUNTRY]): Promise<void> {
+  const headers = { 'x-zapx-csrf': '1' };
+  const current = await page.request.get(`/api/surveys/${surveyId}/countries`);
+  expect(current.ok(), await current.text()).toBe(true);
+  if (((await current.json()) as { list: unknown[] }).list.length) return;
+  // Like the launch pop-up: the survey's vendors send to the country.
+  const survey = (await (await page.request.get(`/api/surveys/${surveyId}`)).json()) as { projectId: string };
+  const vendors = (await (await page.request.get(`/api/projects/${survey.projectId}/vendors`)).json()) as Array<{ id: string }>;
+  const res = await page.request.put(`/api/surveys/${surveyId}/countries`, {
+    data: { linkMode: 'COMMON', list: codes.map((code) => ({ code, target: null, vendorIds: vendors.map((v) => v.id) })) },
+    headers,
+  });
+  expect(res.ok(), await res.text()).toBe(true);
 }

@@ -18,6 +18,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
 import { cutUtf8, spssNames, writeSav } from '../src/exports/sav';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `sv${Date.now().toString(36)}`;
 let app: ApiApp;
@@ -101,6 +102,7 @@ describe('data exports', () => {
   it('collects one interview, with the page title section on the page', async () => {
     surveyId = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name: 'Export check' }).expect(201)).body.id;
     await http.put(`/api/surveys/${surveyId}/draft`).set(auth).send({ definition }).expect(200);
+    await ensureLaunchCountry(http, surveyId, auth);
     await http.post(`/api/surveys/${surveyId}/publish`).set(auth).expect(201);
     const links = (await http.get(`/api/surveys/${surveyId}/links`).set(auth).expect(200)).body;
     const u = new URL(`${links.publicUrl}?uid=R-1`);

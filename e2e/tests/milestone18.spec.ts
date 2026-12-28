@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { autoConfirm } from './confirm-helper';
+import { autoConfirm, ensureLaunchCountry } from './confirm-helper';
 
 const run = `m18${Date.now().toString(36)}`;
 const demo = JSON.parse(readFileSync(join(__dirname, '../../docs/examples/demo-screener.json'), 'utf8'));
@@ -42,6 +42,7 @@ test('calling hours and the do-not-call list', async ({ page, browser }) => {
   for (const name of ['Phone wave 1', 'Phone wave 2']) {
     const s = await post(`/projects/${project.id}/surveys`, { name });
     await post(`/surveys/${s.id}/draft`, { definition: demo }, 'put');
+    await ensureLaunchCountry(page, s.id);
     await post(`/surveys/${s.id}/publish`, {});
     await post(`/surveys/${s.id}/capi/assignments`, { interviewerId: ivy.id });
     surveys.push(s.id);
