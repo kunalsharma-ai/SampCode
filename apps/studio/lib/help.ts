@@ -675,8 +675,8 @@ const entries = {
   },
   'section.fieldStatus': {
     title: 'Field status',
-    what: 'Whether the survey is live, paused or closed. Paused and closed surveys send new respondents to the quota-full redirect; people already in progress can finish.',
-    how: ['Use Go live, Pause or Close.'],
+    what: 'Whether the survey is Live, on Hold or Closed. Surveys on Hold and closed surveys send new respondents to the quota-full redirect; people already in progress can finish.',
+    how: ['Use Go live, Hold or Close.', 'Each status has its own colour everywhere: Live green, Hold amber, Draft blue, Closed red.'],
     where: 'Close the survey when quotas are met, so no extra respondents come in.',
   },
   'section.invitations': {

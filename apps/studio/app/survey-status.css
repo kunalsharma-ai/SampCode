@@ -1,0 +1,91 @@
+/*
+ * Survey status colours (Kunal, 2026-12-28: "button condition colour as per survey status as Live, Hold, Draft").
+ * One colour per status, used by every badge, status button, quick-status select and status tab:
+ *   Live = green (--q-good), Hold = amber (--q-warn), Draft = blue (--q-info), Closed = red (--q-bad).
+ * Loaded last so it wins over the generic badge/tab/button styles. Names: lib/surveyStatus.ts.
+ */
+.status-live,
+.badge.live {
+  --st: var(--q-good);
+  --st-soft: var(--q-good-soft);
+}
+.status-paused,
+.badge.paused {
+  --st: var(--q-warn);
+  --st-soft: var(--q-warn-soft);
+}
+.status-draft,
+.badge.draft {
+  --st: var(--q-info);
+  --st-soft: var(--q-info-soft);
+}
+.status-closed,
+.badge.closed {
+  --st: var(--q-bad);
+  --st-soft: var(--q-bad-soft);
+}
+
+/* Badges: Draft was plain grey before; now every status badge has its colour and a dot. */
+.badge:is(.live, .paused, .draft, .closed) {
+  color: var(--st);
+  background: var(--st-soft);
+  border-color: color-mix(in srgb, var(--st) 35%, transparent);
+}
+.badge:is(.live, .paused, .draft, .closed)::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+[data-q-scheme='dark'] .badge:is(.live, .paused, .draft, .closed) {
+  box-shadow: 0 0 14px -5px var(--st);
+}
+
+/* Quick status select on All surveys (Live <-> Hold): the select takes the current status colour. */
+.nx-quick-status:is(.status-live, .status-paused, .status-draft, .status-closed) {
+  color: var(--st);
+  background: var(--st-soft);
+  border-color: color-mix(in srgb, var(--st) 55%, transparent);
+  font-weight: 650;
+}
+.nx-quick-status option {
+  color: var(--q-text);
+  background: var(--q-surface);
+}
+
+/* Status buttons (Field status: Go live / Hold / Close). Outlined in their colour; the current one is filled. */
+:where(button).status-btn {
+  color: var(--st);
+  border-color: color-mix(in srgb, var(--st) 55%, transparent);
+  background: color-mix(in srgb, var(--st) 8%, transparent);
+  font-weight: 650;
+}
+:where(button).status-btn:hover:not(:disabled) {
+  border-color: var(--st);
+  background: var(--st-soft);
+}
+:where(button).status-btn:disabled {
+  opacity: 1;
+  color: var(--q-surface);
+  background: var(--st);
+  border-color: var(--st);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--st) 22%, transparent);
+}
+
+/* Status filter tabs on All surveys: a coloured dot, and the selected tab is tinted with its status colour. */
+.tabs button.status-tab .status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--st);
+}
+.tabs button.status-tab[aria-selected='true'] {
+  color: var(--st);
+  background: var(--st-soft);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--st) 60%, transparent) inset;
+}
+[data-q-contrast='high'] .tabs button.status-tab[aria-selected='true'] {
+  box-shadow: 0 0 0 2px var(--st) inset;
+}
