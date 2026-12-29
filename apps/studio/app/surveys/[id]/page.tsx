@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { analyzeSurvey, translationStatus, type AnalysisReport } from '@zapx/logic-engine';
 import {
   defaultPresentation,
@@ -72,6 +72,7 @@ import {
   PencilRuler,
   Phone,
   Redo2,
+  Save,
   Send,
   Share2,
   Undo2,
@@ -556,134 +557,146 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         </>
       }
     >
-      <PageHeader
-        icon={ClipboardList}
-        eyebrow="Survey"
-        title={survey.name}
-        help="page.survey"
-        actions={
-          <>
-            {!readOnly && !survey.archivedAt ? (
-              <SurveyStatusSwitch
-                status={survey.status}
-                published={isLive}
-                canPublish={canPublish}
-                publishable={publishable}
-                busy={busy}
-                onChange={(to) => void switchStatus(to)}
-              />
-            ) : null}
-            {!readOnly ? (
-              <>
-                <button
-                  type="button"
-                  className="icon"
-                  onClick={phoneButton}
-                  disabled={busy || (!phone?.inPhoneApp && (!canPublish || (!isLive && !publishable)))}
-                  data-tip={
-                    phone?.inPhoneApp
-                      ? 'Phone survey: open its calls in Fieldwork'
-                      : !canPublish
-                        ? 'Only members who can publish launch a phone survey'
-                        : !isLive && !publishable
-                          ? 'Fix the errors in the logic check, then launch it as a phone survey'
-                          : 'Launch as a phone survey'
-                  }
-                  aria-label={phone?.inPhoneApp ? 'Open phone survey calls' : 'Launch as a phone survey'}
-                  data-testid="header-phone"
-                >
-                  <Phone size={15} aria-hidden="true" />
-                </button>
-                <span className="nx-undo" role="group" aria-label="Undo and redo">
+      {/* Slim survey top card (Kunal 2026-12-29: reduce the card height): no eyebrow line, smaller icon and padding. */}
+      <div className="sc-survey-head">
+        <PageHeader
+          icon={ClipboardList}
+          title={survey.name}
+          help="page.survey"
+          actions={
+            <>
+              {!readOnly && !survey.archivedAt ? (
+                <SurveyStatusSwitch
+                  status={survey.status}
+                  published={isLive}
+                  canPublish={canPublish}
+                  publishable={publishable}
+                  busy={busy}
+                  onChange={(to) => void switchStatus(to)}
+                />
+              ) : null}
+              {!readOnly ? (
+                <>
+                  <span className="nx-undo" role="group" aria-label="Undo and redo">
+                    <button
+                      type="button"
+                      className="icon"
+                      onClick={() => travel('undo')}
+                      disabled={!canUndo}
+                      data-tip="Undo (Ctrl+Z)"
+                      aria-label="Undo"
+                    >
+                      <Undo2 size={15} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon"
+                      onClick={() => travel('redo')}
+                      disabled={!canRedo}
+                      data-tip="Redo (Ctrl+Shift+Z)"
+                      aria-label="Redo"
+                    >
+                      <Redo2 size={15} aria-hidden="true" />
+                    </button>
+                  </span>
+                  {/* Phone and Publish side by side: the two ways to launch (Kunal 2026-12-29). */}
+                  <span className="nx-launch" role="group" aria-label="Launch">
+                    <button
+                      type="button"
+                      className="icon"
+                      onClick={phoneButton}
+                      disabled={busy || (!phone?.inPhoneApp && (!canPublish || (!isLive && !publishable)))}
+                      data-tip={
+                        phone?.inPhoneApp
+                          ? 'Phone survey: open its calls in Fieldwork'
+                          : !canPublish
+                            ? 'Only members who can publish launch a phone survey'
+                            : !isLive && !publishable
+                              ? 'Fix the errors in the logic check, then launch it as a phone survey'
+                              : 'Launch as a phone survey'
+                      }
+                      aria-label={phone?.inPhoneApp ? 'Open phone survey calls' : 'Launch as a phone survey'}
+                      data-testid="header-phone"
+                    >
+                      <Phone size={15} aria-hidden="true" />
+                    </button>
+                    <button
+                      className="primary"
+                      onClick={publish}
+                      hidden={!canPublish}
+                      disabled={busy || !publishable}
+                      title={
+                        publishable
+                          ? ''
+                          : languageBlockers.length
+                            ? languageBlockers.join(' ')
+                            : 'Fix the errors in the logic check first (QA lab tab)'
+                      }
+                    >
+                      Publish
+                    </button>
+                  </span>
+                  {/* Icon-only save (Kunal 2026-12-29); the draft also saves itself automatically. */}
                   <button
                     type="button"
-                    className="icon"
-                    onClick={() => travel('undo')}
-                    disabled={!canUndo}
-                    data-tip="Undo (Ctrl+Z)"
-                    aria-label="Undo"
+                    className="icon nx-tip-end"
+                    onClick={() => void save()}
+                    disabled={busy}
+                    aria-label="Save draft"
+                    data-tip={unsaved ? 'Save draft now (it also saves automatically)' : 'Everything is saved'}
+                    data-testid="header-save"
                   >
-                    <Undo2 size={15} aria-hidden="true" />
+                    <Save size={15} aria-hidden="true" />
                   </button>
-                  <button
-                    type="button"
-                    className="icon"
-                    onClick={() => travel('redo')}
-                    disabled={!canRedo}
-                    data-tip="Redo (Ctrl+Shift+Z)"
-                    aria-label="Redo"
-                  >
-                    <Redo2 size={15} aria-hidden="true" />
-                  </button>
-                </span>
-                {/* RDG only once the survey has been published (Kunal 2026-12-26): never shown on a draft. */}
-                {isLive ? <RandomDataButton surveyId={id} hasLive={isLive} unsaved={unsaved} onSave={() => save()} /> : null}
-                <button onClick={() => void save()} disabled={busy} title={unsaved ? 'Save now' : 'Everything is saved'}>
-                  Save draft
-                </button>
-                <button
-                  className="primary"
-                  onClick={publish}
-                  hidden={!canPublish}
-                  disabled={busy || !publishable}
-                  title={
-                    publishable
-                      ? ''
-                      : languageBlockers.length
-                        ? languageBlockers.join(' ')
-                        : 'Fix the errors in the logic check first (QA lab tab)'
-                  }
-                >
-                  Publish
-                </button>
-              </>
+                </>
+              ) : null}
+              {/* Icon-only tools at the right end, explained on mouse hover (Kunal 2026-12-28). */}
+              {can(me, 'survey.create') ? (
+                <CopySurveyButton
+                  iconOnly
+                  className="nx-tip-end"
+                  survey={survey}
+                  beforeCopy={!readOnly && unsaved ? () => save() : undefined}
+                />
+              ) : null}
+              <button
+                type="button"
+                className="icon nx-tip-end"
+                aria-pressed={fullPage}
+                aria-label={fullPage ? 'Exit full page' : 'Full page'}
+                onClick={() => setFullPage((f) => !f)}
+                data-tip={fullPage ? 'Exit full page: show the menu and top bar again' : 'Full page: hide the menu and top bar'}
+                data-testid="full-page-toggle"
+              >
+                {fullPage ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}
+              </button>
+            </>
+          }
+        >
+          <span className="row small">
+            <span className={`badge ${survey.status.toLowerCase()}`}>{surveyStatusLabel(survey.status)}</span>
+            {isLive && phone ? (
+              <span className="badge" data-testid="launch-mode">
+                {phone.inPhoneApp ? 'phone survey' : 'online survey'}
+              </span>
             ) : null}
-            {/* Icon-only tools at the right end, explained on mouse hover (Kunal 2026-12-28). */}
-            {can(me, 'survey.create') ? (
-              <CopySurveyButton
-                iconOnly
-                className="nx-tip-end"
-                survey={survey}
-                beforeCopy={!readOnly && unsaved ? () => save() : undefined}
-              />
-            ) : null}
-            <button
-              type="button"
-              className="icon nx-tip-end"
-              aria-pressed={fullPage}
-              aria-label={fullPage ? 'Exit full page' : 'Full page'}
-              onClick={() => setFullPage((f) => !f)}
-              data-tip={fullPage ? 'Exit full page: show the menu and top bar again' : 'Full page: hide the menu and top bar'}
-              data-testid="full-page-toggle"
-            >
-              {fullPage ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}
-            </button>
-          </>
-        }
-      >
-        <span className="row small">
-          <span className={`badge ${survey.status.toLowerCase()}`}>{surveyStatusLabel(survey.status)}</span>
-          {isLive && phone ? (
-            <span className="badge" data-testid="launch-mode">
-              {phone.inPhoneApp ? 'phone survey' : 'online survey'}
+            {survey.archivedAt ? <span className="badge">archived</span> : null}
+            <span className="sc-autosave small" aria-live="polite" data-testid="autosave-state">
+              {readOnly
+                ? null
+                : autosave === 'saving'
+                  ? 'Saving…'
+                  : unsaved
+                    ? 'Unsaved changes (saving automatically)'
+                    : autosave === 'error'
+                      ? 'Autosave failed: press the save icon'
+                      : autosave === 'saved'
+                        ? 'All changes saved'
+                        : null}
             </span>
-          ) : null}
-          {survey.archivedAt ? <span className="badge">archived</span> : null}
-          <span className="sc-autosave small" aria-live="polite" data-testid="autosave-state">
-            {readOnly
-              ? null
-              : autosave === 'saving'
-                ? 'Saving…'
-                : unsaved
-                  ? 'Unsaved changes (saving automatically)'
-                  : autosave === 'error'
-                    ? 'Autosave failed: use Save draft'
-                    : autosave === 'saved'
-                      ? 'All changes saved'
-                      : null}
           </span>
-        </span>
-      </PageHeader>
+        </PageHeader>
+      </div>
       {choosingLaunch ? (
         <LaunchModeDialog
           surveyId={id}
@@ -858,12 +871,18 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         </div>
       ) : null}
       {tab === 'quality' && isLive ? <Quality surveyId={id} def={def} readOnly={readOnly} onChange={edit} /> : null}
-      {tab === 'results' && isLive ? <Results surveyId={id} readOnly={readOnly} /> : null}
+      {tab === 'results' && isLive ? (
+        <Results
+          surveyId={id}
+          readOnly={readOnly}
+          /* RDG lives with the data exports in Quotas & data (Kunal 2026-12-29), only once published. */
+          rdg={!readOnly ? <RandomDataButton surveyId={id} hasLive={isLive} unsaved={unsaved} onSave={() => save()} /> : null}
+        />
+      ) : null}
       {!isLive && AFTER_PUBLISH.includes(tab) ? (
         <p className="panel muted" data-testid="tab-after-publish">
-          {TAB_LABEL[tab]} opens once the survey is published and live. While it is a draft, check the logic in <strong>QA lab</strong>,{' '}
-          <strong>Preview</strong> and with <strong>RDG</strong> (random data that follows the survey&apos;s logic, as an Excel or CSV
-          download).
+          {TAB_LABEL[tab]} opens once the survey is published and live. While it is a draft, check the logic in <strong>QA lab</strong> and{' '}
+          <strong>Preview</strong>. Once it is published, <strong>RDG</strong> (random data that follows the survey&apos;s logic) is here.
         </p>
       ) : null}
       {tab === 'analysis' && isLive ? (
@@ -1313,7 +1332,7 @@ interface ResponseRow {
   recordings?: Array<{ id: string; url: string; contentType: string }>;
 }
 
-function Results({ surveyId, readOnly }: { surveyId: string; readOnly?: boolean }) {
+function Results({ surveyId, readOnly, rdg }: { surveyId: string; readOnly?: boolean; rdg?: ReactNode }) {
   const [quotas, setQuotas] = useState<QuotaRow[]>([]);
   const [editing, setEditing] = useState<Record<string, string>>({});
   const saveTarget = async (q: QuotaRow, target: number | null) => {
@@ -1423,6 +1442,7 @@ function Results({ surveyId, readOnly }: { surveyId: string; readOnly?: boolean 
             <input type="checkbox" checked={includeTest} onChange={(e) => setIncludeTest(e.target.checked)} /> include tests
           </label>
           <div style={{ flex: 1 }} />
+          {rdg}
           <a className="btn" href={`/api/surveys/${surveyId}/export?format=csv&includeTest=${includeTest}`}>
             Export CSV
           </a>

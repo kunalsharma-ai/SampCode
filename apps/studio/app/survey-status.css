@@ -90,41 +90,34 @@
   box-shadow: 0 0 0 2px var(--st) inset;
 }
 
-/* Status switcher in the survey top bar (Draft / Live / Hold / Closed). A joined button group: each button in its
-   status colour, the current one filled; a status that can't be chosen now is faded. */
-.nx-status-switch {
+/* Status dropdown in the survey top bar (Draft / Live / Hold / Closed): one select in the current status colour,
+   with a coloured dot. Options that can't be chosen now are greyed out by the browser. */
+.nx-status-select-wrap {
   display: inline-flex;
-  align-items: stretch;
 }
-.nx-status-switch button.status-btn {
-  border-radius: 0;
-  margin: 0;
-  padding-inline: 0.7rem;
-}
-.nx-status-switch button.status-btn + button.status-btn {
-  margin-left: -1px;
-}
-.nx-status-switch button.status-btn:first-child {
-  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
-}
-.nx-status-switch button.status-btn:last-child {
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-}
-.nx-status-switch button.status-btn:disabled:not([aria-pressed='true']) {
+select.nx-status-select {
+  width: auto;
+  min-width: 108px;
+  padding: 0 2rem 0 1.65rem;
+  border-radius: var(--radius-sm);
+  font-weight: 650;
   color: var(--st);
-  background: transparent;
-  border-color: color-mix(in srgb, var(--st) 30%, transparent);
-  box-shadow: none;
-  opacity: 0.45;
-  cursor: not-allowed;
+  border: 1px solid color-mix(in srgb, var(--st) 55%, transparent);
+  background: radial-gradient(circle at 0.85rem 50%, var(--st) 0 3.5px, transparent 4.5px), var(--st-soft);
+  cursor: pointer;
 }
-.nx-status-switch button.status-btn[aria-pressed='true'] {
-  position: relative;
-  z-index: 1;
-  opacity: 1;
-  color: var(--q-surface);
-  background: var(--st);
+select.nx-status-select:hover:not(:disabled) {
   border-color: var(--st);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--st) 22%, transparent);
-  cursor: default;
+}
+select.nx-status-select:focus-visible {
+  outline: 2px solid var(--st);
+  outline-offset: 1px;
+}
+select.nx-status-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+select.nx-status-select option {
+  color: var(--q-text);
+  background: var(--q-surface);
 }

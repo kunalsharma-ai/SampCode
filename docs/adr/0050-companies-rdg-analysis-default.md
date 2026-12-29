@@ -40,6 +40,8 @@ Kunal asked (2026-12-16) for six changes after reviewing the studio:
   5,000 respondents per download; the summary is in the `X-Rdg-Summary` header.
   Update 2026-12-26 (Kunal): the RDG button is hidden while the survey is a never-published draft and appears
   once it has a live version (paused or closed surveys keep it). The API is unchanged.
+  Update 2026-12-29 (Kunal): the RDG button moved from the survey top bar to the Responses header of the
+  Quotas & data tab, next to the export buttons (that tab only opens once the survey is published).
 - **Main dashboard.** The live draft preview card and the "Device preview" shortcut are removed.
 - **Companies.** New `Company` model (kind CLIENT or VENDOR, name, vendor ID, contact details, notes, vendor
   redirect end links, status words and respondent id variable), soft deleted, unique name per kind and vendor
