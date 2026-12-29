@@ -328,6 +328,7 @@ export const SYSTEM_MESSAGES = {
   outcomeComplete: 'Thank you, your answers have been recorded.',
   outcomeTerminate: 'Thank you for your time. Unfortunately you do not qualify for this survey.',
   outcomeQuotaFull: 'Thank you for your interest. We already have enough responses from people like you.',
+  vendorOnHold: 'Thank you for your interest. This survey is not taking new respondents from your panel right now.',
   outcomeQualityFail: 'Thank you for your time.',
   outcomeSecurityReject: 'This survey link is not valid.',
   outcomeDuplicate: 'You have already taken part in this survey. Thank you.',

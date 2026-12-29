@@ -13,7 +13,7 @@
  */
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Archive, Building2, ClipboardList, Copy, ExternalLink, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { Archive, ArrowUpDown, Building2, ClipboardList, Copy, ExternalLink, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { api } from '@/lib/api';
 import { SURVEY_STATUS_LABEL, surveyStatusLabel } from '@/lib/surveyStatus';
 import { useMe } from '@/lib/useMe';
@@ -202,9 +202,10 @@ export default function SurveysPage() {
   return (
     <Shell>
       <PageHeader
+        compact
         icon={ClipboardList}
-        eyebrow="Workspace"
         title="All surveys"
+        help="page.surveys"
         actions={
           canCreate ? (
             <button className="primary" onClick={() => setDialog('blank')} data-testid="new-survey">
@@ -212,9 +213,7 @@ export default function SurveysPage() {
             </button>
           ) : null
         }
-      >
-        Every survey in one list, by client, with its permanent link. Links never change when you edit or publish again.
-      </PageHeader>
+      />
 
       <div className="sc-toolbar" role="search">
         <label className="sc-search">
@@ -257,7 +256,6 @@ export default function SurveysPage() {
         </div>
         <label className="sc-sort sc-client-filter">
           <Building2 size={15} aria-hidden="true" />
-          <span className="muted small">Client</span>
           <select
             value={clientId}
             onChange={(e) => {
@@ -277,7 +275,7 @@ export default function SurveysPage() {
           </select>
         </label>
         <label className="sc-sort">
-          <span className="muted small">Sort</span>
+          <ArrowUpDown size={15} aria-hidden="true" />
           <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort surveys">
             {SORTS.map(([k, l]) => (
               <option key={k} value={k}>

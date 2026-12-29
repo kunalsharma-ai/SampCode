@@ -440,16 +440,17 @@ Backend: `apps/api/src/surveys` · Frontend: `apps/studio/app/surveys/[id]/page.
 
 Backend: `apps/api/src/vendors` · Frontend: `apps/studio/components/VendorEditor.tsx`, `apps/studio/app/projects/[id]/page.tsx`
 
-| Method | Endpoint                             | Who can call it                         | Handler (file:line)                                                                  |
-| ------ | ------------------------------------ | --------------------------------------- | ------------------------------------------------------------------------------------ |
-| GET    | `/api/vendor-presets`                | Signed-in (any role except INTERVIEWER) | [`VendorsController.presets`](../../apps/api/src/vendors/vendors.controller.ts#L127) |
-| GET    | `/api/projects/{projectId}/vendors`  | Signed-in (any role except INTERVIEWER) | [`VendorsController.list`](../../apps/api/src/vendors/vendors.controller.ts#L132)    |
-| POST   | `/api/projects/{projectId}/vendors`  | ADMIN, PROGRAMMER                       | [`VendorsController.create`](../../apps/api/src/vendors/vendors.controller.ts#L142)  |
-| GET    | `/api/vendors/{id}`                  | Signed-in (any role except INTERVIEWER) | [`VendorsController.get`](../../apps/api/src/vendors/vendors.controller.ts#L162)     |
-| PUT    | `/api/vendors/{id}`                  | ADMIN, PROGRAMMER                       | [`VendorsController.update`](../../apps/api/src/vendors/vendors.controller.ts#L168)  |
-| DELETE | `/api/vendors/{id}`                  | ADMIN, PROGRAMMER                       | [`VendorsController.remove`](../../apps/api/src/vendors/vendors.controller.ts#L187)  |
-| POST   | `/api/vendors/{id}/rotate-secret`    | ADMIN, PROGRAMMER                       | [`VendorsController.rotate`](../../apps/api/src/vendors/vendors.controller.ts#L195)  |
-| POST   | `/api/vendors/{id}/redirect-preview` | Signed-in (any role except INTERVIEWER) | [`VendorsController.preview`](../../apps/api/src/vendors/vendors.controller.ts#L204) |
+| Method | Endpoint                             | Who can call it                         | Handler (file:line)                                                                    |
+| ------ | ------------------------------------ | --------------------------------------- | -------------------------------------------------------------------------------------- |
+| GET    | `/api/vendor-presets`                | Signed-in (any role except INTERVIEWER) | [`VendorsController.presets`](../../apps/api/src/vendors/vendors.controller.ts#L127)   |
+| GET    | `/api/projects/{projectId}/vendors`  | Signed-in (any role except INTERVIEWER) | [`VendorsController.list`](../../apps/api/src/vendors/vendors.controller.ts#L132)      |
+| POST   | `/api/projects/{projectId}/vendors`  | ADMIN, PROGRAMMER                       | [`VendorsController.create`](../../apps/api/src/vendors/vendors.controller.ts#L142)    |
+| GET    | `/api/vendors/{id}`                  | Signed-in (any role except INTERVIEWER) | [`VendorsController.get`](../../apps/api/src/vendors/vendors.controller.ts#L162)       |
+| PUT    | `/api/vendors/{id}`                  | ADMIN, PROGRAMMER                       | [`VendorsController.update`](../../apps/api/src/vendors/vendors.controller.ts#L168)    |
+| DELETE | `/api/vendors/{id}`                  | ADMIN, PROGRAMMER                       | [`VendorsController.remove`](../../apps/api/src/vendors/vendors.controller.ts#L187)    |
+| PUT    | `/api/vendors/{id}/status`           | ADMIN, PROGRAMMER                       | [`VendorsController.setStatus`](../../apps/api/src/vendors/vendors.controller.ts#L243) |
+| POST   | `/api/vendors/{id}/rotate-secret`    | ADMIN, PROGRAMMER                       | [`VendorsController.rotate`](../../apps/api/src/vendors/vendors.controller.ts#L195)    |
+| POST   | `/api/vendors/{id}/redirect-preview` | Signed-in (any role except INTERVIEWER) | [`VendorsController.preview`](../../apps/api/src/vendors/vendors.controller.ts#L204)   |
 
 ### Respondent interview (public)
 

@@ -78,6 +78,22 @@ body {
   margin-left: auto;
   align-self: center;
 }
+.nx-head-compact {
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 18px;
+}
+.nx-head-compact .nx-head-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+}
+.nx-head-compact h1 {
+  flex: 1 1 auto;
+  font-size: clamp(19px, 1.7vw, 22px);
+}
 /* Icon-only top bar buttons explain themselves on mouse hover or keyboard focus (Kunal 2026-12-28).
    .nx-tip-end opens the hint leftwards for buttons at the right end of the bar. */
 .nx-head-actions [data-tip] {

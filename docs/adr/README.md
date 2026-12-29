@@ -71,6 +71,7 @@ they are accepted; a later record supersedes an earlier one.
 | [0064](0064-country-required-to-launch.md)            | A survey launches only with at least one country                              | Accepted                                               |
 | [0065](0065-survey-footer-html.md)                    | Survey footer: plain text or safe HTML with links                             | Accepted                                               |
 | [0066](0066-terminate-from-skip-logic.md)             | Terminate from a question's skip logic                                        | Accepted                                               |
+| [0067](0067-vendor-status-and-links.md)               | Vendor status (Active, Hold, Closed) and vendor link placeholder              | Accepted                                               |
 | [0068](0068-survey-background-picture-and-fonts.md)   | Survey background picture options (fit, wash, logo) and a font list           | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.
