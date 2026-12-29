@@ -5,8 +5,8 @@
   "description": "Offline interviewer app (CAPI): downloads assigned surveys, runs interviews with the shared logic engine without a connection, and syncs them to the API.",
   "type": "module",
   "scripts": {
-    "dev": "vite --port 5174 --strictPort",
-    "build": "tsc --noEmit && vite build",
+    "dev": "node ../../packages/survey-renderer/scripts/copy-fonts.mjs public/survey-fonts && vite --port 5174 --strictPort",
+    "build": "node ../../packages/survey-renderer/scripts/copy-fonts.mjs public/survey-fonts && tsc --noEmit && vite build",
     "preview": "vite preview --port 5174 --strictPort",
     "typecheck": "tsc --noEmit"
   },

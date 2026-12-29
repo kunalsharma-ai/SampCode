@@ -1015,7 +1015,39 @@ const logoDataUrl = z
   .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/, 'Logo must be a PNG, JPEG or WebP image')
   .refine((v) => Math.floor(((v.length - v.indexOf(',') - 1) * 3) / 4) <= LOGO_MAX_BYTES, 'Logo must be 200 KB or smaller');
 
-export const THEME_FONTS = ['system', 'humanist', 'rounded', 'serif', 'geometric', 'slab', 'mono', 'condensed', 'elegant'] as const;
+/**
+ * Survey fonts. The first nine are style families (font stacks of fonts already on the respondent's device,
+ * used by the design library). The named fonts (2026-12, ADR 0068) are either web-safe fonts found on almost
+ * every computer and phone, or open-licence fonts that SampCode serves from its own site (/survey-fonts/),
+ * so respondents' browsers never contact a third party. Labels and stacks: survey-renderer `SURVEY_FONTS`.
+ */
+export const THEME_STYLE_FONTS = ['system', 'humanist', 'rounded', 'serif', 'geometric', 'slab', 'mono', 'condensed', 'elegant'] as const;
+export const THEME_WEB_SAFE_FONTS = [
+  'arial',
+  'helvetica',
+  'verdana',
+  'tahoma',
+  'trebuchet',
+  'georgia',
+  'times',
+  'garamond',
+  'courier',
+] as const;
+export const THEME_HOSTED_FONTS = [
+  'inter',
+  'roboto',
+  'open-sans',
+  'lato',
+  'montserrat',
+  'poppins',
+  'nunito',
+  'source-sans',
+  'merriweather',
+  'playfair',
+] as const;
+export const THEME_FONTS = [...THEME_STYLE_FONTS, ...THEME_WEB_SAFE_FONTS, ...THEME_HOSTED_FONTS] as const;
+/** How a background picture fills the page: cover (fill, may crop), contain (whole picture), repeat (tiles), center (once, own size). */
+export const THEME_BACKGROUND_FITS = ['cover', 'contain', 'repeat', 'center'] as const;
 export const THEME_MOTION = ['none', 'subtle', 'lively'] as const;
 /**
  * How the respondent page is laid out (2026-12 design library):
@@ -1072,6 +1104,13 @@ export const themeSchema = z.object({
   /** Second background colour for gradients and meshes. */
   background2: hexColor.optional(),
   backgroundImage: backgroundDataUrl.optional(),
+  /** How the background picture fills the page (ADR 0068). */
+  backgroundFit: z.enum(THEME_BACKGROUND_FITS).default('cover'),
+  /**
+   * Strength in percent of the page-colour wash laid over the background picture so questions stay readable
+   * (0 = picture as it is). The old fixed wash was 55-75 %, which the default 65 keeps.
+   */
+  backgroundOverlay: z.number().int().min(0).max(90).default(65),
   cardStyle: z.enum(THEME_CARDS).default('outlined'),
   buttonShape: z.enum(['rounded', 'pill', 'square']).default('rounded'),
   /** How answer options look: outlined rows, filled when chosen, or large tiles. */
