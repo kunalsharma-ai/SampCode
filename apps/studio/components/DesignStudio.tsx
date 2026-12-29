@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Download, Palette, SlidersHorizontal, Smartphone, Trash2, Upload, X } from 'lucide-react';
-import { THEME_PRESETS, themeWarnings } from '@zapx/survey-renderer';
+import { THEME_PRESETS, footerWarnings, themeWarnings } from '@zapx/survey-renderer';
 import {
   BACKGROUND_MAX_BYTES,
   DEVICE_TYPES,
@@ -25,6 +25,7 @@ import {
   THEME_LAYOUTS,
   THEME_MOTION,
   THEME_TRANSITIONS,
+  SURVEY_FOOTER_MAX,
   applyThemePreset,
   themeSchema,
   type DeviceType,
@@ -592,13 +593,27 @@ export function DesignStudio({
               )}
             </label>
             <label className="field">
-              Footer (small print under the survey)
-              <input
+              <span>
+                Footer (small print under the survey) <InfoTip k="section.surveyFooter" />
+              </span>
+              <textarea
                 value={theme.footerText ?? ''}
-                maxLength={400}
+                maxLength={SURVEY_FOOTER_MAX}
+                rows={3}
+                aria-label="Footer (small print under the survey)"
+                aria-describedby="design-footer-hint"
                 onChange={(e) => setTheme({ footerText: e.target.value || undefined })}
-                placeholder="e.g. Your answers are confidential. Privacy policy: acme.com/privacy"
+                placeholder={'e.g. Your answers are confidential. <a href="https://acme.com/privacy">Privacy policy</a>'}
               />
+              <span className="muted small" id="design-footer-hint">
+                Plain text or HTML. Links allowed, e.g. &lt;a href=&quot;https://acme.com/privacy&quot;&gt;Privacy policy&lt;/a&gt;; they
+                open in a new tab. Also &lt;b&gt;, &lt;i&gt;, &lt;u&gt;, &lt;br&gt;, &lt;p&gt;. Up to {SURVEY_FOOTER_MAX} characters.
+              </span>
+              {footerWarnings(theme.footerText ?? '').map((w) => (
+                <span key={w} className="sc-field-error" role="alert" data-testid="design-footer-warning">
+                  {w}
+                </span>
+              ))}
             </label>
             <div className="sc-two">
               <label className="field">

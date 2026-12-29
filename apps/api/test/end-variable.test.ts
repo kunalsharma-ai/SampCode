@@ -63,7 +63,7 @@ describe('custom end variable on the survey link', () => {
     await http.post(`/api/surveys/${s.id}/publish`).set(auth).expect(201);
 
     const before = (await http.get(`/api/surveys/${s.id}/links`).set(auth).expect(200)).body;
-    expect(before.idUrl).toBeNull();
+    expect(before.idUrl).toBe(`${before.publicUrl}?uid=`);
     expect(before.access.endParam).toBeNull();
     expect(before.testUrl).toMatch(/&uid=$/);
 
@@ -93,11 +93,13 @@ describe('custom end variable on the survey link', () => {
     const values = rows.map((r) => r.split(','));
     expect(values.map((v) => v[pid]).sort()).toEqual(['R-1001', 'T-77']);
     expect(values.some((v) => v[uid] === 'TEST-T-77')).toBe(true);
+    // On the open link the end variable's value is the respondent id too.
+    expect(values.some((v) => v[uid] === 'R-1001' && v[pid] === 'R-1001')).toBe(true);
 
     // Removing it brings back the default uid= ending.
     const off = (await http.put(`/api/surveys/${s.id}/access`).set(auth).send({ endParam: null }).expect(200)).body;
     expect(off.access.endParam).toBeNull();
-    expect(off.idUrl).toBeNull();
+    expect(off.idUrl).toBe(`${off.publicUrl}?uid=`);
     expect(off.testUrl).toMatch(/&uid=$/);
   });
 

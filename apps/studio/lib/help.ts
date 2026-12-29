@@ -403,6 +403,18 @@ const entries = {
     ],
     where: 'Live links, test links, the preview and the CAPI app all show it. Translate it in the Languages tab.',
   },
+  'section.surveyFooter': {
+    title: 'Survey footer',
+    what: 'Small print under every page of the survey, such as a privacy note, a support email or a link to your terms.',
+    how: [
+      'Type plain text, or HTML when you need links or formatting. Plain text is shown exactly as typed.',
+      'Add a link with <a href="https://acme.com/privacy">Privacy policy</a>. Addresses must start with https://, http://, www. or mailto: (e.g. mailto:help@acme.com).',
+      'Bold, italic, underline, line breaks and paragraphs work too: <b>, <i>, <u>, <br>, <p>. Up to 1000 characters.',
+    ],
+    where:
+      'Live links, test links and the preview show it under the survey. Links open in a new tab, so respondents never lose their place.',
+    tip: 'For safety, scripts, styles, pictures and any other tags are removed, and links with other kinds of addresses show as plain text.',
+  },
   'section.moreOptions': {
     title: 'More options',
     what: 'Optional survey settings that most surveys do not need every time: terminations, quotas, URL variables, calculated variables, recodes, cleaning rules, loops and randomized blocks.',
@@ -455,8 +467,13 @@ const entries = {
   'section.terminations': {
     title: 'Terminations',
     what: 'Rules that end the interview early, for example when someone does not qualify (a screen-out).',
-    how: ['Add a rule with a condition, e.g. answer(Q1) == 2.', 'Choose terminate or quality fail.'],
-    where: 'Use it for screeners at the start of the survey. Rules are checked after every page and the first match wins.',
+    how: [
+      'Quickest: open a question\'s Logic & validation panel, click "+ Terminate if selected", tick the answers and click Add terminate.',
+      'Or add a rule here with a condition, e.g. Q1 == 2 or selected(Q2, 3, 4).',
+      'Choose terminate or quality fail.',
+    ],
+    where:
+      'Use it for screeners at the start of the survey. Rules are checked after every page and the first match wins. Rules made from a question are listed here too (TERM_<question ID>).',
   },
   'section.quotas': {
     title: 'Quotas',
@@ -736,7 +753,10 @@ const entries = {
   'section.fieldwork': {
     title: 'Fieldwork',
     what: 'Live counts for this survey: starts, completes, terminates, drop-outs and the average length.',
-    how: ['Read the cards; test links are excluded.'],
+    how: [
+      'Read the cards; test links are excluded.',
+      'The key numbers are also pinned under the survey top bar on every tab once the survey is published; they refresh every minute, or use its refresh button.',
+    ],
     where: 'Check it every day during fieldwork.',
   },
   'section.qualityReview': {

@@ -1036,6 +1036,12 @@ const backgroundDataUrl = z
   .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/, 'Background must be a PNG, JPEG or WebP image')
   .refine((v) => Math.floor(((v.length - v.indexOf(',') - 1) * 3) / 4) <= BACKGROUND_MAX_BYTES, 'Background must be 600 KB or smaller');
 
+/**
+ * Longest survey footer in characters, HTML tags included. Raised from 400 to 1000 when footers could hold
+ * HTML and links (ADR 0065), since a link's tag and address take room.
+ */
+export const SURVEY_FOOTER_MAX = 1000;
+
 export const themeSchema = z.object({
   preset: z.string().max(40).default('zapx'),
   /** Buttons, selected answers, progress. */
@@ -1080,8 +1086,8 @@ export const themeSchema = z.object({
   textSize: z.enum(['small', 'medium', 'large']).default('medium'),
   /** Short line shown above the questions (e.g. the brand or study name). */
   headerText: z.string().max(200).optional(),
-  /** Small print under the survey (e.g. privacy note). */
-  footerText: z.string().max(400).optional(),
+  /** Small print under the survey (e.g. privacy note). Plain text, or HTML with links (ADR 0065). */
+  footerText: z.string().max(SURVEY_FOOTER_MAX).optional(),
 });
 export type Theme = z.infer<typeof themeSchema>;
 

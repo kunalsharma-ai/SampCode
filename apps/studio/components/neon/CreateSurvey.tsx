@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { FileJson, FileUp, LayoutTemplate, PenLine, Sparkles, X } from 'lucide-react';
-import { THEME_PRESETS, readSurveyFile, type Presentation, type SurveyDefinition } from '@zapx/survey-schema';
+import { SURVEY_FOOTER_MAX, THEME_PRESETS, readSurveyFile, type Presentation, type SurveyDefinition } from '@zapx/survey-schema';
 import { api } from '@/lib/api';
 import { ErrorNote } from '@/components/Shell';
 
@@ -277,16 +277,16 @@ export function CreateSurveyDialog({
           <label className="field">
             Footer shown to respondents
             <input
-              maxLength={400}
+              maxLength={SURVEY_FOOTER_MAX}
               value={footer}
               onChange={(e) => setFooter(e.target.value)}
-              placeholder="Optional, e.g. Your answers are confidential."
+              placeholder={'Optional, e.g. Your answers are confidential. <a href="https://acme.com/privacy">Privacy</a>'}
             />
           </label>
         </div>
         <p className="muted small" style={{ marginTop: -6 }}>
-          Each survey has its own title and footer. Change them later in the survey&apos;s Design tab; change the survey title and
-          description at the top of Build.
+          Each survey has its own title and footer. The footer can be plain text or HTML with links (they open in a new tab). Change them
+          later in the survey&apos;s Design tab; change the survey title and description at the top of Build.
         </p>
         {locked ? (
           <section className="stack" style={{ gap: 6 }} aria-labelledby="chosen-template-title" data-testid="chosen-template">
