@@ -241,7 +241,7 @@ export function Preview({
   ];
 
   const view = (isBlocked: boolean) => (
-    <div className="zx-root" style={{ minHeight: compact ? 260 : 400 }} lang={language} dir={textDirection(language)}>
+    <div className="zx-root zx-preview" style={{ minHeight: compact ? 260 : 400 }} lang={language} dir={textDirection(language)}>
       <style>{defaultThemeCss}</style>
       <style>{themeCss(presentation.theme, presentation.devices)}</style>
       <div className="zx-shell">

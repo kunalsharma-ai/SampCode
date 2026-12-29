@@ -10,14 +10,23 @@
  * - Saved designs: the organization's own designs (question bank kind THEME), and design import
  *   from CSS, HTML, ZIP or JSON files (read on the server, never executed).
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Download, Palette, SlidersHorizontal, Smartphone, Trash2, Upload, X } from 'lucide-react';
-import { THEME_PRESETS, footerWarnings, themeWarnings } from '@zapx/survey-renderer';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Download, Image as ImageIcon, Palette, SlidersHorizontal, Smartphone, Trash2, Type, Upload, X } from 'lucide-react';
+import {
+  SURVEY_FONTS,
+  SURVEY_FONT_KIND_NAMES,
+  THEME_PRESETS,
+  fontFaceCss,
+  footerWarnings,
+  themeWarnings,
+  type SurveyFontKind,
+} from '@zapx/survey-renderer';
 import {
   BACKGROUND_MAX_BYTES,
   DEVICE_TYPES,
   LOGO_MAX_BYTES,
   THEME_BACKGROUNDS,
+  THEME_BACKGROUND_FITS,
   THEME_CARDS,
   THEME_CATEGORIES,
   THEME_DECORATIONS,
@@ -39,17 +48,15 @@ import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { Preview } from './Preview';
 import { InfoTip } from '@/components/neon/InfoTip';
 
-const FONT_NAMES: Record<Theme['font'], string> = {
-  system: 'System (default)',
-  humanist: 'Humanist sans',
-  rounded: 'Rounded',
-  serif: 'Serif',
-  geometric: 'Geometric sans',
-  slab: 'Slab serif',
-  mono: 'Monospace',
-  condensed: 'Condensed',
-  elegant: 'Elegant serif',
+const FIT_NAMES: Record<Theme['backgroundFit'], string> = {
+  cover: 'Fill the page (may crop)',
+  contain: 'Whole picture (fit inside)',
+  repeat: 'Tile (repeat)',
+  center: 'Once in the centre (own size)',
 };
+const FONT_KINDS: SurveyFontKind[] = ['web-safe', 'hosted', 'style'];
+/** @font-face rules for every hosted font, so the font list can show each one in its own letters. */
+const ALL_FONT_FACES = THEME_FONTS.map((f) => fontFaceCss(f)).join('');
 const MOTION_NAMES: Record<Theme['motion'], string> = { none: 'None', subtle: 'Subtle', lively: 'Lively' };
 const TRANSITION_NAMES: Record<Theme['transition'], string> = { rise: 'Rise', fade: 'Fade', slide: 'Slide', zoom: 'Zoom' };
 const LAYOUT_NAMES: Record<Theme['layout'], string> = {
@@ -164,6 +171,15 @@ export function DesignStudio({
   const [fileError, setFileError] = useState<string | null>(null);
   const [importNotes, setImportNotes] = useState<{ found: string[]; ignored: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
+  const backgroundRef = useRef<HTMLHeadingElement>(null);
+  const fontRef = useRef<HTMLHeadingElement>(null);
+  /** Section of Customize to scroll to after switching panes from the library. */
+  const [jump, setJump] = useState<'background' | 'font' | null>(null);
+  useEffect(() => {
+    if (pane !== 'customize' || !jump) return;
+    (jump === 'background' ? backgroundRef : fontRef).current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    setJump(null);
+  }, [pane, jump]);
   const theme = presentation.theme;
   const setTheme = (patch: Partial<Theme>) => onChange({ ...presentation, theme: { ...theme, ...patch } });
   const custom = (patch: Partial<Theme>) => setTheme({ ...patch, preset: 'custom' });
@@ -348,9 +364,27 @@ export function DesignStudio({
               <InfoTip k="section.theme" />
             </h2>
             <p className="muted small" style={{ margin: 0 }}>
-              Current design: <strong>{current}</strong>. Click a design to preview it on your survey, then apply it. Your logo, button
-              labels and header and footer text are kept.
+              Current design: <strong>{current}</strong>. Click a design to preview it on your survey, then apply it. Your logo, background
+              picture, chosen font (Arial, Inter…), button labels and header and footer text are kept.
             </p>
+            <div className="row sc-brand-shortcuts" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <button
+                onClick={() => {
+                  setPane('customize');
+                  setJump('background');
+                }}
+              >
+                <ImageIcon size={15} aria-hidden="true" /> Background picture
+              </button>
+              <button
+                onClick={() => {
+                  setPane('customize');
+                  setJump('font');
+                }}
+              >
+                <Type size={15} aria-hidden="true" /> Font
+              </button>
+            </div>
             <div className="sc-chips" role="group" aria-label="Style">
               {['All', ...THEME_CATEGORIES, ...(savedThemes.length ? ['Saved designs'] : [])].map((c) => (
                 <button key={c} aria-pressed={family === c} onClick={() => setFamily(c)}>
@@ -480,31 +514,76 @@ export function DesignStudio({
                 <option value="light">Always use these colours</option>
               </select>
             </label>
-            <h3>Background</h3>
+            <h3 id="design-background" ref={backgroundRef}>
+              Background
+            </h3>
             <div className="sc-two">
               {select('backgroundStyle', 'Background', BACKGROUND_NAMES, THEME_BACKGROUNDS)}
               {select('decoration', 'Decoration', DECORATION_NAMES, THEME_DECORATIONS)}
             </div>
-            {theme.backgroundStyle === 'image' ? (
-              <div className="stack" style={{ gap: 6 }}>
-                {theme.backgroundImage ? (
-                  <div className="row">
-                    <img src={theme.backgroundImage} alt="" style={{ maxHeight: 48, maxWidth: 120, borderRadius: 6 }} />
-                    <button className="danger" onClick={() => custom({ backgroundImage: undefined, backgroundStyle: 'solid' })}>
-                      Remove
-                    </button>
-                  </div>
-                ) : null}
-                <label className="field">
-                  Background picture (PNG, JPEG or WebP, up to 600 KB)
+            <div className="stack sc-bg-picture" style={{ gap: 8 }} data-testid="background-picture">
+              <strong className="small">Background picture</strong>
+              {theme.backgroundImage ? (
+                <div className="row" style={{ gap: 8 }}>
+                  <img
+                    src={theme.backgroundImage}
+                    alt="Current background picture"
+                    style={{ maxHeight: 56, maxWidth: 120, borderRadius: 6, border: '1px solid var(--border)' }}
+                  />
+                  {theme.backgroundStyle !== 'image' ? (
+                    <button onClick={() => custom({ backgroundStyle: 'image' })}>Use this picture</button>
+                  ) : null}
+                  <button className="danger" onClick={() => custom({ backgroundImage: undefined, backgroundStyle: 'solid' })}>
+                    Remove picture
+                  </button>
+                </div>
+              ) : null}
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                <label className="btn sc-file-btn">
+                  <Upload size={15} aria-hidden="true" /> {theme.backgroundImage ? 'Change picture' : 'Upload a picture'}
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
-                    onChange={(e) => void onImage(e.target.files?.[0], 'backgroundImage')}
+                    aria-label="Background picture"
+                    onChange={(e) => {
+                      void onImage(e.target.files?.[0], 'backgroundImage');
+                      e.target.value = '';
+                    }}
                   />
                 </label>
+                {theme.logo ? (
+                  <button
+                    onClick={() =>
+                      custom({ backgroundImage: theme.logo, backgroundStyle: 'image', backgroundFit: 'center', backgroundOverlay: 80 })
+                    }
+                  >
+                    <ImageIcon size={15} aria-hidden="true" /> Use my logo as background
+                  </button>
+                ) : null}
               </div>
-            ) : null}
+              <span className="muted small">
+                PNG, JPEG or WebP, up to {Math.round(BACKGROUND_MAX_BYTES / 1000)} KB: a logo, a product shot or a photo behind the survey.
+                It is kept when you switch designs in the library.
+              </span>
+              {theme.backgroundStyle === 'image' && theme.backgroundImage ? (
+                <div className="sc-two">
+                  {select('backgroundFit', 'Picture fit', FIT_NAMES, THEME_BACKGROUND_FITS)}
+                  <label className="field">
+                    Wash over picture: {theme.backgroundOverlay}%
+                    <input
+                      type="range"
+                      min={0}
+                      max={90}
+                      step={5}
+                      value={theme.backgroundOverlay}
+                      aria-label="Wash over picture"
+                      onChange={(e) => custom({ backgroundOverlay: Number(e.target.value) })}
+                    />
+                    <span className="muted small">Page colour over the picture, so questions stay easy to read. 0% shows it as it is.</span>
+                  </label>
+                </div>
+              ) : null}
+            </div>
             <h3>Layout</h3>
             {select('layout', 'Layout', LAYOUT_NAMES, THEME_LAYOUTS)}
             <div className="sc-two">
@@ -523,19 +602,48 @@ export function DesignStudio({
               Corner radius: {theme.radius}px
               <input type="range" min={0} max={28} value={theme.radius} onChange={(e) => custom({ radius: Number(e.target.value) })} />
             </label>
-            <h3>Text</h3>
-            <div className="sc-two">
-              {select('font', 'Font', FONT_NAMES, THEME_FONTS)}
-              {select('textSize', 'Text size', { small: 'Small', medium: 'Medium', large: 'Large' }, ['small', 'medium', 'large'])}
+            <h3 id="design-font" ref={fontRef}>
+              Text
+            </h3>
+            <style>{ALL_FONT_FACES}</style>
+            <div className="field">
+              <span>
+                Font: <strong>{SURVEY_FONTS[theme.font].label}</strong>
+              </span>
+              <p className="sc-font-sample" style={{ fontFamily: SURVEY_FONTS[theme.font].stack }} data-testid="font-sample">
+                Which of these best describes you? 0123456789
+              </p>
+              <div className="sc-font-list" role="radiogroup" aria-label="Font" data-testid="font-list">
+                {FONT_KINDS.map((kind) => (
+                  <div key={kind} role="group" aria-label={SURVEY_FONT_KIND_NAMES[kind]} className="sc-font-group">
+                    <span className="muted small sc-font-group-title">{SURVEY_FONT_KIND_NAMES[kind]}</span>
+                    {THEME_FONTS.filter((f) => SURVEY_FONTS[f].kind === kind).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        role="radio"
+                        aria-checked={theme.font === f}
+                        data-font={f}
+                        className="sc-font-option"
+                        style={{ fontFamily: SURVEY_FONTS[f].stack }}
+                        onClick={() => custom({ font: f })}
+                      >
+                        <span aria-hidden="true">Aa</span> {SURVEY_FONTS[f].label}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
             </div>
+            {select('textSize', 'Text size', { small: 'Small', medium: 'Medium', large: 'Large' }, ['small', 'medium', 'large'])}
             <h3>Motion</h3>
             <div className="sc-two">
               {select('motion', 'Animations', MOTION_NAMES, THEME_MOTION)}
               {select('transition', 'Page change', TRANSITION_NAMES, THEME_TRANSITIONS)}
             </div>
             <p className="muted small" style={{ margin: 0 }}>
-              Respondents whose device asks for reduced motion never see animations. No web fonts are loaded, so respondents&apos; browsers
-              make no third-party requests.
+              Respondents whose device asks for reduced motion never see animations. Web fonts are served by SampCode itself, so
+              respondents&apos; browsers make no third-party requests; standard fonts use what the device already has.
             </p>
             <h3>Logo and brand</h3>
             {theme.logo ? (

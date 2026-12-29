@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node scripts/copy-eye-assets.mjs && vite --port 5173 --strictPort",
-    "build": "node scripts/copy-eye-assets.mjs && tsc --noEmit && vite build",
+    "dev": "node scripts/copy-eye-assets.mjs && node ../../packages/survey-renderer/scripts/copy-fonts.mjs public/survey-fonts && vite --port 5173 --strictPort",
+    "build": "node scripts/copy-eye-assets.mjs && node ../../packages/survey-renderer/scripts/copy-fonts.mjs public/survey-fonts && tsc --noEmit && vite build",
     "preview": "vite preview --port 5173 --strictPort",
     "typecheck": "tsc --noEmit"
   },

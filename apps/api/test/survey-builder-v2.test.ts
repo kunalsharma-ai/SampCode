@@ -140,9 +140,12 @@ describe('design import', () => {
   it('reads colours, fonts and radius from CSS', () => {
     expect(toHex('#abc')).toBe('#aabbcc');
     expect(toHex('rgb(255, 0, 16)')).toBe('#ff0010');
-    expect(fontFor('"Playfair Display", serif')).toBe('elegant');
-    expect(fontFor('Georgia, serif')).toBe('serif');
-    expect(fontFor('Inter, sans-serif')).toBe('system');
+    // Named fonts SampCode offers are kept as they are (ADR 0068); others map to the closest style family.
+    expect(fontFor('"Playfair Display", serif')).toBe('playfair');
+    expect(fontFor('Georgia, serif')).toBe('georgia');
+    expect(fontFor('Inter, sans-serif')).toBe('inter');
+    expect(fontFor('"Cormorant", serif')).toBe('elegant');
+    expect(fontFor('"PT Serif", serif')).toBe('serif');
     const found: string[] = [];
     const t = themeFromCss(
       ':root{--primary:#e11d48;--radius:0.5rem}body{background:#fafafa;color:#111;font-family:Poppins,sans-serif}.card{background:#fff}',
@@ -153,7 +156,7 @@ describe('design import', () => {
       background: '#fafafa',
       text: '#111111',
       surface: '#ffffff',
-      font: 'geometric',
+      font: 'poppins',
       radius: 8,
     });
     expect(found.length).toBeGreaterThan(3);

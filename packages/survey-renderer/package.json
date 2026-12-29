@@ -19,6 +19,16 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "6.0.1",
+    "@fontsource-variable/merriweather": "6.0.1",
+    "@fontsource-variable/montserrat": "6.0.1",
+    "@fontsource-variable/nunito": "6.0.1",
+    "@fontsource-variable/open-sans": "6.0.1",
+    "@fontsource-variable/playfair-display": "6.0.1",
+    "@fontsource-variable/roboto": "6.0.1",
+    "@fontsource-variable/source-sans-3": "6.0.1",
+    "@fontsource/lato": "6.0.1",
+    "@fontsource/poppins": "6.0.0",
     "@zapx/logic-engine": "workspace:*",
     "@zapx/survey-schema": "workspace:*"
   },

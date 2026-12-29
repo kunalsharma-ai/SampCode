@@ -45,9 +45,41 @@ export function toHex(value: string): string | null {
   return named[v] ?? null;
 }
 
-/** The closest built-in font family for a CSS font-family list. */
+/** Named survey fonts (ADR 0068) by the lower-case family name a CSS file uses. */
+const NAMED_FONTS: Record<string, Theme['font']> = {
+  arial: 'arial',
+  helvetica: 'helvetica',
+  'helvetica neue': 'helvetica',
+  verdana: 'verdana',
+  tahoma: 'tahoma',
+  'trebuchet ms': 'trebuchet',
+  georgia: 'georgia',
+  'times new roman': 'times',
+  times: 'times',
+  garamond: 'garamond',
+  'eb garamond': 'garamond',
+  'courier new': 'courier',
+  inter: 'inter',
+  roboto: 'roboto',
+  'open sans': 'open-sans',
+  lato: 'lato',
+  montserrat: 'montserrat',
+  poppins: 'poppins',
+  nunito: 'nunito',
+  'source sans 3': 'source-sans',
+  'source sans pro': 'source-sans',
+  merriweather: 'merriweather',
+  'playfair display': 'playfair',
+};
+
+/**
+ * The survey font for a CSS font-family list: the same named font when SampCode offers it (Arial, Inter,
+ * Roboto…), else the closest built-in style family.
+ */
 export function fontFor(family: string): Theme['font'] | null {
   const f = family.toLowerCase();
+  const named = NAMED_FONTS[(f.split(',')[0] ?? '').replace(/["']/g, '').trim()];
+  if (named) return named;
   if (/mono|courier|consolas|menlo/.test(f)) return 'mono';
   if (/playfair|didot|bodoni|cormorant|garamond/.test(f)) return 'elegant';
   if (/rockwell|roboto slab|slab|arvo|zilla/.test(f)) return 'slab';
@@ -141,7 +173,7 @@ export function themeFromCss(css: string, found: string[]): Partial {
   const font = family ? fontFor(family) : null;
   if (font) {
     t.font = font;
-    found.push(`Font style: ${font} (closest to ${family!.split(',')[0]!.replace(/["']/g, '').trim()})`);
+    found.push(`Font: ${font} (from ${family!.split(',')[0]!.replace(/["']/g, '').trim()})`);
   }
   const radiusValue = vars.get('--radius') ?? vars.get('--border-radius') ?? card.get('border-radius') ?? button.get('border-radius');
   const radius = radiusValue ? /^(\d+(?:\.\d+)?)(px|rem|em)?/.exec(radiusValue) : null;

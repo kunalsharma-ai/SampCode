@@ -643,8 +643,13 @@ const entries = {
   // ---------------------------------------------------------------- design & languages
   'section.theme': {
     title: 'Theme',
-    what: 'The look of the respondent survey: preset, colours, logo and fonts.',
-    how: ['Choose a preset and adjust it.', 'Check it in Preview.'],
+    what: 'The look of the respondent survey: preset, colours, logo, background picture and font.',
+    how: [
+      'Choose a preset and adjust it.',
+      'Background picture: upload a logo or photo to show behind the survey, then pick how it fits and how much it is washed out.',
+      'Font: pick one from the list (standard fonts or web fonts served by SampCode).',
+      'Check it in Preview.',
+    ],
     where: 'Use it to match the client’s brand before launch.',
   },
   'section.devices': {

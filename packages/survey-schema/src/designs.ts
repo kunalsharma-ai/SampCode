@@ -2,7 +2,7 @@
  * Survey design library (2026-12 revamp): ready-made respondent designs. A design is presentation
  * only: switching it never changes questions, answers, logic or validation.
  */
-import { themeSchema, type Theme } from './index.js';
+import { THEME_STYLE_FONTS, themeSchema, type Theme } from './index.js';
 
 /** A ready-made survey design: its look, its style family and a one-line description. */
 export interface ThemePreset {
@@ -580,11 +580,25 @@ const KEPT_ON_SWITCH = ['logo', 'logoAlt', 'nextLabel', 'backLabel', 'headerText
  * The theme after switching to a design from the library: the design's look, with the brand
  * settings (logo, labels, header and footer text) of the current theme kept. Look settings the design
  * does not set go back to their defaults, so nothing from the previous design lingers.
+ *
+ * Also kept (ADR 0068), because they are the brand's own choices and no library design sets them:
+ * - a background picture in use (with its fit and wash), so a logo or brand picture behind the survey stays;
+ * - a named font (Arial, Inter, Roboto…). The design's own style font is used only when the survey has a
+ *   style font (system, serif, rounded…).
  */
 export function applyThemePreset(current: Theme, key: string): Theme {
   const preset = THEME_PRESETS[key];
   if (!preset) return current;
   const kept: Partial<Theme> = {};
   for (const k of KEPT_ON_SWITCH) if (current[k] !== undefined) (kept as Record<string, unknown>)[k] = current[k];
+  if (current.backgroundStyle === 'image' && current.backgroundImage) {
+    Object.assign(kept, {
+      backgroundStyle: 'image',
+      backgroundImage: current.backgroundImage,
+      backgroundFit: current.backgroundFit,
+      backgroundOverlay: current.backgroundOverlay,
+    });
+  }
+  if (!(THEME_STYLE_FONTS as readonly string[]).includes(current.font)) kept.font = current.font;
   return themeSchema.parse({ ...preset.theme, ...kept, preset: key });
 }

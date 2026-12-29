@@ -522,6 +522,53 @@ a.btn:hover {
   opacity: 0;
   cursor: pointer;
 }
+/* Background picture and font list (ADR 0068). */
+.sc-bg-picture {
+  padding: 10px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+.sc-font-sample {
+  margin: 4px 0 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 1.05rem;
+  background: var(--panel);
+}
+.sc-font-list {
+  max-height: 300px;
+  overflow-y: auto;
+  display: grid;
+  gap: 10px;
+  padding-right: 4px;
+}
+.sc-font-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.sc-font-group-title {
+  grid-column: 1 / -1;
+  font-family: inherit;
+}
+.sc-font-option {
+  text-align: left;
+  justify-content: flex-start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.95rem;
+}
+.sc-font-option > span {
+  font-weight: 700;
+  margin-right: 4px;
+}
+.sc-font-option[aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
 .sc-design.editor > :last-child {
   position: sticky;
   top: 12px;

@@ -13,11 +13,22 @@ import { DEFAULT_EYE_MESSAGES, EYETRACK_CSS, EyeTrack, type EyeTrackMessages, ty
 import { sanitizeQuestionHtml } from './html';
 import { footerHasHtml, parseFooter, type FooterNode } from './footer';
 import { ENDPAGE_CSS } from './endpage';
+import { fontFaceCss, fontStack } from './fonts';
 
 export * from './gaze';
 export { DEFAULT_END_TEXT, SurveyEndPage, displayHost, type EndPageText, type EndStatus } from './endpage';
 export { sanitizeQuestionHtml, textToHtml } from './html';
 export { footerHasHtml, footerPlainText, footerWarnings, parseFooter, safeFooterHref, type FooterNode } from './footer';
+export {
+  SURVEY_FONTS,
+  SURVEY_FONT_KIND_NAMES,
+  SURVEY_FONT_PATH,
+  fontFaceCss,
+  fontStack,
+  hostedFontFiles,
+  type SurveyFont,
+  type SurveyFontKind,
+} from './fonts';
 export { DEFAULT_EYE_MESSAGES, EyeTrack, type EyeTrackMessages, type EyeTrackingHost, type FaceLandmarkSource } from './eyetrack';
 
 export type DisplayQuestion = Question & {
@@ -1889,22 +1900,29 @@ ${ENDPAGE_CSS}
 // The design library lives in @zapx/survey-schema (designs.ts) so the API can apply a template's design.
 export { THEME_CATEGORIES, THEME_PRESETS, type ThemeCategory, type ThemePreset } from '@zapx/survey-schema';
 
-const FONT_STACKS: Record<Theme['font'], string> = {
-  system: 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',
-  humanist: '"Segoe UI","Gill Sans","Trebuchet MS",Candara,Optima,sans-serif',
-  rounded: 'ui-rounded,"SF Pro Rounded","Nunito","Varela Round","Arial Rounded MT Bold",system-ui,sans-serif',
-  serif: 'Charter,"Bitstream Charter","Sitka Text",Cambria,Georgia,serif',
-  geometric: '"Avenir Next","Avenir","Montserrat","Century Gothic","Futura",system-ui,sans-serif',
-  slab: '"Roboto Slab","Rockwell","Zilla Slab","Courier New",Georgia,serif',
-  mono: 'ui-monospace,"SF Mono","JetBrains Mono","Cascadia Code",Menlo,Consolas,monospace',
-  condensed: '"Bahnschrift","Roboto Condensed","Arial Narrow","Helvetica Neue",system-ui,sans-serif',
-  elegant: '"Didot","Bodoni MT","Playfair Display","Iowan Old Style","Palatino Linotype",Georgia,serif',
-};
-
 /** rgba() of a hex colour. */
 function alpha(hex: string, a: number): string {
   const [r, g, b] = hexToRgb(hex);
   return `rgba(${r},${g},${b},${a})`;
+}
+
+/**
+ * The page background for a picture (ADR 0068): a wash of the page colour over the picture (backgroundOverlay %,
+ * slightly stronger towards the bottom where answers sit), the picture placed by backgroundFit, then the page
+ * colour around it. The picture is a schema-checked base64 data URL, so nothing here can inject CSS.
+ */
+export function backgroundImageCss(theme: Theme): string {
+  const o = Math.max(0, Math.min(90, theme.backgroundOverlay ?? 65)) / 100;
+  const top = Math.max(0, o - 0.1);
+  const bottom = Math.min(0.95, o + 0.1);
+  const wash = o > 0 ? `linear-gradient(${alpha(theme.background, top)},${alpha(theme.background, bottom)}) fixed,` : '';
+  const place = {
+    cover: 'center/cover fixed no-repeat',
+    contain: 'center/contain fixed no-repeat',
+    repeat: 'top left/auto repeat',
+    center: 'center/auto fixed no-repeat',
+  }[theme.backgroundFit ?? 'cover'];
+  return `${wash}url("${theme.backgroundImage}") ${place},${theme.background}`;
 }
 
 /**
@@ -1935,10 +1953,9 @@ function designCss(theme: Theme): string {
       );
       break;
     case 'image':
+      // Inside the studio preview (a box, not the whole window) the picture scrolls with the box, so it is seen.
       if (theme.backgroundImage)
-        color.push(
-          `.zx-root{background:linear-gradient(${alpha(theme.background, 0.55)},${alpha(theme.background, 0.75)}),url("${theme.backgroundImage}") center/cover fixed no-repeat,${theme.background}}`,
-        );
+        color.push(`.zx-root{background:${backgroundImageCss(theme)}}.zx-root.zx-preview{background-attachment:scroll}`);
       break;
     default:
       break;
@@ -2097,6 +2114,8 @@ export function themeWarnings(theme: Theme): string[] {
   if (contrastRatio(theme.text, theme.background) < 4.5) w.push('Text on the page background is hard to read (contrast below 4.5:1).');
   const onAccent = contrastRatio('#ffffff', theme.accent) >= contrastRatio('#111111', theme.accent) ? '#ffffff' : '#111111';
   if (contrastRatio(onAccent, theme.accent) < 4.5) w.push('Button text is hard to read on the accent colour (contrast below 4.5:1).');
+  if (theme.backgroundStyle === 'image' && theme.backgroundImage && (theme.backgroundOverlay ?? 65) < 30)
+    w.push('The background picture is barely washed out (under 30 %): the title and progress may be hard to read on it.');
   return w;
 }
 
@@ -2120,7 +2139,7 @@ export function themeCss(theme: Theme, devices?: DeviceSettings): string {
     `--zx-option-radius:${Math.max(0, Math.round(theme.radius * 0.8))}px`,
   ].join(';');
   const parts = [
-    `.zx-root{font-family:${FONT_STACKS[theme.font]};--zx-radius:${theme.radius}px;--zx-option-radius:${Math.max(0, Math.round(theme.radius * 0.8))}px}`,
+    `${fontFaceCss(theme.font)}.zx-root{font-family:${fontStack(theme.font)};--zx-radius:${theme.radius}px;--zx-option-radius:${Math.max(0, Math.round(theme.radius * 0.8))}px}`,
   ];
   // auto: the theme palette in light mode, the built-in dark palette for respondents in dark mode.
   // Native controls (radio buttons, date pickers) follow the palette, not the host page.

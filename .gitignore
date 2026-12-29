@@ -31,3 +31,6 @@ crash.log
 
 # Per-service settings of the compose stack (environment/README.md): only the examples are committed
 /environment/*.env
+
+# Survey fonts copied from @fontsource at build time (ADR 0068)
+apps/*/public/survey-fonts/
