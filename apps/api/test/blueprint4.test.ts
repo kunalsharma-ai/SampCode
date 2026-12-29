@@ -22,6 +22,7 @@ import { createApp, type ApiApp } from '../src/http/app';
 import { PrismaService } from '../src/common/prisma.service';
 import { AiProvider, type InsightsRequest, type InsightsResult } from '../src/ai/ai-provider';
 import { checkCapture } from '../src/captures/capture.service';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const demo = JSON.parse(readFileSync(join(__dirname, '../../../docs/examples/demo-screener.json'), 'utf8'));
 const run = `bp4${Date.now().toString(36)}`;
@@ -137,6 +138,7 @@ beforeAll(async () => {
   const pid = (await http.post('/api/projects').set(admin).send({ name: 'P4' }).expect(201)).body.id;
   surveyId = (await http.post(`/api/projects/${pid}/surveys`).set(admin).send({ name: 'Choice' }).expect(201)).body.id;
   await http.put(`/api/surveys/${surveyId}/draft`).set(admin).send({ definition: def }).expect(200);
+  await ensureLaunchCountry(http, surveyId, admin);
   await http.post(`/api/surveys/${surveyId}/publish`).set(admin).expect(201);
 
   const parsed = parseSurveyDefinition(def);
@@ -348,6 +350,7 @@ describe('least-fill quota groups', () => {
       ],
     };
     await http.put(`/api/surveys/${sid}/draft`).set(admin).send({ definition: brands }).expect(200);
+    await ensureLaunchCountry(http, sid, admin);
     await http.post(`/api/surveys/${sid}/publish`).set(admin).expect(201);
     vendorId = (await http.post(`/api/projects/${pid}/vendors`).set(admin).send({ name: 'Panel', code: 'PNL' }).expect(201)).body.id;
   });

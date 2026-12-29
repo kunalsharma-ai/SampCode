@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '../http/errors';
+import { ConflictException, NotFoundException, UnprocessableEntityException } from '../http/errors';
 import type { Router } from 'express';
 import { intParam, type RouteKit } from '../http/routes';
 import type { Response as ExpressResponse } from 'express';
@@ -226,6 +226,11 @@ export class SurveysController {
   async setCountries(user: AuthUser, id: string, body: unknown) {
     const input = parseBody(countriesUpdateSchema, body);
     const survey = await this.surveys.getSurvey(user, id);
+    // A launched survey keeps at least one market (ADR 0064); surveys launched before that rule may have none.
+    if (!input.list.length && readCountries(survey.countries).list.length && (survey.liveVersionId || survey.firstPublishedAt))
+      throw new UnprocessableEntityException({
+        message: 'A launched survey needs at least one country. Add another country before removing this one.',
+      });
     const vendorIds = [...new Set(input.list.flatMap((c) => c.vendorIds))];
     if (vendorIds.length) {
       const found = await this.prisma.vendor.count({

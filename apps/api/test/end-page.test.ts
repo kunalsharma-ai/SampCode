@@ -15,6 +15,7 @@ vi.hoisted(() => {
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `ep${Date.now().toString(36)}`;
 let app: ApiApp;
@@ -69,6 +70,7 @@ afterAll(async () => {
 async function publish() {
   const s = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name: 'End pages' }).expect(201)).body;
   await http.put(`/api/surveys/${s.id}/draft`).set(auth).send({ definition }).expect(200);
+  await ensureLaunchCountry(http, s.id, auth);
   await http.post(`/api/surveys/${s.id}/publish`).set(auth).expect(201);
   const links = (await http.get(`/api/surveys/${s.id}/links`).set(auth).expect(200)).body;
   return { key: new URL(links.publicUrl).pathname.split('/').pop()!, testUrl: links.testUrl as string | undefined };
@@ -107,6 +109,7 @@ describe('End pages', () => {
   it('keeps test responses on the end page', async () => {
     const s = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name: 'End pages test' }).expect(201)).body;
     await http.put(`/api/surveys/${s.id}/draft`).set(auth).send({ definition }).expect(200);
+    await ensureLaunchCountry(http, s.id, auth);
     await http.post(`/api/surveys/${s.id}/publish`).set(auth).expect(201);
     const { url } = (await http.post(`/api/surveys/${s.id}/links`).set(auth).send({ test: true }).expect(201)).body;
     const u = new URL(url);

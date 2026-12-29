@@ -31,6 +31,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { surveyStatusLabel } from '@/lib/surveyStatus';
 import { useMe } from '@/lib/useMe';
 import { can } from '@/lib/permissions';
 import { useThemeModule } from '@/lib/theme/ThemeProvider';
@@ -642,7 +643,7 @@ export default function DashboardPage() {
                       <Link href={`/surveys/${s.id}`} className="nx-recent-name" title={s.name}>
                         {s.name}
                       </Link>
-                      <span className={`badge ${s.status.toLowerCase()}`}>{s.status.toLowerCase()}</span>
+                      <span className={`badge ${s.status.toLowerCase()}`}>{surveyStatusLabel(s.status)}</span>
                       <span className="small muted nx-recent-meta" title={`${fmt(s.completes)} completes of ${fmt(s.responses)} responses`}>
                         {fmt(s.responses)} resp. · {s.responses ? `${rate}%` : '–'} · {new Date(s.updatedAt).toLocaleDateString()}
                       </span>

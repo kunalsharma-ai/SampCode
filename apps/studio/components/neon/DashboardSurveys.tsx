@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ClipboardList, Plus } from 'lucide-react';
 import { api } from '@/lib/api';
+import { surveyStatusLabel } from '@/lib/surveyStatus';
 import { ErrorNote } from '@/components/Shell';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { publishInfo, type PublishFields } from '@/lib/publishInfo';
@@ -23,8 +24,6 @@ interface Row extends PublishFields {
   completes: number;
 }
 
-const STATUS_LABEL: Record<string, string> = { DRAFT: 'draft', LIVE: 'live', PAUSED: 'hold', CLOSED: 'closed' };
-
 export function DashboardSurveys({ canEdit, onNew }: { canEdit: boolean; onNew: () => void }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -32,16 +31,23 @@ export function DashboardSurveys({ canEdit, onNew }: { canEdit: boolean; onNew: 
   const [pageNo, setPageNo] = useState(1);
   const [pageSize, setPageSize] = usePageSize('sampcode.dashboard.pageSize', 10);
   useEffect(() => {
+    // A newer page or size replaces this request: its late answer must not show.
+    let stale = false;
     void api<{ total: number; items: Row[] }>(`/surveys?sort=edited&page=${pageNo}&pageSize=${pageSize}`).then(
       (p) => {
+        if (stale) return;
         setRows(p.items);
         setTotal(p.total);
       },
       (e) => {
+        if (stale) return;
         setError(e);
         setRows([]);
       },
     );
+    return () => {
+      stale = true;
+    };
   }, [pageNo, pageSize]);
   return (
     <section className="panel nx-card" aria-labelledby="dash-surveys-title" data-testid="dashboard-surveys">
@@ -91,7 +97,7 @@ export function DashboardSurveys({ canEdit, onNew }: { canEdit: boolean; onNew: 
                     <div className="muted small">{s.client ?? 'No client'}</div>
                   </td>
                   <td data-label="Status">
-                    <span className={`badge ${s.status.toLowerCase()}`}>{STATUS_LABEL[s.status] ?? s.status.toLowerCase()}</span>
+                    <span className={`badge ${s.status.toLowerCase()}`}>{surveyStatusLabel(s.status)}</span>
                   </td>
                   <td data-label="Published" className="small" data-testid="survey-publish-info">
                     {publishInfo(s)}

@@ -12,7 +12,8 @@ import {
   type Presentation,
   type SurveyDefinition,
 } from '@zapx/survey-schema';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
+import { surveyStatusLabel } from '@/lib/surveyStatus';
 import { useMe } from '@/lib/useMe';
 import { can } from '@/lib/permissions';
 import { useThemeModule } from '@/lib/theme/ThemeProvider';
@@ -466,7 +467,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       setPublished({ version: r.version.version });
       return true;
     } catch (e) {
-      setError(e);
+      // No country yet (ADR 0064): ask for it in the launch pop-up instead of showing the error.
+      if (e instanceof ApiError && e.body?.code === 'COUNTRY_REQUIRED') setChoosingLaunch(phone?.inPhoneApp ? 'phone' : 'any');
+      else setError(e);
       return false;
     } finally {
       setBusy(false);
@@ -614,7 +617,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         }
       >
         <span className="row small">
-          <span className={`badge ${survey.status.toLowerCase()}`}>{survey.status.toLowerCase()}</span>
+          <span className={`badge ${survey.status.toLowerCase()}`}>{surveyStatusLabel(survey.status)}</span>
           <span>
             Editing draft v{draft.version}
             {draft.status !== 'DRAFT' ? ` (${draft.status.toLowerCase()})` : ''} · live version: {live ? `v${live.version}` : 'none'}
@@ -646,6 +649,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       {choosingLaunch ? (
         <LaunchModeDialog
           surveyId={id}
+          projectId={survey.projectId}
           name={survey.name}
           published={!!survey.liveVersionId}
           phoneOnly={choosingLaunch === 'phone'}
@@ -1196,20 +1200,21 @@ function Distribute({ survey, readOnly, onChanged }: { survey: SurveyDetail; rea
             <InfoTip k="section.fieldStatus" />
           </h2>
           <p>
-            Currently <span className={`badge ${survey.status.toLowerCase()}`}>{survey.status.toLowerCase()}</span>
+            Currently <span className={`badge ${survey.status.toLowerCase()}`}>{surveyStatusLabel(survey.status)}</span>
           </p>
           <p className="muted small">
-            Paused and closed surveys send new respondents to the quota-full redirect. Respondents already in progress can finish.
+            Surveys on Hold and closed surveys send new respondents to the quota-full redirect. Respondents already in progress can finish.
           </p>
           {!readOnly ? (
             <div className="row">
-              <button onClick={() => setStatus('LIVE')} disabled={survey.status === 'LIVE'}>
+              {/* Kunal 2026-12-28: each button wears its status colour (Live green, Hold amber, Closed red). */}
+              <button className="status-btn status-live" onClick={() => setStatus('LIVE')} disabled={survey.status === 'LIVE'}>
                 Go live
               </button>
-              <button onClick={() => setStatus('PAUSED')} disabled={survey.status === 'PAUSED'}>
-                Pause
+              <button className="status-btn status-paused" onClick={() => setStatus('PAUSED')} disabled={survey.status === 'PAUSED'}>
+                Hold
               </button>
-              <button className="danger" onClick={() => setStatus('CLOSED')} disabled={survey.status === 'CLOSED'}>
+              <button className="status-btn status-closed" onClick={() => setStatus('CLOSED')} disabled={survey.status === 'CLOSED'}>
                 Close
               </button>
             </div>
@@ -1638,7 +1643,7 @@ function SurveyManage({
           <dl className="sc-facts">
             <dt>Status</dt>
             <dd>
-              <span className={`badge ${survey.status.toLowerCase()}`}>{survey.status.toLowerCase()}</span>
+              <span className={`badge ${survey.status.toLowerCase()}`}>{surveyStatusLabel(survey.status)}</span>
               {survey.archivedAt ? <span className="badge">archived</span> : null}
             </dd>
             <dt>Survey ID</dt>

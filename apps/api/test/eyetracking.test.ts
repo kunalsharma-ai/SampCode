@@ -17,6 +17,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { formatEyeTrack, type GazeSample } from '@zapx/survey-schema';
 import { createApp, type ApiApp } from '../src/http/app';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `eye${Date.now().toString(36)}`;
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(200, 7)]);
@@ -94,6 +95,7 @@ afterAll(async () => {
 describe('webcam eye tracking (experimental)', () => {
   it('publishes only with a picture, and warns that it is experimental', async () => {
     await http.put(`/api/surveys/${surveyId}/draft`).set(admin).send({ definition: definition() }).expect(200);
+    await ensureLaunchCountry(http, surveyId, admin);
     const refused = await http.post(`/api/surveys/${surveyId}/publish`).set(admin);
     expect(refused.status).toBeGreaterThanOrEqual(400);
     expect(JSON.stringify(refused.body)).toMatch(/picture/);
@@ -106,6 +108,7 @@ describe('webcam eye tracking (experimental)', () => {
         .expect(200)
     ).body;
     expect(JSON.stringify(saved)).toMatch(/EXPERIMENTAL/);
+    await ensureLaunchCountry(http, surveyId, admin);
     await http.post(`/api/surveys/${surveyId}/publish`).set(admin).expect(201);
     await http.post(`/api/surveys/${surveyId}/status`).set(admin).send({ status: 'LIVE' });
   });

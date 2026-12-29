@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Archive, Building2, ClipboardList, Copy, ExternalLink, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { api } from '@/lib/api';
+import { SURVEY_STATUS_LABEL, surveyStatusLabel } from '@/lib/surveyStatus';
 import { useMe } from '@/lib/useMe';
 import { can } from '@/lib/permissions';
 import { ErrorNote, Shell, copyText } from '@/components/Shell';
@@ -62,7 +63,7 @@ interface Page {
 
 const STATUSES = ['', 'DRAFT', 'LIVE', 'PAUSED', 'CLOSED'] as const;
 /** What the team calls each status (as on projects: paused is "Hold"). */
-const STATUS_LABEL: Record<string, string> = { '': 'All', DRAFT: 'Draft', LIVE: 'Live', PAUSED: 'Hold', CLOSED: 'Closed' };
+const STATUS_LABEL: Record<string, string> = { '': 'All', ...SURVEY_STATUS_LABEL };
 
 /** Columns "Customize" can add (issue #133). Off by default: the list looks as before until one is ticked. */
 const OPTIONAL_COLUMNS = [
@@ -157,24 +158,32 @@ export default function SurveysPage() {
   }, [customizing]);
   // Search as you type, a moment after the last key.
   useEffect(() => {
+    // Only a changed search goes back to page 1; on first render this would undo a quick page click.
+    if (q.trim() === query) return;
     const t = setTimeout(() => {
       setQuery(q.trim());
       setPageNo(1);
     }, 300);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, query]);
 
+  // Only the latest request may show: an older, slower answer (for example the default page size,
+  // before the remembered one is read) must not replace it.
+  const latest = useRef(0);
   const load = useCallback(async () => {
+    const ticket = ++latest.current;
     const p = new URLSearchParams({ sort, page: String(pageNo), pageSize: String(pageSize) });
     if (query) p.set('q', query);
     if (status) p.set('status', status);
     if (archived) p.set('archived', 'true');
     if (clientId) p.set('clientId', clientId);
     try {
-      setData(await api<Page>(`/surveys?${p}`));
+      const page = await api<Page>(`/surveys?${p}`);
+      if (ticket !== latest.current) return;
+      setData(page);
       setError(null);
     } catch (e) {
-      setError(e);
+      if (ticket === latest.current) setError(e);
     }
   }, [query, status, archived, clientId, sort, pageNo, pageSize]);
   useEffect(() => {
@@ -223,12 +232,14 @@ export default function SurveysPage() {
               key={s || 'all'}
               role="tab"
               aria-selected={!archived && status === s}
+              className={s ? `status-tab status-${s.toLowerCase()}` : undefined}
               onClick={() => {
                 setArchived(false);
                 setStatus(s);
                 setPageNo(1);
               }}
             >
+              {s ? <span className="status-dot" aria-hidden="true" /> : null}
               {STATUS_LABEL[s]}
             </button>
           ))}
@@ -394,7 +405,7 @@ export default function SurveysPage() {
                     <td data-label="Status">
                       {canPublish && quickChoices(s).length ? (
                         <select
-                          className={`nx-quick-status survey-${s.status.toLowerCase()}`}
+                          className={`nx-quick-status status-${s.status.toLowerCase()}`}
                           value={s.status}
                           aria-label={`Status of ${s.name}`}
                           title="Live surveys can go on Hold and back. Open the survey to close it."
@@ -404,7 +415,7 @@ export default function SurveysPage() {
                           }
                         >
                           {quickChoices(s).map(([k, label]) => (
-                            <option key={k} value={k}>
+                            <option key={k} value={k} className={`status-${k.toLowerCase()}`}>
                               {label}
                             </option>
                           ))}
@@ -414,7 +425,7 @@ export default function SurveysPage() {
                           className={`badge ${s.status.toLowerCase()}`}
                           title={s.status === 'DRAFT' ? 'Publish the survey to make it live' : undefined}
                         >
-                          {STATUS_LABEL[s.status]?.toLowerCase() ?? s.status.toLowerCase()}
+                          {surveyStatusLabel(s.status)}
                         </span>
                       )}
                       {s.archivedAt ? <span className="badge">archived</span> : null}

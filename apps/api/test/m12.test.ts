@@ -20,6 +20,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
 import { PrismaService } from '../src/common/prisma.service';
 import { CaptureService, checkCapture } from '../src/captures/capture.service';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `m12${Date.now().toString(36)}`;
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(400, 3)]);
@@ -44,6 +45,7 @@ async function member(role: 'VIEWER' | 'INTERVIEWER', name: string = role) {
 async function publish(name: string, definition: unknown) {
   const id = (await http.post(`/api/projects/${projectId}/surveys`).set(admin).send({ name }).expect(201)).body.id as string;
   await http.put(`/api/surveys/${id}/draft`).set(admin).send({ definition }).expect(200);
+  await ensureLaunchCountry(http, id, admin, ['GB', 'FR']);
   await http.post(`/api/surveys/${id}/publish`).set(admin).expect(201);
   return id;
 }

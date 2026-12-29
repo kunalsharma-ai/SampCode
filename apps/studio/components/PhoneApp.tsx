@@ -14,9 +14,11 @@ import { useRouter } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Globe, Mic, Phone, Smartphone } from 'lucide-react';
 import { api } from '@/lib/api';
+import { surveyStatusLabel } from '@/lib/surveyStatus';
 import { ErrorNote } from '@/components/Shell';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { PhoneInterviewers } from '@/components/PhoneInterviewers';
+import { LaunchCountry, saveLaunchCountry, useLaunchCountryNeeded, type LaunchCountryValue } from '@/components/LaunchCountry';
 
 export const DEFAULT_RECORDING_NOTICE = 'This call is recorded for quality and training purposes.';
 
@@ -35,9 +37,6 @@ export interface PhoneState {
 
 /** Fieldwork > Calls, opened on this survey's calls. */
 export const phoneSurveyHref = (surveyId: string) => `/calls?survey=${encodeURIComponent(surveyId)}`;
-
-const STATUS_LABEL: Record<string, string> = { DRAFT: 'Draft', LIVE: 'Live', PAUSED: 'Hold', CLOSED: 'Closed' };
-export const surveyStatusLabel = (s: string) => STATUS_LABEL[s] ?? s.toLowerCase();
 
 /** Call recording option + the Phone button. */
 export function PhoneAppCard({ surveyId, readOnly, compact }: { surveyId: string; readOnly?: boolean; compact?: boolean }) {
@@ -554,6 +553,7 @@ export type LaunchMode = 'online' | 'phone';
  */
 export function LaunchModeDialog({
   surveyId,
+  projectId,
   name,
   published = false,
   phoneOnly = false,
@@ -561,6 +561,7 @@ export function LaunchModeDialog({
   onClose,
 }: {
   surveyId: string;
+  projectId?: string;
   name: string;
   /** Already published (the phone icon on a live survey): the button only launches by phone. */
   published?: boolean;
@@ -571,6 +572,26 @@ export function LaunchModeDialog({
   const titleId = useId();
   const [mode, setMode] = useState<LaunchMode>(phoneOnly ? 'phone' : 'online');
   const [interviewerIds, setInterviewerIds] = useState<string[]>([]);
+  // The first launch needs a country (Kunal, 2026-12-28, ADR 0064).
+  const { needed: countryNeeded } = useLaunchCountryNeeded(surveyId, published);
+  const [country, setCountry] = useState<LaunchCountryValue>({ code: '', target: null, vendorIds: [], linkMode: 'COMMON' });
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<unknown>(null);
+  const confirmLaunch = async () => {
+    if (countryNeeded) {
+      setSaving(true);
+      setSaveError(null);
+      try {
+        await saveLaunchCountry(surveyId, country);
+      } catch (e) {
+        setSaveError(e);
+        return;
+      } finally {
+        setSaving(false);
+      }
+    }
+    onChoose(mode, mode === 'phone' ? interviewerIds : []);
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -608,10 +629,17 @@ export function LaunchModeDialog({
             )}
           </div>
         )}
+        {countryNeeded ? <LaunchCountry surveyId={surveyId} projectId={projectId} value={country} onChange={setCountry} /> : null}
         {mode === 'phone' ? (
           <div className="panel sc-launch-interviewers">
             <PhoneInterviewers mode="pick" surveyId={surveyId} selected={interviewerIds} onChange={setInterviewerIds} />
           </div>
+        ) : null}
+        <ErrorNote error={saveError} />
+        {countryNeeded && !country.code ? (
+          <p className="small warn-text" role="status" style={{ margin: 0 }} data-testid="launch-country-hint">
+            Choose a country to launch this survey.
+          </p>
         ) : null}
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <button type="button" onClick={onClose}>
@@ -620,7 +648,8 @@ export function LaunchModeDialog({
           <button
             type="button"
             className="primary"
-            onClick={() => onChoose(mode, mode === 'phone' ? interviewerIds : [])}
+            onClick={() => void confirmLaunch()}
+            disabled={countryNeeded === null || saving || (countryNeeded && !country.code)}
             data-testid="launch-confirm"
           >
             {mode === 'online'

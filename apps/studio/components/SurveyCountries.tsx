@@ -119,7 +119,7 @@ export function SurveyCountries({
         <span className="muted small">
           {info.list.length
             ? `${info.list.length} ${info.list.length === 1 ? 'country' : 'countries'}`
-            : 'No countries yet: the survey runs everywhere.'}
+            : 'No countries yet: add at least one before launching the survey.'}
         </span>
       </div>
       <p className="muted small" style={{ margin: 0 }}>

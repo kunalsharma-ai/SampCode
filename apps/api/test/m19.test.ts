@@ -26,6 +26,7 @@ import { createApp, type ApiApp } from '../src/http/app';
 import { PrismaService } from '../src/common/prisma.service';
 import { TelephonyService, TwilioProvider, twilioSignature } from '../src/cati/telephony.service';
 import { clearIntegrations, saveIntegration } from './support/integrations';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const demo = JSON.parse(readFileSync(join(__dirname, '../../../docs/examples/demo-screener.json'), 'utf8'));
 const run = `m19${Date.now().toString(36)}`;
@@ -47,6 +48,7 @@ const seen: Array<{ method: string; path: string; auth?: string; form: URLSearch
 async function phoneSurvey(name: string, dialer?: { recordCalls: boolean; recordingNotice?: string }) {
   const id = (await http.post(`/api/projects/${projectId}/surveys`).set(admin).send({ name }).expect(201)).body.id as string;
   await http.put(`/api/surveys/${id}/draft`).set(admin).send({ definition: demo }).expect(200);
+  await ensureLaunchCountry(http, id, admin);
   await http.post(`/api/surveys/${id}/publish`).set(admin).expect(201);
   await http.post(`/api/surveys/${id}/capi/assignments`).set(admin).send({ interviewerId: anaId }).expect(201);
   if (dialer)

@@ -4,6 +4,7 @@
  * Start. Checked in the studio preview, on the test link and on the live link.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { ensureLaunchCountry } from './confirm-helper';
 
 const run = `wp${Date.now().toString(36)}`;
 const csrf = { 'x-zapx-csrf': '1' };
@@ -96,6 +97,7 @@ test('welcome page with instructions and a Start button before the first questio
   await tester.close();
 
   // --- Live link ---
+  await ensureLaunchCountry(page, survey.id);
   expect((await page.request.post(`/api/surveys/${survey.id}/publish`, { headers: csrf })).ok()).toBe(true);
   const ctx = await browser.newContext({ baseURL: 'http://localhost:5173' });
   const r = await ctx.newPage();

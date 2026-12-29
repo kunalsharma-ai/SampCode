@@ -218,7 +218,7 @@ const entries = {
       'Click "End links" to give a vendor different end links in one country; otherwise its common end links are used.',
     ],
     where:
-      "Before launch. Respondents from other countries, or from a vendor that does not send to their country, are screened out with the vendor's terminate link.",
+      "Before launch: every survey needs at least one country to launch, and the launch pop-up asks for it. Respondents from other countries, or from a vendor that does not send to their country, are screened out with the vendor's terminate link.",
     tip: 'Test links are never screened out, so you can try every country.',
   },
   'section.redirectDefaults': {
@@ -631,6 +631,16 @@ const entries = {
     how: ['Add a language, translate the texts and mark them reviewed.'],
     where: 'Use it for multi-country studies.',
   },
+  'section.survey-view': {
+    title: 'Survey view',
+    what: 'The survey as respondents see it, in the language you are translating (respondent view).',
+    how: [
+      'Click View (or any text) on a question in the middle to show that question here; it updates as you type.',
+      'Switch Desktop, Tablet or Phone to check that longer translations still fit.',
+      'Answers you click here are not saved and never count as responses.',
+    ],
+    where: 'Use it to check each translation in place before you publish.',
+  },
   'section.language': {
     title: 'Translation',
     what: 'The translation of every text into this language.',
@@ -676,8 +686,8 @@ const entries = {
   },
   'section.fieldStatus': {
     title: 'Field status',
-    what: 'Whether the survey is live, paused or closed. Paused and closed surveys send new respondents to the quota-full redirect; people already in progress can finish.',
-    how: ['Use Go live, Pause or Close.'],
+    what: 'Whether the survey is Live, on Hold or Closed. Surveys on Hold and closed surveys send new respondents to the quota-full redirect; people already in progress can finish.',
+    how: ['Use Go live, Hold or Close.', 'Each status has its own colour everywhere: Live green, Hold amber, Draft blue, Closed red.'],
     where: 'Close the survey when quotas are met, so no extra respondents come in.',
   },
   'section.invitations': {

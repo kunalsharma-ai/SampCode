@@ -18,6 +18,7 @@ import { config } from '../config';
 import { integration } from '../platform/integrations';
 import { type SecretBox } from '../platform/secret-box';
 import { type SurveysService } from '../surveys/surveys.service';
+import { addVendorToSurveyCountries } from '../surveys/survey-countries';
 
 /** The vendor code SAMPLEON respondents enter with. Reserved per project. */
 export const SAMPLEON_VENDOR_CODE = 'SAMPLEON';
@@ -149,6 +150,7 @@ export class SampleonService {
         secret: randomBytes(32).toString('hex'),
       },
     });
+    await addVendorToSurveyCountries(this.prisma, user.tenantId, projectId, vendor.id);
     await this.audit.record(user, 'vendor.create', 'vendor', vendor.id, { code: vendor.code, integration: 'SAMPLEON' });
     return vendor;
   }

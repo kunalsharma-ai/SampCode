@@ -21,6 +21,7 @@ import { createApp, type ApiApp } from '../src/http/app';
 import { PrismaService } from '../src/common/prisma.service';
 import { WebhookService } from '../src/integrations/webhook.service';
 import { verifyWebhook } from '../src/integrations/webhook-signing';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const demo = JSON.parse(readFileSync(join(__dirname, '../../../docs/examples/demo-screener.json'), 'utf8'));
 const run = `m6${Date.now().toString(36)}`;
@@ -63,6 +64,7 @@ async function liveSurvey(projectId: string, name: string, quality: Record<strin
     .set(auth)
     .send({ definition: { ...demo, settings: { quality } } })
     .expect(200);
+  await ensureLaunchCountry(http, id, auth);
   await http.post(`/api/surveys/${id}/publish`).set(auth).expect(201);
   return id;
 }
@@ -362,6 +364,7 @@ describe('outbound webhooks', () => {
     await http.post(`/api/surveys/${surveyId}/status`).set(auth).send({ status: 'PAUSED' }).expect(201);
     await http.post(`/api/surveys/${surveyId}/status`).set(auth).send({ status: 'LIVE' }).expect(201);
     await http.put(`/api/surveys/${surveyId}/draft`).set(auth).send({ definition: demo }).expect(200);
+    await ensureLaunchCountry(http, surveyId, auth);
     await http.post(`/api/surveys/${surveyId}/publish`).set(auth).expect(201);
     await deliver();
     // Delivery order is not guaranteed; receivers order by createdAt.

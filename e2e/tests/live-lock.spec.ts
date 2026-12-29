@@ -7,6 +7,7 @@
  * - A published survey's status goes Live <-> Hold from All surveys (issue #144: the project list and page are gone).
  */
 import { expect, test } from '@playwright/test';
+import { ensureLaunchCountry } from './confirm-helper';
 
 const run = `lk${Date.now().toString(36)}`;
 const csrf = { 'x-zapx-csrf': '1' };
@@ -41,6 +42,7 @@ test('test link before publish, live lock, and quick project status', async ({ p
   await expect(page.getByRole('navigation', { name: 'Survey outline' })).toBeVisible();
 
   // 3. After publishing: the editing tabs are hidden, the list is view only, and editing asks first.
+  await ensureLaunchCountry(page, survey.id);
   expect((await page.request.post(`/api/surveys/${survey.id}/publish`, { headers: csrf })).ok()).toBe(true);
   await page.reload();
   const tabs = page.getByRole('tablist', { name: 'Survey sections' });
@@ -93,5 +95,5 @@ test('test link before publish, live lock, and quick project status', async ({ p
   await page.reload();
   const draftRow = page.getByTestId('survey-table').getByRole('row', { name: new RegExp(`Draft ${run}`) });
   await expect(draftRow.getByTestId('survey-quick-status')).toHaveCount(0);
-  await expect(draftRow).toContainText('draft');
+  await expect(draftRow).toContainText('Draft');
 });
