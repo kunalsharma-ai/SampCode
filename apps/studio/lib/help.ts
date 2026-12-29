@@ -630,6 +630,16 @@ const entries = {
     how: ['Add a language, translate the texts and mark them reviewed.'],
     where: 'Use it for multi-country studies.',
   },
+  'section.survey-view': {
+    title: 'Survey view',
+    what: 'The survey as respondents see it, in the language you are translating (respondent view).',
+    how: [
+      'Click View (or any text) on a question in the middle to show that question here; it updates as you type.',
+      'Switch Desktop, Tablet or Phone to check that longer translations still fit.',
+      'Answers you click here are not saved and never count as responses.',
+    ],
+    where: 'Use it to check each translation in place before you publish.',
+  },
   'section.language': {
     title: 'Translation',
     what: 'The translation of every text into this language.',
