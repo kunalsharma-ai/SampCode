@@ -40,6 +40,7 @@ import { Assist } from '@/components/Assist';
 import { QaLab } from '@/components/QaLab';
 import { DesignStudio } from '@/components/DesignStudio';
 import { Languages } from '@/components/Languages';
+import { FieldworkStrip } from '@/components/FieldworkStrip';
 import { Quality } from '@/components/Quality';
 import { CapiAssignments } from '@/components/CapiAssignments';
 import { Supervisor } from '@/components/Supervisor';
@@ -658,6 +659,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       ) : null}
       {/* The survey link bar shows once the survey is published (Kunal, 2026-12-16); drafts use the test link in Share & manage. */}
       {links && isLive ? <SurveyLinkBar links={links} onShare={() => setTab('share')} /> : null}
+      {/* Key fieldwork numbers pinned under the top bar on every tab once published (Kunal, 2026-12-28). */}
+      {isLive ? <FieldworkStrip surveyId={id} onOpen={() => setTab('quality')} /> : null}
       {notice ? <p className="ok-text">{notice}</p> : null}
       <ErrorNote error={error} />
       {isLive && !locked ? <LiveChangesNotice changes={liveChanges} /> : null}
