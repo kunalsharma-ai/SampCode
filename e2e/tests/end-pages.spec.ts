@@ -4,6 +4,7 @@
  * after 5 seconds, and they can continue at once or stay on the page.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { ensureLaunchCountry } from './confirm-helper';
 
 const run = `ep${Date.now().toString(36)}`;
 const csrf = { 'x-zapx-csrf': '1' };
@@ -50,6 +51,7 @@ test('end pages count down and go to www.sampledge.com when no end link is set',
   const project = await (await page.request.post('/api/projects', { data: { name: `End ${run}` }, headers: csrf })).json();
   const survey = await (await page.request.post(`/api/projects/${project.id}/surveys`, { data: { name: 'Coffee' }, headers: csrf })).json();
   expect((await page.request.put(`/api/surveys/${survey.id}/draft`, { data: { definition }, headers: csrf })).ok()).toBe(true);
+  await ensureLaunchCountry(page, survey.id);
   expect((await page.request.post(`/api/surveys/${survey.id}/publish`, { headers: csrf })).ok()).toBe(true);
 
   const ctx = await browser.newContext({ baseURL: 'http://localhost:5173', viewport: { width: 1280, height: 860 } });

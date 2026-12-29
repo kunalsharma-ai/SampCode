@@ -1876,3 +1876,16 @@ input.nx-rule-message {
   justify-content: space-between;
   flex-wrap: wrap;
 }
+
+/* First launch asks for the survey's market (Kunal 2026-12-28, ADR 0064). */
+.sc-launch-country {
+  margin: 0;
+  border: 1px solid var(--q-border);
+}
+.sc-launch-country-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  padding: 0 4px;
+}

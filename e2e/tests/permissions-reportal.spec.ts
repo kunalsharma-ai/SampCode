@@ -4,6 +4,7 @@
  * Set SHOTS=<folder> to also save screenshots.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { ensureLaunchCountry } from './confirm-helper';
 
 const run = `pr${Date.now().toString(36)}`;
 const patEmail = `pat-${run}@test.zapx`;
@@ -57,6 +58,7 @@ test('users with permission checkboxes and the survey reportal link', async ({ p
   };
   const survey = await call('/surveys', { name: 'Reportal wave', title: 'Acme customer panel' });
   await call(`/surveys/${survey.id}/draft`, { definition }, 'put');
+  await ensureLaunchCountry(page, survey.id);
   await call(`/surveys/${survey.id}/publish`, {});
   await call(`/surveys/${survey.id}/target`, { targetCompletes: 50 }, 'put');
 

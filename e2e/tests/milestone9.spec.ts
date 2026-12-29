@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { ensureLaunchCountry } from './confirm-helper';
 
 const run = `m9${Date.now().toString(36)}`;
 const demo = JSON.parse(readFileSync(join(__dirname, '../../docs/examples/demo-screener.json'), 'utf8'));
@@ -31,6 +32,7 @@ test('a call list worked by an interviewer', async ({ page, browser }) => {
   const project = await post('/projects', { name: 'Phone study' });
   const survey = await post(`/projects/${project.id}/surveys`, { name: 'Phone screener' });
   await post(`/surveys/${survey.id}/draft`, { definition: demo }, 'put');
+  await ensureLaunchCountry(page, survey.id);
   await post(`/surveys/${survey.id}/publish`, {});
   const ivy = await post('/users', {
     name: 'Ivy Caller',

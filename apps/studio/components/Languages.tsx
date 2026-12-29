@@ -368,7 +368,8 @@ export function Languages({
         {!lang || !status ? (
           <p className="muted">
             Add a language to start translating. Every question and answer of the survey is then listed here with its translation next to
-            it. Translations never change question ids, answer codes or logic.
+            it. Translations never change question ids, answer codes or logic. The survey view on the right shows the survey as respondents
+            see it.
           </p>
         ) : (
           <>
@@ -719,8 +720,15 @@ export function Languages({
 
       <aside className="panel stack lang-ws-preview" data-testid="translation-preview">
         <h3 style={{ margin: 0 }}>
-          <Eye size={15} aria-hidden /> {lang ? `${lang.name} view` : 'Respondent view'}
+          <Eye size={15} aria-hidden /> {lang ? `Survey view: ${lang.name}` : 'Survey view'}
+          <InfoTip k="section.survey-view" />
         </h3>
+        <p className="callout small" style={{ margin: 0 }} data-testid="survey-view-note">
+          <strong>Note:</strong> this is the survey exactly as respondents see it
+          {lang ? ` in ${lang.name}` : ''}. Use it to check every translation in place before you publish.{' '}
+          {lang ? '' : 'Add or pick a language on the left to see the survey in that language. '}
+          Answers you click here are not saved and never count as responses.
+        </p>
         {shownQuestion ? (
           <p className="muted small" style={{ margin: 0 }}>
             Question {groups.find((g) => g.id === shownQuestion)?.number} ({shownQuestion}) as respondents see it, updated as you type.

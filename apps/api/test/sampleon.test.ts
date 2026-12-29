@@ -27,6 +27,7 @@ import { createApp, type ApiApp } from '../src/http/app';
 import { clearIntegrations, saveIntegration } from './support/integrations';
 import { PrismaService } from '../src/common/prisma.service';
 import { CallbackWorker } from '../src/integrations/callback.worker';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const CLIENT_SECRET = 'zapx-client-secret-at-sampleon';
 const OUTCOME_SECRET = 'zapx-outcome-secret-at-sampleon';
@@ -142,6 +143,7 @@ beforeAll(async () => {
   projectId = (await http.post('/api/projects').set(auth).send({ name: 'Independent study' }).expect(201)).body.id;
   surveyId = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name: 'Cardiology tracker' }).expect(201)).body.id;
   await http.put(`/api/surveys/${surveyId}/draft`).set(auth).send({ definition: demo }).expect(200);
+  await ensureLaunchCountry(http, surveyId, auth);
   await http.post(`/api/surveys/${surveyId}/publish`).set(auth).expect(201);
 });
 

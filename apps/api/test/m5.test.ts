@@ -17,6 +17,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
 import { PrismaService } from '../src/common/prisma.service';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const demo = JSON.parse(readFileSync(join(__dirname, '../../../docs/examples/demo-screener.json'), 'utf8'));
 const run = `m5${Date.now().toString(36)}`;
@@ -39,6 +40,7 @@ async function surveyWith(name: string, quality: Record<string, unknown>) {
   const id = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name }).expect(201)).body.id as string;
   const def = { ...demo, settings: { quality } };
   await http.put(`/api/surveys/${id}/draft`).set(auth).send({ definition: def }).expect(200);
+  await ensureLaunchCountry(http, id, auth);
   await http.post(`/api/surveys/${id}/publish`).set(auth).expect(201);
   return id;
 }

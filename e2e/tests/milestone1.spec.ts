@@ -50,7 +50,7 @@ test('program, publish, respond, redirect, export', async ({ page, context }) =>
   await openVendors(page);
 
   // --- Vendor from the Sampledge preset ---
-  await page.getByLabel('Vendor to add').selectOption('preset:sampledge');
+  await page.getByLabel('Vendor to add', { exact: true }).selectOption('preset:sampledge');
   await page.getByRole('button', { name: '+ Add vendor' }).click();
   await expect(page.getByTestId('vendor-editor').getByLabel('Quota full URL')).toHaveValue(
     'https://platform.sampledge.com/response/status?status=[STATUS]&uid=[UID]',

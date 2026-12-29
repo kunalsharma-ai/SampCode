@@ -15,6 +15,7 @@ vi.hoisted(() => {
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `rdg${Date.now().toString(36)}`;
 let app: ApiApp;
@@ -341,6 +342,7 @@ describe('Companies: one list, client and/or vendor (issue #134), survey title a
       .send({ presentation: { theme: {} } })
       .expect(200);
     expect((await theme(s3.id)).headerText).toBeUndefined();
+    await ensureLaunchCountry(http, s3.id, auth);
     await http.post(`/api/surveys/${s3.id}/publish`).set(auth).expect(201);
     // Completes needed, asked after publishing (Kunal, 2026-12-24), shown as the target in the list.
     await http.put(`/api/surveys/${s3.id}/target`).set(auth).send({ targetCompletes: 0 }).expect(400);
@@ -360,6 +362,7 @@ describe('Welcome image', () => {
     const media = (await http.post(`/api/surveys/${s.id}/media`).set(auth).attach('file', png, 'logo.png').expect(201)).body;
     const def = { ...definition, welcomeImage: { kind: 'image', id: media.id, alt: 'Acme logo' } };
     await http.put(`/api/surveys/${s.id}/draft`).set(auth).send({ definition: def }).expect(200);
+    await ensureLaunchCountry(http, s.id, auth);
     await http.post(`/api/surveys/${s.id}/publish`).set(auth).expect(201);
     const links = (await http.get(`/api/surveys/${s.id}/links`).set(auth).expect(200)).body;
     const start = (

@@ -21,6 +21,7 @@ import { createApp, type ApiApp } from '../src/http/app';
 import { PrismaService } from '../src/common/prisma.service';
 import { JobWorker } from '../src/jobs/job.worker';
 import { DeepgramProvider, TranscriptionService } from '../src/captures/transcription.service';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `m17${Date.now().toString(36)}`;
 const WEBM = (n: number) => Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(2000, n)]);
@@ -125,6 +126,7 @@ beforeAll(async () => {
   const pid = (await http.post('/api/projects').set(admin).send({ name: 'Doorstep' }).expect(201)).body.id;
   surveyId = (await http.post(`/api/projects/${pid}/surveys`).set(admin).send({ name: 'Doorstep' }).expect(201)).body.id;
   await http.put(`/api/surveys/${surveyId}/draft`).set(admin).send({ definition }).expect(200);
+  await ensureLaunchCountry(http, surveyId, admin);
   await http.post(`/api/surveys/${surveyId}/publish`).set(admin).expect(201);
   versionId = (await prisma.survey.findUniqueOrThrow({ where: { id: surveyId } })).liveVersionId!;
   await http.post(`/api/surveys/${surveyId}/capi/assignments`).set(admin).send({ interviewerId: ana.id }).expect(201);

@@ -218,7 +218,7 @@ const entries = {
       'Click "End links" to give a vendor different end links in one country; otherwise its common end links are used.',
     ],
     where:
-      "Before launch. Respondents from other countries, or from a vendor that does not send to their country, are screened out with the vendor's terminate link.",
+      "Before launch: every survey needs at least one country to launch, and the launch pop-up asks for it. Respondents from other countries, or from a vendor that does not send to their country, are screened out with the vendor's terminate link.",
     tip: 'Test links are never screened out, so you can try every country.',
   },
   'section.redirectDefaults': {
@@ -641,6 +641,16 @@ const entries = {
     what: 'The source language and the translations of this survey.',
     how: ['Add a language, translate the texts and mark them reviewed.'],
     where: 'Use it for multi-country studies.',
+  },
+  'section.survey-view': {
+    title: 'Survey view',
+    what: 'The survey as respondents see it, in the language you are translating (respondent view).',
+    how: [
+      'Click View (or any text) on a question in the middle to show that question here; it updates as you type.',
+      'Switch Desktop, Tablet or Phone to check that longer translations still fit.',
+      'Answers you click here are not saved and never count as responses.',
+    ],
+    where: 'Use it to check each translation in place before you publish.',
   },
   'section.language': {
     title: 'Translation',

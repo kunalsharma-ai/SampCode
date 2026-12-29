@@ -137,6 +137,8 @@ test('application view settings, translation workspace with Google Translate, no
   // The right pane shows the question as respondents see it.
   const pane = page.getByTestId('translation-preview');
   await expect(pane).toContainText('Which brand do you buy most often?');
+  await expect(pane.getByRole('heading', { name: /Survey view: Français/ })).toBeVisible();
+  await expect(page.getByTestId('survey-view-note')).toContainText('exactly as respondents see it in Français');
   await shot(page, 'tw-2-workspace-empty');
 
   // Automatic translation of one question with Google Translate.

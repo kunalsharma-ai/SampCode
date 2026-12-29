@@ -18,6 +18,10 @@ import { type AccessService } from '../common/access.service';
 import { type WebhookService } from '../integrations/webhook.service';
 import { type PlanService } from '../plans/plan.service';
 import type { AuthUser } from '../auth/auth.types';
+import { readCountries } from './survey-countries';
+
+/** Error code of a first launch without a country (the Studio opens the country prompt on it). */
+export const COUNTRY_REQUIRED = 'COUNTRY_REQUIRED';
 
 export interface CheckResult {
   schemaOk: boolean;
@@ -293,6 +297,13 @@ export class SurveysService {
           message: `Upload the media again before publishing; these files are missing: ${missing.join(', ')}`,
         });
     }
+    // A survey is launched in at least one market (Kunal, 2026-12-28, ADR 0064): the first launch needs a
+    // country. Surveys launched before this rule keep running and republishing without one.
+    if (!survey.liveVersionId && !survey.firstPublishedAt && readCountries(survey.countries).list.length === 0)
+      throw new UnprocessableEntityException({
+        code: COUNTRY_REQUIRED,
+        message: 'Add at least one country (market) before launching this survey (Vendors & redirects › Countries).',
+      });
     // A first publish puts the survey live, which counts against the plan.
     if (survey.status === 'DRAFT') await this.plans.assertLiveSurvey(user.tenantId);
     const def = draft.definition as unknown as SurveyDefinition;

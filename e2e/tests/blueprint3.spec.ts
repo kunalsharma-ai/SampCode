@@ -5,7 +5,7 @@
  * imported and a wave scheduled (sending is off in tests, which the page says).
  */
 import { expect, test } from '@playwright/test';
-import { autoConfirm } from './confirm-helper';
+import { autoConfirm, ensureLaunchCountry } from './confirm-helper';
 
 const run = `p3${Date.now().toString(36)}`;
 /** Set SHOTS to a folder to keep screenshots of the new screens (used for the pull request). */
@@ -59,6 +59,7 @@ test('fieldwork evidence, back-checks, appeals and email invitations', async ({ 
   const project = await call('/projects', { name: 'Field ops' });
   const survey = await call(`/projects/${project.id}/surveys`, { name: 'Retail audit' });
   await call(`/surveys/${survey.id}/draft`, { definition }, 'put');
+  await ensureLaunchCountry(page, survey.id);
   await call(`/surveys/${survey.id}/publish`, {});
   const ana = await call('/users', { name: 'Ana Field', email: interviewerEmail, password: 'field-password-1', role: 'INTERVIEWER' });
   await call(`/surveys/${survey.id}/capi/assignments`, { interviewerId: ana.id, target: 5 });

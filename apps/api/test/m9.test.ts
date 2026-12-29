@@ -21,6 +21,7 @@ import { createApp, type ApiApp } from '../src/http/app';
 import { PrismaService } from '../src/common/prisma.service';
 import { casesFromCsv } from '../src/cati/cati.controller';
 import { normalizePhone } from '../src/cati/cati.service';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const demo = JSON.parse(readFileSync(join(__dirname, '../../../docs/examples/demo-screener.json'), 'utf8'));
 const run = `m9${Date.now().toString(36)}`;
@@ -56,6 +57,7 @@ beforeAll(async () => {
   const pid = (await http.post('/api/projects').set(admin).send({ name: 'Phone study' }).expect(201)).body.id;
   surveyId = (await http.post(`/api/projects/${pid}/surveys`).set(admin).send({ name: 'CATI survey' }).expect(201)).body.id;
   await http.put(`/api/surveys/${surveyId}/draft`).set(admin).send({ definition: demo }).expect(200);
+  await ensureLaunchCountry(http, surveyId, admin);
   await http.post(`/api/surveys/${surveyId}/publish`).set(admin).expect(201);
   const a = await member('ana', 'INTERVIEWER');
   const b = await member('ben', 'INTERVIEWER');
