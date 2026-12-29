@@ -31,6 +31,16 @@ const entries = {
     ],
     where: 'Start every working session here to see what changed and what needs attention.',
   },
+  'page.surveys': {
+    title: 'All surveys',
+    what: 'Every survey in one list, by client, with its permanent link. Links never change when you edit or publish again.',
+    how: [
+      'Search by name, survey ID or URL ending, or pick a status tab (Draft, Live, Hold, Closed, Archived).',
+      'Filter by client and change the sort order with the two menus; Customize adds extra columns.',
+      'Press + New survey to start a blank survey, or copy one from its row.',
+    ],
+    where: 'Come here to find any survey, copy its link or change its status without opening it.',
+  },
   'page.companies': {
     title: 'Companies',
     what: 'One list of your clients (with contact details) and sample vendors (with their redirect end links); a company can be both.',

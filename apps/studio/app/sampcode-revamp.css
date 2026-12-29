@@ -196,15 +196,15 @@ a.btn:hover {
 .sc-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
-  margin: 16px 0 12px;
+  margin: 0 0 12px;
 }
 .sc-search {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex: 1 1 260px;
+  flex: 1 1 120px;
   min-width: 0;
   padding: 0 10px;
   border: 1px solid var(--q-border-strong);
@@ -227,11 +227,18 @@ a.btn:hover {
 }
 .sc-status-tabs {
   flex-wrap: wrap;
+  gap: 2px;
+}
+/* One row on a laptop screen (Kunal 2026-12-29): slightly tighter status tabs than elsewhere. */
+.sc-toolbar .sc-status-tabs button {
+  padding: 6px 9px;
+  gap: 5px;
 }
 .sc-sort {
   display: flex;
   align-items: center;
   gap: 6px;
+  color: var(--q-text-muted);
 }
 .sc-table-wrap {
   padding: 0;
