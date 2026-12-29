@@ -792,3 +792,35 @@ label.field {
     padding: 0 10px;
   }
 }
+
+/* ---- Survey top card (Kunal 2026-12-29): slimmer than other page headers, controls on one row ---- */
+.sc-survey-head > .nx-head {
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 10px 16px;
+  border-radius: 18px;
+}
+.sc-survey-head .nx-head-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+}
+.sc-survey-head .nx-head-text {
+  flex: 1 1 220px;
+}
+.sc-survey-head .nx-head h1 {
+  font-size: clamp(20px, 1.8vw, 24px);
+}
+.sc-survey-head .nx-head-desc {
+  margin-top: 3px;
+}
+.sc-survey-head .nx-head-actions {
+  gap: 6px;
+}
+/* Phone + Publish together: the two ways to launch a survey. */
+.nx-launch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

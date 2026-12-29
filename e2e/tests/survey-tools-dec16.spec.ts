@@ -2,7 +2,7 @@
  * Kunal's survey tool points (2026-12-16):
  * - Survey settings: optional parts (terminations, quotas, variables…) folded behind a + sign; a logo or
  *   image can be uploaded with the welcome text.
- * - RDG button (only after publishing): random data that follows the survey logic, downloaded as Excel or CSV.
+ * - RDG button (only after publishing, in Quotas & data next to the exports): random data that follows the survey logic, downloaded as Excel or CSV.
  * - Analysis only once the survey is published; it opens with a frequencies view and has no Dashboard.
  * - The main dashboard has no survey preview any more.
  */
@@ -150,7 +150,9 @@ test('more options, welcome image, RDG, analysis after publish and dashboard wit
   for (const name of ['Distribution', 'Interviewers', 'Quality & fieldwork', 'Quotas & data'])
     await expect(page.getByRole('tab', { name })).toBeVisible();
 
-  // --- RDG appears once the survey is published: random data that follows the logic ---
+  // --- RDG appears once the survey is published, in Quotas & data (not the top bar): random data that follows the logic ---
+  await expect(page.locator('header.nx-head').getByRole('button', { name: 'RDG' })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Quotas & data' }).click();
   await page.getByRole('button', { name: 'RDG' }).click();
   const rdg = page.getByTestId('rdg-dialog');
   await rdg.getByLabel('Respondents', { exact: true }).fill('40');
