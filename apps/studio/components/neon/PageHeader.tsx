@@ -15,6 +15,7 @@ export function PageHeader({
   children,
   actions,
   help,
+  compact = false,
 }: {
   icon: LucideIcon;
   /** Colour of the icon tile, the same six tones as the dashboard KPI cards. */
@@ -26,7 +27,23 @@ export function PageHeader({
   actions?: ReactNode;
   /** Key of the "i" help card shown next to the title (text in lib/help.ts). */
   help?: HelpKey;
+  /** One slim row: smaller icon and title, no eyebrow; the description moves into the help card. */
+  compact?: boolean;
 }) {
+  if (compact) {
+    return (
+      <header className="nx-head nx-head-compact">
+        <span className={`nx-head-icon tone-${tone}`} aria-hidden="true">
+          <Icon size={18} />
+        </span>
+        <h1>
+          {title}
+          {help ? <InfoTip k={help} size={15} /> : null}
+        </h1>
+        {actions ? <div className="nx-head-actions">{actions}</div> : null}
+      </header>
+    );
+  }
   return (
     <header className="nx-head">
       <span className={`nx-head-icon tone-${tone}`} aria-hidden="true">
