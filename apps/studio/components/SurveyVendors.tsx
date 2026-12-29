@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { ErrorNote } from '@/components/Shell';
-import { VendorEditor, emptyVendor, type Vendor, type VendorDraft } from '@/components/VendorEditor';
+import { VENDOR_STATUS, VendorEditor, emptyVendor, type Vendor, type VendorDraft, type VendorStatus } from '@/components/VendorEditor';
 import { LayerEditor, emptyLayer, type Layer } from '@/components/RedirectRules';
 import { ProjectAccess } from '@/components/ProjectAccess';
 import { SurveyCountries } from '@/components/SurveyCountries';
@@ -78,6 +78,25 @@ export function SurveyVendors({ projectId, surveyId, published = false }: { proj
       });
     }
     setVendorPick('');
+  };
+
+  /** Active / Hold / Closed (ADR 0067): Hold and Closed stop new sample from the vendor entering the survey. */
+  const setStatus = async (v: Vendor, status: VendorStatus) => {
+    if (status !== 'ACTIVE') {
+      const ok = await confirm({
+        title: `${VENDOR_STATUS[status].label} vendor ${v.name}?`,
+        message: `${VENDOR_STATUS[status].hint} You can set it back to Active at any time.`,
+        confirmLabel: `Set to ${VENDOR_STATUS[status].label}`,
+        tone: status === 'CLOSED' ? 'danger' : 'default',
+      });
+      if (!ok) return;
+    }
+    try {
+      const updated = await api<Vendor>(`/vendors/${v.id}/status`, { method: 'PUT', body: { status } });
+      setVendors((list) => list.map((x) => (x.id === v.id ? { ...x, status: updated.status ?? status } : x)));
+    } catch (e) {
+      setError(e);
+    }
   };
 
   const put = async <T,>(path: string, body: unknown) => {
@@ -184,12 +203,42 @@ export function SurveyVendors({ projectId, surveyId, published = false }: { proj
         {vendors.length === 0 ? (
           <p className="muted">Add a vendor to send live traffic. Each vendor has its own redirects for this survey.</p>
         ) : null}
+        {vendors.length ? (
+          <p className="muted small" style={{ margin: 0 }}>
+            Status: <strong>Active</strong> lets the vendor&apos;s sample in, <strong>Hold</strong> stops new respondents for now,{' '}
+            <strong>Closed</strong> ends sampling from the vendor. On Hold or Closed, new respondents get the vendor&apos;s over quota end
+            link (or a thank-you page); respondents already in the survey can finish.
+          </p>
+        ) : null}
         <table className="data">
           <tbody>
             {vendors.map((v) => (
               <tr key={v.id}>
                 <td>
                   <strong>{v.name}</strong> <span className="mono muted">vid={v.code}</span>
+                </td>
+                <td data-testid={`vendor-status-${v.code}`}>
+                  {readOnly ? (
+                    <span className={`badge ${VENDOR_STATUS[v.status ?? 'ACTIVE'].tone}`}>{VENDOR_STATUS[v.status ?? 'ACTIVE'].label}</span>
+                  ) : (
+                    <span className="row" style={{ display: 'inline-flex', gap: 6 }}>
+                      <span className={`badge ${VENDOR_STATUS[v.status ?? 'ACTIVE'].tone}`} aria-hidden="true">
+                        ●
+                      </span>
+                      <select
+                        aria-label={`Status of ${v.name}`}
+                        title={VENDOR_STATUS[v.status ?? 'ACTIVE'].hint}
+                        value={v.status ?? 'ACTIVE'}
+                        onChange={(e) => void setStatus(v, e.target.value as VendorStatus)}
+                      >
+                        {(Object.keys(VENDOR_STATUS) as VendorStatus[]).map((k) => (
+                          <option key={k} value={k}>
+                            {VENDOR_STATUS[k].label}
+                          </option>
+                        ))}
+                      </select>
+                    </span>
+                  )}
                 </td>
                 <td>
                   {v.integration === 'PROJEXA' ? (

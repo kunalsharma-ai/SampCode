@@ -310,6 +310,9 @@ function CountryCard({
                 <tr key={v.id}>
                   <td>
                     <strong>{v.name}</strong> <span className="mono muted">vid={v.code}</span>
+                    {v.status === 'HOLD' || v.status === 'CLOSED' ? (
+                      <span className={`badge ${v.status === 'HOLD' ? 'warn' : 'bad'}`}> {v.status === 'HOLD' ? 'Hold' : 'Closed'}</span>
+                    ) : null}
                   </td>
                   <td className="small" data-testid={`end-links-${c.code}-${v.code}`}>
                     {own ? `Own end links for ${c.name}` : 'Same end links as all countries'}

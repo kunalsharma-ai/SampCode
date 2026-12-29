@@ -113,6 +113,13 @@ enum ResponseStatus {
 }
 
 /// How SampCode exchanges outcomes with a sample source (see packages/redirect-core).
+/// Sampling status of a vendor on a survey (ADR 0067).
+enum VendorStatus {
+  ACTIVE
+  HOLD
+  CLOSED
+}
+
 enum VendorIntegration {
   /// SampCode resolves redirects itself and sends optional signed callbacks.
   DIRECT
@@ -453,6 +460,14 @@ model Vendor {
   dynamicParam        String             @default("rurl")
   /// Name of the respondent id parameter, always the link's last one (uid=, pid=, rid=…). Null = "uid".
   uidParam            String?
+  /// The panel's own placeholder for its respondent id (e.g. [%RID%], #PID#, {{panelist_id}}), shown after
+  /// the respondent id variable on the vendor's links so the panel sees where its id goes. Null = link ends with `uid=`.
+  uidMacro            String?
+  /// Sampling status (ADR 0067): HOLD or CLOSED turns new respondents from this vendor away; respondents
+  /// already in the survey can finish. Null = ACTIVE (vendors made before the status existed).
+  status              VendorStatus?
+  /// When the status last changed.
+  statusChangedAt     DateTime?
   /// Shared secret for signed entry links and signed redirects.
   secret              String
   /// The vendor company of the organization's company list this vendor was added from (Companies page).

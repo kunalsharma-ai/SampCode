@@ -64,6 +64,7 @@ import { type PlanService } from '../plans/plan.service';
 import { signingKey } from '../common/signing-keys';
 import { checkPassword, entryBlocked, readAccess, validTestLinkKey, withEndVariable } from '../surveys/survey-access';
 import { countryEntry, readCountries } from '../surveys/survey-countries';
+import { vendorStatus } from '../vendors/vendor-status';
 
 /** Messages for the public link settings (shown when a visitor is turned away). */
 const ACCESS_MESSAGE = {
@@ -494,8 +495,19 @@ export class InterviewService {
     }
 
     const uid = params.uid;
-    if (!uid || !UID_PATTERN.test(uid)) {
-      return this.rejectWithoutRecord(survey, vendor, uid ?? '', params, 'security_reject', 'missing_or_invalid_uid', ctx);
+    // The panel did not put its respondent id in place of its placeholder (`uid=[%RID%]` arrived as is):
+    // every such respondent would share one id, so the entry is refused.
+    const unreplaced = !!vendor?.uidMacro && uid === vendor.uidMacro;
+    if (!uid || !UID_PATTERN.test(uid) || unreplaced) {
+      return this.rejectWithoutRecord(
+        survey,
+        vendor,
+        uid ?? '',
+        params,
+        'security_reject',
+        unreplaced ? 'uid_placeholder_not_replaced' : 'missing_or_invalid_uid',
+        ctx,
+      );
     }
 
     if (vendor?.requireSignedEntry && !isTest) {
@@ -525,6 +537,22 @@ export class InterviewService {
         ? null
         : await this.prisma.response.findFirst({ where: { surveyId, vendorId: null, uid } });
     if (existing) return this.reenter(existing, vendor);
+
+    // Vendor on Hold or Closed (ADR 0067): new respondents from it are turned away like a full survey (its
+    // over-quota end link, else the end page). Respondents already in the survey (above) can finish.
+    const sampling = vendor ? vendorStatus(vendor) : 'ACTIVE';
+    if (sampling !== 'ACTIVE' && !isTest) {
+      return this.rejectWithoutRecord(
+        survey,
+        vendor,
+        uid,
+        params,
+        'quota_full',
+        `vendor_${sampling.toLowerCase()}`,
+        ctx,
+        ctx.msg.vendorOnHold,
+      );
+    }
 
     // Multi-country survey (ADR 0061): the respondent's country must be one of the survey's countries and
     // the vendor must send to it. The country comes from the link (cc=) or the respondent's location.

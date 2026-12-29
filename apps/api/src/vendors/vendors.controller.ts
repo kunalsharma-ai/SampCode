@@ -15,6 +15,7 @@ import { type RedirectService } from '../integrations/redirect.service';
 import { type SecretBox } from '../platform/secret-box';
 import { URL_TEMPLATE, countryRulesSchema, statusMap } from '../integrations/integration-config';
 import { addVendorToSurveyCountries } from '../surveys/survey-countries';
+import { VENDOR_STATUSES, vendorStatus } from './vendor-status';
 
 const httpsBase = z
   .string()
@@ -49,6 +50,17 @@ const vendorSchema = z
       .trim()
       .regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/, 'Letters, digits or _ only, starting with a letter (e.g. uid, pid, rid)')
       .default('uid'),
+    /**
+     * The panel's own placeholder for its respondent id (e.g. [%RID%], #PID#, {{panelist_id}}): the
+     * vendor's links end with `uid=<placeholder>` so the panel sees where its id goes (ADR 0067).
+     */
+    uidMacro: z
+      .string()
+      .trim()
+      .max(60)
+      .regex(/^[^\s&=?]*$/, 'No spaces, &, = or ? in the placeholder')
+      .nullish()
+      .transform((v) => v || null),
     requireSignedEntry: z.boolean().default(false),
     signRedirects: z.boolean().default(false),
     callbackUrl: URL_TEMPLATE.nullable().default(null),
@@ -74,6 +86,8 @@ const vendorSchema = z
         message: `${{ PROJEXA: 'SampTrek', SAMPLEON: 'SampAudience' }[v.integration] ?? v.integration} needs its base URL`,
       });
   });
+
+const statusSchema = z.object({ status: z.enum(VENDOR_STATUSES) });
 
 const previewSchema = z.object({
   status: z.enum(REDIRECT_STATUSES),
@@ -103,7 +117,12 @@ export function seesVendorSecret(user: Pick<AuthUser, 'role' | 'superAdmin' | 'a
  */
 export function presentVendor(v: Vendor, user: Pick<AuthUser, 'role' | 'superAdmin' | 'apiKeyId'>) {
   const { partnerSecretEnc, secret, ...rest } = v;
-  return { ...rest, ...(seesVendorSecret(user) ? { secret } : {}), partnerSecretSet: !!partnerSecretEnc };
+  return {
+    ...rest,
+    status: vendorStatus(v),
+    ...(seesVendorSecret(user) ? { secret } : {}),
+    partnerSecretSet: !!partnerSecretEnc,
+  };
 }
 
 /** Sample vendors, their redirect and callback configuration and redirect QA (preview). */
@@ -217,6 +236,19 @@ export class VendorsController {
     await this.audit.record(user, 'vendor.delete', 'vendor', id);
   }
 
+  /**
+   * Active / Hold / Closed (ADR 0067). Hold and Closed turn new respondents from this vendor away at
+   * entry; respondents already in the survey can finish. Active lets them in again.
+   */
+  async setStatus(user: AuthUser, id: string, body: unknown) {
+    const before = await this.own(user, id);
+    const { status } = parseBody(statusSchema, body);
+    if (vendorStatus(before) === status) return presentVendor(before, user);
+    const vendor = await this.prisma.vendor.update({ where: { id }, data: { status, statusChangedAt: new Date() } });
+    await this.audit.record(user, 'vendor.status', 'vendor', id, { code: vendor.code, before: vendorStatus(before), after: status });
+    return presentVendor(vendor, user);
+  }
+
   async rotate(user: AuthUser, id: string) {
     await this.own(user, id);
     const vendor = await this.prisma.vendor.update({ where: { id }, data: { secret: randomBytes(32).toString('hex') } });
@@ -267,6 +299,12 @@ export function vendorsControllerRoutes(r: Router, c: VendorsController, kit: Ro
     '/api/vendors/:id',
     ...kit.route({ controller: 'VendorsController', handler: 'remove', method: 'delete', status: 204, roles: [...CAN_EDIT] }, (req) =>
       c.remove(req.user as AuthUser, req.params.id),
+    ),
+  );
+  r.put(
+    '/api/vendors/:id/status',
+    ...kit.route({ controller: 'VendorsController', handler: 'setStatus', method: 'put', roles: [...CAN_EDIT] }, (req) =>
+      c.setStatus(req.user as AuthUser, req.params.id, req.body),
     ),
   );
   r.post(
