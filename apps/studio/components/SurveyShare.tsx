@@ -413,7 +413,9 @@ function EndVariable({
       const out = await api<SurveyLinkInfo>(`/surveys/${links.surveyId}/access`, { method: 'PUT', body: { endParam } });
       onSaved(out);
       setName(endParam ?? '');
-      setSaved(endParam ? `Variable ${endParam} created: the link now ends with ?${endParam}=` : 'Removed: the link has no end variable.');
+      setSaved(
+        endParam ? `Variable ${endParam} created: the link now ends with ?${endParam}=` : 'Removed: the link ends with ?uid= again.',
+      );
     } catch (e) {
       setError(e);
     } finally {
@@ -425,9 +427,10 @@ function EndVariable({
     <div className="stack sc-end-variable" style={{ gap: 6 }} data-testid="end-variable">
       <strong className="small">Respondent ID at the end of the link (optional)</strong>
       <span className="muted small">
-        Name the variable your panel or CRM fills in, such as <span className="mono">pid</span> or <span className="mono">user_id</span>.
-        The link then ends with <span className="mono">?{current ?? 'pid'}=</span>, a variable of the same name is created, and each
-        respondent&apos;s ID is saved in it during the survey (shown in the data and exports, usable in logic and piping).
+        The survey link ends with <span className="mono">?uid=</span> by default. To use another name, give the variable your panel or CRM
+        fills in, such as <span className="mono">pid</span> or <span className="mono">user_id</span>. The link then ends with{' '}
+        <span className="mono">?{current ?? 'pid'}=</span>, a variable of the same name is created, and each respondent&apos;s ID is saved
+        in it during the survey (shown in the data and exports, usable in logic and piping).
       </span>
       {!readOnly ? (
         <form
@@ -469,12 +472,12 @@ function EndVariable({
           {saved}
         </span>
       ) : null}
-      {current && links.idUrl ? (
+      {current && !links.idUrl ? (
         <div className="stack" style={{ gap: 2 }}>
           <span className="muted small">
             Survey link with the respondent ID last: add each person&apos;s ID after <span className="mono">{current}=</span>
           </span>
-          <CopyField label="Survey link with respondent ID" value={links.idUrl ?? `${url}?${current}=`} />
+          <CopyField label="Survey link with respondent ID" value={`${url}?${current}=`} />
         </div>
       ) : null}
       <ErrorNote error={error} />
@@ -532,6 +535,18 @@ export function SurveyShare({
             <strong className="small">Public link (permanent)</strong>
             <CopyField label="Public survey link" value={links.publicUrl} />
           </div>
+          {links.idUrl ? (
+            <div className="stack" style={{ gap: 4 }} data-testid="survey-id-link">
+              <strong className="small">Survey link with respondent ID</strong>
+              <span className="muted small">
+                Add each panellist&apos;s ID after <span className="mono">{links.access.endParam ?? 'uid'}=</span> (for example{' '}
+                <span className="mono">{links.access.endParam ?? 'uid'}=SAMP328745327465</span>). It is saved as the respondent ID (the uid
+                column of the data export), so you can match the data to the panel&apos;s IDs. For a sample vendor, give the vendor&apos;s
+                own link under <strong>Vendor links</strong>: it also carries <span className="mono">vid=</span>.
+              </span>
+              <CopyField label="Survey link with respondent ID" value={links.idUrl} />
+            </div>
+          ) : null}
           {links.customUrl ? (
             <div className="stack" style={{ gap: 4 }}>
               <strong className="small">Custom link</strong>
@@ -611,7 +626,11 @@ export function SurveyShare({
       {view === 'vendors' ? (
         <div className="stack">
           <span className="muted small">
-            Give each sample vendor its live link: they add the respondent id at the end. Use the test link to try the same path yourself.
+            Give each sample vendor its live link. It names the vendor (<span className="mono">vid=</span>) and ends with the respondent id
+            parameter (<span className="mono">uid=</span> unless the vendor uses another name): the vendor adds each panellist&apos;s ID at
+            the end, for example <span className="mono">&amp;uid=SAMP328745327465</span>. The data export shows it in the{' '}
+            <span className="mono">uid</span> column, with the vendor in the <span className="mono">vendor</span> column. Use the test link
+            to try the same path yourself.
           </span>
           {links.countries?.list.length && links.countries.linkMode === 'PER_COUNTRY' ? (
             <CountryLinks countries={links.countries.list} openLink={links.access.open} />

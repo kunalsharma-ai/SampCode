@@ -34,8 +34,11 @@ export function surveyUrls(survey: { id: string; slug: string | null; access?: u
   return {
     publicUrl,
     customUrl,
-    /** The survey link with the custom end variable last (`…?pid=`), or null when none is set. */
-    idUrl: endParam ? `${customUrl ?? publicUrl}?${endParam}=` : null,
+    /**
+     * The survey link ready for a respondent id: `…?uid=`, or the custom end variable (`…?pid=`).
+     * The id typed after it is saved as the response's respondent id (2026-12-28).
+     */
+    idUrl: `${customUrl ?? publicUrl}?${endParam ?? 'uid'}=`,
     // Same address as the live links, plus the test key; the respondent id stays last (2026-12-11).
     testUrl: `${publicUrl}?test=${testLinkKey(survey.id)}&${endParam ?? 'uid'}=`,
   };
@@ -617,7 +620,7 @@ export class SurveysController {
           code: c.code,
           name: countryName(c.code),
           /** The survey link for this country (it carries cc=<country>). */
-          publicUrl: urls.idUrl ? withCountry(urls.idUrl, c.code) : `${urls.customUrl ?? urls.publicUrl}?cc=${c.code}`,
+          publicUrl: withCountry(urls.idUrl, c.code),
           testUrl: withCountry(urls.testUrl, c.code),
           live: vendors
             .filter((v) => c.vendorIds.includes(v.id))

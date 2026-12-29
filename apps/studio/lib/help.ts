@@ -467,8 +467,13 @@ const entries = {
   'section.terminations': {
     title: 'Terminations',
     what: 'Rules that end the interview early, for example when someone does not qualify (a screen-out).',
-    how: ['Add a rule with a condition, e.g. answer(Q1) == 2.', 'Choose terminate or quality fail.'],
-    where: 'Use it for screeners at the start of the survey. Rules are checked after every page and the first match wins.',
+    how: [
+      'Quickest: open a question\'s Logic & validation panel, click "+ Terminate if selected", tick the answers and click Add terminate.',
+      'Or add a rule here with a condition, e.g. Q1 == 2 or selected(Q2, 3, 4).',
+      'Choose terminate or quality fail.',
+    ],
+    where:
+      'Use it for screeners at the start of the survey. Rules are checked after every page and the first match wins. Rules made from a question are listed here too (TERM_<question ID>).',
   },
   'section.quotas': {
     title: 'Quotas',
@@ -748,7 +753,10 @@ const entries = {
   'section.fieldwork': {
     title: 'Fieldwork',
     what: 'Live counts for this survey: starts, completes, terminates, drop-outs and the average length.',
-    how: ['Read the cards; test links are excluded.'],
+    how: [
+      'Read the cards; test links are excluded.',
+      'The key numbers are also pinned under the survey top bar on every tab once the survey is published; they refresh every minute, or use its refresh button.',
+    ],
     where: 'Check it every day during fieldwork.',
   },
   'section.qualityReview': {
