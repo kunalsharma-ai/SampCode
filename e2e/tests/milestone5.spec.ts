@@ -91,10 +91,21 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   await expect(item).toContainText('“sdfghjkl”');
   await expect(item.locator('.score')).toHaveText('20');
   await expect(page.getByTestId('fieldwork').getByRole('group', { name: 'Awaiting review' })).toContainText('1');
+  // The same key numbers are pinned under the top bar on every tab once published (Kunal, 2026-12-28).
+  const strip = page.getByTestId('fieldwork-strip');
+  const stripStat = (label: string) => strip.locator('.sc-fwstrip-stat', { hasText: label }).locator('dd');
+  await expect(stripStat('Awaiting review')).toHaveText('1');
+  await expect(stripStat('Completes')).toHaveText('1');
+  await page.getByRole('tab', { name: 'Share & manage' }).click();
+  await expect(stripStat('Starts')).toHaveText('1');
+  await strip.getByTestId('fieldwork-strip-open').click();
+  await expect(page.getByRole('tab', { name: 'Quality & fieldwork' })).toHaveAttribute('aria-selected', 'true');
   await item.getByLabel('Select E2E-FAST').check();
   await queue.getByLabel('Review note').fill('Speeder, keyboard mashing');
   await queue.getByRole('button', { name: 'Reject selected' }).click();
   await expect(queue.getByText('Rejected 1')).toBeVisible();
+  await strip.getByRole('button', { name: 'Refresh fieldwork numbers' }).click();
+  await expect(stripStat('Awaiting review')).toHaveText('0');
   await queue.getByRole('tab', { name: /Rejected/ }).click();
   await expect(queue.getByTestId('review-item').filter({ hasText: 'E2E-FAST' })).toContainText('Note: Speeder, keyboard mashing');
 

@@ -191,7 +191,7 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await expect(logs.getByRole('row', { name: /E2E-DE/ })).toContainText('https://panel-de.test/c?u=E2E-DE');
 
   // --- PROJEXA vendor form ---
-  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByTestId('vendor-editor').getByRole('button', { name: 'Close' }).click();
   await page.getByLabel('Vendor to add', { exact: true }).selectOption('preset:samptrek');
   await page.getByRole('button', { name: '+ Add vendor' }).click();
   const px = page.getByTestId('projexa-settings');

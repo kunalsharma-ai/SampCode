@@ -92,6 +92,8 @@ test('more options, welcome image, RDG, analysis after publish and dashboard wit
   await expect(page.getByRole('heading', { name: /Q1/ }).first()).toBeVisible();
   // No survey link bar while the survey is a draft.
   await expect(page.getByTestId('survey-link-bar')).toHaveCount(0);
+  // Nor the pinned fieldwork strip: it appears once the survey has been published.
+  await expect(page.getByTestId('fieldwork-strip')).toHaveCount(0);
   await page
     .getByRole('navigation', { name: 'Survey outline' })
     .getByRole('button', { name: /^Survey settings/ })

@@ -402,6 +402,18 @@ const entries = {
     ],
     where: 'Live links, test links, the preview and the CAPI app all show it. Translate it in the Languages tab.',
   },
+  'section.surveyFooter': {
+    title: 'Survey footer',
+    what: 'Small print under every page of the survey, such as a privacy note, a support email or a link to your terms.',
+    how: [
+      'Type plain text, or HTML when you need links or formatting. Plain text is shown exactly as typed.',
+      'Add a link with <a href="https://acme.com/privacy">Privacy policy</a>. Addresses must start with https://, http://, www. or mailto: (e.g. mailto:help@acme.com).',
+      'Bold, italic, underline, line breaks and paragraphs work too: <b>, <i>, <u>, <br>, <p>. Up to 1000 characters.',
+    ],
+    where:
+      'Live links, test links and the preview show it under the survey. Links open in a new tab, so respondents never lose their place.',
+    tip: 'For safety, scripts, styles, pictures and any other tags are removed, and links with other kinds of addresses show as plain text.',
+  },
   'section.moreOptions': {
     title: 'More options',
     what: 'Optional survey settings that most surveys do not need every time: terminations, quotas, URL variables, calculated variables, recodes, cleaning rules, loops and randomized blocks.',
@@ -635,6 +647,16 @@ const entries = {
     how: ['Add a language, translate the texts and mark them reviewed.'],
     where: 'Use it for multi-country studies.',
   },
+  'section.survey-view': {
+    title: 'Survey view',
+    what: 'The survey as respondents see it, in the language you are translating (respondent view).',
+    how: [
+      'Click View (or any text) on a question in the middle to show that question here; it updates as you type.',
+      'Switch Desktop, Tablet or Phone to check that longer translations still fit.',
+      'Answers you click here are not saved and never count as responses.',
+    ],
+    where: 'Use it to check each translation in place before you publish.',
+  },
   'section.language': {
     title: 'Translation',
     what: 'The translation of every text into this language.',
@@ -730,7 +752,10 @@ const entries = {
   'section.fieldwork': {
     title: 'Fieldwork',
     what: 'Live counts for this survey: starts, completes, terminates, drop-outs and the average length.',
-    how: ['Read the cards; test links are excluded.'],
+    how: [
+      'Read the cards; test links are excluded.',
+      'The key numbers are also pinned under the survey top bar on every tab once the survey is published; they refresh every minute, or use its refresh button.',
+    ],
     where: 'Check it every day during fieldwork.',
   },
   'section.qualityReview': {
