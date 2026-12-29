@@ -94,6 +94,39 @@ body {
   flex: 1 1 auto;
   font-size: clamp(19px, 1.7vw, 22px);
 }
+/* Icon-only top bar buttons explain themselves on mouse hover or keyboard focus (Kunal 2026-12-28).
+   .nx-tip-end opens the hint leftwards for buttons at the right end of the bar. */
+.nx-head-actions [data-tip] {
+  position: relative;
+}
+.nx-head-actions [data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: var(--q-text, #111);
+  color: var(--q-surface, #fff);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  z-index: 40;
+}
+.nx-head-actions > .nx-tip-end[data-tip]::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.nx-head-actions [data-tip]:hover::after,
+.nx-head-actions [data-tip]:focus-visible::after {
+  opacity: 1;
+}
 [data-q-contrast='high'] .nx-head {
   background: var(--q-surface);
   border-color: var(--q-border);

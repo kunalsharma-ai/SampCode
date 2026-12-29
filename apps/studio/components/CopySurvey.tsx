@@ -15,24 +15,30 @@ export function CopySurveyButton({
   survey,
   className,
   beforeCopy,
+  iconOnly,
 }: {
   survey: { id: string; name: string };
   className?: string;
   /** Runs before the copy, e.g. saving unsaved builder edits so the copy has them. */
   beforeCopy?: () => Promise<unknown>;
+  /** Icon only, with the hint shown on mouse hover (survey top bar, Kunal 2026-12-28). */
+  iconOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const hint = 'Copy survey (design only, no sample or launch type)';
   return (
     <>
       <button
         type="button"
-        className={className}
-        title="Copy survey (design only, no sample or launch type)"
+        className={iconOnly ? `icon ${className ?? ''}`.trim() : className}
+        title={iconOnly ? undefined : hint}
+        data-tip={iconOnly ? 'Copy survey (design only)' : undefined}
         aria-label={`Copy survey ${survey.name}`}
         data-testid="copy-survey"
         onClick={() => setOpen(true)}
       >
-        <CopyPlus size={14} aria-hidden="true" /> Copy
+        <CopyPlus size={iconOnly ? 15 : 14} aria-hidden="true" />
+        {iconOnly ? null : ' Copy'}
       </button>
       {open ? <CopySurveyDialog survey={survey} beforeCopy={beforeCopy} onClose={() => setOpen(false)} /> : null}
     </>

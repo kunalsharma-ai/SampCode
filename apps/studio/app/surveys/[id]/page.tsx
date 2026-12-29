@@ -22,6 +22,7 @@ import { LaunchModeDialog, PhoneAppCard, phoneSurveyHref, type LaunchMode, type 
 import { VisualEditor } from '@/components/VisualEditor';
 import { RandomDataButton } from '@/components/RandomData';
 import { CopySurveyButton } from '@/components/CopySurvey';
+import { SurveyStatusSwitch } from '@/components/SurveyStatusSwitch';
 import { fixPageIds, friendlyPath } from '@/lib/ids';
 import { SurveyLinkBar, SurveyShare, useSurveyLinks, type SurveyLinkInfo } from '@/components/SurveyShare';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
@@ -40,6 +41,7 @@ import { Assist } from '@/components/Assist';
 import { QaLab } from '@/components/QaLab';
 import { DesignStudio } from '@/components/DesignStudio';
 import { Languages } from '@/components/Languages';
+import { FieldworkStrip } from '@/components/FieldworkStrip';
 import { Quality } from '@/components/Quality';
 import { CapiAssignments } from '@/components/CapiAssignments';
 import { Supervisor } from '@/components/Supervisor';
@@ -502,6 +504,34 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
     await launchByPhone(interviewerIds);
   };
 
+  /** Top bar status switcher (Kunal, 2026-12-28): Live on a draft publishes; Hold, Close and reopening change the field status. */
+  const switchStatus = async (to: 'LIVE' | 'PAUSED' | 'CLOSED') => {
+    if (!survey) return;
+    if (to === 'LIVE' && !survey.liveVersionId) return publish();
+    if (
+      to === 'CLOSED' &&
+      !(await confirm({
+        title: 'Close this survey?',
+        message:
+          'New respondents go to the quota-full redirect. Respondents already in progress can finish. You can set it Live again later.',
+        confirmLabel: 'Close survey',
+        tone: 'danger',
+      }))
+    )
+      return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/surveys/${id}/status`, { body: { status: to } });
+      setNotice(`Survey status: ${surveyStatusLabel(to)}.`);
+      await load();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   /** The phone button: open the survey's calls, or launch it as a phone survey first (with its interviewers). */
   const phoneButton = () => {
     if (phone?.inPhoneApp) return router.push(phoneSurveyHref(id));
@@ -516,8 +546,6 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       </Shell>
     );
   }
-
-  const live = survey.versions.find((v) => v.id === survey.liveVersionId);
 
   return (
     <Shell
@@ -534,18 +562,15 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         help="page.survey"
         actions={
           <>
-            <button
-              type="button"
-              aria-pressed={fullPage}
-              onClick={() => setFullPage((f) => !f)}
-              title={fullPage ? 'Show the menu and top bar again' : 'Hide the menu and top bar to use the whole page'}
-              data-testid="full-page-toggle"
-            >
-              {fullPage ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}
-              {fullPage ? 'Exit full page' : 'Full page'}
-            </button>
-            {can(me, 'survey.create') ? (
-              <CopySurveyButton survey={survey} beforeCopy={!readOnly && unsaved ? () => save() : undefined} />
+            {!readOnly && !survey.archivedAt ? (
+              <SurveyStatusSwitch
+                status={survey.status}
+                published={isLive}
+                canPublish={canPublish}
+                publishable={publishable}
+                busy={busy}
+                onChange={(to) => void switchStatus(to)}
+              />
             ) : null}
             {!readOnly ? (
               <>
@@ -554,7 +579,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                   className="icon"
                   onClick={phoneButton}
                   disabled={busy || (!phone?.inPhoneApp && (!canPublish || (!isLive && !publishable)))}
-                  title={
+                  data-tip={
                     phone?.inPhoneApp
                       ? 'Phone survey: open its calls in Fieldwork'
                       : !canPublish
@@ -574,7 +599,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                     className="icon"
                     onClick={() => travel('undo')}
                     disabled={!canUndo}
-                    title="Undo (Ctrl+Z)"
+                    data-tip="Undo (Ctrl+Z)"
                     aria-label="Undo"
                   >
                     <Undo2 size={15} aria-hidden="true" />
@@ -584,7 +609,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                     className="icon"
                     onClick={() => travel('redo')}
                     disabled={!canRedo}
-                    title="Redo (Ctrl+Shift+Z)"
+                    data-tip="Redo (Ctrl+Shift+Z)"
                     aria-label="Redo"
                   >
                     <Redo2 size={15} aria-hidden="true" />
@@ -612,15 +637,31 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                 </button>
               </>
             ) : null}
+            {/* Icon-only tools at the right end, explained on mouse hover (Kunal 2026-12-28). */}
+            {can(me, 'survey.create') ? (
+              <CopySurveyButton
+                iconOnly
+                className="nx-tip-end"
+                survey={survey}
+                beforeCopy={!readOnly && unsaved ? () => save() : undefined}
+              />
+            ) : null}
+            <button
+              type="button"
+              className="icon nx-tip-end"
+              aria-pressed={fullPage}
+              aria-label={fullPage ? 'Exit full page' : 'Full page'}
+              onClick={() => setFullPage((f) => !f)}
+              data-tip={fullPage ? 'Exit full page: show the menu and top bar again' : 'Full page: hide the menu and top bar'}
+              data-testid="full-page-toggle"
+            >
+              {fullPage ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}
+            </button>
           </>
         }
       >
         <span className="row small">
           <span className={`badge ${survey.status.toLowerCase()}`}>{surveyStatusLabel(survey.status)}</span>
-          <span>
-            Editing draft v{draft.version}
-            {draft.status !== 'DRAFT' ? ` (${draft.status.toLowerCase()})` : ''} · live version: {live ? `v${live.version}` : 'none'}
-          </span>
           {isLive && phone ? (
             <span className="badge" data-testid="launch-mode">
               {phone.inPhoneApp ? 'phone survey' : 'online survey'}
@@ -640,9 +681,6 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                       ? 'All changes saved'
                       : null}
           </span>
-          <span className="muted small mono" title="Survey ID">
-            ID {survey.id}
-          </span>
         </span>
       </PageHeader>
       {choosingLaunch ? (
@@ -658,6 +696,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       ) : null}
       {/* The survey link bar shows once the survey is published (Kunal, 2026-12-16); drafts use the test link in Share & manage. */}
       {links && isLive ? <SurveyLinkBar links={links} onShare={() => setTab('share')} /> : null}
+      {/* Key fieldwork numbers pinned under the top bar on every tab once published (Kunal, 2026-12-28). */}
+      {isLive ? <FieldworkStrip surveyId={id} onOpen={() => setTab('quality')} /> : null}
       {notice ? <p className="ok-text">{notice}</p> : null}
       <ErrorNote error={error} />
       {isLive && !locked ? <LiveChangesNotice changes={liveChanges} /> : null}

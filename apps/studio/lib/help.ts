@@ -757,7 +757,10 @@ const entries = {
   'section.fieldwork': {
     title: 'Fieldwork',
     what: 'Live counts for this survey: starts, completes, terminates, drop-outs and the average length.',
-    how: ['Read the cards; test links are excluded.'],
+    how: [
+      'Read the cards; test links are excluded.',
+      'The key numbers are also pinned under the survey top bar on every tab once the survey is published; they refresh every minute, or use its refresh button.',
+    ],
     where: 'Check it every day during fieldwork.',
   },
   'section.qualityReview': {
