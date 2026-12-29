@@ -1614,26 +1614,27 @@ function SurveyManage({
           <LiveQuestionList def={def} />
         </div>
       ) : null}
-      <section className="panel stack">
-        <h2 style={{ margin: 0 }}>
-          <Share2 size={18} aria-hidden="true" /> Share the survey
-        </h2>
-        <SurveyShare
-          surveyId={survey.id}
-          name={survey.name}
-          readOnly={readOnly}
-          links={links}
-          onChanged={(l) => {
-            const previous = links?.access.endParam ?? null;
-            const next = l.access.endParam ?? null;
-            onLinks(l);
-            if (previous !== next) onEndVariable(next, previous);
-          }}
-          takenNames={namesInUse(def)}
-        />
-      </section>
-      <ReportalLink surveyId={survey.id} />
-      <div className="stack">
+      {/* Two balanced columns use the whole laptop width (Kunal, 2026-12-28): links and status on the left,
+          reportal, phone, details, template and actions on the right. One column below 1100px. */}
+      <div className="stack sc-manage-col">
+        <section className="panel stack">
+          <h2 style={{ margin: 0 }}>
+            <Share2 size={18} aria-hidden="true" /> Share the survey
+          </h2>
+          <SurveyShare
+            surveyId={survey.id}
+            name={survey.name}
+            readOnly={readOnly}
+            links={links}
+            onChanged={(l) => {
+              const previous = links?.access.endParam ?? null;
+              const next = l.access.endParam ?? null;
+              onLinks(l);
+              if (previous !== next) onEndVariable(next, previous);
+            }}
+            takenNames={namesInUse(def)}
+          />
+        </section>
         <section className="panel stack">
           <h2 style={{ margin: 0 }}>Status</h2>
           <dl className="sc-facts">
@@ -1701,6 +1702,9 @@ function SurveyManage({
             </div>
           ) : null}
         </section>
+      </div>
+      <div className="stack sc-manage-col" data-testid="manage-side">
+        <ReportalLink surveyId={survey.id} />
         <PhoneAppCard surveyId={survey.id} readOnly={readOnly} />
         <section className="panel stack">
           <h2 style={{ margin: 0 }}>Details</h2>
