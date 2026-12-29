@@ -2,7 +2,8 @@
  * Feedback of 2026-12-19:
  *  1. Projects: the status tabs filled the project card; since issue #144 there is no project list at all.
  *  2. Companies: the client form is covered in milestone4.spec.ts.
- *  3. Share & manage: the Description box stays inside the Details card and resizes only in height.
+ *  3. Build: the Description box stays inside the Survey details card and resizes only in height
+ *     (the card moved from Share & manage to the top of Build on 2026-12-28).
  *  4. Build tab (issue #128): "+ Question", "From bank" and "Block" are real buttons, at least 36px tall,
  *     inside the outline, usable with the keyboard, in light and dark mode.
  * Set SHOTS=<folder> to also save screenshots of each.
@@ -92,9 +93,8 @@ test('Dec 19 feedback: projects tabs, description box and build buttons', async 
   await expect(page.getByTestId('companies-list')).not.toContainText('asdpoi');
   await shot(page, 'companies-validation-after');
 
-  // --- 3. Share & manage: the Description box stays in its card even when dragged wider.
-  await page.goto(`/surveys/${survey.id}`);
-  await page.getByRole('tab', { name: 'Share & manage' }).click();
+  // --- 3. Build: the Description box stays in its card even when dragged wider.
+  await page.goto(`/surveys/${survey.id}?tab=build`);
   const description = page.getByTestId('survey-description');
   await description.fill('Quarterly customer satisfaction study for the retail panel.');
   // Try to make it 3000px wide, as dragging the corner did.

@@ -684,6 +684,19 @@ label.field {
   padding-left: 18px;
 }
 
+/* ---- Build: survey title + description card above the questions (2026-12-28) ---- */
+.sc-survey-details-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .sc-survey-details-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ---- Pinned fieldwork strip (under the survey top bar once published, every tab) ---- */
 .sc-fwstrip {
   display: flex;

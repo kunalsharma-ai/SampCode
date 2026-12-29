@@ -84,6 +84,7 @@ import {
 import { InfoTip } from '@/components/neon/InfoTip';
 import { SurveyVendors } from '@/components/SurveyVendors';
 import { ReportalLink } from '@/components/ReportalLink';
+import { SurveyDetails } from '@/components/SurveyDetails';
 
 const TAB_ICONS: Record<string, LucideIcon> = {
   share: Share2,
@@ -786,6 +787,10 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
               </span>
               <button onClick={() => setTab('qa')}>Open logic check in QA lab</button>
             </div>
+          ) : null}
+          {tab === 'build' ? (
+            // Name and description sit with the questions (Kunal, 2026-12-28), not in Share & manage.
+            <SurveyDetails surveyId={id} name={survey.name} description={survey.description} readOnly={readOnly} onSaved={load} />
           ) : null}
           {tab === 'build' ? (
             locked ? (
@@ -1589,9 +1594,6 @@ function SurveyManage({
   const confirm = useConfirm();
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const [name, setName] = useState(survey.name);
-  const [description, setDescription] = useState(survey.description ?? '');
-  const [saved, setSaved] = useState(false);
   const [templateName, setTemplateName] = useState(survey.name);
   const [templateCategory, setTemplateCategory] = useState<string>(TEMPLATE_CATEGORIES[0]);
   const [templateSaved, setTemplateSaved] = useState(false);
@@ -1650,12 +1652,13 @@ function SurveyManage({
         </div>
       ) : null}
       {locked && showQuestions && def ? (
-        <div style={{ gridColumn: '1 / -1' }}>
+        <div className="stack" style={{ gridColumn: '1 / -1' }}>
+          <SurveyDetails surveyId={survey.id} name={survey.name} description={survey.description} readOnly={readOnly} onSaved={onChanged} />
           <LiveQuestionList def={def} />
         </div>
       ) : null}
       {/* Two balanced columns use the whole laptop width (Kunal, 2026-12-28): links and status on the left,
-          reportal, phone, details, template and actions on the right. One column below 1100px. */}
+          reportal, phone, template and actions on the right. One column below 1100px. */}
       <div className="stack sc-manage-col">
         <section className="panel stack">
           <h2 style={{ margin: 0 }}>
@@ -1746,40 +1749,6 @@ function SurveyManage({
       <div className="stack sc-manage-col" data-testid="manage-side">
         <ReportalLink surveyId={survey.id} />
         <PhoneAppCard surveyId={survey.id} readOnly={readOnly} />
-        <section className="panel stack">
-          <h2 style={{ margin: 0 }}>Details</h2>
-          <label className="field">
-            Name
-            <input value={name} onChange={(e) => setName(e.target.value)} disabled={readOnly} maxLength={200} />
-          </label>
-          <label className="field">
-            Description
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              disabled={readOnly}
-              rows={2}
-              maxLength={1000}
-              data-testid="survey-description"
-            />
-          </label>
-          {!readOnly ? (
-            <div className="row">
-              <button
-                disabled={busy || !name.trim() || (name === survey.name && description === (survey.description ?? ''))}
-                onClick={() =>
-                  void act(async () => {
-                    await api(`/surveys/${survey.id}`, { method: 'PATCH', body: { name: name.trim(), description } });
-                    setSaved(true);
-                  })
-                }
-              >
-                Save details
-              </button>
-              {saved ? <span className="ok-text small">Saved.</span> : null}
-            </div>
-          ) : null}
-        </section>
         <section className="panel stack" data-testid="survey-template-file">
           <h2 style={{ margin: 0 }}>Template and file</h2>
           <p className="muted small" style={{ margin: 0 }}>

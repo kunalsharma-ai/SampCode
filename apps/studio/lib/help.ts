@@ -271,6 +271,7 @@ const entries = {
     title: 'Build',
     what: 'The visual questionnaire builder: pages, questions, answer options, logic, quotas and terminations, without writing code.',
     how: [
+      'Change the survey title and description in "Survey details" at the top. Renaming never changes the survey links.',
       'Click "New question" at the top of the outline and choose a question type in the list that opens.',
       'Click "New page" under the pages to start a new screen; you choose its first question the same way.',
       'Click any item in the outline on the left to edit it on the right.',

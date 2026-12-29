@@ -86,6 +86,8 @@ export function CreateSurveyDialog({
   const [newCategory, setNewCategory] = useState('');
   const [clients, setClients] = useState<Array<{ id: string; name: string }> | null>(null);
   const [title, setTitle] = useState('');
+  // Name and description are asked here, at creation (Kunal, 2026-12-28); later they are edited at the top of Build.
+  const [description, setDescription] = useState('');
   // Title and footer respondents see: set here for each survey (issue #143), not taken from the client.
   const [shownTitle, setShownTitle] = useState('');
   const [titleEdited, setTitleEdited] = useState(false);
@@ -111,6 +113,7 @@ export function CreateSurveyDialog({
     setTitleEdited(false);
     setShownTitle('');
     setFooter('');
+    setDescription('');
     void api<Array<{ id: string; name: string }>>('/companies?kind=CLIENT').then(
       (list) => {
         setClients(list);
@@ -160,6 +163,7 @@ export function CreateSurveyDialog({
       const s = await api<{ id: string }>('/surveys', {
         body: {
           name: title.trim(),
+          description: description.trim() || undefined,
           clientId: clientId && clientId !== NO_CLIENT ? clientId : undefined,
           category: newCategory || undefined,
           title: respondentTitle.trim(),
@@ -239,6 +243,17 @@ export function CreateSurveyDialog({
           Survey title
           <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Brand satisfaction survey" />
         </label>
+        <label className="field">
+          Description (optional)
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={2}
+            maxLength={1000}
+            placeholder="What the study is for. Only your team sees it."
+            data-testid="create-survey-description"
+          />
+        </label>
         <div className="sc-two" data-testid="respondent-title-footer">
           <label className="field">
             <span>
@@ -271,7 +286,7 @@ export function CreateSurveyDialog({
         </div>
         <p className="muted small" style={{ marginTop: -6 }}>
           Each survey has its own title and footer. The footer can be plain text or HTML with links (they open in a new tab). Change them
-          later in the survey&apos;s Design tab.
+          later in the survey&apos;s Design tab; change the survey title and description at the top of Build.
         </p>
         {locked ? (
           <section className="stack" style={{ gap: 6 }} aria-labelledby="chosen-template-title" data-testid="chosen-template">
