@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { config } from '../config';
 import type { Prisma } from '@zapx/db';
+import { SURVEY_FOOTER_MAX } from '@zapx/survey-schema';
 import { type PrismaService } from '../common/prisma.service';
 import { type AuditService } from '../common/audit.service';
 import { type AccessService, isScoped } from '../common/access.service';
@@ -51,7 +52,7 @@ const createSchema = z.object({
   /** Title shown to respondents (issue #135); the client's default or the survey name when left out. */
   title: z.string().trim().min(1, 'Enter the survey title').max(200).optional(),
   /** Footer under the survey; '' for none; the client's default when left out. */
-  footer: z.string().max(400).optional(),
+  footer: z.string().max(SURVEY_FOOTER_MAX).optional(),
 });
 /**
  * Issue #141: a new survey is filed under its client, not under a project folder. The project still exists

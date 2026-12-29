@@ -11,11 +11,13 @@ import type { AnswerValue, Answers, DeviceSettings, Option, Question, QuestionMe
 import { formatNumber, instructionLines, textDirection } from '@zapx/survey-schema';
 import { DEFAULT_EYE_MESSAGES, EYETRACK_CSS, EyeTrack, type EyeTrackMessages, type EyeTrackingHost } from './eyetrack';
 import { sanitizeQuestionHtml } from './html';
+import { footerHasHtml, parseFooter, type FooterNode } from './footer';
 import { ENDPAGE_CSS } from './endpage';
 
 export * from './gaze';
 export { DEFAULT_END_TEXT, SurveyEndPage, displayHost, type EndPageText, type EndStatus } from './endpage';
 export { sanitizeQuestionHtml, textToHtml } from './html';
+export { footerHasHtml, footerPlainText, footerWarnings, parseFooter, safeFooterHref, type FooterNode } from './footer';
 export { DEFAULT_EYE_MESSAGES, EyeTrack, type EyeTrackMessages, type EyeTrackingHost, type FaceLandmarkSource } from './eyetrack';
 
 export type DisplayQuestion = Question & {
@@ -2054,7 +2056,7 @@ function designCss(theme: Theme): string {
   }
   // Header and footer text, logo position.
   out.push(
-    `.zx-root .zx-header-text{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--zx-muted);margin:0 0 10px;font-weight:600}.zx-root .zx-footer-text{font-size:.78rem;color:var(--zx-muted);text-align:center;margin:18px 0 0}.zx-root .zx-side{display:none}`,
+    `.zx-root .zx-header-text{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--zx-muted);margin:0 0 10px;font-weight:600}.zx-root .zx-footer-text{font-size:.78rem;color:var(--zx-muted);text-align:center;margin:18px 0 0}.zx-root .zx-footer-text p{margin:0 0 6px}.zx-root .zx-footer-text p:last-child{margin-bottom:0}.zx-root .zx-footer-text a{color:inherit;text-decoration:underline;text-underline-offset:2px}.zx-root .zx-footer-text a:hover{color:var(--zx-text)}.zx-root .zx-side{display:none}`,
   );
   if (theme.logoPosition === 'center') out.push('.zx-root .zx-logo{display:block;margin-left:auto;margin-right:auto}');
   if (theme.logoPosition === 'right') out.push('.zx-root .zx-logo{display:block;margin-left:auto}');
@@ -2179,9 +2181,39 @@ export function SurveyHeader({ theme, progress, progressLabel }: { theme?: Theme
   );
 }
 
-/** Small print under the survey (theme footer text). */
+function renderFooterNodes(nodes: FooterNode[], prefix = ''): React.ReactNode[] {
+  return nodes.map((n, i) => {
+    const key = `${prefix}${i}`;
+    if (n.type === 'text') return n.text;
+    if (n.tag === 'br') return <br key={key} />;
+    const children = renderFooterNodes(n.children, `${key}.`);
+    if (n.tag === 'a') {
+      return n.href ? (
+        <a key={key} href={n.href} target="_blank" rel="noopener noreferrer">
+          {children}
+        </a>
+      ) : (
+        <span key={key}>{children}</span>
+      );
+    }
+    const Tag = n.tag;
+    return <Tag key={key}>{children}</Tag>;
+  });
+}
+
+/**
+ * Small print under the survey (theme footer text). Plain text as typed, or safe HTML with links when the
+ * footer holds tags (see footer.ts: allow-listed tags only, rendered as React elements, never raw HTML).
+ */
 export function SurveyFooter({ theme }: { theme?: Theme }) {
-  return theme?.footerText ? <p className="zx-footer-text">{theme.footerText}</p> : null;
+  const text = theme?.footerText;
+  if (!text?.trim()) return null;
+  if (!footerHasHtml(text)) return <p className="zx-footer-text">{text}</p>;
+  return (
+    <div className="zx-footer-text" data-testid="survey-footer-html">
+      {renderFooterNodes(parseFooter(text))}
+    </div>
+  );
 }
 
 /** The welcome statement on the first page: an optional picture (logo, banner) above the text. */

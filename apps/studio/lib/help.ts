@@ -402,6 +402,18 @@ const entries = {
     ],
     where: 'Live links, test links, the preview and the CAPI app all show it. Translate it in the Languages tab.',
   },
+  'section.surveyFooter': {
+    title: 'Survey footer',
+    what: 'Small print under every page of the survey, such as a privacy note, a support email or a link to your terms.',
+    how: [
+      'Type plain text, or HTML when you need links or formatting. Plain text is shown exactly as typed.',
+      'Add a link with <a href="https://acme.com/privacy">Privacy policy</a>. Addresses must start with https://, http://, www. or mailto: (e.g. mailto:help@acme.com).',
+      'Bold, italic, underline, line breaks and paragraphs work too: <b>, <i>, <u>, <br>, <p>. Up to 1000 characters.',
+    ],
+    where:
+      'Live links, test links and the preview show it under the survey. Links open in a new tab, so respondents never lose their place.',
+    tip: 'For safety, scripts, styles, pictures and any other tags are removed, and links with other kinds of addresses show as plain text.',
+  },
   'section.moreOptions': {
     title: 'More options',
     what: 'Optional survey settings that most surveys do not need every time: terminations, quotas, URL variables, calculated variables, recodes, cleaning rules, loops and randomized blocks.',
