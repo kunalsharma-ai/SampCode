@@ -466,8 +466,13 @@ const entries = {
   'section.terminations': {
     title: 'Terminations',
     what: 'Rules that end the interview early, for example when someone does not qualify (a screen-out).',
-    how: ['Add a rule with a condition, e.g. answer(Q1) == 2.', 'Choose terminate or quality fail.'],
-    where: 'Use it for screeners at the start of the survey. Rules are checked after every page and the first match wins.',
+    how: [
+      'Quickest: open a question\'s Logic & validation panel, click "+ Terminate if selected", tick the answers and click Add terminate.',
+      'Or add a rule here with a condition, e.g. Q1 == 2 or selected(Q2, 3, 4).',
+      'Choose terminate or quality fail.',
+    ],
+    where:
+      'Use it for screeners at the start of the survey. Rules are checked after every page and the first match wins. Rules made from a question are listed here too (TERM_<question ID>).',
   },
   'section.quotas': {
     title: 'Quotas',

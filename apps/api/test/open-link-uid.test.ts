@@ -17,6 +17,7 @@ vi.hoisted(() => {
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
+import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `ou${Date.now().toString(36)}`;
 let app: ApiApp;
@@ -70,6 +71,7 @@ describe('respondent id at the end of the survey link', () => {
   it('keeps ?uid= on the open link and ?vid=&uid= on vendor links as the respondent id', async () => {
     const s = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name: 'Panel ids' }).expect(201)).body;
     await http.post(`/api/projects/${projectId}/vendors`).set(auth).send({ name: 'Panel A', code: 'PA' }).expect(201);
+    await ensureLaunchCountry(http, s.id, auth);
     await http.post(`/api/surveys/${s.id}/publish`).set(auth).expect(201);
 
     const links = (await http.get(`/api/surveys/${s.id}/links`).set(auth).expect(200)).body;
