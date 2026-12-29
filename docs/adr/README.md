@@ -69,5 +69,7 @@ they are accepted; a later record supersedes an earlier one.
 | [0062](0062-skip-logic-and-logic-panel.md)            | Skip logic as display conditions, one Logic & validation panel per question   | Accepted                                               |
 | [0063](0063-multiple-answer-grid.md)                  | Multiple answer grid (several answers per row)                                | Accepted                                               |
 | [0064](0064-country-required-to-launch.md)            | A survey launches only with at least one country                              | Accepted                                               |
+| [0065](0065-survey-footer-html.md)                    | Survey footer: plain text or safe HTML with links                             | Accepted                                               |
+| [0066](0066-terminate-from-skip-logic.md)             | Terminate from a question's skip logic                                        | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.
