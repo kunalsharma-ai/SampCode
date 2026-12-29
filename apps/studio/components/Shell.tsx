@@ -1,15 +1,19 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ClipboardList,
   Building2,
+  ChevronsLeft,
+  ChevronsRight,
   KeyRound,
   LayoutDashboard,
   Library,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   PhoneCall,
   Settings,
   ShieldCheck,
@@ -110,6 +114,42 @@ function PlanCard({ me }: { me: Me }) {
   );
 }
 
+/**
+ * Kunal 2026-12-29: the left menu can be folded to an icon rail or hidden, so a task gets the full page
+ * width. Remembered per user in this browser (localStorage); phones keep the slide-in drawer.
+ */
+export interface MenuLayout {
+  /** Icons only (a 72px rail) instead of the full 248px menu. */
+  rail: boolean;
+  /** Menu hidden; the top bar button or Ctrl+\ brings it back. */
+  hidden: boolean;
+}
+const MENU_DEFAULT: MenuLayout = { rail: false, hidden: false };
+const menuKey = (userId?: string) => `sampcode.menu${userId ? `.${userId}` : ''}`;
+function readMenu(userId?: string): MenuLayout | null {
+  try {
+    const raw = window.localStorage.getItem(menuKey(userId));
+    if (!raw) return null;
+    const v = JSON.parse(raw) as Partial<MenuLayout>;
+    return { rail: v.rail === true, hidden: v.hidden === true };
+  } catch {
+    return null;
+  }
+}
+function saveMenu(layout: MenuLayout, userId?: string) {
+  try {
+    const raw = JSON.stringify(layout);
+    // The per-user entry is the real one; the plain entry is read before the user is known, so the
+    // page does not flash the full menu first.
+    if (userId) window.localStorage.setItem(menuKey(userId), raw);
+    window.localStorage.setItem(menuKey(), raw);
+  } catch {
+    // Private mode or storage full: the choice lasts for this page only.
+  }
+}
+/** Ctrl+\ (Cmd+\ on a Mac), the same shortcut as Notion's sidebar. */
+const isMenuShortcut = (e: KeyboardEvent) => e.key === '\\' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey;
+
 const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -147,9 +187,48 @@ export function Shell({ children, crumbs, forInterviewers }: { children: ReactNo
   }, []);
   const items = navFor(me);
 
+  const [menu, setMenuState] = useState<MenuLayout>(MENU_DEFAULT);
+  const userId = me?.id;
+  // A change made before the signed-in user is known is kept (and saved for that user) rather than
+  // overwritten by the user's older stored choice.
+  const menuChanged = useRef<MenuLayout | null>(null);
+  useEffect(() => {
+    if (menuChanged.current) {
+      if (userId) saveMenu(menuChanged.current, userId);
+      return;
+    }
+    const stored = readMenu(userId) ?? (userId ? null : readMenu());
+    if (stored) setMenuState(stored);
+  }, [userId]);
+  const setMenu = (next: MenuLayout) => {
+    menuChanged.current = next;
+    setMenuState(next);
+    saveMenu(next, userId);
+  };
+  const toggleHidden = () => setMenu({ ...menu, hidden: !menu.hidden });
+  const toggleRail = () => setMenu({ ...menu, rail: !menu.rail });
+  const toggleHiddenRef = useRef(toggleHidden);
+  useEffect(() => {
+    toggleHiddenRef.current = toggleHidden;
+  });
+  const [shortcut, setShortcut] = useState('Ctrl+\\');
+  useEffect(() => {
+    if (/Mac|iPhone|iPad/.test(navigator.platform)) setShortcut('⌘\\');
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!isMenuShortcut(e) || window.innerWidth < 1024) return;
+      e.preventDefault();
+      toggleHiddenRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const menuClass = menu.hidden ? ' menu-hidden' : menu.rail ? ' menu-rail' : '';
+
   return (
-    <div className={`nx-app${navOpen ? ' nav-open' : ''}${resizing ? ' nx-resizing' : ''}`}>
-      <aside className="nx-sidebar" aria-label="Main">
+    <div className={`nx-app${menuClass}${navOpen ? ' nav-open' : ''}${resizing ? ' nx-resizing' : ''}`} data-testid="app-shell">
+      <aside className="nx-sidebar" aria-label="Main" id="nx-main-menu">
         <div className="nx-sidebar-head">
           <Link href="/" className="nx-logo" aria-label="SampCode home">
             <BrandMark size={40} className="nx-logo-mark" />
@@ -172,6 +251,7 @@ export function Shell({ children, crumbs, forInterviewers }: { children: ReactNo
                 href={item.href}
                 className={`nx-nav-item${active ? ' active' : ''}`}
                 aria-current={active ? 'page' : undefined}
+                data-tip={item.label}
               >
                 <Icon size={18} aria-hidden="true" />
                 <span>{item.label}</span>
@@ -180,18 +260,30 @@ export function Shell({ children, crumbs, forInterviewers }: { children: ReactNo
           })}
         </nav>
         <div className="nx-sidebar-foot">
+          <button
+            type="button"
+            className="nx-text-btn nx-rail-toggle nx-only-desktop"
+            onClick={toggleRail}
+            aria-label={menu.rail ? 'Expand menu' : 'Collapse menu to icons'}
+            data-tip={menu.rail ? 'Expand menu' : 'Icons only'}
+            data-testid="menu-rail-toggle"
+          >
+            {menu.rail ? <ChevronsRight size={16} aria-hidden="true" /> : <ChevronsLeft size={16} aria-hidden="true" />}
+            <span className="nx-rail-toggle-text">Collapse menu</span>
+          </button>
           {me ? <PlanCard me={me} /> : null}
           {me ? (
             <div className="nx-account">
               <div className="row" style={{ gap: 6 }}>
                 <button
-                  className="nx-text-btn"
+                  className="nx-text-btn nx-sign-out"
+                  data-tip="Sign out"
                   onClick={async () => {
                     await api('/auth/logout', { method: 'POST' });
                     window.location.href = '/login';
                   }}
                 >
-                  <LogOut size={14} aria-hidden="true" /> Sign out
+                  <LogOut size={14} aria-hidden="true" /> <span className="nx-sign-out-text">Sign out</span>
                 </button>
                 <button
                   className="nx-text-btn"
@@ -227,6 +319,18 @@ export function Shell({ children, crumbs, forInterviewers }: { children: ReactNo
         <header className="topbar nx-topbar">
           <button className="nx-icon-btn nx-only-mobile" onClick={() => setNavOpen(true)} aria-label="Open menu">
             <Menu size={18} />
+          </button>
+          <button
+            type="button"
+            className="nx-icon-btn nx-menu-toggle nx-only-desktop"
+            onClick={toggleHidden}
+            aria-label={menu.hidden ? 'Show menu' : 'Hide menu'}
+            aria-controls="nx-main-menu"
+            aria-expanded={!menu.hidden}
+            data-tip={menu.hidden ? `Show menu (${shortcut})` : `Hide menu for full page view (${shortcut})`}
+            data-testid="menu-toggle"
+          >
+            {menu.hidden ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
           </button>
           {me && me.role !== 'INTERVIEWER' ? <GlobalSearch /> : null}
           {crumbs ? <nav className="muted small nx-crumbs">{crumbs}</nav> : null}

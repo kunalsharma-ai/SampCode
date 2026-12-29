@@ -1560,3 +1560,137 @@ table.data th {
     display: inline;
   }
 }
+
+/* ---- Collapsible menu (Kunal 2026-12-29): icon rail or hidden, desktop only ---- */
+.nx-app {
+  transition: grid-template-columns var(--q-dur-base) var(--q-ease);
+}
+.nx-rail-toggle {
+  align-self: flex-start;
+}
+.nx-menu-toggle[data-tip],
+.nx-rail-toggle[data-tip],
+.nx-app.menu-rail .nx-sidebar [data-tip] {
+  position: relative;
+}
+.nx-menu-toggle[data-tip]::after,
+.nx-rail-toggle[data-tip]::after,
+.nx-app.menu-rail .nx-sidebar [data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: var(--q-text, #111);
+  color: var(--q-surface, #fff);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+  z-index: 60;
+}
+/* Full menu: the button says what it does, so no tip. */
+.nx-app:not(.menu-rail) .nx-rail-toggle[data-tip]::after {
+  content: none;
+}
+/* In the rail every icon names itself to the right. */
+.nx-app.menu-rail .nx-sidebar [data-tip]::after,
+.nx-app.menu-rail .nx-rail-toggle[data-tip]::after {
+  top: 50%;
+  left: calc(100% + 12px);
+  right: auto;
+  transform: translateY(-50%);
+}
+.nx-menu-toggle[data-tip]:hover::after,
+.nx-menu-toggle[data-tip]:focus-visible::after,
+.nx-rail-toggle[data-tip]:hover::after,
+.nx-rail-toggle[data-tip]:focus-visible::after,
+.nx-app.menu-rail .nx-sidebar [data-tip]:hover::after,
+.nx-app.menu-rail .nx-sidebar [data-tip]:focus-visible::after {
+  opacity: 1;
+}
+/* Full menu: names are visible already, so nav items show no tip. */
+.nx-app:not(.menu-rail) .nx-nav-item[data-tip]::after,
+.nx-app:not(.menu-rail) .nx-sign-out[data-tip]::after {
+  content: none;
+}
+@media (min-width: 1024px) {
+  .nx-app.menu-rail {
+    --nx-sidebar-w: 72px;
+  }
+  .nx-app.menu-hidden {
+    --nx-sidebar-w: 0px;
+    grid-template-columns: minmax(0, 1fr);
+    background: none;
+  }
+  .nx-app.menu-hidden .nx-sidebar {
+    display: none;
+  }
+  /* Wider pages once the menu is out of the way. */
+  .nx-app.menu-rail .nx-container,
+  .nx-app.menu-hidden .nx-container {
+    max-width: none;
+  }
+  .nx-app.menu-rail .nx-sidebar {
+    padding: 14px 10px;
+    align-items: center;
+    /* Tips stick out to the right of the rail. */
+    overflow: visible;
+  }
+  .nx-app.menu-rail .nx-sidebar-head {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .nx-app.menu-rail .nx-logo {
+    padding: 0;
+  }
+  .nx-app.menu-rail .nx-logo-mark {
+    width: 36px;
+    height: 36px;
+  }
+  .nx-app.menu-rail .nx-logo-text,
+  .nx-app.menu-rail .nx-plan,
+  .nx-app.menu-rail .nx-account [data-testid='sign-out-everywhere'],
+  .nx-app.menu-rail .nx-account [data-testid='my-account'] {
+    display: none;
+  }
+  .nx-app.menu-rail .nx-nav-item {
+    width: 44px;
+    height: 42px;
+    padding: 0;
+    justify-content: center;
+  }
+  /* Names stay for screen readers (and tests) while only the icon shows. */
+  .nx-app.menu-rail .nx-nav-item > span,
+  .nx-app.menu-rail .nx-rail-toggle-text,
+  .nx-app.menu-rail .nx-sign-out-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .nx-app.menu-rail .nx-sidebar-foot {
+    align-items: center;
+  }
+  .nx-app.menu-rail .nx-sign-out,
+  .nx-app.menu-rail .nx-rail-toggle {
+    padding: 8px !important;
+    align-self: center;
+  }
+}
+@media (max-width: 1023px) {
+  .nx-only-desktop {
+    display: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-app {
+    transition: none;
+  }
+}
