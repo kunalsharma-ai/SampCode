@@ -42,6 +42,10 @@ export interface SurveyLinkInfo {
     integration: string;
     /** Respondent id variable the links end with (uid, pid…). Older servers leave it out. */
     idParam?: string;
+    /** The panel's placeholder after the respondent id variable, or null. Older servers leave it out. */
+    idMacro?: string | null;
+    /** Active / Hold / Closed (ADR 0067). Older servers leave it out (= Active). */
+    status?: 'ACTIVE' | 'HOLD' | 'CLOSED';
     template: string;
     /** Live link plus the test key, before the respondent id. Older servers leave it out. */
     testTemplate?: string;
@@ -64,8 +68,19 @@ export function VendorLinkPair({ link }: { link: SurveyLinkInfo['live'][number] 
       <span className="small">
         <strong>{link.vendor}</strong> <span className="mono muted">vid={link.code}</span>{' '}
         <span className="muted">
-          · respondent id last: <span className="mono">{idParam}=</span>
+          · respondent id last:{' '}
+          <span className="mono">
+            {idParam}={link.idMacro ?? ''}
+          </span>
         </span>
+        {link.status === 'HOLD' || link.status === 'CLOSED' ? (
+          <>
+            {' '}
+            <span className={`badge ${link.status === 'HOLD' ? 'warn' : 'bad'}`} data-testid="vendor-link-status">
+              {link.status === 'HOLD' ? 'On hold: new respondents turned away' : 'Closed: new respondents turned away'}
+            </span>
+          </>
+        ) : null}
       </span>
       <span className="muted small">Live link (give it to the vendor)</span>
       <CopyField label={`Live link for ${link.vendor}`} value={link.template} />

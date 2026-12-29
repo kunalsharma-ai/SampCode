@@ -18,6 +18,7 @@ import { ExportRunner } from '../exports/export-runner.service';
 import { signParams } from '@zapx/redirect-core';
 import { testSignature } from '../interview/interview.service';
 import { countriesUpdateSchema, countryName, readCountries } from './survey-countries';
+import { vendorStatus } from '../vendors/vendor-status';
 import { accessUpdateSchema, applyAccessUpdate, publicAccess, readAccess, slugProblem, testLinkKey } from './survey-access';
 
 /** Runtime address of a survey: the permanent `/s/<id>` and, when set, the custom `/s/<slug>`. */
@@ -602,6 +603,10 @@ export class SurveysController {
         integration: v.integration,
         /** Name of the respondent id parameter the link ends with (uid, pid, rid…). */
         idParam: respondentIdParam(v),
+        /** The panel's placeholder after `uid=`, or null (ADR 0067). */
+        idMacro: v.uidMacro ?? null,
+        /** Active / Hold / Closed: Hold and Closed turn new respondents away (ADR 0067). */
+        status: vendorStatus(v),
         template: liveLinkTemplate(base, v),
         /** The same link with the survey's test key added before the respondent id. */
         testTemplate: testLinkTemplate(base, v, testKey),
@@ -622,6 +627,8 @@ export class SurveysController {
               code: v.code,
               integration: v.integration,
               idParam: respondentIdParam(v),
+              idMacro: v.uidMacro ?? null,
+              status: vendorStatus(v),
               template: liveLinkTemplate(base, v, c.code),
               testTemplate: testLinkTemplate(base, v, testKey, c.code),
             })),
@@ -648,7 +655,14 @@ export class SurveysController {
   }
 }
 
-type LinkVendor = { code: string; redirectMode: string; dynamicParam: string; requireSignedEntry: boolean; uidParam?: string | null };
+type LinkVendor = {
+  code: string;
+  redirectMode: string;
+  dynamicParam: string;
+  requireSignedEntry: boolean;
+  uidParam?: string | null;
+  uidMacro?: string | null;
+};
 
 /** The vendor's respondent id parameter: `uid` unless the vendor uses another name (pid, rid…). */
 export function respondentIdParam(vendor: { uidParam?: string | null }): string {
@@ -675,16 +689,18 @@ function linkStart(base: string, vendor: LinkVendor, country?: string): string {
 /**
  * A vendor's live link: `…/s/<survey>?vid=<code>[&<return param>=[RETURN_URL]][&exp=…&sig=…]&uid=`.
  * The respondent id goes last, empty, so the vendor's system can simply append it (the usual market
- * research link format). Its name is the vendor's choice (uid=, pid=, rid=…).
+ * research link format). Its name is the vendor's choice (uid=, pid=, rid=…). When the vendor gave its
+ * panel's placeholder for the id (e.g. `[%RID%]`), the link ends with it: `&uid=[%RID%]` (ADR 0067).
  */
 export function liveLinkTemplate(base: string, vendor: LinkVendor, country?: string): string {
-  return `${linkStart(base, vendor, country)}&${respondentIdParam(vendor)}=`;
+  return `${linkStart(base, vendor, country)}&${respondentIdParam(vendor)}=${vendor.uidMacro ?? ''}`;
 }
 
 /**
  * The vendor's test link: exactly its live link with `&test=<key>` added before the respondent id
  * (Kunal, 2026-12-11), so the two are easy to compare. The key is the survey's permanent test key:
  * a plain `&test` would let anyone holding a live link enter as a tester, past quotas and closed status.
+ * It ends with an empty respondent id even when the vendor has a placeholder, so each test visit is a new tester.
  */
 export function testLinkTemplate(base: string, vendor: LinkVendor, testKey: string, country?: string): string {
   return `${linkStart(base, vendor, country)}&test=${testKey}&${respondentIdParam(vendor)}=`;

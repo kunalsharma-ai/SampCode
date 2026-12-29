@@ -204,6 +204,7 @@ const entries = {
       'Click "+ Custom vendor" or pick a known vendor.',
       'Enter its complete, terminate and over-quota redirect links and the ID parameter it uses.',
       'Save; each survey then gets a vendor link in its Distribution tab.',
+      "Use the Status list on a vendor's row to put it on Hold or Closed: new respondents from it are turned away, those already in can finish. Set it back to Active to reopen.",
     ],
     where: 'Set vendors up before launch, on each survey: every survey has its own vendors, end links and tracking.',
     tip: 'Use the test link first: test responses never redirect to the vendor.',

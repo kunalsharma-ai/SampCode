@@ -23,6 +23,10 @@ export interface Vendor {
   dynamicParam: string;
   /** Name of the respondent id variable that ends the vendor's links (uid, pid, rid…); null = uid. */
   uidParam?: string | null;
+  /** The panel's own placeholder for its respondent id (e.g. [%RID%]); the live link ends with it. Null = ends with `uid=`. */
+  uidMacro?: string | null;
+  /** Sampling status (ADR 0067): Hold and Closed turn new respondents away. Older servers leave it out (= Active). */
+  status?: VendorStatus;
   requireSignedEntry: boolean;
   signRedirects: boolean;
   callbackUrl: string | null;
@@ -37,11 +41,28 @@ export interface Vendor {
   companyId?: string | null;
 }
 
+export type VendorStatus = 'ACTIVE' | 'HOLD' | 'CLOSED';
+
+/** Labels and what each status does, for the status picker and badges. */
+export const VENDOR_STATUS: Record<VendorStatus, { label: string; tone: string; hint: string }> = {
+  ACTIVE: { label: 'Active', tone: 'good', hint: 'Sample from this vendor enters the survey.' },
+  HOLD: {
+    label: 'Hold',
+    tone: 'warn',
+    hint: 'New respondents from this vendor are turned away for now; those already in the survey can finish.',
+  },
+  CLOSED: {
+    label: 'Closed',
+    tone: 'bad',
+    hint: 'Sampling from this vendor is finished: new respondents are turned away; those already in can finish.',
+  },
+};
+
 export type VendorDraft = Omit<Vendor, 'id' | 'secret' | 'partnerSecretSet'> & { id?: string; secret?: string; partnerSecretSet?: boolean };
 
 /** How the vendor's live and test links end, e.g. `&uid=` or `&pid=`. */
-export function respondentIdEnding(uidParam: string | null | undefined): string {
-  return `&${(uidParam ?? '').trim() || 'uid'}=`;
+export function respondentIdEnding(uidParam: string | null | undefined, uidMacro?: string | null): string {
+  return `&${(uidParam ?? '').trim() || 'uid'}=${(uidMacro ?? '').trim()}`;
 }
 
 export const emptyVendor = (): VendorDraft => ({
@@ -55,6 +76,7 @@ export const emptyVendor = (): VendorDraft => ({
   dynamicAllowedHosts: [],
   dynamicParam: 'rurl',
   uidParam: 'uid',
+  uidMacro: null,
   requireSignedEntry: false,
   signRedirects: false,
   callbackUrl: null,
@@ -134,6 +156,7 @@ export function VendorEditor({
       dynamicAllowedHosts: hosts.split(/[\s,]+/).filter(Boolean),
       dynamicParam: v.dynamicParam,
       uidParam: (v.uidParam ?? '').trim() || 'uid',
+      uidMacro: (v.uidMacro ?? '').trim() || null,
       requireSignedEntry: v.requireSignedEntry,
       signRedirects: v.signRedirects,
       callbackUrl: v.callbackUrl?.trim() ? v.callbackUrl.trim() : null,
@@ -195,7 +218,21 @@ export function VendorEditor({
             aria-describedby="uid-param-hint"
           />
           <span id="uid-param-hint" className="muted small">
-            Links end with <span className="mono">{respondentIdEnding(v.uidParam)}</span>
+            Links end with <span className="mono">{respondentIdEnding(v.uidParam, v.uidMacro)}</span>
+          </span>
+        </label>
+        <label className="field" title="The panel's own variable for its panellist id, e.g. [%RID%], #PID#, {{panelist_id}}">
+          Panel&apos;s respondent id placeholder (optional)
+          <input
+            value={v.uidMacro ?? ''}
+            onChange={(e) => setV({ ...v, uidMacro: e.target.value })}
+            placeholder="e.g. [%RID%]"
+            style={{ width: 160 }}
+            aria-describedby="uid-macro-hint"
+          />
+          <span id="uid-macro-hint" className="muted small">
+            The panel puts each panellist&apos;s id in its place. Left empty, the link ends with an empty{' '}
+            <span className="mono">{(v.uidParam ?? '').trim() || 'uid'}=</span>.
           </span>
         </label>
         <label className="field">
