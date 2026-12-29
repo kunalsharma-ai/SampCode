@@ -72,6 +72,7 @@ const ACCESS_MESSAGE = {
   limit: 'This survey has received all the responses it needs. Thank you for your interest.',
   archived: 'This survey is no longer available.',
   already: 'You have already taken this survey on this device. Thank you!',
+  usedId: 'This respondent ID has already been used for this survey. Thank you!',
 } as const;
 
 const MAX_PARAMS = 30;
@@ -465,9 +466,17 @@ export class InterviewService {
     if (!vendor && !isTest) {
       if (!access.open) return { state: 'unavailable', message: ctx.msg.outcomeSecurityReject };
       openLink = true;
-      // Each visitor gets their own anonymous respondent id. A uid in the address is ignored: anyone
-      // could type someone else's and take over their unfinished interview.
-      params.uid = `P-${randomBytes(9).toString('base64url')}`;
+      // A respondent id in the address (`?uid=SAMP123`, or the survey's end variable such as `?pid=`)
+      // is kept as the response's respondent id, so the data can be matched to a panel's own ids
+      // (Kunal, 2026-12-28). Without one, each visitor gets their own anonymous id.
+      const given = params.uid;
+      params.uid = given && UID_PATTERN.test(given) ? given : `P-${randomBytes(9).toString('base64url')}`;
+      // The open link never resumes by id: anyone could type someone else's id and take over their
+      // unfinished interview. An id that was already used is turned away instead.
+      if (given && params.uid === given) {
+        const used = await this.prisma.response.findFirst({ where: { surveyId, vendorId: null, uid: given }, select: { id: true } });
+        if (used) return { state: 'unavailable', message: ACCESS_MESSAGE.usedId };
+      }
     }
 
     if (!isTest) {
@@ -610,6 +619,9 @@ export class InterviewService {
         ? await this.prisma.response.findUnique({ where: { surveyId_vendorId_uid: { surveyId, vendorId: vendor.id, uid } } })
         : null;
       if (again) return this.reenter(again, vendor);
+      // On the open link the second of two simultaneous entries with the same id is turned away.
+      if (openLink && (await this.prisma.response.findFirst({ where: { surveyId, vendorId: null, uid }, select: { id: true } })))
+        return { state: 'unavailable' as const, message: ACCESS_MESSAGE.usedId };
       throw e;
     }
   }

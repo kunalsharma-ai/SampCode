@@ -48,7 +48,7 @@ export const CONTACT_LIMITS = {
   addressMax: 500,
   notesMax: 2000,
   surveyTitleMax: 200,
-  surveyFooterMax: 400,
+  surveyFooterMax: 1000,
 } as const;
 
 // A company name: starts with a letter or digit; letters, digits, spaces and & . , ' ’ ( ) - / + only.
