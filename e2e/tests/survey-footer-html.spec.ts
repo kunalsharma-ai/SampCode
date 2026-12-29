@@ -4,6 +4,7 @@
  * address cannot be used. Set SHOTS=<folder> to also save screenshots.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { ensureLaunchCountry } from './confirm-helper';
 
 const run = `fh${Date.now().toString(36)}`;
 const shot = async (page: Page, name: string) => {
@@ -61,6 +62,7 @@ test('survey footer shows safe HTML links to respondents', async ({ page, browse
 
   // Respondents see a working link that opens in a new tab, and nothing runs.
   await call(`/surveys/${surveyId}/draft`, { definition }, 'put');
+  await ensureLaunchCountry(page, surveyId);
   await call(`/surveys/${surveyId}/publish`, {});
   const ctx = await browser.newContext({ baseURL: 'http://localhost:5173' });
   const r = await ctx.newPage();
