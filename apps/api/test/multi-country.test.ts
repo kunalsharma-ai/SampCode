@@ -157,7 +157,7 @@ describe('Multi-country surveys', () => {
     const links = (await http.get(`/api/surveys/${surveyId}/links`).set(auth).expect(200)).body;
     expect(links.countries.linkMode).toBe('PER_COUNTRY');
     const de = links.countries.list.find((c: { code: string }) => c.code === 'DE');
-    expect(de.publicUrl).toMatch(new RegExp(`/s/${surveyId}\\?cc=DE$`));
+    expect(de.publicUrl).toMatch(new RegExp(`/s/${surveyId}\\?cc=DE&uid=$`));
     expect(de.testUrl).toMatch(/\?test=[0-9a-f]+&cc=DE&uid=$/);
     expect(de.live.map((l: { code: string }) => l.code)).toEqual(['ALPHA', 'BETA']);
     expect(de.live[0].template).toMatch(/\?vid=ALPHA&cc=DE&uid=$/);

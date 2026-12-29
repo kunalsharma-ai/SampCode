@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { parseSurveyDefinition, type SurveyDefinition } from '@zapx/survey-schema';
-import { addSkipRule, analyzeSurvey, nextPageIndex, removeSkipRule, skipRulesFrom, skippedBy, visibleQuestions } from './index.js';
+import {
+  addSkipRule,
+  addTerminateRule,
+  analyzeSurvey,
+  firstMatchingTermination,
+  nextPageIndex,
+  removeSkipRule,
+  removeTerminateRule,
+  skipRulesFrom,
+  skippedBy,
+  terminateRulesFrom,
+  toZapxXml,
+  fromZapxXml,
+  visibleQuestions,
+} from './index.js';
 
 const parse = (raw: unknown) => {
   const p = parseSurveyDefinition(raw);
@@ -76,5 +90,48 @@ describe('skip logic', () => {
     d = removeSkipRule(d, 'not selected(CAR, 2)');
     d = removeSkipRule(d, 'not selected(CAR, 3)');
     expect(d).toEqual(survey);
+  });
+});
+
+describe('terminate from skip logic', () => {
+  it('adds a normal survey termination for the chosen answers', () => {
+    const d = addTerminateRule(survey, 'CAR', [3, 2]);
+    expect(d.terminations).toEqual([{ id: 'TERM_CAR', condition: 'selected(CAR, 2, 3)', status: 'terminate', label: 'Terminated at CAR' }]);
+    expect(analyzeSurvey(d).issues.filter((i) => i.severity === 'error')).toEqual([]);
+    expect(firstMatchingTermination(d, { CAR: 2 })?.id).toBe('TERM_CAR');
+    expect(firstMatchingTermination(d, { CAR: 3 })?.status).toBe('terminate');
+    expect(firstMatchingTermination(d, { CAR: 1 })).toBeUndefined();
+    expect(firstMatchingTermination(d, {})).toBeUndefined();
+    expect(terminateRulesFrom(d, 'CAR')).toEqual([
+      { id: 'TERM_CAR', source: 'CAR', codes: [2, 3], status: 'terminate', label: 'Terminated at CAR' },
+    ]);
+    expect(terminateRulesFrom(d, 'FUEL')).toEqual([]);
+    // Does not touch display conditions, so it is not listed as a skip.
+    expect(skipRulesFrom(d, 'CAR')).toEqual([]);
+  });
+
+  it('works for multiple choice, quality fail and unique ids, and survives XML', () => {
+    const multi = parse({
+      schemaVersion: 1,
+      title: 'Multi',
+      pages: [
+        { id: 'P1', questions: [{ id: 'BRANDS', type: 'multi', text: 'Brands?', options: yesNo }] },
+        { id: 'P2', questions: [{ id: 'X', type: 'open', text: 'Why?' }] },
+      ],
+      terminations: [{ id: 'TERM_BRANDS', condition: 'X == "no"' }],
+    });
+    let d = addTerminateRule(multi, 'BRANDS', [3]);
+    d = addTerminateRule(d, 'BRANDS', [1], 'quality_fail');
+    expect(d.terminations.map((t) => t.id)).toEqual(['TERM_BRANDS', 'TERM_BRANDS_2', 'TERM_BRANDS_3']);
+    expect(addTerminateRule(d, 'BRANDS', [3])).toBe(d);
+    expect(firstMatchingTermination(d, { BRANDS: [2, 3] })?.id).toBe('TERM_BRANDS_2');
+    expect(firstMatchingTermination(d, { BRANDS: [1] })?.status).toBe('quality_fail');
+    expect(firstMatchingTermination(d, { BRANDS: [2] })).toBeUndefined();
+    expect(terminateRulesFrom(d, 'BRANDS').map((t) => t.id)).toEqual(['TERM_BRANDS_2', 'TERM_BRANDS_3']);
+    expect(analyzeSurvey(d).issues.filter((i) => i.severity === 'error')).toEqual([]);
+
+    expect(terminateRulesFrom(parse(fromZapxXml(toZapxXml(d)).definition), 'BRANDS')).toEqual(terminateRulesFrom(d, 'BRANDS'));
+
+    expect(removeTerminateRule(removeTerminateRule(d, 'TERM_BRANDS_2'), 'TERM_BRANDS_3')).toEqual(multi);
   });
 });

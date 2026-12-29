@@ -30,6 +30,7 @@ const definition = {
           options: [
             { code: 1, label: 'Yes' },
             { code: 2, label: 'No' },
+            { code: 3, label: 'Not sure' },
           ],
         },
         { id: 'AGE', type: 'numeric', text: 'How old are you?', min: 0, max: 120 },
@@ -83,7 +84,7 @@ test('Logic & validation panel: skip logic, carry forward and validation in one 
   // Skip logic: "No" skips AGE and page 2, landing on page 3.
   await logic.getByRole('button', { name: '+ Add skip logic' }).click();
   const form = logic.getByTestId('skip-form');
-  await form.getByRole('checkbox', { name: 'No' }).check();
+  await form.getByRole('checkbox', { name: 'No', exact: true }).check();
   await form.getByRole('combobox', { name: 'Skip to' }).selectOption({ label: 'Start of page 3' });
   await expect(form.getByTestId('skip-preview')).toHaveText('Will hide: AGE, Page 2 · Your car (whole page)');
   await shot(page, 'skip-logic-form', logic);
@@ -97,6 +98,23 @@ test('Logic & validation panel: skip logic, carry forward and validation in one 
       return [d.pages[0]!.questions[1]!.condition, d.pages[1]!.condition, d.pages[2]!.condition];
     })
     .toEqual(['not selected(CAR, 2)', 'not selected(CAR, 2)', undefined]);
+
+  // Terminate from the same panel: "Not sure" screens the respondent out.
+  await logic.getByTestId('add-terminate').click();
+  const tform = logic.getByTestId('skip-form');
+  await expect(tform.getByRole('combobox', { name: 'Skip to' })).toHaveValue('terminate');
+  await tform.getByRole('checkbox', { name: 'Not sure' }).check();
+  await expect(tform.getByTestId('terminate-preview')).toContainText('terminate');
+  await shot(page, 'terminate-form', logic);
+  await tform.getByRole('button', { name: 'Add terminate' }).click();
+  await expect(logic.getByTestId('terminate-rule')).toHaveText(/If the answer is Not sure, terminate \(TERM_CAR\)/);
+  await shot(page, 'terminate-rule', logic);
+  await expect
+    .poll(async () => {
+      await page.getByRole('button', { name: 'Save draft' }).click();
+      return ((await draft()) as { terminations: unknown[] }).terminations;
+    })
+    .toEqual([{ id: 'TERM_CAR', condition: 'selected(CAR, 3)', status: 'terminate', label: 'Terminated at CAR' }]);
 
   // The skipped question shows the rule as its display condition.
   await outline.getByRole('button', { name: /^AGE\b/ }).click();

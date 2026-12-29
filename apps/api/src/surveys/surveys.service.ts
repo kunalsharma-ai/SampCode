@@ -7,6 +7,7 @@ import {
   parsePresentation,
   parseSurveyDefinition,
   surveyTemplate,
+  SURVEY_FOOTER_MAX,
   THEME_PRESETS,
   type SchemaIssue,
   type SurveyDefinition,
@@ -83,7 +84,7 @@ export class SurveysService {
     const footer = from.footer !== undefined ? from.footer.trim() : (theme.footerText?.trim() ?? '');
     const presentation = {
       ...p.presentation,
-      theme: { ...theme, headerText: title.slice(0, 200), footerText: footer ? footer.slice(0, 400) : undefined },
+      theme: { ...theme, headerText: title.slice(0, 200), footerText: footer ? footer.slice(0, SURVEY_FOOTER_MAX) : undefined },
     } as unknown as Prisma.InputJsonValue;
     const survey = await this.prisma.$transaction(async (tx) => {
       // New surveys get an open public link: anyone with the survey's URL can answer once it is live.

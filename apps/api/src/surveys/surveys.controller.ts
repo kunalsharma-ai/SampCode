@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { config } from '../config';
 import type { Prisma } from '@zapx/db';
+import { SURVEY_FOOTER_MAX } from '@zapx/survey-schema';
 import { type PrismaService } from '../common/prisma.service';
 import { type AuditService } from '../common/audit.service';
 import { type AccessService, isScoped } from '../common/access.service';
@@ -32,8 +33,11 @@ export function surveyUrls(survey: { id: string; slug: string | null; access?: u
   return {
     publicUrl,
     customUrl,
-    /** The survey link with the custom end variable last (`…?pid=`), or null when none is set. */
-    idUrl: endParam ? `${customUrl ?? publicUrl}?${endParam}=` : null,
+    /**
+     * The survey link ready for a respondent id: `…?uid=`, or the custom end variable (`…?pid=`).
+     * The id typed after it is saved as the response's respondent id (2026-12-28).
+     */
+    idUrl: `${customUrl ?? publicUrl}?${endParam ?? 'uid'}=`,
     // Same address as the live links, plus the test key; the respondent id stays last (2026-12-11).
     testUrl: `${publicUrl}?test=${testLinkKey(survey.id)}&${endParam ?? 'uid'}=`,
   };
@@ -51,7 +55,7 @@ const createSchema = z.object({
   /** Title shown to respondents (issue #135); the client's default or the survey name when left out. */
   title: z.string().trim().min(1, 'Enter the survey title').max(200).optional(),
   /** Footer under the survey; '' for none; the client's default when left out. */
-  footer: z.string().max(400).optional(),
+  footer: z.string().max(SURVEY_FOOTER_MAX).optional(),
 });
 /**
  * Issue #141: a new survey is filed under its client, not under a project folder. The project still exists
@@ -611,7 +615,7 @@ export class SurveysController {
           code: c.code,
           name: countryName(c.code),
           /** The survey link for this country (it carries cc=<country>). */
-          publicUrl: urls.idUrl ? withCountry(urls.idUrl, c.code) : `${urls.customUrl ?? urls.publicUrl}?cc=${c.code}`,
+          publicUrl: withCountry(urls.idUrl, c.code),
           testUrl: withCountry(urls.testUrl, c.code),
           live: vendors
             .filter((v) => c.vendorIds.includes(v.id))
