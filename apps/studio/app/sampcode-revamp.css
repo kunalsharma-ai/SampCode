@@ -204,7 +204,8 @@ a.btn:hover {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex: 1 1 120px;
+  /* Small starting width so the filters stay on one row at 1280 px; it grows into the free space. */
+  flex: 1 1 80px;
   min-width: 0;
   padding: 0 10px;
   border: 1px solid var(--q-border-strong);
@@ -229,10 +230,11 @@ a.btn:hover {
   flex-wrap: wrap;
   gap: 2px;
 }
-/* One row on a laptop screen (Kunal 2026-12-29): slightly tighter status tabs than elsewhere. */
+/* One row on a laptop screen (Kunal 2026-12-29): slightly tighter status tabs than elsewhere
+   (tighter again since Invoicing joined the tabs, 2026-12-30). */
 .sc-toolbar .sc-status-tabs button {
-  padding: 6px 9px;
-  gap: 5px;
+  padding: 6px 6px;
+  gap: 4px;
 }
 .sc-sort {
   display: flex;
