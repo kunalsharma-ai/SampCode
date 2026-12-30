@@ -5,7 +5,7 @@ import type { BusinessReportsService } from './business-reports.service';
 
 const READERS = ['ADMIN', 'PROGRAMMER', 'VIEWER'] as const;
 
-/** Reports section (ADR 0071): combined reports across every survey the member can see. */
+/** Reports section (ADR 0073): combined reports across every survey the member can see. */
 export class BusinessReportsController {
   constructor(private readonly reports: BusinessReportsService) {}
 

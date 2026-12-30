@@ -1,6 +1,6 @@
 'use client';
 /**
- * Reports section (Kunal 2026-12-30, ADR 0071): combined reports across every survey the member can see.
+ * Reports section (Kunal 2026-12-30, ADR 0073): combined reports across every survey the member can see.
  * Overall, conversion, client, vendor and clicks reports share this page: a date range, filters, a column
  * picker, "Run report", a results table with a total row, and Excel/CSV downloads of exactly what is shown.
  */

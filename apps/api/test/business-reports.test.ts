@@ -1,5 +1,5 @@
 /**
- * Reports section (ADR 0071): combined reports across surveys. Counts per survey and vendor, ratios, money from
+ * Reports section (ADR 0073): combined reports across surveys. Counts per survey and vendor, ratios, money from
  * invoices only, filters, date range, other organizations never counted, CSV/Excel downloads and the data.export
  * permission on downloads.
  */

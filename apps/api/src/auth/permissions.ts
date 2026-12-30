@@ -45,7 +45,7 @@ export function permissionForRoute(method: string, routePath: string): Permissio
   const m = method.toUpperCase();
   // Downloading responses is the one read that a checkbox governs.
   if (path === 'surveys/:id/export') return 'data.export';
-  // Reports section downloads (ADR 0071) are data downloads too.
+  // Reports section downloads (ADR 0073) are data downloads too.
   if (/^business-reports\/:kind\/export\.(csv|xlsx)$/.test(path)) return 'data.export';
   if (m === 'GET' || m === 'HEAD' || m === 'OPTIONS') return null;
   if (m === 'POST' && CREATE.has(path)) return 'survey.create';

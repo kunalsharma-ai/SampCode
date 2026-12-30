@@ -1,8 +1,8 @@
-# 0071. Reports section: combined reports across all surveys
+# 0073. Reports section: combined reports across all surveys
 
 Date: 2026-12-30 · Status: Accepted
 
-(Numbers 0069 and 0070 are used by the complete-vendor and survey invoicing records, still in review.)
+(Numbers 0069 to 0072 are used by records still in review: complete vendors, invoicing, Share & vendors after publish, per-option permissions.)
 
 ## Context
 

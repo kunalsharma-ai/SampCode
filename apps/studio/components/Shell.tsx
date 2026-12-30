@@ -39,11 +39,11 @@ interface NavItem {
   icon: LucideIcon;
   /** Also active on these path prefixes. */
   match?: string[];
-  /** A group that opens to show these entries (Reports, ADR 0071). */
+  /** A group that opens to show these entries (Reports, ADR 0073). */
   children?: Array<{ href: string; label: string; testId: string }>;
 }
 
-/** The Reports group's entries (ADR 0071), in menu order. */
+/** The Reports group's entries (ADR 0073), in menu order. */
 export const REPORT_LINKS = [
   { href: '/reports/overall', label: 'Overall report', testId: 'nav-report-overall' },
   { href: '/reports/conversion', label: 'Conversion report', testId: 'nav-report-conversion' },
@@ -71,7 +71,7 @@ function navFor(me: Me | null): NavItem[] {
   if (on('library')) items.push({ href: '/library', label: 'Question bank', icon: Library });
   if (me.role !== 'VIEWER' && (on('cati') || on('calls'))) items.push({ href: '/calls', label: 'Fieldwork calls', icon: PhoneCall });
   if (on('automation')) items.push({ href: '/automation', label: 'Automation', icon: Workflow });
-  // Kunal 2026-12-30: a Reports section right after Automation, combining every survey (ADR 0071).
+  // Kunal 2026-12-30: a Reports section right after Automation, combining every survey (ADR 0073).
   if (on('reports')) items.push({ href: '/reports', label: 'Reports', icon: FileBarChart, children: REPORT_LINKS });
   // Kunal 2026-12-16: "Themes & appearance" is no longer its own menu entry; it is the "Application view
   // settings" section of Settings (/settings/appearance), which every member can open.
