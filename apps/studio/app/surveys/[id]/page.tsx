@@ -79,6 +79,7 @@ import {
   Undo2,
   ShieldCheck,
   Sparkles,
+  ReceiptText,
   Table2,
   UsersRound,
   type LucideIcon,
@@ -88,6 +89,7 @@ import { SurveyVendors } from '@/components/SurveyVendors';
 import { ProjectAccess } from '@/components/ProjectAccess';
 import { ReportalLink } from '@/components/ReportalLink';
 import { SurveyDetails } from '@/components/SurveyDetails';
+import { SurveyInvoice } from '@/components/SurveyInvoice';
 
 const TAB_ICONS: Record<string, LucideIcon> = {
   share: Share2,
@@ -104,6 +106,7 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   quality: ShieldCheck,
   results: Table2,
   analysis: BarChart3,
+  invoice: ReceiptText,
 };
 
 interface SurveyDetail {
@@ -111,7 +114,7 @@ interface SurveyDetail {
   name: string;
   description?: string | null;
   projectId: string;
-  status: 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED';
+  status: 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED' | 'INVOICING';
   liveVersionId: string | null;
   archivedAt?: string | null;
   createdAt?: string;
@@ -145,6 +148,7 @@ const TABS = [
   'quality',
   'results',
   'analysis',
+  'invoice',
 ] as const;
 type Tab = (typeof TABS)[number];
 /**
@@ -170,6 +174,8 @@ const TAB_LABEL: Partial<Record<Tab, string>> = {
   results: 'Quotas & data',
   analysis: 'Analysis',
 };
+/** The Invoice tab (Kunal 2026-12-30, ADR 0070) is there once fieldwork is over: Closed or Invoicing. */
+const invoiceable = (status: string) => status === 'CLOSED' || status === 'INVOICING';
 
 export default function SurveyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -187,6 +193,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   const [presDirty, setPresDirty] = useState(false);
   const [aiConfigured, setAiConfigured] = useState(false);
   const [tab, setTab] = useState<Tab>('build');
+  /** Full Fieldwork card open under the pinned strip (Details toggles it). */
+  const [fieldworkOpen, setFieldworkOpen] = useState(false);
   // Blueprint phase 5: each studio area can have its own theme family.
   useThemeModule(tab === 'analysis' ? 'analysis' : ['distribute', 'capi', 'quality', 'results'].includes(tab) ? 'fieldwork' : 'build');
   // Kunal 2026-12-26: a survey is launched online or as a phone survey (phone = in the phone app).
@@ -448,6 +456,10 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
     if (hiddenTab(tab)) setTab('share');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locked, tab]);
+  // The Invoice tab leaves with the Closed / Invoicing status (for example when the survey is reopened).
+  useEffect(() => {
+    if (tab === 'invoice' && survey && !invoiceable(survey.status)) setTab(survey.liveVersionId ? 'share' : 'build');
+  }, [tab, survey]);
 
   /** Publish the draft; true when it went live. */
   const publishNow = async (): Promise<boolean> => {
@@ -514,7 +526,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   };
 
   /** Top bar status switcher (Kunal, 2026-12-28): Live on a draft publishes; Hold, Close and reopening change the field status. */
-  const switchStatus = async (to: 'LIVE' | 'PAUSED' | 'CLOSED') => {
+  const switchStatus = async (to: 'LIVE' | 'PAUSED' | 'CLOSED' | 'INVOICING') => {
     if (!survey) return;
     if (to === 'LIVE' && !survey.liveVersionId) return publish();
     if (
@@ -534,6 +546,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       await api(`/surveys/${id}/status`, { body: { status: to } });
       setNotice(`Survey status: ${surveyStatusLabel(to)}.`);
       await load();
+      // Invoicing opens the survey's invoice.
+      if (to === 'INVOICING') setTab('invoice');
     } catch (e) {
       setError(e);
     } finally {
@@ -717,8 +731,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       ) : null}
       {/* The survey link bar shows once the survey is published (Kunal, 2026-12-16); drafts use the test link in QA lab (Draft tools). */}
       {links && isLive ? <SurveyLinkBar links={links} onShare={() => setTab('share')} /> : null}
-      {/* Key fieldwork numbers pinned under the top bar on every tab once published (Kunal, 2026-12-28). */}
-      {isLive ? <FieldworkStrip surveyId={id} onOpen={() => setTab('quality')} /> : null}
+      {/* Key fieldwork numbers pinned under the top bar on every tab once published (Kunal, 2026-12-28).
+          Details shows the full Fieldwork card below it and hides it again on the next press (Kunal, 2026-12-30). */}
+      {isLive ? <FieldworkStrip surveyId={id} open={fieldworkOpen} onToggle={() => setFieldworkOpen((o) => !o)} /> : null}
       {notice ? <p className="ok-text">{notice}</p> : null}
       <ErrorNote error={error} />
       {isLive && !locked ? <LiveChangesNotice changes={liveChanges} /> : null}
@@ -742,10 +757,11 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
             ['quality', 'Quality & fieldwork'],
             ['results', 'Quotas & data'],
             ['analysis', 'Analysis'],
+            ['invoice', 'Invoice'],
           ] as Array<[Tab, string]>
         )
           // Fieldwork and data tabs appear once the survey is published (live); the editing tabs then hide until Edit questions.
-          .filter(([k]) => (isLive || !AFTER_PUBLISH.includes(k)) && !hiddenTab(k))
+          .filter(([k]) => (isLive || !AFTER_PUBLISH.includes(k)) && !hiddenTab(k) && (k !== 'invoice' || invoiceable(survey.status)))
           .map(([k, label]) => {
             const Icon = TAB_ICONS[k] ?? ClipboardCheck;
             return (
@@ -889,7 +905,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           {!readOnly ? <DoNotCallList /> : null}
         </div>
       ) : null}
-      {tab === 'quality' && isLive ? <Quality surveyId={id} def={def} readOnly={readOnly} onChange={edit} /> : null}
+      {tab === 'quality' && isLive ? (
+        <Quality surveyId={id} def={def} readOnly={readOnly} onChange={edit} showFieldwork={!fieldworkOpen} />
+      ) : null}
       {tab === 'results' && isLive ? (
         <Results
           surveyId={id}
@@ -916,6 +934,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
             </>
           )}
         </p>
+      ) : null}
+      {tab === 'invoice' && invoiceable(survey.status) ? (
+        <SurveyInvoice surveyId={id} projectId={survey.projectId} readOnly={readOnly} onSurveyChanged={() => void load()} />
       ) : null}
       {tab === 'analysis' && isLive ? (
         <div className="stack">

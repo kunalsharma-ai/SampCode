@@ -8,6 +8,7 @@
  * termination `selected(Q, codes)`, listed here and in Survey settings > Terminations.
  */
 import { useMemo, useState } from 'react';
+import { InfoTip } from '@/components/neon/InfoTip';
 import {
   addSkipRule,
   addTerminateRule,
@@ -75,12 +76,10 @@ export function SkipLogicEditor({
 
   return (
     <div className="stack skip-logic" data-testid="skip-logic">
-      <h4 style={{ margin: 0 }}>Skip logic</h4>
-      <p className="muted small" style={{ margin: 0 }}>
-        Jump ahead when an answer is chosen. The questions and pages in between are hidden for that respondent (each one gets a display
-        condition, so you can still see and change it there). Choose <strong>Terminate</strong> to screen the respondent out when they pick
-        one of the answers.
-      </p>
+      <h4 style={{ margin: 0 }}>
+        Skip logic
+        <InfoTip k="section.skipLogic" />
+      </h4>
       {rules.map((r) => (
         <div key={r.clause} className="row skip-rule" data-testid="skip-rule">
           <span>

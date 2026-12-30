@@ -1,4 +1,5 @@
-import { ConflictException, NotFoundException } from '../http/errors';
+import { ConflictException, NotFoundException, UnprocessableEntityException } from '../http/errors';
+import { vendorCompanyGaps } from '@zapx/survey-schema';
 import type { Router } from 'express';
 import type { RouteKit } from '../http/routes';
 import { randomBytes } from 'node:crypto';
@@ -192,6 +193,13 @@ export class VendorsController {
         where: { id: data.companyId, tenantId: user.tenantId, kind: { in: ['VENDOR', 'BOTH'] }, deletedAt: null },
       });
       if (!company) throw new NotFoundException('That vendor is not in your company list');
+      // Kunal 2026-12-30: a vendor's details are typed once, when it is registered on the Companies page.
+      // One that still lacks any of them cannot be added to a survey until it is completed there.
+      const gaps = vendorCompanyGaps({ ...company, staticUrls: (company.staticUrls ?? {}) as Record<string, string> });
+      if (gaps.length)
+        throw new UnprocessableEntityException(
+          `${company.name}'s details are not complete on the Companies page. Add: ${gaps.join(', ')}.`,
+        );
     }
     const taken = await this.prisma.vendor.findUnique({ where: { projectId_code: { projectId, code: data.code } } });
     if (taken) {

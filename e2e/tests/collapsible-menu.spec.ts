@@ -1,12 +1,13 @@
 /**
- * Kunal 2026-12-29: the left menu can be hidden for a full page view on every page, or folded to an icon rail.
+ * Kunal 2026-12-29: the left menu can be hidden for a full page view on every page.
  * - Top bar button (hover hint) and Ctrl+\ hide and show the menu; the page then uses the full width.
- * - The << button in the menu folds it to icons (names stay as hover hints and for screen readers).
+ * - Kunal 2026-12-30: no second "Collapse menu" button (and no icon rail) in the menu; the top bar button is enough.
+ * - Kunal 2026-12-30: plan card, My account and sign-out are under the top-right profile icon, not in the menu.
  * - The choice is remembered per user in this browser and survives navigation and reloads, survey builder included.
+ * - Kunal 2026-12-30: a + button in the top bar opens "New survey" (Create survey dialog, then the new draft).
  * - Phones keep the slide-in drawer.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { createSurvey } from './survey-helper';
 
 const run = `cm${Date.now().toString(36)}`;
 const shot = async (p: Page, name: string) => {
@@ -16,7 +17,7 @@ const shot = async (p: Page, name: string) => {
 const sidebarWidth = (p: Page) => p.locator('aside.nx-sidebar').evaluate((el) => el.getBoundingClientRect().width);
 const mainLeft = (p: Page) => p.locator('.nx-main').evaluate((el) => el.getBoundingClientRect().left);
 
-test('left menu hides for full page view, folds to icons, and is remembered', async ({ page }) => {
+test('left menu hides for full page view, is remembered, and account items sit in the profile menu', async ({ page }) => {
   test.setTimeout(150_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/login');
@@ -34,6 +35,30 @@ test('left menu hides for full page view, folds to icons, and is remembered', as
   await expect(toggle).toHaveAccessibleName('Hide menu');
   await expect(toggle).toHaveAttribute('data-tip', /Hide menu for full page view \((Ctrl\+|⌘)\\\)/);
   await shot(page, 'menu-01-full');
+
+  // Plan, My account and sign-out: not in the left menu, but in the profile menu (closes on Escape / outside click).
+  await expect(menu.getByTestId('plan-card')).toHaveCount(0);
+  await expect(menu.getByTestId('my-account')).toHaveCount(0);
+  const profile = page.getByTestId('profile-menu');
+  const panel = page.getByTestId('profile-panel');
+  await expect(profile).toHaveAttribute('aria-expanded', 'false');
+  await profile.click();
+  await expect(panel).toBeVisible();
+  await expect(profile).toHaveAttribute('aria-expanded', 'true');
+  await expect(panel.getByTestId('plan-card')).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'Manage plan' })).toBeVisible();
+  await expect(panel.getByTestId('my-account')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+  await expect(panel.getByTestId('sign-out-everywhere')).toBeVisible();
+  await page.waitForTimeout(300);
+  await shot(page, 'menu-00-profile-menu');
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(profile).toBeFocused();
+  await profile.click();
+  await expect(panel).toBeVisible();
+  await page.locator('.nx-main main').click({ position: { x: 5, y: 5 } });
+  await expect(panel).toBeHidden();
 
   // Hide: the page starts at the left edge.
   await toggle.click();
@@ -60,37 +85,42 @@ test('left menu hides for full page view, folds to icons, and is remembered', as
   await expect(menu).toBeVisible();
   await expect.poll(() => sidebarWidth(page)).toBeGreaterThan(200);
 
-  // Fold to icons: a narrow rail whose links keep their names.
-  await page.getByTestId('menu-rail-toggle').click();
-  await expect(page.getByTestId('app-shell')).toHaveClass(/menu-rail/);
-  await expect.poll(() => sidebarWidth(page)).toBeLessThan(90);
-  const surveysLink = menu.getByRole('link', { name: 'All surveys' });
-  await expect(surveysLink).toBeVisible();
-  await expect(surveysLink).toHaveAttribute('data-tip', 'All surveys');
-  await expect(page.getByTestId('sidebar-plan')).toBeHidden();
-  await surveysLink.hover();
-  await shot(page, 'menu-03-icons');
+  // No second collapse control in the menu, and an old stored icon-rail choice shows the full menu.
+  await expect(page.getByTestId('menu-rail-toggle')).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: /collapse/i })).toHaveCount(0);
+  await page.evaluate(() => {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('sampcode.menu')) localStorage.setItem(k, '{"rail":true,"hidden":false}');
+  });
+  await page.reload();
+  await expect(page.getByTestId('app-shell')).not.toHaveClass(/menu-rail|menu-hidden/);
+  await expect.poll(() => sidebarWidth(page)).toBeGreaterThan(200);
 
-  // Hiding from the rail and showing again returns to the rail.
-  await toggle.click();
-  await expect(menu).toBeHidden();
-  await toggle.click();
-  await expect(page.getByTestId('app-shell')).toHaveClass(/menu-rail/);
+  // Top bar + button: opens "New survey", which makes the draft and opens its Build page (from any page).
+  await page.goto('/companies');
+  const plus = page.getByTestId('quick-create');
+  await expect(plus).toHaveAccessibleName('Create new');
+  await plus.click();
+  await expect(plus).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('menuitem', { name: 'New survey' })).toBeVisible();
+  await page.waitForTimeout(300); // let the menu's pop-in finish for the screenshot
+  await shot(page, 'menu-06-plus-open');
+  await page.getByRole('menuitem', { name: 'New survey' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create a survey' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByTestId('create-survey-client')).toBeEnabled();
+  await dialog.getByTestId('create-survey-client').selectOption({ label: 'No client' });
+  await dialog.getByLabel('Survey title').fill(`Menu survey ${run}`);
+  await dialog.getByRole('button', { name: 'Create survey' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: `Menu survey ${run}` })).toBeVisible();
+  await expect(page).toHaveURL(/\/surveys\/[^/?]+/);
 
-  // Survey builder: the rail stays, the builder gets the width; hidden works there too.
-  await createSurvey(page, `Menu survey ${run}`);
-  await expect(page.getByTestId('app-shell')).toHaveClass(/menu-rail/);
-  await shot(page, 'menu-04-builder-icons');
+  // Survey builder: hidden works there too and the builder gets the width.
   await toggle.click();
   await expect(menu).toBeHidden();
   await expect.poll(() => mainLeft(page)).toBe(0);
   await shot(page, 'menu-05-builder-hidden');
-
-  // Back to the full menu for the next check.
   await toggle.click();
-  await page.getByTestId('menu-rail-toggle').click();
-  await expect(page.getByTestId('app-shell')).not.toHaveClass(/menu-rail|menu-hidden/);
-  await expect.poll(() => sidebarWidth(page)).toBeGreaterThan(200);
+  await expect(menu).toBeVisible();
 
   // Phones: the desktop buttons are gone and the drawer still opens from the menu button.
   await page.setViewportSize({ width: 390, height: 844 });

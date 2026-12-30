@@ -131,12 +131,6 @@
     0 0 0 1px color-mix(in srgb, #fff 16%, transparent) inset,
     0 8px 26px -8px var(--nx-glow-a);
 }
-.nx-sidebar-foot {
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 .nx-plan {
   position: relative;
   padding: 14px;
@@ -299,7 +293,102 @@
   cursor: default !important;
 }
 
-/* User chip */
+/* Top bar + button (Kunal 2026-12-30): opens a small menu with "New survey". */
+.nx-quick-create {
+  position: relative;
+}
+button.nx-quick-create-btn,
+button.nx-quick-create-btn:hover,
+button.nx-quick-create-btn[aria-expanded='true'] {
+  border-radius: 50%;
+  color: var(--q-on-accent, #fff);
+  background: var(--q-gradient, var(--q-accent));
+  border-color: transparent;
+  box-shadow: 0 6px 18px -8px var(--nx-glow-a);
+}
+button.nx-quick-create-btn[aria-expanded='true'] svg {
+  transform: rotate(45deg);
+}
+button.nx-quick-create-btn svg {
+  transition: transform var(--q-dur-fast) var(--q-ease);
+}
+.nx-quick-create-panel {
+  width: 200px;
+  padding: 6px;
+  gap: 2px;
+}
+/* User chip = the profile menu button (Kunal 2026-12-30: plan, My account and sign-out live in its panel) */
+.nx-profile {
+  position: relative;
+}
+button.nx-user {
+  color: var(--q-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-height: 0;
+  box-shadow: none;
+}
+button.nx-user:hover,
+button.nx-user[aria-expanded='true'] {
+  border-color: var(--nx-edge);
+  background: color-mix(in srgb, var(--q-accent) 10%, var(--q-surface));
+}
+.nx-profile-chevron {
+  flex: none;
+  color: var(--q-text-muted);
+  transition: transform var(--q-dur-fast) var(--q-ease);
+}
+button.nx-user[aria-expanded='true'] .nx-profile-chevron {
+  transform: rotate(180deg);
+}
+/* Laptops: the chip shows the avatar only, so the top bar (with the + button) never pushes the page sideways. */
+@media (max-width: 1279px) {
+  .nx-profile .nx-user-text {
+    display: none;
+  }
+  button.nx-user {
+    padding: 2px 8px 2px 2px;
+    gap: 6px;
+  }
+}
+.nx-profile-panel {
+  width: 290px;
+  gap: 10px;
+  padding: 12px;
+}
+.nx-profile-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 4px 4px;
+  min-width: 0;
+}
+.nx-profile-who > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-profile-panel .nx-account {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  border-top: 1px solid var(--q-border);
+  padding-top: 6px;
+}
+.nx-profile-item {
+  gap: 8px !important;
+  padding: 7px 8px !important;
+  border-radius: 8px;
+  width: 100%;
+  justify-content: flex-start;
+  text-decoration: none;
+}
+.nx-profile-item:hover {
+  text-decoration: none;
+  background: color-mix(in srgb, var(--q-accent) 10%, transparent) !important;
+}
 .nx-user {
   display: flex;
   align-items: center;
@@ -488,6 +577,131 @@
     radial-gradient(60% 90% at 78% 40%, color-mix(in srgb, var(--q-accent) 34%, transparent), transparent 70%),
     radial-gradient(40% 60% at 100% 0%, color-mix(in srgb, var(--q-accent-2) 30%, transparent), transparent 70%),
     radial-gradient(40% 60% at 55% 110%, color-mix(in srgb, var(--q-accent-3) 22%, transparent), transparent 70%), var(--q-glass);
+}
+/* Kunal 2026-12-30: the welcome banner can be closed (remembered per user). */
+.nx-hero-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  min-height: 34px !important;
+  padding: 0 !important;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px !important;
+  background: color-mix(in srgb, var(--q-surface) 70%, transparent) !important;
+  border-color: var(--nx-edge) !important;
+  color: var(--q-text);
+}
+.nx-hero-close:hover {
+  background: var(--q-surface) !important;
+}
+.nx-pane-close {
+  width: 34px;
+  min-width: 34px;
+  padding: 0 !important;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px !important;
+}
+.nx-pane-show {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* Kunal 2026-12-30: customizable dashboard (lib/dashboardLayout.ts). Main column cards sit on a 12-column
+   grid; each card's width class sets its span. */
+.nx-dash.no-rail {
+  grid-template-columns: minmax(0, 1fr);
+}
+.nx-dash-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: -6px;
+}
+.nx-dash-toolbar .sc-customize {
+  margin-left: 0;
+}
+.sc-customize-menu.nx-dash-customize {
+  min-width: 400px;
+  max-height: min(70vh, 640px);
+  overflow-y: auto;
+}
+.nx-dash-customize-row .check {
+  white-space: nowrap;
+}
+.nx-dash-customize-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.nx-dash-customize-row select {
+  width: auto;
+  min-width: 120px;
+}
+.nx-dash-cards {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+.nx-dash-cards:empty {
+  display: none;
+}
+.nx-dash-cell {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.nx-dash-cell > * {
+  flex: 1 1 auto;
+}
+.nx-dash-cell.w-small {
+  grid-column: span 4;
+}
+.nx-dash-cell.w-half {
+  grid-column: span 6;
+}
+.nx-dash-cell.w-large {
+  grid-column: span 8;
+}
+.nx-dash-cell.w-full {
+  grid-column: span 12;
+}
+@media (max-width: 1100px) {
+  .nx-dash-cell.w-small,
+  .nx-dash-cell.w-half,
+  .nx-dash-cell.w-large {
+    grid-column: span 6;
+  }
+}
+@media (max-width: 720px) {
+  .nx-dash-cell.w-small,
+  .nx-dash-cell.w-half,
+  .nx-dash-cell.w-large {
+    grid-column: span 12;
+  }
+}
+/* The KPI counts open the matching surveys list. */
+a.nx-kpi {
+  color: inherit;
+  text-decoration: none;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+a.nx-kpi:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px -14px color-mix(in srgb, var(--tone) 80%, transparent);
+}
+a.nx-kpi:focus-visible {
+  outline: 2px solid var(--tone);
+  outline-offset: 2px;
 }
 .nx-hero-title {
   font-size: clamp(26px, 2.6vw, 38px);
@@ -1561,21 +1775,15 @@ table.data th {
   }
 }
 
-/* ---- Collapsible menu (Kunal 2026-12-29): icon rail or hidden, desktop only ---- */
+/* ---- Hideable menu (Kunal 2026-12-29), desktop only. The icon rail and its in-menu button were
+   removed 2026-12-30: the top bar button and Ctrl+\ are the one control. ---- */
 .nx-app {
   transition: grid-template-columns var(--q-dur-base) var(--q-ease);
 }
-.nx-rail-toggle {
-  align-self: flex-start;
-}
-.nx-menu-toggle[data-tip],
-.nx-rail-toggle[data-tip],
-.nx-app.menu-rail .nx-sidebar [data-tip] {
+.nx-menu-toggle[data-tip] {
   position: relative;
 }
-.nx-menu-toggle[data-tip]::after,
-.nx-rail-toggle[data-tip]::after,
-.nx-app.menu-rail .nx-sidebar [data-tip]::after {
+.nx-menu-toggle[data-tip]::after {
   content: attr(data-tip);
   position: absolute;
   top: calc(100% + 8px);
@@ -1593,35 +1801,11 @@ table.data th {
   transition: opacity 0.12s;
   z-index: 60;
 }
-/* Full menu: the button says what it does, so no tip. */
-.nx-app:not(.menu-rail) .nx-rail-toggle[data-tip]::after {
-  content: none;
-}
-/* In the rail every icon names itself to the right. */
-.nx-app.menu-rail .nx-sidebar [data-tip]::after,
-.nx-app.menu-rail .nx-rail-toggle[data-tip]::after {
-  top: 50%;
-  left: calc(100% + 12px);
-  right: auto;
-  transform: translateY(-50%);
-}
 .nx-menu-toggle[data-tip]:hover::after,
-.nx-menu-toggle[data-tip]:focus-visible::after,
-.nx-rail-toggle[data-tip]:hover::after,
-.nx-rail-toggle[data-tip]:focus-visible::after,
-.nx-app.menu-rail .nx-sidebar [data-tip]:hover::after,
-.nx-app.menu-rail .nx-sidebar [data-tip]:focus-visible::after {
+.nx-menu-toggle[data-tip]:focus-visible::after {
   opacity: 1;
 }
-/* Full menu: names are visible already, so nav items show no tip. */
-.nx-app:not(.menu-rail) .nx-nav-item[data-tip]::after,
-.nx-app:not(.menu-rail) .nx-sign-out[data-tip]::after {
-  content: none;
-}
 @media (min-width: 1024px) {
-  .nx-app.menu-rail {
-    --nx-sidebar-w: 72px;
-  }
   .nx-app.menu-hidden {
     --nx-sidebar-w: 0px;
     grid-template-columns: minmax(0, 1fr);
@@ -1631,57 +1815,8 @@ table.data th {
     display: none;
   }
   /* Wider pages once the menu is out of the way. */
-  .nx-app.menu-rail .nx-container,
   .nx-app.menu-hidden .nx-container {
     max-width: none;
-  }
-  .nx-app.menu-rail .nx-sidebar {
-    padding: 14px 10px;
-    align-items: center;
-    /* Tips stick out to the right of the rail. */
-    overflow: visible;
-  }
-  .nx-app.menu-rail .nx-sidebar-head {
-    flex-direction: column;
-    gap: 8px;
-  }
-  .nx-app.menu-rail .nx-logo {
-    padding: 0;
-  }
-  .nx-app.menu-rail .nx-logo-mark {
-    width: 36px;
-    height: 36px;
-  }
-  .nx-app.menu-rail .nx-logo-text,
-  .nx-app.menu-rail .nx-plan,
-  .nx-app.menu-rail .nx-account [data-testid='sign-out-everywhere'],
-  .nx-app.menu-rail .nx-account [data-testid='my-account'] {
-    display: none;
-  }
-  .nx-app.menu-rail .nx-nav-item {
-    width: 44px;
-    height: 42px;
-    padding: 0;
-    justify-content: center;
-  }
-  /* Names stay for screen readers (and tests) while only the icon shows. */
-  .nx-app.menu-rail .nx-nav-item > span,
-  .nx-app.menu-rail .nx-rail-toggle-text,
-  .nx-app.menu-rail .nx-sign-out-text {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-  .nx-app.menu-rail .nx-sidebar-foot {
-    align-items: center;
-  }
-  .nx-app.menu-rail .nx-sign-out,
-  .nx-app.menu-rail .nx-rail-toggle {
-    padding: 8px !important;
-    align-self: center;
   }
 }
 @media (max-width: 1023px) {
