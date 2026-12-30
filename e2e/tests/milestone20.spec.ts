@@ -48,7 +48,12 @@ test('security headers, weak passwords and sign out everywhere', async ({ page, 
 
   // The neon confirm dialog (not window.confirm): focus starts on Cancel, Cancel and Escape do nothing.
   const confirm = page.getByRole('alertdialog', { name: 'Sign out on every device?' });
-  await page.getByTestId('sign-out-everywhere').click();
+  // Kunal 2026-12-30: sign-out buttons are in the profile menu at the top right.
+  const signOutEverywhere = async () => {
+    await page.getByTestId('profile-menu').click();
+    await page.getByTestId('sign-out-everywhere').click();
+  };
+  await signOutEverywhere();
   await expect(confirm).toBeVisible();
   await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await page.keyboard.press('Tab');
@@ -57,12 +62,12 @@ test('security headers, weak passwords and sign out everywhere', async ({ page, 
   await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await confirm.getByRole('button', { name: 'Cancel' }).click();
   await expect(confirm).toBeHidden();
-  await page.getByTestId('sign-out-everywhere').click();
+  await signOutEverywhere();
   await page.keyboard.press('Escape');
   await expect(confirm).toBeHidden();
   expect((await second.request.get('/api/auth/me')).status()).toBe(200);
 
-  await page.getByTestId('sign-out-everywhere').click();
+  await signOutEverywhere();
   await confirm.getByRole('button', { name: 'Sign out everywhere' }).click();
   await expect(page).toHaveURL(/\/login/);
   expect((await second.request.get('/api/auth/me')).status()).toBe(401);
