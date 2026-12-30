@@ -1,15 +1,27 @@
 'use client';
 /**
- * Users & permissions (administrators): list, add, and change a member's role, survey access and, for
- * programmers, the permissions they have as checkboxes (issue #145). Changes apply to the member's next request.
+ * Users & permissions (administrators): list, add, and change a member's role, survey access, what they may do in
+ * each option of SampCode (ADR 0072: Access, Edit and Delete per option, full access in one click), and for
+ * viewers and interviewers an access period that ends on its own. Changes apply to the member's next request.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { ErrorNote } from './Shell';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { InfoTip } from '@/components/neon/InfoTip';
-import { ALL_PERMISSIONS, PERMISSIONS, type Permission } from '@/lib/permissions';
+import {
+  ACTIONS,
+  ACTION_LABEL,
+  OPTION_DEFS,
+  emptyGrid,
+  fullGrid,
+  gridCount,
+  gridFrom,
+  toggleCell,
+  type Grid,
+  type OptionKey,
+} from '@/lib/permissions';
 
 type Role = 'ADMIN' | 'PROGRAMMER' | 'VIEWER' | 'INTERVIEWER';
 type Scope = 'ALL' | 'ASSIGNED';
@@ -23,8 +35,10 @@ interface Member {
   disabledAt: string | null;
   ssoSubject: string | null;
   scimExternalId: string | null;
-  /** Ticked permissions of a programmer; null = all of them. */
-  permissions?: Permission[] | null;
+  /** What a programmer or viewer may do per option; null = full access. */
+  access?: Partial<Grid> | null;
+  accessStartsAt?: string | null;
+  accessExpiresAt?: string | null;
   createdAt: string;
   _count?: { projects: number };
 }
@@ -37,38 +51,202 @@ const ROLE_HELP: Record<Role, string> = {
 };
 
 const scoped = (role: Role) => role === 'PROGRAMMER' || role === 'VIEWER';
+/** Roles with a permissions grid (ADR 0072). */
+const gridRole = (role: Role) => role === 'PROGRAMMER' || role === 'VIEWER';
+/** Roles with an access period (ADR 0072). */
+const periodRole = (role: Role) => role === 'VIEWER' || role === 'INTERVIEWER';
 
-/** The permission checkboxes of one programmer (or of the new member form). */
-function PermissionBoxes({ value, onChange, who }: { value: Permission[]; onChange: (next: Permission[]) => void; who: string }) {
+/** The grid as a viewer can use it: Access only. */
+const forRole = (g: Grid, role: Role): Grid =>
+  role === 'VIEWER' ? (Object.fromEntries(OPTION_DEFS.map((o) => [o.key, g[o.key].filter((a) => a === 'view')])) as Grid) : g;
+/** Full access for the role: everything for a programmer, Access to every option for a viewer. */
+const fullFor = (role: Role) => forRole(fullGrid(), role);
+
+/** The grid as the API stores it: null when it is the role's full access. */
+const toBody = (g: Grid, role: Role): Grid | null => {
+  const full = fullFor(role);
+  const same = OPTION_DEFS.every((o) => o.actions.every((a) => g[o.key].includes(a) === full[o.key].includes(a)));
+  return same ? null : g;
+};
+
+/**
+ * The permissions grid of one member (or of the new member form): one row per option with Access, Edit and
+ * Delete, "Full" per row, and full access or no access for everything in one click.
+ */
+export function PermissionGrid({ value, onChange, role, who }: { value: Grid; onChange: (next: Grid) => void; role: Role; who: string }) {
+  const viewer = role === 'VIEWER';
+  const usable = (key: OptionKey, a: (typeof ACTIONS)[number]) =>
+    OPTION_DEFS.find((o) => o.key === key)!.actions.includes(a) && !(viewer && a !== 'view');
+  const full = fullFor(role);
+  const rowFull = (key: OptionKey) => full[key].length > 0 && full[key].every((a) => value[key].includes(a));
+  const everything = OPTION_DEFS.every((o) => rowFull(o.key) || full[o.key].length === 0);
   return (
-    <fieldset className="sc-permissions" aria-label={`Permissions of ${who}`} data-testid="permission-boxes">
-      <legend className="muted small">Permissions</legend>
-      {PERMISSIONS.map(([k, label]) => (
-        <label key={k} className="check small">
-          <input
-            type="checkbox"
-            checked={value.includes(k)}
-            onChange={(e) => onChange(ALL_PERMISSIONS.filter((p) => (p === k ? e.target.checked : value.includes(p))))}
-          />
-          {label}
-        </label>
-      ))}
-    </fieldset>
+    <div className="sc-perm-grid stack" role="group" aria-label={`Permissions of ${who}`} data-testid="permission-grid">
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          className={everything ? 'primary' : undefined}
+          onClick={() => onChange(fullFor(role))}
+          aria-pressed={everything}
+          data-testid="grid-full-access"
+        >
+          Full access
+        </button>
+        <button type="button" onClick={() => onChange(emptyGrid())} data-testid="grid-no-access">
+          No access
+        </button>
+        <span className="muted small">
+          {viewer
+            ? 'Viewers are read only: switch options on or off with Access.'
+            : 'Access switches an option on or off; Edit and Delete need Access.'}
+        </span>
+      </div>
+      <table className="data sc-perm-table">
+        <thead>
+          <tr>
+            <th scope="col">Option</th>
+            {ACTIONS.map((a) => (
+              <th key={a} scope="col">
+                {ACTION_LABEL[a]}
+              </th>
+            ))}
+            <th scope="col">Full</th>
+          </tr>
+        </thead>
+        <tbody>
+          {OPTION_DEFS.map((o) => {
+            const enabled = o.actions.includes('view') ? value[o.key].includes('view') : value[o.key].length > 0;
+            return (
+              <tr key={o.key} className={enabled ? undefined : 'muted'} data-testid={`grid-row-${o.key}`}>
+                <th scope="row" title={o.description}>
+                  {o.label}
+                  <span className="muted small sc-perm-desc">{o.description}</span>
+                </th>
+                {ACTIONS.map((a) => (
+                  <td key={a}>
+                    {o.actions.includes(a) ? (
+                      <input
+                        type="checkbox"
+                        role={a === 'view' ? 'switch' : undefined}
+                        aria-label={`${ACTION_LABEL[a]} ${o.label}`}
+                        checked={value[o.key].includes(a)}
+                        disabled={!usable(o.key, a)}
+                        title={usable(o.key, a) ? undefined : 'Viewers are read only. Make them a programmer to allow this.'}
+                        onChange={(e) => onChange(toggleCell(value, o.key, a, e.target.checked))}
+                      />
+                    ) : (
+                      <span className="muted" aria-hidden="true">
+                        –
+                      </span>
+                    )}
+                  </td>
+                ))}
+                <td>
+                  <input
+                    type="checkbox"
+                    aria-label={`Full access to ${o.label}`}
+                    checked={rowFull(o.key)}
+                    disabled={full[o.key].length === 0}
+                    onChange={(e) => onChange({ ...value, [o.key]: e.target.checked ? [...full[o.key]] : [] })}
+                  />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
-const permissionSummary = (m: Member) =>
-  m.role === 'ADMIN'
-    ? 'Everything'
-    : m.role !== 'PROGRAMMER'
-      ? m.role === 'VIEWER'
-        ? 'View only'
-        : 'Interviews only'
-      : !m.permissions
-        ? 'All permissions'
-        : m.permissions.length
-          ? `${m.permissions.length} of ${ALL_PERMISSIONS.length}`
-          : 'None (view only)';
+const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+/** A date input's value (local day) for an ISO time. */
+const inputDay = (iso: string | null | undefined) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+/** Start of a local day, or the end of it (access lasts the whole "until" day). */
+const fromDay = (v: string, end = false) => (v ? new Date(`${v}T${end ? '23:59:59.999' : '00:00:00'}`).toISOString() : null);
+const inDays = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return inputDay(d.toISOString());
+};
+
+type PeriodState = 'none' | 'active' | 'soon' | 'expired' | 'future';
+function periodState(m: Pick<Member, 'accessStartsAt' | 'accessExpiresAt'>, now = Date.now()): PeriodState {
+  if (m.accessStartsAt && new Date(m.accessStartsAt).getTime() > now) return 'future';
+  if (m.accessExpiresAt) {
+    const end = new Date(m.accessExpiresAt).getTime();
+    if (end <= now) return 'expired';
+    if (end - now < 3 * 86_400_000) return 'soon';
+    return 'active';
+  }
+  return m.accessStartsAt ? 'active' : 'none';
+}
+
+function PeriodSummary({ m }: { m: Member }) {
+  if (!periodRole(m.role)) return <span className="muted small">No limit</span>;
+  const st = periodState(m);
+  if (st === 'none') return <span className="muted small">No end date</span>;
+  if (st === 'expired')
+    return (
+      <span className="badge bad" data-testid="access-expired">
+        expired {day(m.accessExpiresAt!)}
+      </span>
+    );
+  if (st === 'future') return <span className="badge warn">starts {day(m.accessStartsAt!)}</span>;
+  return (
+    <span className={st === 'soon' ? 'badge warn' : 'small'}>
+      {m.accessExpiresAt ? `until ${day(m.accessExpiresAt)}` : `from ${day(m.accessStartsAt!)}`}
+    </span>
+  );
+}
+
+/** From and until dates of an access period, with 7 / 30 / 90 day shortcuts. */
+function PeriodFields({
+  from,
+  until,
+  onChange,
+}: {
+  from: string;
+  until: string;
+  onChange: (next: { from: string; until: string }) => void;
+}) {
+  return (
+    <div className="row sc-period" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }} data-testid="access-period">
+      <label className="field">
+        Access from
+        <input type="date" value={from} onChange={(e) => onChange({ from: e.target.value, until })} />
+      </label>
+      <label className="field">
+        Access until
+        <input type="date" value={until} min={from || undefined} onChange={(e) => onChange({ from, until: e.target.value })} />
+      </label>
+      {[7, 30, 90].map((n) => (
+        <button key={n} type="button" onClick={() => onChange({ from: '', until: inDays(n) })}>
+          {n} days
+        </button>
+      ))}
+      <button type="button" className="link" onClick={() => onChange({ from: '', until: '' })}>
+        No end date
+      </button>
+    </div>
+  );
+}
+
+function permissionSummary(m: Member) {
+  if (m.role === 'ADMIN') return 'Full access (administrator)';
+  if (m.role === 'INTERVIEWER') return 'Interviews only';
+  const full = m.role === 'VIEWER' ? 'View everything' : 'Full access';
+  if (!m.access) return full;
+  const on = gridCount(forRole(gridFrom(m.access), m.role)).on;
+  const max = gridCount(fullFor(m.role)).on;
+  return on === 0 ? 'No access' : on === max ? full : `${on} of ${max}`;
+}
+
+type Editing = { id: string; kind: 'grid'; grid: Grid } | { id: string; kind: 'period'; from: string; until: string };
 
 export function Team() {
   const confirm = useConfirm();
@@ -80,10 +258,12 @@ export function Team() {
     password: '',
     role: 'PROGRAMMER' as Role,
     projectScope: 'ALL' as Scope,
-    permissions: ALL_PERMISSIONS,
+    grid: fullGrid(),
+    from: '',
+    until: '',
   });
-  // The member whose permission checkboxes are open, and the boxes ticked so far.
-  const [editing, setEditing] = useState<{ id: string; permissions: Permission[] } | null>(null);
+  // The member whose permissions grid or access period is open, with the changes so far.
+  const [editing, setEditing] = useState<Editing | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [note, setNote] = useState<string | null>(null);
   const [resetLink, setResetLink] = useState<{ name: string; url: string; expiresAt: string; emailed: boolean } | null>(null);
@@ -101,7 +281,10 @@ export function Team() {
 
   const change = async (
     m: Member,
-    body: Partial<Pick<Member, 'role' | 'projectScope'>> & { disabled?: boolean; permissions?: Permission[] | null },
+    body: Partial<Pick<Member, 'role' | 'projectScope' | 'accessStartsAt' | 'accessExpiresAt'>> & {
+      disabled?: boolean;
+      access?: Grid | null;
+    },
   ) => {
     setError(null);
     setNote(null);
@@ -115,8 +298,10 @@ export function Team() {
             : `Updated ${m.name}. It applies to their next action.`,
       );
       await load();
+      return true;
     } catch (e) {
       setError(e);
+      return false;
     }
   };
 
@@ -145,118 +330,190 @@ export function Team() {
         Users and permissions
         <InfoTip k="section.team" />
       </h2>
-      <table className="data">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Role</th>
-            <th>Survey access</th>
-            <th>Permissions</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {members.map((m) => (
-            <tr key={m.id} className={m.disabledAt ? 'muted' : undefined}>
-              <td>
-                {m.name}
-                {m.ssoSubject ? (
-                  <span className="badge" title="Has signed in with single sign-on">
-                    SSO
-                  </span>
-                ) : null}
-                {m.scimExternalId ? (
-                  <span className="badge" title="Managed by your identity provider (SCIM)">
-                    SCIM
-                  </span>
-                ) : null}
-              </td>
-              <td className="mono small">{m.email}</td>
-              <td>
-                {m.id === me?.id ? (
-                  <span className="badge">{m.role.toLowerCase()} (you)</span>
-                ) : (
-                  <select
-                    aria-label={`Role of ${m.name}`}
-                    value={m.role}
-                    onChange={(e) => void change(m, { role: e.target.value as Role })}
-                  >
-                    {(Object.keys(ROLE_HELP) as Role[]).map((r) => (
-                      <option key={r} value={r}>
-                        {r.toLowerCase()}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </td>
-              <td>
-                {scoped(m.role) ? (
-                  <select
-                    aria-label={`Survey access of ${m.name}`}
-                    value={m.projectScope}
-                    onChange={(e) => void change(m, { projectScope: e.target.value as Scope })}
-                  >
-                    <option value="ALL">All surveys</option>
-                    <option value="ASSIGNED">Assigned surveys ({m._count?.projects ?? 0})</option>
-                  </select>
-                ) : (
-                  <span className="muted small">{m.role === 'INTERVIEWER' ? 'Assigned surveys only' : 'All surveys'}</span>
-                )}
-              </td>
-              <td data-testid="member-permissions">
-                <span className="small">{permissionSummary(m)}</span>
-                {m.role === 'PROGRAMMER' && m.id !== me?.id ? (
-                  editing?.id === m.id ? (
-                    <div className="stack" style={{ gap: 4 }}>
-                      <PermissionBoxes
-                        who={m.name}
-                        value={editing.permissions}
-                        onChange={(p) => setEditing({ id: m.id, permissions: p })}
-                      />
-                      <span className="row" style={{ gap: 6 }}>
-                        <button
-                          className="primary"
-                          onClick={async () => {
-                            await change(m, { permissions: editing.permissions });
-                            setEditing(null);
-                          }}
-                        >
-                          Save permissions
-                        </button>
-                        <button onClick={() => setEditing(null)}>Cancel</button>
-                      </span>
-                    </div>
-                  ) : (
-                    <>
-                      {' '}
-                      <button className="link" onClick={() => setEditing({ id: m.id, permissions: m.permissions ?? ALL_PERMISSIONS })}>
-                        Change permissions of {m.name}
-                      </button>
-                    </>
-                  )
-                ) : null}
-              </td>
-              <td>
-                {m.disabledAt ? <span className="badge bad">disabled</span> : <span className="badge good">active</span>}{' '}
-                {m.id === me?.id ? null : (
-                  <button className="link" onClick={() => void change(m, { disabled: !m.disabledAt })}>
-                    {m.disabledAt ? `Enable ${m.name}` : `Disable ${m.name}`}
-                  </button>
-                )}
-                {m.id === me?.id || m.disabledAt ? null : (
-                  <>
-                    {' '}
-                    <button className="link" onClick={() => void reset(m)}>
-                      Reset password
-                    </button>
-                  </>
-                )}
-              </td>
+      <div className="sc-team-scroll">
+        <table className="data">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Survey access</th>
+              <th>Permissions</th>
+              <th>Access period</th>
+              <th>Status</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {members.map((m) => {
+              const self = m.id === me?.id;
+              const open = editing?.id === m.id ? editing : null;
+              return (
+                <Fragment key={m.id}>
+                  <tr className={m.disabledAt ? 'muted' : undefined} data-testid={`member-${m.email}`}>
+                    <td>
+                      {m.name}
+                      {m.ssoSubject ? (
+                        <span className="badge" title="Has signed in with single sign-on">
+                          SSO
+                        </span>
+                      ) : null}
+                      {m.scimExternalId ? (
+                        <span className="badge" title="Managed by your identity provider (SCIM)">
+                          SCIM
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="mono small">{m.email}</td>
+                    <td>
+                      {self ? (
+                        <span className="badge">{m.role.toLowerCase()} (you)</span>
+                      ) : (
+                        <select
+                          aria-label={`Role of ${m.name}`}
+                          value={m.role}
+                          onChange={(e) => void change(m, { role: e.target.value as Role })}
+                        >
+                          {(Object.keys(ROLE_HELP) as Role[]).map((r) => (
+                            <option key={r} value={r}>
+                              {r.toLowerCase()}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </td>
+                    <td>
+                      {scoped(m.role) ? (
+                        <select
+                          aria-label={`Survey access of ${m.name}`}
+                          value={m.projectScope}
+                          onChange={(e) => void change(m, { projectScope: e.target.value as Scope })}
+                        >
+                          <option value="ALL">All surveys</option>
+                          <option value="ASSIGNED">Assigned surveys ({m._count?.projects ?? 0})</option>
+                        </select>
+                      ) : (
+                        <span className="muted small">{m.role === 'INTERVIEWER' ? 'Assigned surveys only' : 'All surveys'}</span>
+                      )}
+                    </td>
+                    <td data-testid="member-permissions">
+                      <span className="small">{permissionSummary(m)}</span>
+                      {gridRole(m.role) && !self ? (
+                        <>
+                          {' '}
+                          <button
+                            className="link"
+                            aria-expanded={open?.kind === 'grid'}
+                            aria-label={`Permissions of ${m.name}`}
+                            onClick={() =>
+                              setEditing(
+                                open?.kind === 'grid' ? null : { id: m.id, kind: 'grid', grid: forRole(gridFrom(m.access), m.role) },
+                              )
+                            }
+                          >
+                            Permissions
+                          </button>
+                        </>
+                      ) : null}
+                    </td>
+                    <td data-testid="member-period">
+                      <PeriodSummary m={m} />
+                      {periodRole(m.role) && !self ? (
+                        <>
+                          {' '}
+                          <button
+                            className="link"
+                            aria-expanded={open?.kind === 'period'}
+                            aria-label={`Access period of ${m.name}`}
+                            onClick={() =>
+                              setEditing(
+                                open?.kind === 'period'
+                                  ? null
+                                  : { id: m.id, kind: 'period', from: inputDay(m.accessStartsAt), until: inputDay(m.accessExpiresAt) },
+                              )
+                            }
+                          >
+                            Change
+                          </button>
+                        </>
+                      ) : null}
+                    </td>
+                    <td>
+                      {m.disabledAt ? <span className="badge bad">disabled</span> : <span className="badge good">active</span>}{' '}
+                      {self ? null : (
+                        <button className="link" onClick={() => void change(m, { disabled: !m.disabledAt })}>
+                          {m.disabledAt ? `Enable ${m.name}` : `Disable ${m.name}`}
+                        </button>
+                      )}
+                      {self || m.disabledAt ? null : (
+                        <>
+                          {' '}
+                          <button className="link" onClick={() => void reset(m)}>
+                            Reset password
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                  {open ? (
+                    <tr className="sc-team-editor">
+                      <td colSpan={7}>
+                        {open.kind === 'grid' ? (
+                          <div className="stack" style={{ gap: 8 }}>
+                            <PermissionGrid
+                              who={m.name}
+                              role={m.role}
+                              value={open.grid}
+                              onChange={(grid) => setEditing({ ...open, grid })}
+                            />
+                            <span className="row" style={{ gap: 6 }}>
+                              <button
+                                className="primary"
+                                onClick={async () => {
+                                  if (await change(m, { access: toBody(open.grid, m.role) })) setEditing(null);
+                                }}
+                              >
+                                Save permissions
+                              </button>
+                              <button onClick={() => setEditing(null)}>Cancel</button>
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="stack" style={{ gap: 8 }}>
+                            <p className="muted small" style={{ margin: 0 }}>
+                              {m.name} can sign in only during this period. When it ends they are signed out at once; extend it to let them
+                              back in.
+                            </p>
+                            <PeriodFields
+                              from={open.from}
+                              until={open.until}
+                              onChange={(p) => setEditing({ ...open, from: p.from, until: p.until })}
+                            />
+                            <span className="row" style={{ gap: 6 }}>
+                              <button
+                                className="primary"
+                                onClick={async () => {
+                                  const ok = await change(m, {
+                                    accessStartsAt: fromDay(open.from),
+                                    accessExpiresAt: fromDay(open.until, true),
+                                  });
+                                  if (ok) setEditing(null);
+                                }}
+                              >
+                                Save access period
+                              </button>
+                              <button onClick={() => setEditing(null)}>Cancel</button>
+                            </span>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
       {resetLink ? (
         <div className="stack" role="status" data-testid="reset-link">
           <p className="small" style={{ margin: 0 }}>
@@ -268,8 +525,8 @@ export function Team() {
         </div>
       ) : null}
       <p className="muted small" style={{ margin: 0 }}>
-        Members with assigned survey access only see the surveys an administrator adds them to, in the survey's Vendors &amp; redirects tab
-        under Survey access.
+        Members with assigned survey access only see the surveys an administrator adds them to, in the survey&apos;s Vendors &amp; redirects
+        tab under Survey access. Administrators always have full access; to limit one, make them a programmer.
       </p>
       {note ? (
         <p className="ok-text small" role="status" style={{ margin: 0 }}>
@@ -284,10 +541,16 @@ export function Team() {
           setError(null);
           setNote(null);
           try {
-            const { permissions, ...rest } = form;
-            const m = await api<Member>('/users', { body: { ...rest, ...(rest.role === 'PROGRAMMER' ? { permissions } : {}) } });
+            const { grid, from, until, ...rest } = form;
+            const m = await api<Member>('/users', {
+              body: {
+                ...rest,
+                ...(gridRole(rest.role) ? { access: toBody(forRole(grid, rest.role), rest.role) } : {}),
+                ...(periodRole(rest.role) ? { accessStartsAt: fromDay(from), accessExpiresAt: fromDay(until, true) } : {}),
+              },
+            });
             setNote(`Added ${m.email}`);
-            setForm({ ...form, name: '', email: '', password: '', permissions: ALL_PERMISSIONS });
+            setForm({ ...form, name: '', email: '', password: '', grid: fullGrid(), from: '', until: '' });
             await load();
           } catch (err) {
             setError(err);
@@ -316,7 +579,14 @@ export function Team() {
           </label>
           <label className="field">
             Role
-            <select aria-label="Role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>
+            <select
+              aria-label="Role"
+              value={form.role}
+              onChange={(e) => {
+                const role = e.target.value as Role;
+                setForm({ ...form, role, grid: fullFor(role) });
+              }}
+            >
               {(Object.keys(ROLE_HELP) as Role[]).map((r) => (
                 <option key={r} value={r}>
                   {r.toLowerCase()}
@@ -338,8 +608,11 @@ export function Team() {
             </label>
           ) : null}
         </div>
-        {form.role === 'PROGRAMMER' ? (
-          <PermissionBoxes who="the new member" value={form.permissions} onChange={(p) => setForm({ ...form, permissions: p })} />
+        {periodRole(form.role) ? (
+          <PeriodFields from={form.from} until={form.until} onChange={(p) => setForm({ ...form, from: p.from, until: p.until })} />
+        ) : null}
+        {gridRole(form.role) ? (
+          <PermissionGrid who="the new member" role={form.role} value={form.grid} onChange={(grid) => setForm({ ...form, grid })} />
         ) : null}
         <p className="muted small" style={{ margin: 0 }}>
           {form.role.toLowerCase()}: {ROLE_HELP[form.role]}. Passwords need at least 10 characters; share them privately.

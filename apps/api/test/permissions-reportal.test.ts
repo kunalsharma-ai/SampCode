@@ -48,8 +48,8 @@ afterAll(async () => {
   await app?.close();
 });
 
-describe('permissions (issue #145)', () => {
-  it('limits a programmer to the ticked permissions and keeps everything for others', async () => {
+describe('permissions (issue #145 checkboxes, read as the ADR 0072 grid)', () => {
+  it('still accepts the old checkboxes from older clients and limits a programmer to them', async () => {
     const email = `pat-${run}@test.zapx`;
     const made = (
       await http
@@ -58,26 +58,31 @@ describe('permissions (issue #145)', () => {
         .send({ name: 'Pat', email, password: 'member-password-1', role: 'PROGRAMMER', permissions: ['survey.edit'] })
         .expect(201)
     ).body;
-    expect(made.permissions).toEqual(['survey.edit']);
+    // "Edit surveys" alone: surveys view + edit, no publish, delete, downloads or reportal sharing.
+    expect(made.access).toMatchObject({
+      surveys: ['view', 'edit'],
+      launch: [],
+      exports: [],
+      reportal: ['view'],
+      companies: ['view', 'edit', 'delete'],
+    });
+    expect(made.permissions).toBeUndefined();
     const pat = await login(email, 'member-password-1');
-    expect((await http.get('/api/auth/me').set(pat).expect(200)).body.permissions).toEqual(['survey.edit']);
+    expect((await http.get('/api/auth/me').set(pat).expect(200)).body.permissions).toEqual(['survey.create', 'survey.edit']);
 
-    // Not allowed to add a survey; the admin adds one; Pat may edit it but not publish, archive or delete it.
-    const refused = await http.post('/api/surveys').set(pat).send({ name: 'Nope' }).expect(403);
-    expect(refused.body).toMatchObject({ code: 'PERMISSION_DENIED', permission: 'survey.create' });
-    const s = (await http.post('/api/surveys').set(admin).send({ name: 'Perm survey' }).expect(201)).body;
+    // Adding a survey is editing now; publishing, archiving, deleting and reportal sharing are refused.
+    const s = (await http.post('/api/surveys').set(pat).send({ name: 'Perm survey' }).expect(201)).body;
     await http.put(`/api/surveys/${s.id}/draft`).set(pat).send({ definition }).expect(200);
-    await http.post(`/api/surveys/${s.id}/publish`).set(pat).expect(403);
+    const refused = await http.post(`/api/surveys/${s.id}/publish`).set(pat).expect(403);
+    expect(refused.body).toMatchObject({ code: 'PERMISSION_DENIED', option: 'launch', action: 'edit' });
     await http.post(`/api/surveys/${s.id}/archive`).set(pat).expect(403);
     await http.delete(`/api/surveys/${s.id}`).set(pat).expect(403);
-    await http.post(`/api/surveys/${s.id}/duplicate`).set(pat).send({}).expect(403);
     await http.put(`/api/surveys/${s.id}/reportal`).set(pat).send({ enabled: true }).expect(403);
-    // Reading is not governed by the checkboxes.
     await http.get(`/api/surveys/${s.id}`).set(pat).expect(200);
 
-    // Ticking every box again stores "all" (null); a role change away from programmer clears them.
+    // Ticking every old box again stores full access (null); a role change to interviewer clears the grid.
     const all = ['survey.create', 'survey.edit', 'survey.publish', 'survey.delete', 'data.export', 'reportal.manage'];
-    expect((await http.patch(`/api/users/${made.id}`).set(admin).send({ permissions: all }).expect(200)).body.permissions).toBeNull();
+    expect((await http.patch(`/api/users/${made.id}`).set(admin).send({ permissions: all }).expect(200)).body.access).toBeNull();
     await ensureLaunchCountry(http, s.id, pat);
     await http.post(`/api/surveys/${s.id}/publish`).set(pat).expect(201);
     await http
@@ -85,9 +90,8 @@ describe('permissions (issue #145)', () => {
       .set(admin)
       .send({ permissions: ['survey.create'] })
       .expect(200);
-    await http.post('/api/surveys').set(pat).send({ name: 'Allowed now' }).expect(201);
     await http.put(`/api/surveys/${s.id}/draft`).set(pat).send({ definition }).expect(403);
-    expect((await http.patch(`/api/users/${made.id}`).set(admin).send({ role: 'VIEWER' }).expect(200)).body.permissions).toBeNull();
+    expect((await http.patch(`/api/users/${made.id}`).set(admin).send({ role: 'INTERVIEWER' }).expect(200)).body.access).toBeNull();
     await http
       .post('/api/users')
       .set(admin)

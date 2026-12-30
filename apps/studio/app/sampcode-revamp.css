@@ -878,3 +878,39 @@ label.field {
   align-items: center;
   gap: 4px;
 }
+
+/* ADR 0072: per-option permissions grid and access period (Users & permissions). */
+.sc-team-scroll {
+  overflow-x: auto;
+}
+.sc-team-editor > td {
+  background: var(--panel-2, rgba(127, 127, 127, 0.06));
+}
+.sc-perm-grid {
+  gap: 8px;
+}
+.sc-perm-table {
+  width: 100%;
+  max-width: 900px;
+}
+.sc-perm-table th[scope='row'] {
+  text-align: left;
+  font-weight: 600;
+}
+.sc-perm-table td,
+.sc-perm-table thead th:not(:first-child) {
+  text-align: center;
+  width: 84px;
+}
+.sc-perm-desc {
+  display: block;
+  font-weight: 400;
+}
+.sc-perm-table input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+.sc-perm-table input[type='checkbox']:disabled {
+  cursor: not-allowed;
+}

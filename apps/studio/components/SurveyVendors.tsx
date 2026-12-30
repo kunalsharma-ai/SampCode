@@ -26,10 +26,21 @@ interface ProjectInfo {
   surveys: Array<{ id: string; name: string }>;
 }
 
-export function SurveyVendors({ projectId, surveyId, published = false }: { projectId: string; surveyId: string; published?: boolean }) {
+export function SurveyVendors({
+  projectId,
+  surveyId,
+  published = false,
+  readOnly: readOnlyProp,
+}: {
+  projectId: string;
+  surveyId: string;
+  published?: boolean;
+  /** ADR 0072: without Edit of Vendors & distribution the tab is read only. */
+  readOnly?: boolean;
+}) {
   const confirm = useConfirm();
   const me = useMe();
-  const readOnly = me?.role === 'VIEWER';
+  const readOnly = readOnlyProp ?? me?.role === 'VIEWER';
   const [project, setProject] = useState<ProjectInfo | null>(null);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [editing, setEditing] = useState<VendorDraft | null>(null);

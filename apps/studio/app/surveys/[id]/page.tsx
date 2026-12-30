@@ -15,7 +15,7 @@ import {
 import { api, ApiError } from '@/lib/api';
 import { surveyStatusLabel } from '@/lib/surveyStatus';
 import { useMe } from '@/lib/useMe';
-import { can } from '@/lib/permissions';
+import { can, canDo, type OptionKey } from '@/lib/permissions';
 import { useThemeModule } from '@/lib/theme/ThemeProvider';
 import { CopyField, ErrorNote, Shell } from '@/components/Shell';
 import { LaunchModeDialog, PhoneAppCard, phoneSurveyHref, type LaunchMode, type PhoneState } from '@/components/PhoneApp';
@@ -156,6 +156,14 @@ const tabFrom = (t: string | null): Tab | null =>
  * (live). QA lab stays available in draft to test the logic (Kunal's follow-up), as does RDG.
  */
 const AFTER_PUBLISH: readonly Tab[] = ['distribute', 'capi', 'quality', 'results', 'analysis'];
+/** ADR 0072: the option of Users & permissions a tab belongs to; without Access to it the tab is hidden. */
+const TAB_OPTION: Partial<Record<Tab, OptionKey>> = {
+  vendors: 'vendors',
+  distribute: 'vendors',
+  capi: 'phone',
+  quality: 'fieldwork',
+  analysis: 'analysis',
+};
 const TAB_LABEL: Partial<Record<Tab, string>> = {
   distribute: 'Distribution',
   capi: 'Interviewers',
@@ -170,6 +178,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   // Issue #145: without the "Edit surveys" permission a programmer sees the survey read only.
   const readOnly = me?.role === 'VIEWER' || (!!me && !can(me, 'survey.edit'));
   const canPublish = can(me, 'survey.publish');
+  /** ADR 0072: a tab is read only without Edit of its option too. */
+  const readOnlyFor = (option: OptionKey) => readOnly || !canDo(me, option, 'edit');
+  const tabAllowed = (t: Tab) => !TAB_OPTION[t] || canDo(me, TAB_OPTION[t]!, 'view');
   const confirm = useConfirm();
   const router = useRouter();
   const [survey, setSurvey] = useState<SurveyDetail | null>(null);
@@ -435,7 +446,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
     }
   };
   /** Tabs hidden while the live survey is locked (Kunal, 2026-12-26). */
-  const hiddenTab = (t: Tab) => locked && (LIVE_HIDDEN_TABS as readonly string[]).includes(t);
+  const hiddenTab = (t: Tab) => (locked && (LIVE_HIDDEN_TABS as readonly string[]).includes(t)) || !tabAllowed(t);
   // A hidden tab can't stay open (default tab, deep link, voice command, or the lock coming back after publishing).
   useEffect(() => {
     if (hiddenTab(tab)) setTab('share');
@@ -711,7 +722,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       {/* The survey link bar shows once the survey is published (Kunal, 2026-12-16); drafts use the test link in Share & manage. */}
       {links && isLive ? <SurveyLinkBar links={links} onShare={() => setTab('share')} /> : null}
       {/* Key fieldwork numbers pinned under the top bar on every tab once published (Kunal, 2026-12-28). */}
-      {isLive ? <FieldworkStrip surveyId={id} onOpen={() => setTab('quality')} /> : null}
+      {isLive && canDo(me, 'fieldwork') ? <FieldworkStrip surveyId={id} onOpen={() => setTab('quality')} /> : null}
       {notice ? <p className="ok-text">{notice}</p> : null}
       <ErrorNote error={error} />
       {isLive && !locked ? <LiveChangesNotice changes={liveChanges} /> : null}
@@ -786,7 +797,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           reloadLinks={reloadLinks}
         />
       ) : null}
-      {tab === 'vendors' ? <SurveyVendors projectId={survey.projectId} surveyId={id} published={isLive} /> : null}
+      {tab === 'vendors' && tabAllowed('vendors') ? (
+        <SurveyVendors projectId={survey.projectId} surveyId={id} published={isLive} readOnly={readOnlyFor('vendors')} />
+      ) : null}
       {tab === 'build' || tab === 'json' ? (
         // Kunal 2026-12-26: no Logic check pane beside the editor, so the question card runs to the right edge.
         // The full check lives under QA lab; here only a one-line notice shows while errors stop publishing.
@@ -855,26 +868,30 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           logicCheck={<LogicReport schemaIssues={report.schemaIssues} analysis={report.analysis} languageBlockers={languageBlockers} />}
         />
       ) : null}
-      {tab === 'distribute' && isLive ? (
+      {tab === 'distribute' && isLive && tabAllowed('distribute') ? (
         <div className="stack">
-          <Distribute survey={survey} readOnly={readOnly} onChanged={() => void Promise.all([load(), reloadLinks()])} />
-          <EmailInvitations surveyId={id} readOnly={readOnly} live={!!survey.liveVersionId} />
-          <Sampleon surveyId={id} surveyName={survey.name} readOnly={readOnly} live={!!survey.liveVersionId} />
+          <Distribute survey={survey} readOnly={readOnlyFor('vendors')} onChanged={() => void Promise.all([load(), reloadLinks()])} />
+          <EmailInvitations surveyId={id} readOnly={readOnlyFor('vendors')} live={!!survey.liveVersionId} />
+          <Sampleon surveyId={id} surveyName={survey.name} readOnly={readOnlyFor('vendors')} live={!!survey.liveVersionId} />
         </div>
       ) : null}
-      {tab === 'capi' && isLive ? (
+      {tab === 'capi' && isLive && tabAllowed('capi') ? (
         <div className="stack">
-          <CapiAssignments surveyId={id} readOnly={readOnly} hasLive={!!survey.liveVersionId} />
-          <Supervisor surveyId={id} readOnly={readOnly} />
-          <CatiCalls surveyId={id} readOnly={readOnly} />
-          {!readOnly ? <DoNotCallList /> : null}
+          <CapiAssignments surveyId={id} readOnly={readOnlyFor('phone')} hasLive={!!survey.liveVersionId} />
+          {canDo(me, 'fieldwork') ? <Supervisor surveyId={id} readOnly={readOnlyFor('fieldwork')} /> : null}
+          <CatiCalls surveyId={id} readOnly={readOnlyFor('phone')} />
+          {!readOnlyFor('phone') ? <DoNotCallList /> : null}
         </div>
       ) : null}
-      {tab === 'quality' && isLive ? <Quality surveyId={id} def={def} readOnly={readOnly} onChange={edit} /> : null}
+      {tab === 'quality' && isLive && tabAllowed('quality') ? (
+        <Quality surveyId={id} def={def} readOnly={readOnlyFor('fieldwork')} onChange={edit} />
+      ) : null}
       {tab === 'results' && isLive ? (
         <Results
           surveyId={id}
           readOnly={readOnly}
+          downloads={canDo(me, 'exports')}
+          responses={canDo(me, 'analysis')}
           /* RDG lives with the data exports in Quotas & data (Kunal 2026-12-29), only once published. */
           rdg={!readOnly ? <RandomDataButton surveyId={id} hasLive={isLive} unsaved={unsaved} onSave={() => save()} /> : null}
         />
@@ -885,9 +902,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           <strong>Preview</strong>. Once it is published, <strong>RDG</strong> (random data that follows the survey&apos;s logic) is here.
         </p>
       ) : null}
-      {tab === 'analysis' && isLive ? (
+      {tab === 'analysis' && isLive && tabAllowed('analysis') ? (
         <div className="stack">
-          <Analysis surveyId={id} readOnly={readOnly} />
+          <Analysis surveyId={id} readOnly={readOnlyFor('analysis')} />
           <ChoiceResults surveyId={id} def={def} />
           <EyeTrackingResults surveyId={id} def={def} />
           <ResearchAssistant surveyId={id} aiConfigured={aiConfigured} />
@@ -1332,7 +1349,20 @@ interface ResponseRow {
   recordings?: Array<{ id: string; url: string; contentType: string }>;
 }
 
-function Results({ surveyId, readOnly, rdg }: { surveyId: string; readOnly?: boolean; rdg?: ReactNode }) {
+/** downloads and responses: the member's Access to Data downloads and to Analysis & reports (ADR 0072). */
+function Results({
+  surveyId,
+  readOnly,
+  rdg,
+  downloads = true,
+  responses: showResponses = true,
+}: {
+  surveyId: string;
+  readOnly?: boolean;
+  rdg?: ReactNode;
+  downloads?: boolean;
+  responses?: boolean;
+}) {
   const [quotas, setQuotas] = useState<QuotaRow[]>([]);
   const [editing, setEditing] = useState<Record<string, string>>({});
   const saveTarget = async (q: QuotaRow, target: number | null) => {
@@ -1351,11 +1381,11 @@ function Results({ surveyId, readOnly, rdg }: { surveyId: string; readOnly?: boo
   const load = useCallback(async () => {
     try {
       setQuotas(await api<QuotaRow[]>(`/surveys/${surveyId}/quotas`));
-      setResponses(await api<ResponseRow[]>(`/surveys/${surveyId}/responses?includeTest=${includeTest}`));
+      if (showResponses) setResponses(await api<ResponseRow[]>(`/surveys/${surveyId}/responses?includeTest=${includeTest}`));
     } catch (e) {
       setError(e);
     }
-  }, [surveyId, includeTest]);
+  }, [surveyId, includeTest, showResponses]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -1443,26 +1473,32 @@ function Results({ surveyId, readOnly, rdg }: { surveyId: string; readOnly?: boo
           </label>
           <div style={{ flex: 1 }} />
           {rdg}
-          <a className="btn" href={`/api/surveys/${surveyId}/export?format=csv&includeTest=${includeTest}`}>
-            Export CSV
-          </a>
-          <a
-            className="btn"
-            href={`/api/surveys/${surveyId}/export?format=xlsx&includeTest=${includeTest}`}
-            title="Three sheets: answers as labels, answers as codes, and the codebook"
-          >
-            Export Excel
-          </a>
-          <a
-            className="btn"
-            href={`/api/surveys/${surveyId}/export?format=sav&includeTest=${includeTest}`}
-            title="SPSS data file with variable and value labels"
-          >
-            Export SPSS (.sav)
-          </a>
+          {downloads ? (
+            <>
+              <a className="btn" href={`/api/surveys/${surveyId}/export?format=csv&includeTest=${includeTest}`}>
+                Export CSV
+              </a>
+              <a
+                className="btn"
+                href={`/api/surveys/${surveyId}/export?format=xlsx&includeTest=${includeTest}`}
+                title="Three sheets: answers as labels, answers as codes, and the codebook"
+              >
+                Export Excel
+              </a>
+              <a
+                className="btn"
+                href={`/api/surveys/${surveyId}/export?format=sav&includeTest=${includeTest}`}
+                title="SPSS data file with variable and value labels"
+              >
+                Export SPSS (.sav)
+              </a>
+            </>
+          ) : null}
         </div>
-        <ExportJobs surveyId={surveyId} includeTest={includeTest} />
-        {responses.length === 0 ? (
+        {downloads ? <ExportJobs surveyId={surveyId} includeTest={includeTest} /> : null}
+        {!showResponses ? (
+          <p className="muted">Your administrator has switched Analysis &amp; reports off for you, so responses are not listed.</p>
+        ) : responses.length === 0 ? (
           <p className="muted">No responses yet.</p>
         ) : (
           <table className="data" style={{ marginTop: 8 }}>
@@ -1767,7 +1803,7 @@ function SurveyManage({
         </section>
       </div>
       <div className="stack sc-manage-col" data-testid="manage-side">
-        <ReportalLink surveyId={survey.id} />
+        {canDo(me, 'reportal') ? <ReportalLink surveyId={survey.id} /> : null}
         <PhoneAppCard surveyId={survey.id} readOnly={readOnly} />
         <section className="panel stack" data-testid="survey-template-file">
           <h2 style={{ margin: 0 }}>Template and file</h2>
