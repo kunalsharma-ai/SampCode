@@ -42,7 +42,7 @@ function PlanCard({ me, onNavigate }: { me: Me; onNavigate: () => void }) {
         </div>
       ) : null}
       {me.role === 'ADMIN' ? (
-        <Link href="/settings" className="nx-plan-link" onClick={onNavigate}>
+        <Link href="/settings#billing" className="nx-plan-link" onClick={onNavigate}>
           Manage plan
         </Link>
       ) : null}

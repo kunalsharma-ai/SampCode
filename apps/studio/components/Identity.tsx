@@ -503,7 +503,7 @@ export function Billing() {
   if (!b) return error ? <ErrorNote error={error} /> : null;
   if (!b.enabled) {
     return (
-      <section className="panel stack" data-testid="billing">
+      <section className="panel stack" id="billing" data-testid="billing">
         <h2>
           Billing
           <InfoTip k="section.billing" />
@@ -515,7 +515,7 @@ export function Billing() {
     );
   }
   return (
-    <section className="panel stack" data-testid="billing">
+    <section className="panel stack" id="billing" data-testid="billing">
       <h2>
         Billing
         <InfoTip k="section.billing" />
