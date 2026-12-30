@@ -56,12 +56,10 @@ test('record calls, Phone button with confirmation, and phone app surveys with t
   await ensureLaunchCountry(page, surveyId);
   expect((await page.request.post(`/api/surveys/${surveyId}/publish`, { headers: csrf })).ok()).toBe(true);
 
-  // Before publishing: the recording option is there, the Phone button is not usable yet.
+  // Before publishing there is no Share & manage tab (Kunal, 2026-12-30), so no phone card yet.
   await page.goto(`/surveys/${draftId}?tab=share`);
-  const draftCard = page.getByTestId('phone-app-card');
-  await expect(draftCard).toBeVisible();
-  await expect(draftCard.getByTestId('phone-button')).toBeDisabled();
-  await expect(draftCard).toContainText('Publish the survey first');
+  await expect(page.getByTestId('tab-after-publish')).toContainText('Share & manage opens once the survey is published');
+  await expect(page.getByTestId('phone-app-card')).toHaveCount(0);
 
   // Published: switch call recording on, edit the notice, then press Phone.
   await page.goto(`/surveys/${surveyId}?tab=share`);

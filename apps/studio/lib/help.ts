@@ -274,10 +274,11 @@ const entries = {
     what: "This survey's client and category, the sample vendors that send respondents, their redirect end links and who may open the survey.",
     how: [
       'Pick a vendor from your Companies list (or a built-in one) and click "+ Add vendor"; check its end links and save.',
-      'Before publishing, optionally set survey redirect defaults for statuses a vendor leaves empty; after publishing, end links come from the vendor details on the Companies page.',
+      'End links come from the vendor details on the Companies page; a vendor added here also joins every country of the survey.',
       'Add members with assigned survey access under Survey access.',
     ],
-    where: 'Every survey has its own vendors, end links and tracking: there are no survey folders to group them (issue #144).',
+    where:
+      'This tab opens once the survey is published. Every survey has its own vendors, end links and tracking: there are no survey folders to group them (issue #144).',
   },
   'section.reportal': {
     title: 'Reportal link',
@@ -297,7 +298,8 @@ const entries = {
       'Open "Access & schedule" to add a password, a custom URL ending, start and end dates or a response limit.',
       'Use Pause, Resume and Close to control when new respondents are accepted.',
     ],
-    where: 'Whenever you need the survey link, or want to change who can take the survey and when.',
+    where:
+      'This tab opens once the survey is published. Before that, the test link, respondent id variable, template, copy and delete are under Draft tools in QA lab.',
     tip: 'Once the survey is live, Build, JSON, Programmer, AI & import and Design are hidden. Click Edit questions and confirm to bring them back.',
   },
   'tab.build': {
@@ -369,6 +371,7 @@ const entries = {
       'Choose how many test respondents and click "Run QA".',
       'Fix the problems in the report.',
       'Save test cases and run them after every change.',
+      'While the survey is a draft, Draft tools at the top has the test link, the respondent id variable, survey access, template and file, and copy, archive and delete.',
     ],
     where: 'Run it before every publish. It saves no responses and never touches quotas.',
   },

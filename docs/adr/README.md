@@ -75,6 +75,7 @@ they are accepted; a later record supersedes an earlier one.
 | [0068](0068-survey-background-picture-and-fonts.md)      | Survey background picture options (fit, wash, logo) and a font list           | Accepted                                               |
 | [0069](0069-complete-vendor-registration.md)             | Only vendors with complete details can be added to a survey                   | Accepted                                               |
 | [0070](0070-survey-invoicing.md)                         | Survey invoicing: Invoicing status after Closed and an invoice per survey     | Accepted                                               |
+| [0071](0071-share-and-vendors-after-publish.md)          | Share & manage and Vendors & redirects open after the first publish           | Accepted                                               |
 | [0072](0072-per-option-permissions-and-access-period.md) | Per-option permissions (Access, Edit, Delete) and access periods              | Accepted                                               |
 | [0073](0073-combined-reports-section.md)                 | Reports section: combined reports across all surveys                          | Accepted                                               |
 | [0074](0074-email-smtp-settings-and-notifications.md)    | Email (SMTP) settings and notification emails per organization                | Accepted                                               |

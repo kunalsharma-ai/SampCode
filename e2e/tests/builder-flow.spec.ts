@@ -130,18 +130,17 @@ test('dashboard link, new question picker, new page pane, live lock and end vari
   await expect(outline.getByTestId('outline-page')).toHaveCount(pages + 1);
   await expect(outline.getByTestId('outline-page').last()).toContainText(`Page ${pages + 1}`);
 
-  // 5. Custom end variable on the survey link: ?pid= and a variable pid in the questionnaire.
-  await page.getByRole('tab', { name: 'Share & manage' }).click();
-  const endVar = page.getByTestId('end-variable');
+  // 5. Custom end variable on the survey link: ?pid= and a variable pid in the questionnaire. A draft has no
+  // Share & manage tab (Kunal, 2026-12-30): the end variable and test link are under Draft tools in QA lab.
+  await page.getByRole('tab', { name: 'QA lab' }).click();
+  const endVar = page.getByTestId('draft-tools').getByTestId('end-variable');
   // By default the survey link ends with ?uid= (2026-12-28).
-  const idLink = page.getByTestId('survey-id-link').getByLabel('Survey link with respondent ID');
-  await expect(idLink).toHaveValue(new RegExp(`/s/${survey.id}\\?uid=$`));
+  await expect(page.getByLabel('Test link')).toHaveValue(/&uid=$/);
   await endVar.getByLabel('End variable name').fill('uid');
   await expect(endVar).toContainText('used by SampCode links');
   await endVar.getByLabel('End variable name').fill('pid');
   await endVar.getByRole('button', { name: 'Add variable' }).click();
   await expect(endVar.getByRole('status')).toContainText('Variable pid created');
-  await expect(idLink).toHaveValue(new RegExp(`/s/${survey.id}\\?pid=$`));
   await expect(page.getByLabel('Test link')).toHaveValue(/&pid=$/);
   await shot(page, 'builder-03-end-variable', endVar);
   // The variable is in the questionnaire (saved with the draft).
@@ -165,6 +164,9 @@ test('dashboard link, new question picker, new page pane, live lock and end vari
   await expect(page).toHaveURL(new RegExp(`/surveys/${survey.id}\\?tab=share`));
   const bar = page.getByTestId('live-questions-bar');
   await expect(bar).toContainText('locked');
+  await expect(page.getByTestId('survey-id-link').getByLabel('Survey link with respondent ID')).toHaveValue(
+    new RegExp(`/s/${survey.id}\\?pid=$`),
+  );
   await shot(page, 'builder-04-live-link-page');
 
   // 1. Editing a running study asks first, with what happens to the data.
