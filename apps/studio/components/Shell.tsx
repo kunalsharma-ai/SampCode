@@ -3,8 +3,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  ChevronDown,
   ClipboardList,
   Building2,
+  FileBarChart,
   KeyRound,
   LayoutDashboard,
   Library,
@@ -34,7 +36,18 @@ interface NavItem {
   icon: LucideIcon;
   /** Also active on these path prefixes. */
   match?: string[];
+  /** A group that opens to show these entries (Reports, ADR 0073). */
+  children?: Array<{ href: string; label: string; testId: string }>;
 }
+
+/** The Reports group's entries (ADR 0073), in menu order. */
+export const REPORT_LINKS = [
+  { href: '/reports/overall', label: 'Overall report', testId: 'nav-report-overall' },
+  { href: '/reports/conversion', label: 'Conversion report', testId: 'nav-report-conversion' },
+  { href: '/reports/client', label: 'Client report', testId: 'nav-report-client' },
+  { href: '/reports/vendor', label: 'Vendor report', testId: 'nav-report-vendor' },
+  { href: '/reports/clicks', label: 'Clicks report', testId: 'nav-report-clicks' },
+];
 
 function navFor(me: Me | null): NavItem[] {
   if (!me) return [];
@@ -55,6 +68,8 @@ function navFor(me: Me | null): NavItem[] {
   if (on('library')) items.push({ href: '/library', label: 'Question bank', icon: Library });
   if (me.role !== 'VIEWER' && (on('cati') || on('calls'))) items.push({ href: '/calls', label: 'Fieldwork calls', icon: PhoneCall });
   if (on('automation')) items.push({ href: '/automation', label: 'Automation', icon: Workflow });
+  // Kunal 2026-12-30: a Reports section right after Automation, combining every survey (ADR 0073).
+  if (on('reports')) items.push({ href: '/reports', label: 'Reports', icon: FileBarChart, children: REPORT_LINKS });
   // Kunal 2026-12-16: "Themes & appearance" is no longer its own menu entry; it is the "Application view
   // settings" section of Settings (/settings/appearance), which every member can open.
   const viewSettings = ['/settings/appearance', '/settings/integrations', '/settings/users', '/settings/audit'];
@@ -112,6 +127,8 @@ export function Shell({ children, crumbs, forInterviewers }: { children: ReactNo
   const path = usePathname() ?? '/';
   const [navOpen, setNavOpen] = useState(false);
   useEffect(() => setNavOpen(false), [path]);
+  // The Reports group is open while a report is shown and closed elsewhere, until the member clicks it.
+  const [reportsOpen, setReportsOpen] = useState<boolean | null>(null);
   // While the window is resized across the phone/desktop breakpoint the drawer must not animate
   // (it used to slide half-way into view); a wide window also closes it. Escape closes it too.
   const [resizing, setResizing] = useState(false);
@@ -191,6 +208,43 @@ export function Shell({ children, crumbs, forInterviewers }: { children: ReactNo
           {items.map((item) => {
             const Icon = item.icon;
             const active = isActive(item, path);
+            if (item.children) {
+              const open = reportsOpen ?? active;
+              return (
+                <div key={item.href} className={`nx-nav-group${open ? ' open' : ''}`}>
+                  <button
+                    type="button"
+                    className={`nx-nav-item nx-nav-group-head${active ? ' active' : ''}`}
+                    aria-expanded={open}
+                    aria-controls="nx-nav-reports"
+                    onClick={() => setReportsOpen(!open)}
+                    data-testid="nav-reports"
+                  >
+                    <Icon size={18} aria-hidden="true" />
+                    <span>{item.label}</span>
+                    <ChevronDown size={16} className="nx-nav-group-chevron" aria-hidden="true" />
+                  </button>
+                  {open ? (
+                    <div className="nx-nav-sub" id="nx-nav-reports" role="group" aria-label={item.label}>
+                      {item.children.map((c) => {
+                        const here = path === c.href || path.startsWith(`${c.href}/`);
+                        return (
+                          <Link
+                            key={c.href}
+                            href={c.href}
+                            className={`nx-nav-subitem${here ? ' active' : ''}`}
+                            aria-current={here ? 'page' : undefined}
+                            data-testid={c.testId}
+                          >
+                            {c.label}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            }
             return (
               <Link
                 key={item.href}
