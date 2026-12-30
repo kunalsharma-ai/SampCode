@@ -400,8 +400,8 @@ export function BusinessReport({ kind }: { kind: ReportKind }) {
         </span>
       }
     >
-      <PageHeader icon={FileBarChart} tone={3} eyebrow="Reports" title={TITLES[kind]} help="page.reports">
-        <p className="muted">{BLURBS[kind]}</p>
+      <PageHeader icon={FileBarChart} tone={3} title={TITLES[kind]} help="page.reports">
+        {BLURBS[kind]}
       </PageHeader>
 
       <nav className="br-kinds" aria-label="Reports">
