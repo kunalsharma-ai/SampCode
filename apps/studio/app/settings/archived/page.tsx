@@ -132,7 +132,7 @@ export default function ArchivedSurveysPage() {
 
   return (
     <Shell crumbs={crumbs}>
-      <PageHeader icon={Archive} tone={3} eyebrow="Administration" title="Archived surveys" help="page.archived">
+      <PageHeader icon={Archive} tone={3} title="Archived surveys" help="page.archived">
         Surveys archived from All surveys (only Draft or Closed surveys can be archived). Restore one to bring it back; a draft that was
         never published can also be deleted permanently.
       </PageHeader>
