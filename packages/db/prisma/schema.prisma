@@ -1624,6 +1624,63 @@ model SampleonInboundEvent {
   receivedAt        DateTime @default(now())
 }
 
+/// Settings > Email (ADR 0074): the organization's mail server and which events send email.
+/// mode "platform" sends through SampCode's shared mail server (super admin Integrations); "own" through
+/// this organization's SMTP server, whose password is sealed with SecretBox and never sent back.
+model EmailSettings {
+  id               String    @id @default(cuid()) @map("_id")
+  tenantId         String    @unique
+  mode             String    @default("platform")
+  smtpHost         String?
+  smtpPort         Int?
+  /// ssl (SSL/TLS, port 465) or starttls (port 587 or 2525).
+  smtpSecurity     String?
+  smtpUser         String?
+  smtpPasswordEnc  String?
+  /// Last four characters of the password, shown so admins can tell which one is saved.
+  smtpPasswordHint String?
+  fromName         String?
+  /// Own server only: the From address (defaults to the SMTP user).
+  fromEmail        String?
+  replyTo          String?
+  /// Per event key: {enabled, team, admins, respondent, extra[], subject, body, every}.
+  notifications    Json      @default("{}")
+  /// When the mail server settings last changed: a test older than this no longer counts.
+  serverChangedAt  DateTime  @default(now())
+  lastTestOk       Boolean?
+  lastTestMessage  String?
+  lastTestAt       DateTime?
+  updatedById      String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+/// One notification email (ADR 0074), written when the event happens and sent by the worker with retries.
+/// Kept 30 days for the Settings > Email delivery log.
+model EmailMessage {
+  id            String    @id @default(cuid()) @map("_id")
+  tenantId      String
+  /// Event key from apps/api/src/notifications/email-events.ts, or "test".
+  event         String
+  surveyId      String?
+  toEmail       String
+  toName        String?
+  /// Stops the same email twice (one thank-you per response, one target alert per survey and address).
+  dedupeKey     String?   @unique
+  subject       String
+  text          String
+  /// PENDING, SENT or FAILED.
+  state         String    @default("PENDING")
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  lastError     String?
+  sentAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([state, nextAttemptAt])
+  @@index([tenantId, createdAt])
+}
+
 enum InvoiceStatus {
   DRAFT
   SENT

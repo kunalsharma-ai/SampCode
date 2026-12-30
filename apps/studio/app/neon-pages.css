@@ -1939,6 +1939,20 @@ input.nx-rule-message {
   padding: 0 4px;
 }
 
+/* Settings > Email (SMTP), ADR 0074: template preview box and event cards. */
+.email-preview {
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+}
+.email-event {
+  align-self: start;
+}
+.email-smtp-grid .field {
+  min-width: 0;
+}
+
 /* Logic & validation: a saved validation rule folded to one line (Edit opens its editor). */
 .validation-summary {
   gap: 12px;

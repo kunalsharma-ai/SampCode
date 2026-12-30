@@ -6,7 +6,7 @@
  */
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { KeyRound, Monitor, Plug, ScrollText, Settings, UserCog } from 'lucide-react';
+import { KeyRound, Mail, Monitor, Plug, ScrollText, Settings, UserCog } from 'lucide-react';
 import { hasFeature } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 
@@ -20,6 +20,8 @@ export function SettingsNav() {
   // Issue #145: users with permission checkboxes have their own page.
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/users', label: 'Users & permissions', icon: UserCog });
   if (me.role === 'PROGRAMMER' && on('api_keys')) items.push({ href: '/settings', label: 'API keys', icon: KeyRound });
+  // Settings > Email (ADR 0074): the organization's mail server and notification emails.
+  if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/email', label: 'Email (SMTP)', icon: Mail });
   items.push({ href: '/settings/appearance', label: 'Application view settings', icon: Monitor });
   if (me.canManageIntegrations) items.push({ href: '/settings/integrations', label: 'Integrations', icon: Plug });
   if (me.role === 'ADMIN' && on('audit_log')) items.push({ href: '/settings/audit', label: 'Audit log', icon: ScrollText });
