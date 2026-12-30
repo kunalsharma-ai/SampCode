@@ -386,6 +386,16 @@ const entries = {
     how: ['Watch quota cells fill up.', 'Open a response to see its answers.', 'Start an export and download it when ready.'],
     where: 'Use it during and after fieldwork to monitor targets and to deliver data.',
   },
+  'tab.invoice': {
+    title: 'Invoice',
+    what: 'The client invoice for this survey, made once fieldwork is over: completes x rate or a fixed fee, extra lines, discount, tax, payment terms, and what each vendor is owed.',
+    how: [
+      'Close the survey, then choose Invoicing in the status list (or just save the invoice).',
+      'Check the completes billed, the rate or fixed fee, tax and terms, then save.',
+      'Download the PDF for the client and mark the invoice Sent, then Paid when the money arrives.',
+    ],
+    where: 'Use it after fieldwork. Vendor payouts and margin are for the team only and are not on the PDF.',
+  },
   'tab.analysis': {
     title: 'Analysis',
     what: 'Frequencies, crosstabs, charts, weighting and an AI research assistant, all on the live data.',

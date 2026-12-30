@@ -5,31 +5,28 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ClipboardList,
   Building2,
-  ChevronsLeft,
-  ChevronsRight,
   KeyRound,
   LayoutDashboard,
   Library,
-  LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
   PhoneCall,
   Settings,
   ShieldCheck,
-  Sparkles,
   Workflow,
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { api, hasFeature, type Me } from '@/lib/api';
+import { hasFeature, type Me } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { BrandMark, BrandWordmark } from '@/components/neon/Brand';
 import { GlobalSearch } from '@/components/neon/GlobalSearch';
 import { NotificationBell } from '@/components/NotificationBell';
 import { ModeToggle } from '@/components/neon/ModeToggle';
 import { friendlyPath } from '@/lib/ids';
-import { useConfirm } from '@/components/neon/ConfirmDialog';
+import { ProfileMenu } from '@/components/ProfileMenu';
+import { QuickCreate } from '@/components/QuickCreate';
 
 interface NavItem {
   href: string;
@@ -75,63 +72,22 @@ function isActive(item: NavItem, path: string) {
   return [item.href, ...(item.match ?? [])].some((p) => path === p || path.startsWith(`${p}/`));
 }
 
-interface PlanSummary {
-  plan: { name: string };
-  limits: { completesPerMonth: number | null };
-  usage: { completesThisMonth: number };
-}
-
-/** The organization's plan and this month's completes, from GET /api/plan. */
-function PlanCard({ me }: { me: Me }) {
-  const [plan, setPlan] = useState<PlanSummary | null>(null);
-  useEffect(() => {
-    if (me.role === 'INTERVIEWER') return;
-    void api<PlanSummary>('/plan').then(setPlan, () => undefined);
-  }, [me.role]);
-  if (!plan) return null;
-  const limit = plan.limits.completesPerMonth;
-  const used = plan.usage.completesThisMonth;
-  const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
-  return (
-    <div className="nx-plan" data-testid="sidebar-plan">
-      <div className="nx-plan-title">
-        <Sparkles size={15} aria-hidden="true" /> SampCode {plan.plan.name}
-      </div>
-      <div className="small muted">
-        {used.toLocaleString()} completes this month{limit ? ` of ${limit.toLocaleString()}` : ' (unlimited)'}
-      </div>
-      {limit ? (
-        <div className="nx-meter" role="progressbar" aria-label="Completes this month" aria-valuenow={pct}>
-          <div style={{ width: `${pct}%` }} />
-        </div>
-      ) : null}
-      {me.role === 'ADMIN' ? (
-        <Link href="/settings" className="nx-plan-link">
-          Manage plan
-        </Link>
-      ) : null}
-    </div>
-  );
-}
-
 /**
- * Kunal 2026-12-29: the left menu can be folded to an icon rail or hidden, so a task gets the full page
- * width. Remembered per user in this browser (localStorage); phones keep the slide-in drawer.
+ * Kunal 2026-12-29: the left menu can be hidden (top bar button or Ctrl+\), so a task gets the full page
+ * width. The icon rail was removed 2026-12-30 (one control is enough); an old stored `rail` is ignored. Remembered per user in this browser (localStorage); phones keep the slide-in drawer.
  */
 export interface MenuLayout {
-  /** Icons only (a 72px rail) instead of the full 248px menu. */
-  rail: boolean;
   /** Menu hidden; the top bar button or Ctrl+\ brings it back. */
   hidden: boolean;
 }
-const MENU_DEFAULT: MenuLayout = { rail: false, hidden: false };
+const MENU_DEFAULT: MenuLayout = { hidden: false };
 const menuKey = (userId?: string) => `sampcode.menu${userId ? `.${userId}` : ''}`;
 function readMenu(userId?: string): MenuLayout | null {
   try {
     const raw = window.localStorage.getItem(menuKey(userId));
     if (!raw) return null;
     const v = JSON.parse(raw) as Partial<MenuLayout>;
-    return { rail: v.rail === true, hidden: v.hidden === true };
+    return { hidden: v.hidden === true };
   } catch {
     return null;
   }
@@ -150,17 +106,8 @@ function saveMenu(layout: MenuLayout, userId?: string) {
 /** Ctrl+\ (Cmd+\ on a Mac), the same shortcut as Notion's sidebar. */
 const isMenuShortcut = (e: KeyboardEvent) => e.key === '\\' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey;
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join('');
-
 /** `forInterviewers`: the page is also for the interviewer role (the phone calling screen). */
 export function Shell({ children, crumbs, forInterviewers }: { children: ReactNode; crumbs?: ReactNode; forInterviewers?: boolean }) {
-  const confirm = useConfirm();
   const me = useMe();
   const path = usePathname() ?? '/';
   const [navOpen, setNavOpen] = useState(false);
@@ -206,7 +153,6 @@ export function Shell({ children, crumbs, forInterviewers }: { children: ReactNo
     saveMenu(next, userId);
   };
   const toggleHidden = () => setMenu({ ...menu, hidden: !menu.hidden });
-  const toggleRail = () => setMenu({ ...menu, rail: !menu.rail });
   const toggleHiddenRef = useRef(toggleHidden);
   useEffect(() => {
     toggleHiddenRef.current = toggleHidden;
@@ -224,7 +170,7 @@ export function Shell({ children, crumbs, forInterviewers }: { children: ReactNo
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  const menuClass = menu.hidden ? ' menu-hidden' : menu.rail ? ' menu-rail' : '';
+  const menuClass = menu.hidden ? ' menu-hidden' : '';
 
   return (
     <div className={`nx-app${menuClass}${navOpen ? ' nav-open' : ''}${resizing ? ' nx-resizing' : ''}`} data-testid="app-shell">
@@ -251,7 +197,6 @@ export function Shell({ children, crumbs, forInterviewers }: { children: ReactNo
                 href={item.href}
                 className={`nx-nav-item${active ? ' active' : ''}`}
                 aria-current={active ? 'page' : undefined}
-                data-tip={item.label}
               >
                 <Icon size={18} aria-hidden="true" />
                 <span>{item.label}</span>
@@ -259,59 +204,6 @@ export function Shell({ children, crumbs, forInterviewers }: { children: ReactNo
             );
           })}
         </nav>
-        <div className="nx-sidebar-foot">
-          <button
-            type="button"
-            className="nx-text-btn nx-rail-toggle nx-only-desktop"
-            onClick={toggleRail}
-            aria-label={menu.rail ? 'Expand menu' : 'Collapse menu to icons'}
-            data-tip={menu.rail ? 'Expand menu' : 'Icons only'}
-            data-testid="menu-rail-toggle"
-          >
-            {menu.rail ? <ChevronsRight size={16} aria-hidden="true" /> : <ChevronsLeft size={16} aria-hidden="true" />}
-            <span className="nx-rail-toggle-text">Collapse menu</span>
-          </button>
-          {me ? <PlanCard me={me} /> : null}
-          {me ? (
-            <div className="nx-account">
-              <div className="row" style={{ gap: 6 }}>
-                <button
-                  className="nx-text-btn nx-sign-out"
-                  data-tip="Sign out"
-                  onClick={async () => {
-                    await api('/auth/logout', { method: 'POST' });
-                    window.location.href = '/login';
-                  }}
-                >
-                  <LogOut size={14} aria-hidden="true" /> <span className="nx-sign-out-text">Sign out</span>
-                </button>
-                <button
-                  className="nx-text-btn"
-                  title="Ends your sessions on every computer and phone"
-                  data-testid="sign-out-everywhere"
-                  onClick={async () => {
-                    if (
-                      !(await confirm({
-                        title: 'Sign out on every device?',
-                        message: 'This includes this one.',
-                        confirmLabel: 'Sign out everywhere',
-                        tone: 'danger',
-                      }))
-                    )
-                      return;
-                    await api('/auth/logout-all', { method: 'POST' });
-                    window.location.href = '/login';
-                  }}
-                >
-                  Sign out everywhere
-                </button>
-                <Link href="/account" className="nx-text-btn" data-testid="my-account">
-                  My account
-                </Link>
-              </div>
-            </div>
-          ) : null}
-        </div>
       </aside>
       <div className="nx-scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
 
@@ -335,21 +227,10 @@ export function Shell({ children, crumbs, forInterviewers }: { children: ReactNo
           {me && me.role !== 'INTERVIEWER' ? <GlobalSearch /> : null}
           {crumbs ? <nav className="muted small nx-crumbs">{crumbs}</nav> : null}
           <div className="spacer" />
+          {me ? <QuickCreate me={me} /> : null}
           <ModeToggle />
           {me && me.role !== 'INTERVIEWER' ? <NotificationBell /> : null}
-          {me ? (
-            <div className="nx-user" title={`${me.name} · ${me.email}`}>
-              <span className="nx-avatar" aria-hidden="true">
-                {initials(me.name)}
-              </span>
-              <span className="nx-user-text">
-                <strong>
-                  {me.name} · {me.role.toLowerCase()}
-                </strong>
-                <span className="muted small">{me.tenant.name}</span>
-              </span>
-            </div>
-          ) : null}
+          {me ? <ProfileMenu me={me} /> : null}
         </header>
         <main className="container nx-container">
           {me?.role === 'INTERVIEWER' && !forInterviewers ? (

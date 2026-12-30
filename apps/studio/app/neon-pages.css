@@ -1948,3 +1948,18 @@ input.nx-rule-message {
 .validation-summary code {
   font-size: 0.85em;
 }
+
+/* Survey > Vendors & redirects: a Companies-page vendor's registered details before adding it (2026-12-30). */
+.sc-vendor-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+.sc-vendor-details dt {
+  color: var(--muted, inherit);
+  font-size: 0.85em;
+}
+.sc-vendor-details dd {
+  margin: 0;
+}

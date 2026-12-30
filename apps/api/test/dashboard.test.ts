@@ -103,7 +103,7 @@ describe('dashboard', () => {
 
     const d = (await http.get('/api/dashboard').set(admin).expect(200)).body;
     expect(d.projects).toBe(1);
-    expect(d.surveys).toEqual({ total: 2, byStatus: { DRAFT: 1, LIVE: 1, PAUSED: 0, CLOSED: 0 }, published: 1, archived: 0 });
+    expect(d.surveys).toEqual({ total: 2, byStatus: { DRAFT: 1, LIVE: 1, PAUSED: 0, CLOSED: 0, INVOICING: 0 }, published: 1, archived: 0 });
     // Interview length: only the complete with a real start time counts (others finish "before" they start here).
     expect(d.responses.avgCompletionSeconds).toBe(600);
     expect(d.responses.total).toBe(5);
