@@ -18,6 +18,10 @@ export interface OutgoingEmail {
   text: string;
   /** One-click unsubscribe (RFC 8058): the List-Unsubscribe URL that accepts a POST. Not set for emails to members. */
   unsubscribeUrl?: string;
+  /** Settings > Email (ADR 0074): the organization's own From name, instead of the server's. */
+  fromName?: string | null;
+  /** Settings > Email: where replies go. */
+  replyTo?: string | null;
 }
 
 export class EmailError extends Error {}
@@ -41,7 +45,8 @@ export class SendGridProvider implements EmailProvider {
       headers: { Authorization: `Bearer ${this.key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         personalizations: [{ to: [{ email: mail.to.email, ...(mail.to.name ? { name: mail.to.name } : {}) }] }],
-        from: this.from,
+        from: mail.fromName ? { ...this.from, name: mail.fromName } : this.from,
+        ...(mail.replyTo ? { reply_to: { email: mail.replyTo } } : {}),
         subject: mail.subject,
         content: [{ type: 'text/plain', value: mail.text }],
         ...(mail.unsubscribeUrl
@@ -67,6 +72,10 @@ export interface SmtpSettings {
   user: string;
   pass: string;
   fromName: string;
+  /** The From address when it is not the SMTP user (an organization's own server, ADR 0074). */
+  fromEmail?: string | null;
+  /** Connect to this address (checked to be public) and check the certificate against `host`. */
+  address?: string;
 }
 
 const SMTP_TIMEOUT_MS = 15_000;
@@ -103,9 +112,10 @@ export function smtpSettings(values: Record<string, string>): SmtpSettings & { t
  */
 export function smtpTransport(s: SmtpSettings & { testServer?: boolean }, pool = false): Transporter {
   return nodemailer.createTransport({
-    host: s.host,
+    host: s.address ?? s.host,
     port: s.port,
     secure: s.secure, // SSL/TLS
+    ...(s.address ? { servername: s.host } : {}),
     auth: { user: s.user, pass: s.pass },
     // Port 587: refuse to continue (and send the password) unless the server upgrades to TLS. Only the
     // local test stand-in speaks plain SMTP.
@@ -141,7 +151,8 @@ export class SmtpProvider implements EmailProvider {
   async send(mail: OutgoingEmail, signal: AbortSignal): Promise<void> {
     if (signal.aborted) throw new EmailError('Sending was cancelled');
     const sending = this.transport.sendMail({
-      from: { name: this.settings.fromName, address: this.settings.user },
+      from: { name: mail.fromName || this.settings.fromName, address: this.settings.fromEmail || this.settings.user },
+      ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
       to: mail.to.name ? { name: mail.to.name, address: mail.to.email } : mail.to.email,
       subject: mail.subject,
       text: mail.text,

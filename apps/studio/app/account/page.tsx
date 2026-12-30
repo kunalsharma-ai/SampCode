@@ -38,7 +38,7 @@ export default function AccountPage() {
 
   return (
     <Shell>
-      <PageHeader icon={UserRound} tone={4} eyebrow="Profile & security" title="My account" help="page.account">
+      <PageHeader icon={UserRound} tone={4} title="My account" help="page.account">
         {me ? (
           <>
             {me.name} · {me.email} · {me.role.toLowerCase()}

@@ -84,6 +84,8 @@ import { RedirectRepository } from './integrations/redirect.repository';
 import { LocalRedirectService, RedirectService } from './integrations/redirect.service';
 import { VendorApiController, vendorApiControllerRoutes } from './integrations/vendor-api.controller';
 import { WebhookService } from './integrations/webhook.service';
+import { EmailSettingsService } from './notifications/email-settings.service';
+import { EmailSettingsController, emailSettingsControllerRoutes } from './notifications/email-settings.controller';
 import { WebhooksController, webhooksControllerRoutes } from './integrations/webhooks.controller';
 import { InterviewController, interviewControllerRoutes } from './interview/interview.controller';
 import { InterviewService } from './interview/interview.service';
@@ -160,7 +162,11 @@ export const PROVIDERS: Array<[Token, Factory]> = [
     CallbackWorker,
     (get) => new CallbackWorker(get(RedirectRepository), get(RedirectService), get(HttpDelivery), get(SecretBox), get(WebhookService)),
   ],
-  [WebhookService, (get) => new WebhookService(get(PrismaService), get(HttpDelivery), get(SecretBox), get(AutomationQueue))],
+  [
+    WebhookService,
+    (get) => new WebhookService(get(PrismaService), get(HttpDelivery), get(SecretBox), get(AutomationQueue), get(EmailSettingsService)),
+  ],
+  [EmailSettingsService, (get) => new EmailSettingsService(get(PrismaService), get(SecretBox), get(AuditService))],
   [AutomationQueue, (get) => new AutomationQueue(get(PrismaService))],
   [SecretBox, () => new LocalSecretBox()],
   [RedirectService, (get) => new LocalRedirectService(get(RedirectRepository), get(SecretBox), get(WebhookService))],
@@ -263,12 +269,21 @@ export const PROVIDERS: Array<[Token, Factory]> = [
         get(DistributionService),
         get(AutomationService),
         get(GovernanceService),
+        get(EmailSettingsService),
       ),
   ],
   [FilesService, (get) => new FilesService(get(PrismaService), get(FileStore))],
   [
     AutomationService,
-    (get) => new AutomationService(get(PrismaService), get(AuditService), get(AccessService), get(PlanService), get(WebhookService)),
+    (get) =>
+      new AutomationService(
+        get(PrismaService),
+        get(AuditService),
+        get(AccessService),
+        get(PlanService),
+        get(WebhookService),
+        get(EmailSettingsService),
+      ),
   ],
   [GovernanceService, (get) => new GovernanceService(get(PrismaService), get(AuditService), get(CaptureService))],
   [
@@ -393,6 +408,7 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
   ],
   [VendorApiController, (get) => new VendorApiController(get(RedirectRepository), get(AuditService))],
   [WebhooksController, (get) => new WebhooksController(get(PrismaService), get(AuditService), get(SecretBox), get(WebhookService))],
+  [EmailSettingsController, (get) => new EmailSettingsController(get(EmailSettingsService))],
 ];
 
 /** Route functions, in the order routes are matched (the first match answers). */
@@ -450,6 +466,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => integrationsControllerRoutes(r, get(IntegrationsController), kit),
   (r, get, kit) => vendorApiControllerRoutes(r, get(VendorApiController), kit),
   (r, get, kit) => webhooksControllerRoutes(r, get(WebhooksController), kit),
+  (r, get, kit) => emailSettingsControllerRoutes(r, get(EmailSettingsController), kit),
 ];
 
 /** Builds each service once, on first use. `overrides` replaces a service with a given value (tests). */

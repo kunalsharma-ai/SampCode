@@ -172,7 +172,6 @@ export default function AutomationPage() {
       <PageHeader
         icon={Workflow}
         tone={1}
-        eyebrow="Rules & schedules"
         title="Automation"
         help="page.automation"
         actions={

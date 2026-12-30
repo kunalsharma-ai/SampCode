@@ -102,7 +102,7 @@ export const SMTP_DEFAULTS = { host: 'smtppro.zoho.in', port: '465', security: '
  * Integrations cannot be used to make the server connect to machines on its own network (tests use
  * SMTP_TEST_ENDPOINT instead).
  */
-function smtpHostProblem(v: string): string | null {
+export function smtpHostProblem(v: string): string | null {
   const host = v.trim().toLowerCase();
   if (!/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/.test(host))
     return 'must be a server name such as smtppro.zoho.in';

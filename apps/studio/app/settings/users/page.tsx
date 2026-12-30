@@ -26,7 +26,7 @@ export default function UsersPage() {
     );
   return (
     <Shell crumbs={crumbs}>
-      <PageHeader icon={UserCog} tone={2} eyebrow="Administration" title="Users & permissions" help="page.users">
+      <PageHeader icon={UserCog} tone={2} title="Users & permissions" help="page.users">
         Add users and set, option by option, what each one can access, edit or delete. Viewers only read; administrators can do everything.
       </PageHeader>
       <SettingsNav />
