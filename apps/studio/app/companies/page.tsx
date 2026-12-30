@@ -28,6 +28,8 @@ import {
   checkVendorCode,
   countryOptions,
   findCountry,
+  VENDOR_REQUIRED_LINKS,
+  vendorCompanyGaps,
   type ContactField,
 } from '@zapx/survey-schema';
 
@@ -90,6 +92,15 @@ export default function CompaniesPage() {
     const k = q.get('kind');
     if (q.get('new') === '1') setEditing(empty(k === 'VENDOR' ? 'VENDOR' : 'CLIENT'));
   }, []);
+  // Deep link from a survey's vendor list: /companies?edit=<id> opens that company to complete its details.
+  const [editId, setEditId] = useState<string | null>(null);
+  useEffect(() => setEditId(new URLSearchParams(window.location.search).get('edit')), []);
+  useEffect(() => {
+    if (!editId || !list) return;
+    const c = list.find((x) => x.id === editId);
+    if (c) setEditing(c);
+    setEditId(null);
+  }, [editId, list]);
 
   const count = (f: Filter) =>
     (list ?? []).filter((c) => f === 'ALL' || (f === 'CLIENT' ? isClientKind(c.kind) : isVendorKind(c.kind))).length;
@@ -202,6 +213,7 @@ export default function CompaniesPage() {
                     <td className="mono">{isVendorKind(c.kind) ? c.code : '—'}</td>
                     <td className="small">
                       {isVendorKind(c.kind) ? `${Object.keys(c.staticUrls ?? {}).length} of ${STATUSES.length} set` : '—'}
+                      {isVendorKind(c.kind) ? <VendorCompleteness company={c} /> : null}
                     </td>
                     <td>
                       <KindTags kind={c.kind} />
@@ -226,6 +238,27 @@ export default function CompaniesPage() {
         )}
       </section>
     </Shell>
+  );
+}
+
+/**
+ * Kunal 2026-12-30: only vendors with complete details can be added to surveys. Vendors saved before the
+ * rule (or through the API) show what they still lack.
+ */
+function VendorCompleteness({ company }: { company: Company }) {
+  const gaps = vendorCompanyGaps(company);
+  if (!gaps.length) return null;
+  return (
+    <>
+      {' '}
+      <span
+        className="badge warn"
+        title={`Not shown when adding vendors to surveys until completed. Missing: ${gaps.join(', ')}.`}
+        data-testid="vendor-incomplete"
+      >
+        Incomplete
+      </span>
+    </>
   );
 }
 
@@ -256,7 +289,10 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
       const uid = checkUidParam(d.uidParam);
       if (uid) e.uidParam = uid;
       const bad = STATUSES.filter(([s]) => checkRedirectUrl(d.staticUrls?.[s]));
+      // Kunal 2026-12-30: a vendor is added to surveys with the details typed here, so the main end links are required.
+      const missing = VENDOR_REQUIRED_LINKS.filter(([s]) => !d.staticUrls?.[s]?.trim());
       if (bad.length) e.links = `Fix these links (they must start with http:// or https://): ${bad.map(([, l]) => l).join(', ')}.`;
+      else if (missing.length) e.links = `Enter the end links for: ${missing.map(([, l]) => l).join(', ')}.`;
     }
     return e;
   }, [d, required, kind, vendor]);
@@ -506,7 +542,15 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
           </div>
           <p className="muted small">
             Where respondents go back to the vendor for each outcome. Use [UID] for the respondent id and [STATUS] for the status word, e.g.
-            https://vendor.example/end?status=[STATUS]&amp;uid=[UID]. They are copied to a project when you add this vendor there.
+            https://vendor.example/end?status=[STATUS]&amp;uid=[UID]. They are copied to a survey when you add this vendor there.{' '}
+            <strong>
+              Required: {VENDOR_REQUIRED_LINKS.map(([, l]) => l).join(', ')}
+              <span className="sc-required" aria-hidden="true">
+                {' '}
+                *
+              </span>
+            </strong>
+            . A vendor with any required detail missing is not offered when adding vendors to a survey.
           </p>
           <div data-testid="company-links" onBlur={() => leave('links')}>
             <StatusTable

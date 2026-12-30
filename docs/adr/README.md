@@ -73,6 +73,9 @@ they are accepted; a later record supersedes an earlier one.
 | [0066](0066-terminate-from-skip-logic.md)             | Terminate from a question's skip logic                                        | Accepted                                               |
 | [0067](0067-vendor-status-and-links.md)               | Vendor status (Active, Hold, Closed) and vendor link placeholder              | Accepted                                               |
 | [0068](0068-survey-background-picture-and-fonts.md)   | Survey background picture options (fit, wash, logo) and a font list           | Accepted                                               |
+| [0069](0069-complete-vendor-registration.md)          | Only vendors with complete details can be added to a survey                   | Accepted                                               |
+| [0070](0070-survey-invoicing.md)                      | Survey invoicing: Invoicing status after Closed and an invoice per survey     | Accepted                                               |
+| [0073](0073-combined-reports-section.md)              | Reports section: combined reports across all surveys                          | Accepted                                               |
 | [0075](0075-security-checks.md)                       | Security checks at entry with organization, vendor and survey levels          | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.

@@ -209,3 +209,54 @@ export const CLIENT_REQUIRED_FIELDS: readonly ContactField[] = ['name', 'contact
 export const COMPANY_FORM_REQUIRED_FIELDS = CLIENT_REQUIRED_FIELDS;
 export const VENDOR_REQUIRED_FIELDS: readonly ContactField[] = ['name'];
 export const API_REQUIRED_FIELDS = VENDOR_REQUIRED_FIELDS;
+
+/**
+ * Vendor end links a vendor must have on the Companies page before it can be added to a survey
+ * (Kunal, 2026-12-30). The other outcomes (quality fail, duplicate, partial, technical error) fall back to
+ * these words or the survey's defaults, so they stay optional.
+ */
+export const VENDOR_REQUIRED_LINKS = [
+  ['complete', 'Complete'],
+  ['terminate', 'Terminate'],
+  ['quota_full', 'Quota full'],
+  ['security_reject', 'Security reject'],
+] as const;
+
+export interface VendorCompanyInput extends ContactInput {
+  kind?: string | null;
+  code?: string | null;
+  uidParam?: string | null;
+  staticUrls?: Record<string, string | undefined> | null;
+}
+
+const FIELD_LABELS: Record<ContactField, string> = {
+  name: 'company name',
+  contactName: 'contact person',
+  email: 'email',
+  phone: 'phone',
+  country: 'country',
+  website: 'website',
+};
+
+/**
+ * What a vendor company still lacks before it can be added to a survey (Kunal, 2026-12-30): every field
+ * the Companies form requires (name, contact person, email, country, phone valid for the country), a
+ * valid vendor ID, and the Complete, Terminate, Quota full and Security reject end links. An empty list
+ * means the vendor is complete. The studio hides incomplete vendors from "Add vendor" and the API
+ * refuses to add one, so a survey's vendor details always come from a complete registration.
+ */
+export function vendorCompanyGaps(c: VendorCompanyInput): string[] {
+  const gaps: string[] = [];
+  const contact = checkCompanyContact(c, COMPANY_FORM_REQUIRED_FIELDS);
+  for (const f of ['name', 'contactName', 'email', 'country', 'phone', 'website'] as const) if (contact[f]) gaps.push(FIELD_LABELS[f]);
+  if (checkVendorCode(c.code)) gaps.push('vendor ID');
+  if (checkUidParam(c.uidParam)) gaps.push('respondent ID variable');
+  for (const [s, label] of VENDOR_REQUIRED_LINKS) {
+    const url = c.staticUrls?.[s];
+    if (!url?.trim() || checkRedirectUrl(url)) gaps.push(`${label} end link`);
+  }
+  return gaps;
+}
+
+/** True when the vendor company has every detail needed to add it to a survey. */
+export const isVendorCompanyComplete = (c: VendorCompanyInput) => vendorCompanyGaps(c).length === 0;

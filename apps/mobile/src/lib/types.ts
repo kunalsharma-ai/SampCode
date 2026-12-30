@@ -1,5 +1,5 @@
 /** Shapes of the API answers the app reads (subset of the server types). */
-export type SurveyStatus = 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED';
+export type SurveyStatus = 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED' | 'INVOICING';
 
 export interface DashboardSummary {
   generatedAt: string;

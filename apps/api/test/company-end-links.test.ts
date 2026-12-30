@@ -48,10 +48,16 @@ describe('End links from the Companies page vendor details', () => {
           name: `Panel ${run}`,
           code: 'PN',
           uidParam: 'pid',
+          // Complete registration: only complete vendors can be added to surveys (2026-12-30).
+          contactName: 'Asha Rao',
+          email: 'asha@panel.test',
+          country: 'India',
+          phone: '9876543210',
           staticUrls: {
             complete: 'https://panel.test/end?s=[STATUS]&pid=[UID]',
             terminate: 'https://panel.test/end?s=[STATUS]&pid=[UID]',
             quota_full: 'https://panel.test/end?s=[STATUS]&pid=[UID]',
+            security_reject: 'https://panel.test/end?s=[STATUS]&pid=[UID]',
           },
           statusWords: { quota_full: 'oq' },
         })
@@ -90,10 +96,10 @@ describe('End links from the Companies page vendor details', () => {
     await http
       .put(`/api/projects/${p.id}/redirect-defaults`)
       .set(auth)
-      .send({ urls: { terminate: 'https://survey.test/t', security_reject: 'https://survey.test/s' } })
+      .send({ urls: { terminate: 'https://survey.test/t', duplicate: 'https://survey.test/s' } })
       .expect(200);
     expect((await preview('terminate')).level).toBe('company');
-    expect(await preview('security_reject')).toMatchObject({ url: 'https://survey.test/s', level: 'project' });
+    expect(await preview('duplicate')).toMatchObject({ url: 'https://survey.test/s', level: 'project' });
 
     // A company removed from the list no longer supplies links.
     await http.delete(`/api/companies/${company.id}`).set(auth).expect(204);

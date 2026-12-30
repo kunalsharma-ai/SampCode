@@ -204,7 +204,8 @@ a.btn:hover {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex: 1 1 120px;
+  /* Small starting width so the filters stay on one row at 1280 px; it grows into the free space. */
+  flex: 1 1 80px;
   min-width: 0;
   padding: 0 10px;
   border: 1px solid var(--q-border-strong);
@@ -229,10 +230,11 @@ a.btn:hover {
   flex-wrap: wrap;
   gap: 2px;
 }
-/* One row on a laptop screen (Kunal 2026-12-29): slightly tighter status tabs than elsewhere. */
+/* One row on a laptop screen (Kunal 2026-12-29): slightly tighter status tabs than elsewhere
+   (tighter again since Invoicing joined the tabs, 2026-12-30). */
 .sc-toolbar .sc-status-tabs button {
-  padding: 6px 9px;
-  gap: 5px;
+  padding: 6px 6px;
+  gap: 4px;
 }
 .sc-sort {
   display: flex;
@@ -877,4 +879,67 @@ label.field {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+/* Survey Invoice tab (Kunal 2026-12-30, ADR 0070). */
+.sc-inv-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+}
+@media (max-width: 900px) {
+  .sc-inv-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.sc-inv-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px 16px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.sc-inv-num {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sc-inv-num > input {
+  flex: 1;
+  min-width: 0;
+}
+.sc-inv-table input {
+  width: 100%;
+  min-width: 70px;
+}
+.sc-inv-table td.num input {
+  text-align: right;
+  max-width: 140px;
+}
+.sc-inv-summary {
+  margin: 4px 0 0 auto;
+  min-width: min(340px, 100%);
+  display: grid;
+  gap: 6px;
+}
+.sc-inv-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+}
+.sc-inv-summary dt {
+  color: var(--q-text-muted);
+}
+.sc-inv-summary dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.sc-inv-summary .sc-inv-total {
+  padding-top: 6px;
+  border-top: 1px solid var(--q-border);
+  font-weight: 700;
+}
+.sc-inv-summary .sc-inv-total dt {
+  color: var(--q-text);
 }
