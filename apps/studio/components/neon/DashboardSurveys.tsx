@@ -3,10 +3,11 @@
  * Issue #144: no survey folders. The dashboard lists the latest surveys, each on its own row with its
  * client and publish information, instead of a project list with a New project form.
  * Kunal 2026-12-26: a pagination bar under the list (rows per page 10/20/30/50/100 and page numbers).
+ * Kunal 2026-12-30: an X closes the pane (lib/dashboardPanes.ts); the full list stays on All surveys.
  */
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ClipboardList, Plus } from 'lucide-react';
+import { ClipboardList, Plus, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { surveyStatusLabel } from '@/lib/surveyStatus';
 import { ErrorNote } from '@/components/Shell';
@@ -24,7 +25,16 @@ interface Row extends PublishFields {
   completes: number;
 }
 
-export function DashboardSurveys({ canEdit, onNew }: { canEdit: boolean; onNew: () => void }) {
+export function DashboardSurveys({
+  canEdit,
+  onNew,
+  onClose,
+}: {
+  canEdit: boolean;
+  onNew: () => void;
+  /** Closes (hides) the pane on the dashboard. */
+  onClose?: () => void;
+}) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<unknown>(null);
@@ -65,6 +75,18 @@ export function DashboardSurveys({ canEdit, onNew }: { canEdit: boolean; onNew: 
           <Link href="/surveys" className="btn">
             View all{total ? ` ${total}` : ''}
           </Link>
+          {onClose ? (
+            <button
+              type="button"
+              className="nx-pane-close"
+              onClick={onClose}
+              aria-label="Hide surveys list"
+              title="Hide this list from the dashboard. Bring it back with Show surveys list on Surveys by status."
+              data-testid="dashboard-surveys-close"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          ) : null}
         </div>
       </div>
       <ErrorNote error={error} />

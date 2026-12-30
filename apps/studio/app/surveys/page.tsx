@@ -108,7 +108,7 @@ export default function SurveysPage() {
   useEffect(() => {
     void api<Array<{ id: string; name: string }>>('/companies?kind=CLIENT').then(setClients, () => setClients([]));
   }, []);
-  // The dashboard links here with ?status=LIVE (or ?archived=1); ?client=<id> opens one client's surveys.
+  // The dashboard links here with ?status=LIVE (or ?archived=1, ?sort=responses); ?client=<id> opens one client's surveys.
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const c = p.get('client');
@@ -118,6 +118,11 @@ export default function SurveysPage() {
     if (p.get('archived') === '1') setArchived(true);
   }, []);
   const [sort, setSort] = useState<string>('edited');
+  // Kunal 2026-12-30: the dashboard response counts link here with ?sort=responses.
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get('sort');
+    if (v && SORTS.some(([k]) => k === v)) setSort(v);
+  }, []);
   const [pageNo, setPageNo] = useState(1);
   // Rows per page under the list (10, 20, 30, 50, 100), remembered in this browser.
   const [pageSize, setPageSize] = usePageSize('sampcode.surveys.pageSize', 20);
