@@ -328,7 +328,7 @@ export default function IntegrationsPage() {
   if (me && !me.canManageIntegrations) {
     return (
       <Shell crumbs={crumbs}>
-        <PageHeader icon={Plug} tone={2} eyebrow="Administration" title="Integrations" help="page.integrations" />
+        <PageHeader icon={Plug} tone={2} title="Integrations" help="page.integrations" />
         <SettingsNav />
         <p className="muted">
           Integrations are managed by the administrators of the organization that runs this installation. Your organization&apos;s own
@@ -340,7 +340,7 @@ export default function IntegrationsPage() {
 
   return (
     <Shell crumbs={crumbs}>
-      <PageHeader icon={Plug} tone={2} eyebrow="Administration" title="Integrations" help="page.integrations">
+      <PageHeader icon={Plug} tone={2} title="Integrations" help="page.integrations">
         Connect the services SampCode uses for every organization on this installation. Paste a key, test the connection, then turn it on.
         Keys are stored encrypted in the database and are never shown again; every change and test is recorded in the{' '}
         <Link href="/settings/audit">audit log</Link>. No API key goes in a server file.

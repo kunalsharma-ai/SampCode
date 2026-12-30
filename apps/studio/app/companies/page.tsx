@@ -121,7 +121,20 @@ export default function CompaniesPage() {
 
   return (
     <Shell>
-      <PageHeader icon={Building2} eyebrow="Workspace" title="Companies" help="page.companies">
+      {/* Kunal 2026-12-30: slim one-row header with "+ Add company" on its right. Kunal 2026-12-28: the button is
+          hidden while the editor is open, so nobody leaves unsaved changes by starting a new company. */}
+      <PageHeader
+        icon={Building2}
+        title="Companies"
+        help="page.companies"
+        actions={
+          canEdit && !editing ? (
+            <button className="primary" onClick={() => setEditing(empty(filter === 'VENDOR' ? 'VENDOR' : 'CLIENT'))}>
+              + Add company
+            </button>
+          ) : null
+        }
+      >
         Your clients and sample vendors in one list. Projects pick their client here, and vendors are added to projects from this list with
         their redirect end links.
       </PageHeader>
@@ -140,13 +153,6 @@ export default function CompaniesPage() {
             </button>
           ))}
         </div>
-        <div style={{ flex: 1 }} />
-        {/* Kunal 2026-12-28: hidden while the editor is open, so nobody leaves unsaved changes by starting a new company. */}
-        {canEdit && !editing ? (
-          <button className="primary" onClick={() => setEditing(empty(filter === 'VENDOR' ? 'VENDOR' : 'CLIENT'))}>
-            + Add company
-          </button>
-        ) : null}
       </div>
 
       {editing ? (

@@ -560,6 +560,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       {/* Slim survey top card (Kunal 2026-12-29: reduce the card height): no eyebrow line, smaller icon and padding. */}
       <div className="sc-survey-head">
         <PageHeader
+          compact={false}
           icon={ClipboardList}
           title={survey.name}
           help="page.survey"
