@@ -356,8 +356,15 @@ export class SurveysService {
     return { version: published, check };
   }
 
-  async setStatus(user: AuthUser, id: string, status: 'LIVE' | 'PAUSED' | 'CLOSED') {
+  async setStatus(user: AuthUser, id: string, status: 'LIVE' | 'PAUSED' | 'CLOSED' | 'INVOICING') {
     const survey = await this.getSurvey(user, id);
+    // Invoicing comes after Closed (Kunal 2026-12-30, ADR 0070): fieldwork has to be over first.
+    if (status === 'INVOICING' && survey.status !== 'CLOSED' && survey.status !== 'INVOICING')
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'SURVEY_NOT_CLOSED',
+        message: 'Close the survey before moving it to Invoicing.',
+      });
     if (status === 'LIVE' && !survey.liveVersionId) throw new ConflictException('Publish a version before going live');
     if (status === 'LIVE' && survey.status !== 'LIVE') await this.plans.assertLiveSurvey(user.tenantId);
     const updated = await this.prisma.survey.update({ where: { id }, data: { status } });

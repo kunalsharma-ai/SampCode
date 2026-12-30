@@ -1,7 +1,8 @@
 /*
  * Survey status colours (Kunal, 2026-12-28: "button condition colour as per survey status as Live, Hold, Draft").
  * One colour per status, used by every badge, status button, quick-status select and status tab:
- *   Live = green (--q-good), Hold = amber (--q-warn), Draft = blue (--q-info), Closed = red (--q-bad).
+ *   Live = green (--q-good), Hold = amber (--q-warn), Draft = blue (--q-info), Closed = red (--q-bad),
+ *   Invoicing = violet (after Closed, while the survey is billed; ADR 0070).
  * Loaded last so it wins over the generic badge/tab/button styles. Names: lib/surveyStatus.ts.
  */
 .status-live,
@@ -24,26 +25,36 @@
   --st: var(--q-bad);
   --st-soft: var(--q-bad-soft);
 }
+/* The theme has no violet token, so Invoicing mixes its own from the surface (readable in light and dark). */
+.status-invoicing,
+.badge.invoicing {
+  --st: #7c3aed;
+  --st-soft: color-mix(in srgb, var(--q-surface) 86%, #7c3aed);
+}
+[data-q-scheme='dark'] :is(.status-invoicing, .badge.invoicing) {
+  --st: #b197fc;
+  --st-soft: color-mix(in srgb, var(--q-surface) 80%, #8b5cf6);
+}
 
 /* Badges: Draft was plain grey before; now every status badge has its colour and a dot. */
-.badge:is(.live, .paused, .draft, .closed) {
+.badge:is(.live, .paused, .draft, .closed, .invoicing) {
   color: var(--st);
   background: var(--st-soft);
   border-color: color-mix(in srgb, var(--st) 35%, transparent);
 }
-.badge:is(.live, .paused, .draft, .closed)::before {
+.badge:is(.live, .paused, .draft, .closed, .invoicing)::before {
   content: '';
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: currentColor;
 }
-[data-q-scheme='dark'] .badge:is(.live, .paused, .draft, .closed) {
+[data-q-scheme='dark'] .badge:is(.live, .paused, .draft, .closed, .invoicing) {
   box-shadow: 0 0 14px -5px var(--st);
 }
 
 /* Quick status select on All surveys (Live <-> Hold): the select takes the current status colour. */
-.nx-quick-status:is(.status-live, .status-paused, .status-draft, .status-closed) {
+.nx-quick-status:is(.status-live, .status-paused, .status-draft, .status-closed, .status-invoicing) {
   color: var(--st);
   background: var(--st-soft);
   border-color: color-mix(in srgb, var(--st) 55%, transparent);

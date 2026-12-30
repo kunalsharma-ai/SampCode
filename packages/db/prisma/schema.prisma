@@ -67,6 +67,8 @@ enum ProjectStatus {
   RUNNING
   PAUSED
   COMPLETED
+  /// Every survey is closed and at least one is being invoiced (ADR 0070).
+  INVOICING
 }
 
 enum SurveyStatus {
@@ -74,6 +76,8 @@ enum SurveyStatus {
   LIVE
   PAUSED
   CLOSED
+  /// After Closed: fieldwork is over and the survey is being billed (ADR 0070). Respondents are turned away as when closed.
+  INVOICING
 }
 
 enum VersionStatus {
@@ -1675,4 +1679,59 @@ model EmailMessage {
 
   @@index([state, nextAttemptAt])
   @@index([tenantId, createdAt])
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  CANCELLED
+}
+
+enum InvoiceBilling {
+  /// Completes billed x rate per complete.
+  PER_COMPLETE
+  /// One fixed project fee.
+  FIXED
+}
+
+/// The client invoice of one survey, made once fieldwork is over (ADR 0070). Amounts are in `currency`,
+/// rounded to cents; totals are worked out by the API (@zapx/survey-schema invoice.ts), never stored.
+model SurveyInvoice {
+  id              String         @id @default(cuid()) @map("_id")
+  tenantId        String
+  surveyId        String         @unique
+  /// Invoice number, unique in the organization (e.g. INV-2026-0001).
+  number          String
+  status          InvoiceStatus  @default(DRAFT)
+  /// Client company (Companies page). Its name and address are copied into billTo when chosen.
+  clientCompanyId String?
+  billTo          String?
+  poNumber        String?
+  currency        String         @default("USD")
+  billing         InvoiceBilling @default(PER_COMPLETE)
+  /// Completes billed (starts at the survey's counted completes; the team may bill fewer or more).
+  completes       Int            @default(0)
+  ratePerComplete Float          @default(0)
+  fixedFee        Float          @default(0)
+  /// Extra lines (set-up, translation, incentives…): [{ description, quantity, unitPrice }].
+  extraLines      Json           @default("[]")
+  discountPercent Float          @default(0)
+  taxLabel        String?
+  taxPercent      Float          @default(0)
+  issueDate       DateTime?
+  /// DUE_ON_RECEIPT, NET_15, NET_30, NET_45, NET_60 or CUSTOM (due date typed).
+  paymentTerms    String         @default("NET_30")
+  dueDate         DateTime?
+  notes           String?
+  /// What each vendor is owed for this survey: [{ vendorId, name, completes, cpi, paid }].
+  vendorPayouts   Json           @default("[]")
+  sentAt          DateTime?
+  paidAt          DateTime?
+  createdById     String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status])
 }

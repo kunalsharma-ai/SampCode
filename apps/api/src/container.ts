@@ -53,6 +53,8 @@ import { AccessService } from './common/access.service';
 import { AuditService } from './common/audit.service';
 import { PrismaService } from './common/prisma.service';
 import { DashboardController, dashboardControllerRoutes } from './dashboard/dashboard.controller';
+import { BusinessReportsController, businessReportsControllerRoutes } from './business-reports/business-reports.controller';
+import { BusinessReportsService } from './business-reports/business-reports.service';
 import {
   DistributionController,
   UnsubscribeController,
@@ -140,6 +142,7 @@ import { PreferencesController, preferencesControllerRoutes } from './users/pref
 import { UsersController, usersControllerRoutes } from './users/users.controller';
 import { VendorsController, vendorsControllerRoutes } from './vendors/vendors.controller';
 import { CompaniesController, companiesControllerRoutes } from './companies/companies.controller';
+import { InvoicesController, invoicesControllerRoutes } from './invoices/invoices.controller';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Token<T = unknown> = abstract new (...args: any[]) => T;
@@ -320,6 +323,7 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
   [HealthController, (get) => new HealthController(get(PrismaService))],
   [MobileController, () => new MobileController()],
   [DashboardController, (get) => new DashboardController(get(PrismaService), get(AccessService))],
+  [BusinessReportsController, (get) => new BusinessReportsController(new BusinessReportsService(get(PrismaService), get(AccessService)))],
   [PlatformIntegrationsController, (get) => new PlatformIntegrationsController(get(IntegrationSettingsService))],
   [TelephonyController, (get) => new TelephonyController(get(TelephonyService))],
   [
@@ -351,6 +355,7 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
     (get) => new SurveysController(get(SurveysService), get(PrismaService), get(ExportRunner), get(AuditService), get(AccessService)),
   ],
   [CompaniesController, (get) => new CompaniesController(get(PrismaService), get(AuditService))],
+  [InvoicesController, (get) => new InvoicesController(get(PrismaService), get(AuditService), get(AccessService))],
   [
     VendorsController,
     (get) => new VendorsController(get(PrismaService), get(AuditService), get(RedirectService), get(SecretBox), get(AccessService)),
@@ -411,6 +416,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => healthControllerRoutes(r, get(HealthController), kit),
   (r, get, kit) => mobileControllerRoutes(r, get(MobileController), kit),
   (r, get, kit) => dashboardControllerRoutes(r, get(DashboardController), kit),
+  (r, get, kit) => businessReportsControllerRoutes(r, get(BusinessReportsController), kit),
   (r, get, kit) => platformIntegrationsControllerRoutes(r, get(PlatformIntegrationsController), kit),
   (r, get, kit) => telephonyControllerRoutes(r, get(TelephonyController), kit),
   (r, get, kit) => authControllerRoutes(r, get(AuthController), kit),
@@ -428,6 +434,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => surveysControllerRoutes(r, get(SurveysController), kit),
   (r, get, kit) => vendorsControllerRoutes(r, get(VendorsController), kit),
   (r, get, kit) => companiesControllerRoutes(r, get(CompaniesController), kit),
+  (r, get, kit) => invoicesControllerRoutes(r, get(InvoicesController), kit),
   (r, get, kit) => libraryControllerRoutes(r, get(LibraryController), kit),
   (r, get, kit) => interviewControllerRoutes(r, get(InterviewController), kit),
   (r, get, kit) => qaControllerRoutes(r, get(QaController), kit),
