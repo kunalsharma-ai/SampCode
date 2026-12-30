@@ -37,7 +37,14 @@ test('archive only Draft or Closed surveys, list and restore them under Settings
 
   // All surveys: no Archived tab any more.
   await page.goto('/surveys');
-  await expect(page.getByRole('tablist', { name: 'Status' }).getByRole('tab')).toHaveText(['All', 'Draft', 'Live', 'Hold', 'Closed']);
+  await expect(page.getByRole('tablist', { name: 'Status' }).getByRole('tab')).toHaveText([
+    'All',
+    'Draft',
+    'Live',
+    'Hold',
+    'Closed',
+    'Invoicing',
+  ]);
   const table = page.getByTestId('survey-table');
   // A live survey cannot be archived (nor a Hold one); a draft can.
   await expect(table.getByRole('button', { name: 'Archive Live study' })).toBeDisabled();
