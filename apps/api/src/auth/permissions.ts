@@ -61,9 +61,11 @@ export const OPTIONS = [
   },
   { key: 'exports', label: 'Data downloads', description: 'Download data, SPSS and Excel exports.', actions: ['view'] },
   { key: 'reportal', label: 'Reportal links', description: 'See and share survey reportal links.', actions: ['view', 'edit'] },
+  { key: 'invoices', label: 'Invoices', description: 'Survey invoices and vendor payouts (Invoice tab).', actions: ['view', 'edit'] },
   { key: 'companies', label: 'Companies', description: 'Clients and vendors on the Companies page.', actions: ['view', 'edit', 'delete'] },
   { key: 'library', label: 'Question bank', description: 'Saved questions and survey templates.', actions: ['view', 'edit', 'delete'] },
   { key: 'automation', label: 'Automation', description: 'Automation rules and their runs.', actions: ['view', 'edit', 'delete'] },
+  { key: 'reports', label: 'Reports', description: 'Combined reports across all surveys (Reports menu).', actions: ['view'] },
   { key: 'api_keys', label: 'API keys', description: 'Personal API keys for integrations.', actions: ['view', 'edit', 'delete'] },
 ] as const satisfies readonly OptionDef[];
 
@@ -191,6 +193,10 @@ const RULES: Rule[] = [
   { pattern: /^surveys\/:id\/(export|jobs\/export)$/, option: 'exports', action: 'view' },
   { pattern: /^reports\/:id\/export\.xlsx$/, option: 'exports', action: 'view' },
   { pattern: /^exports(\/|$)/, option: 'exports', action: 'view' },
+  { pattern: /^business-reports\/:kind\/export\.(csv|xlsx)$/, option: 'exports', action: 'view' },
+  { pattern: /^business-reports(\/|$)/, option: 'reports' },
+  // Invoice downloads (PDF, Excel) are part of seeing the invoice.
+  { pattern: /^surveys\/:id\/invoice(\.pdf|\.xlsx)?$/, option: 'invoices' },
   { pattern: /^surveys\/:id\/(analysis|reports|responses)(\/|$)/, option: 'analysis' },
   { pattern: /^reports(\/|$)/, option: 'analysis' },
   { pattern: /^surveys\/:id\/(publish|status|access)$/, option: 'launch', readOption: 'surveys' },

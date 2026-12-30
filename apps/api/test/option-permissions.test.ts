@@ -71,6 +71,10 @@ describe('route to option and action', () => {
     expect(accessForRoute('DELETE', 'companies/:id')).toEqual({ option: 'companies', action: 'delete' });
     expect(accessForRoute('DELETE', 'surveys/:id/reportal')).toEqual({ option: 'reportal', action: 'edit' });
     expect(accessForRoute('GET', 'dashboard')).toEqual({ option: 'dashboard', action: 'view' });
+    expect(accessForRoute('GET', 'business-reports/:kind')).toEqual({ option: 'reports', action: 'view' });
+    expect(accessForRoute('GET', 'business-reports/:kind/export.xlsx')).toEqual({ option: 'exports', action: 'view' });
+    expect(accessForRoute('PUT', 'surveys/:id/invoice')).toEqual({ option: 'invoices', action: 'edit' });
+    expect(accessForRoute('GET', 'surveys/:id/invoice.pdf')).toEqual({ option: 'invoices', action: 'view' });
     // Organization settings and the member's own things are not governed by the grid.
     expect(accessForRoute('GET', 'users')).toBeNull();
     expect(accessForRoute('GET', 'notifications')).toBeNull();

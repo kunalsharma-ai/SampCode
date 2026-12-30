@@ -4,16 +4,20 @@
  * average quality, awaiting review) in one compact row under the survey top bar, on every tab,
  * once the survey has been published (Kunal, 2026-12-28). Live interviews only, like the full
  * Fieldwork panel in Quality & fieldwork, which keeps the per-vendor table and drop-off detail.
+ * Details opens that full Fieldwork card right below the strip; pressing it again hides the card (Kunal, 2026-12-30).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Activity, ChevronRight, RefreshCw } from 'lucide-react';
+import { Activity, ChevronDown, ChevronUp, RefreshCw } from 'lucide-react';
 import { api } from '@/lib/api';
+import { FieldworkPanel } from '@/components/Quality';
 import { FIELDWORK_LOADED_EVENT, loi, pct, type Fieldwork } from '@/lib/fieldwork';
 
 /** How often the strip reloads by itself while the browser tab is visible. */
 export const FIELDWORK_STRIP_REFRESH_MS = 60_000;
 
-export function FieldworkStrip({ surveyId, onOpen }: { surveyId: string; onOpen: () => void }) {
+const DETAILS_ID = 'sc-fwstrip-details';
+
+export function FieldworkStrip({ surveyId, open, onToggle }: { surveyId: string; open: boolean; onToggle: () => void }) {
   const [f, setF] = useState<Fieldwork | null>(null);
   const [at, setAt] = useState<Date | null>(null);
   const [loading, setLoading] = useState(false);
@@ -82,50 +86,61 @@ export function FieldworkStrip({ surveyId, onOpen }: { surveyId: string; onOpen:
     : [];
 
   return (
-    <section className="sc-fwstrip" data-testid="fieldwork-strip" aria-label="Fieldwork summary" aria-busy={loading}>
-      <span className="sc-fwstrip-title">
-        <Activity size={14} aria-hidden="true" />
-        Fieldwork
-        <span className="sc-fwstrip-note" title="Test links are excluded">
-          live only
-        </span>
-      </span>
-      <dl className="sc-fwstrip-stats">
-        {t ? (
-          stats.map((s) => (
-            <div key={s.label} className={`sc-fwstrip-stat${s.warn ? ' sc-fwstrip-warn' : ''}`} title={s.hint}>
-              <dt>{s.label}</dt>
-              <dd>{s.value}</dd>
-            </div>
-          ))
-        ) : (
-          <div className="sc-fwstrip-stat">
-            <dt>Loading</dt>
-            <dd>…</dd>
-          </div>
-        )}
-      </dl>
-      <span className="sc-fwstrip-actions">
-        {at ? (
-          <span className="sc-fwstrip-time" title={`Refreshes by itself every ${FIELDWORK_STRIP_REFRESH_MS / 1000} seconds`}>
-            {at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+    <>
+      <section className="sc-fwstrip" data-testid="fieldwork-strip" aria-label="Fieldwork summary" aria-busy={loading}>
+        <span className="sc-fwstrip-title">
+          <Activity size={14} aria-hidden="true" />
+          Fieldwork
+          <span className="sc-fwstrip-note" title="Test links are excluded">
+            live only
           </span>
-        ) : null}
-        <button
-          type="button"
-          className="sc-fwstrip-icon"
-          onClick={() => void load()}
-          disabled={loading}
-          aria-label="Refresh fieldwork numbers"
-          title="Refresh now"
-        >
-          <RefreshCw size={14} aria-hidden="true" className={loading ? 'sc-spin' : undefined} />
-        </button>
-        <button type="button" className="sc-fwstrip-open" onClick={onOpen} data-testid="fieldwork-strip-open">
-          Details
-          <ChevronRight size={14} aria-hidden="true" />
-        </button>
-      </span>
-    </section>
+        </span>
+        <dl className="sc-fwstrip-stats">
+          {t ? (
+            stats.map((s) => (
+              <div key={s.label} className={`sc-fwstrip-stat${s.warn ? ' sc-fwstrip-warn' : ''}`} title={s.hint}>
+                <dt>{s.label}</dt>
+                <dd>{s.value}</dd>
+              </div>
+            ))
+          ) : (
+            <div className="sc-fwstrip-stat">
+              <dt>Loading</dt>
+              <dd>…</dd>
+            </div>
+          )}
+        </dl>
+        <span className="sc-fwstrip-actions">
+          {at ? (
+            <span className="sc-fwstrip-time" title={`Refreshes by itself every ${FIELDWORK_STRIP_REFRESH_MS / 1000} seconds`}>
+              {at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </span>
+          ) : null}
+          <button
+            type="button"
+            className="sc-fwstrip-icon"
+            onClick={() => void load()}
+            disabled={loading}
+            aria-label="Refresh fieldwork numbers"
+            title="Refresh now"
+          >
+            <RefreshCw size={14} aria-hidden="true" className={loading ? 'sc-spin' : undefined} />
+          </button>
+          <button
+            type="button"
+            className="sc-fwstrip-open"
+            onClick={onToggle}
+            aria-expanded={open}
+            aria-controls={open ? DETAILS_ID : undefined}
+            title={open ? 'Hide the Fieldwork card' : 'Show the full Fieldwork card below'}
+            data-testid="fieldwork-strip-open"
+          >
+            Details
+            {open ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+          </button>
+        </span>
+      </section>
+      {open ? <FieldworkPanel surveyId={surveyId} id={DETAILS_ID} /> : null}
+    </>
   );
 }

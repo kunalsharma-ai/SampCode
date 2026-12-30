@@ -17,6 +17,9 @@ import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { PROJECT_CATEGORIES } from '@/lib/categories';
 import { isClientKind, isVendorKind, type Company } from '@/lib/companies';
+import { VendorLinkPair, useSurveyLinks } from '@/components/SurveyShare';
+import { cleanMap } from '@/components/RedirectRules';
+import { VENDOR_REQUIRED_LINKS, vendorCompanyGaps } from '@zapx/survey-schema';
 
 interface ProjectInfo {
   id: string;
@@ -49,6 +52,10 @@ export function SurveyVendors({
   const [error, setError] = useState<unknown>(null);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [vendorPick, setVendorPick] = useState('');
+  const [adding, setAdding] = useState(false);
+  /** The vendor whose unique survey link is shown (set right after adding one, or by its Link button). */
+  const [linkFor, setLinkFor] = useState<string | null>(null);
+  const surveyLinks = useSurveyLinks(surveyId);
 
   const load = useCallback(async () => {
     try {
@@ -68,25 +75,48 @@ export function SurveyVendors({
   }, [load]);
   const clientList = companies.filter((c) => isClientKind(c.kind));
   const vendorList = companies.filter((c) => isVendorKind(c.kind));
+  // Kunal 2026-12-30: vendor details are collected once, when the vendor is registered on the Companies
+  // page. Only complete vendors that this survey does not have yet are offered; incomplete ones are named
+  // below the picker with a link to finish them.
+  const onSurvey = new Set(vendors.map((v) => v.companyId).filter(Boolean));
+  const notAdded = vendorList.filter((c) => !onSurvey.has(c.id) && !vendors.some((v) => v.code === c.code));
+  const addable = notAdded.filter((c) => vendorCompanyGaps(c).length === 0);
+  const incomplete = notAdded.filter((c) => vendorCompanyGaps(c).length > 0);
+  const picked = vendorList.find((x) => x.id === vendorPick) ?? null;
   // Surveys made before folders were removed can share their vendors with other surveys.
   const shared = (project?.surveys ?? []).filter((s) => s.id !== surveyId);
 
-  /** Opens the vendor editor filled from the chosen list entry (its links are copied and can be changed for this survey). */
-  const addVendor = () => {
+  /**
+   * Built-in presets open the vendor editor. A vendor from the Companies page is added as registered there
+   * (its details are shown, not typed again), and its unique survey link is shown straight away.
+   */
+  const addVendor = async () => {
     if (vendorPick === 'preset:sampledge') setEditing({ ...emptyVendor(), name: 'Sampledge', code: 'SE', ...presetSampledge() });
     else if (vendorPick === 'preset:samptrek') setEditing({ ...emptyVendor(), name: 'SampTrek', code: 'PX', integration: 'PROJEXA' });
     else {
-      const c = vendorList.find((x) => x.id === vendorPick);
-      if (!c) return;
-      setEditing({
-        ...emptyVendor(),
-        name: c.name,
-        code: c.code ?? '',
-        staticUrls: c.staticUrls ?? {},
-        statusWords: c.statusWords ?? {},
-        uidParam: c.uidParam || 'uid',
-        companyId: c.id,
-      });
+      const c = picked;
+      if (!c || vendorCompanyGaps(c).length) return;
+      setAdding(true);
+      try {
+        const created = await api<Vendor>(`/projects/${projectId}/vendors`, {
+          body: {
+            name: c.name,
+            code: c.code ?? '',
+            staticUrls: cleanMap(c.staticUrls ?? {}),
+            statusWords: cleanMap(c.statusWords ?? {}),
+            uidParam: c.uidParam || 'uid',
+            companyId: c.id,
+          },
+        });
+        await load();
+        await surveyLinks.reload();
+        setLinkFor(created.id);
+      } catch (e) {
+        setError(e);
+        return;
+      } finally {
+        setAdding(false);
+      }
     }
     setVendorPick('');
   };
@@ -188,9 +218,9 @@ export function SurveyVendors({
             <span className="row" style={{ gap: 6 }} data-testid="add-vendor">
               <select aria-label="Vendor to add" value={vendorPick} onChange={(e) => setVendorPick(e.target.value)}>
                 <option value="">Choose a vendor from your list…</option>
-                {vendorList.length ? (
+                {addable.length ? (
                   <optgroup label="Your vendors (Companies page)">
-                    {vendorList.map((c) => (
+                    {addable.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name} (vid={c.code})
                       </option>
@@ -202,15 +232,35 @@ export function SurveyVendors({
                   <option value="preset:samptrek">SampTrek (integration)</option>
                 </optgroup>
               </select>
-              <button onClick={addVendor} disabled={!vendorPick}>
-                + Add vendor
-              </button>
+              {picked ? null : (
+                <button onClick={() => void addVendor()} disabled={!vendorPick}>
+                  + Add vendor
+                </button>
+              )}
               <Link className="small" href="/companies?kind=VENDOR&new=1">
                 New vendor on the Companies page
               </Link>
             </span>
           ) : null}
         </div>
+        {picked && !readOnly ? (
+          <VendorDetails company={picked} busy={adding} onAdd={() => void addVendor()} onCancel={() => setVendorPick('')} />
+        ) : null}
+        {incomplete.length && !readOnly ? (
+          <p className="muted small" style={{ margin: 0 }} data-testid="vendors-incomplete">
+            Not in the list until their details are complete on the Companies page:{' '}
+            {incomplete.map((c, i) => (
+              <span key={c.id}>
+                {i ? ', ' : ''}
+                <Link href={`/companies?edit=${c.id}`} title={`Missing: ${vendorCompanyGaps(c).join(', ')}`}>
+                  {c.name}
+                </Link>{' '}
+                <span className="muted">(missing {vendorCompanyGaps(c).join(', ')})</span>
+              </span>
+            ))}
+            .
+          </p>
+        ) : null}
         {vendors.length === 0 ? (
           <p className="muted">Add a vendor to send live traffic. Each vendor has its own redirects for this survey.</p>
         ) : null}
@@ -263,6 +313,17 @@ export function SurveyVendors({
                   {v.callbackUrl ? <span className="badge"> callbacks</span> : null}
                 </td>
                 <td>
+                  <button
+                    className="link"
+                    aria-expanded={linkFor === v.id}
+                    aria-label={`Survey link for ${v.name}`}
+                    onClick={() => {
+                      setLinkFor(linkFor === v.id ? null : v.id);
+                      void surveyLinks.reload();
+                    }}
+                  >
+                    Survey link
+                  </button>{' '}
                   <button className="link" onClick={() => setEditing(v)}>
                     Edit
                   </button>{' '}
@@ -296,6 +357,9 @@ export function SurveyVendors({
             ))}
           </tbody>
         </table>
+        {linkFor ? (
+          <VendorSurveyLink vendor={vendors.find((v) => v.id === linkFor)} links={surveyLinks.links} onClose={() => setLinkFor(null)} />
+        ) : null}
       </section>
 
       <SurveyCountries
@@ -357,6 +421,91 @@ export function SurveyVendors({
         />
       ) : null}
       <ErrorNote error={error} />
+    </div>
+  );
+}
+
+/** The chosen vendor's details as registered on the Companies page, read-only, with the Add button. */
+function VendorDetails({
+  company: c,
+  busy,
+  onAdd,
+  onCancel,
+}: {
+  company: Company;
+  busy: boolean;
+  onAdd: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="panel stack" style={{ gap: 8 }} data-testid="vendor-details" aria-label={`Details of ${c.name}`}>
+      <div className="row" style={{ gap: 8 }}>
+        <strong>{c.name}</strong>
+        <span className="mono muted">vid={c.code}</span>
+        <div style={{ flex: 1 }} />
+        <Link className="small" href={`/companies?edit=${c.id}`}>
+          Change on the Companies page
+        </Link>
+      </div>
+      <dl className="sc-vendor-details">
+        <dt>Contact</dt>
+        <dd>{c.contactName}</dd>
+        <dt>Email</dt>
+        <dd>{c.email}</dd>
+        <dt>Phone</dt>
+        <dd>{c.phone}</dd>
+        <dt>Country</dt>
+        <dd>{c.country}</dd>
+        <dt>Respondent ID</dt>
+        <dd className="mono">{c.uidParam || 'uid'}=</dd>
+        {VENDOR_REQUIRED_LINKS.map(([s, label]) => (
+          <span key={s} style={{ display: 'contents' }}>
+            <dt>{label} end link</dt>
+            <dd className="mono small" style={{ wordBreak: 'break-all' }}>
+              {c.staticUrls?.[s]}
+            </dd>
+          </span>
+        ))}
+      </dl>
+      <p className="muted small" style={{ margin: 0 }}>
+        These details come from the vendor&apos;s registration. After adding, the vendor gets its own survey link.
+      </p>
+      <div className="row" style={{ gap: 6 }}>
+        <button className="primary" onClick={onAdd} disabled={busy}>
+          {busy ? 'Adding…' : `+ Add ${c.name} to this survey`}
+        </button>
+        <button onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+/** A vendor's unique survey link (live + test), shown after adding it or from its row's Survey link button. */
+function VendorSurveyLink({
+  vendor,
+  links,
+  onClose,
+}: {
+  vendor: Vendor | undefined;
+  links: ReturnType<typeof useSurveyLinks>['links'];
+  onClose: () => void;
+}) {
+  if (!vendor) return null;
+  const link = links?.live.find((l) => l.vendorId === vendor.id || l.code === vendor.code);
+  return (
+    <div className="panel stack" style={{ gap: 6 }} data-testid="vendor-survey-link" aria-label={`Unique survey link for ${vendor.name}`}>
+      <div className="row">
+        <strong>Unique survey link for {vendor.name}</strong>
+        <div style={{ flex: 1 }} />
+        <button className="link" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      <p className="muted small" style={{ margin: 0 }}>
+        Only this vendor gets this link: it carries the vendor&apos;s own ID (vid={vendor.code}), which no other vendor of the survey can
+        use, and ends with the respondent ID the vendor fills in.
+      </p>
+      {link ? <VendorLinkPair link={link} /> : <p className="muted small">Loading the link…</p>}
     </div>
   );
 }

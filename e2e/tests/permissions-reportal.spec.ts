@@ -58,7 +58,7 @@ test('users with a permissions grid, an access period and the survey reportal li
   await shot(page, 'users-permissions-add');
   await team.getByRole('button', { name: 'Add member' }).click();
   const patRow = team.getByRole('row', { name: /Pat Programmer/ });
-  await expect(patRow.getByTestId('member-permissions')).toContainText('27 of 32');
+  await expect(patRow.getByTestId('member-permissions')).toContainText('30 of 35');
 
   // --- A viewer with an access period of 7 days ---
   await team.getByLabel('Member name').fill('Vic Viewer');
@@ -148,7 +148,7 @@ test('users with a permissions grid, an access period and the survey reportal li
   await patGrid.getByLabel('Edit Surveys').check();
   await shot(page, 'users-permissions-grid');
   await team.getByRole('button', { name: 'Save permissions' }).click();
-  await expect(patRow.getByTestId('member-permissions')).toContainText('28 of 32');
+  await expect(patRow.getByTestId('member-permissions')).toContainText('31 of 35');
   expect((await pat.request.post('/api/surveys', { data: { name: 'Allowed now' }, headers })).status()).toBe(201);
   await patRow.getByRole('button', { name: 'Permissions of Pat Programmer' }).click();
   await patGrid.getByTestId('grid-full-access').click();

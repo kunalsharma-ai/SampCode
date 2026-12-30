@@ -9,6 +9,7 @@ import './globals.css';
 import './quantum.css';
 import './neon.css';
 import './neon-pages.css';
+import './reports.css';
 import './sampcode-revamp.css';
 import './survey-status.css';
 

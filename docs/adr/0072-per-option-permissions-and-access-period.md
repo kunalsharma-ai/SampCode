@@ -16,11 +16,12 @@ a member's access except disabling them.
 
 ## Decision
 
-- **Options and actions.** `apps/api/src/auth/permissions.ts` lists 13 options in menu order: Dashboard, Surveys,
+- **Options and actions.** `apps/api/src/auth/permissions.ts` lists 15 options in menu order: Dashboard, Surveys,
   Publish & status, Vendors & distribution, Interviewers & phone, Quality & fieldwork, Analysis & reports, Data
-  downloads, Reportal links, Companies, Question bank, Automation and API keys. Each has the actions that make
-  sense for it out of Access (view), Edit and Delete (Dashboard and Data downloads: Access only; Publish & status:
-  Edit only; Reportal links: Access and Edit). Edit and Delete need Access. Organization settings (users, audit
+  downloads, Reportal links, Invoices (ADR 0070), Companies, Question bank, Automation, Reports (the combined
+  Reports menu, ADR 0073) and API keys. Each has the actions that make
+  sense for it out of Access (view), Edit and Delete (Dashboard, Data downloads and Reports: Access only; Publish & status:
+  Edit only; Reportal links and Invoices: Access and Edit). Edit and Delete need Access. Organization settings (users, audit
   log, integrations, billing, SSO, webhooks) stay administrators-only by role and are not in the grid.
 - **Only ever less than the role.** The grid applies to programmers and viewers. Administrators always have full
   access, so the organization cannot be locked out (to limit an administrator, make them a programmer).
@@ -43,7 +44,7 @@ a member's access except disabling them.
   Full per option, plus "Full access" and "No access" for everything in one click; the same grid is in the
   add-member form. The studio reads `me.access` through `canDo(me, option, action)`: options without Access leave
   the left menu and the survey's tabs (Vendors & redirects, Distribution, Interviewers, Quality & fieldwork,
-  Analysis), tabs without Edit are read only, delete buttons need Delete (Companies, Question bank, Automation,
+  Analysis, Invoice) and the Reports menu, tabs without Edit are read only, delete buttons need Delete (Companies, Question bank, Automation,
   API keys, surveys), and a member without Dashboard access starts on All surveys. The old `can(me, key)` helper
   maps the issue #145 keys onto the grid.
 - **Access period.** `User.accessStartsAt` and `User.accessExpiresAt` (both optional) can be set for viewers and

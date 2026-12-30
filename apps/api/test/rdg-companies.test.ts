@@ -103,6 +103,20 @@ function parseCsv(text: string) {
   return lines.slice(1).map((l) => Object.fromEntries(l.split(',').map((v, i) => [head[i]!, v])));
 }
 
+/** Every detail a vendor company needs before it can be added to a survey (2026-12-30). */
+const COMPLETE_VENDOR = {
+  contactName: 'Asha Rao',
+  email: 'asha@panel.test',
+  country: 'India',
+  phone: '9876543210',
+  staticUrls: {
+    complete: 'https://dual.test/c?u=[UID]',
+    terminate: 'https://dual.test/t?u=[UID]',
+    quota_full: 'https://dual.test/q?u=[UID]',
+    security_reject: 'https://dual.test/s?u=[UID]',
+  },
+};
+
 describe('RDG (random data generator)', () => {
   it('downloads random respondents that follow the survey logic, without storing anything', async () => {
     const s = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name: 'RDG' }).expect(201)).body;
@@ -251,6 +265,19 @@ describe('Companies: clients and vendors that projects pick from', () => {
     // A vendor company cannot be a client.
     await http.put(`/api/projects/${p.id}/client`).set(auth).send({ clientId: vendor.id }).expect(404);
 
+    // Kunal 2026-12-30: a vendor whose registration is incomplete cannot be added to a survey.
+    const refused = await http
+      .post(`/api/projects/${p.id}/vendors`)
+      .set(auth)
+      .send({ name: vendor.name, code: vendor.code, staticUrls: vendor.staticUrls, uidParam: 'pid', companyId: vendor.id })
+      .expect(422);
+    expect(refused.body.message).toMatch(/contact person, email, country, phone, Terminate end link, Quota full end link, Security reject/);
+    await http
+      .put(`/api/companies/${vendor.id}`)
+      .set(auth)
+      .send({ ...COMPLETE_VENDOR, name: 'Panel', code: 'PN', uidParam: 'pid' })
+      .expect(200);
+
     // Vendor added to the project from the list.
     const v = (
       await http
@@ -280,7 +307,7 @@ describe('Companies: one list, client and/or vendor (issue #134), survey title a
           name: 'Dual Research',
           code: 'DR',
           website: 'www.dual.test',
-          staticUrls: { complete: 'https://dual.test/c?u=[UID]' },
+          ...COMPLETE_VENDOR,
           // Issue #143: survey title and footer are no longer kept on the company; older callers' fields are ignored.
           surveyTitle: 'Dual panel',
           surveyFooter: 'Confidential',

@@ -53,6 +53,8 @@ test('reset link, new password and change password', async ({ page, browser }) =
   await pat.getByLabel('Email').fill(memberEmail);
   await pat.getByLabel('Password').fill('pat-new-password-1');
   await pat.getByRole('button', { name: 'Sign in', exact: true }).click();
+  // Kunal 2026-12-30: My account is in the profile menu at the top right.
+  await pat.getByTestId('profile-menu').click();
   await expect(pat.getByTestId('my-account')).toBeVisible();
 
   // Pat changes the password again on My account and stays signed in.

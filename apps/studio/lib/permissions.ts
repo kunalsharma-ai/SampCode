@@ -51,9 +51,11 @@ export const OPTIONS = [
   },
   { key: 'exports', label: 'Data downloads', description: 'Download data, SPSS and Excel exports.', actions: ['view'] },
   { key: 'reportal', label: 'Reportal links', description: 'See and share survey reportal links.', actions: ['view', 'edit'] },
+  { key: 'invoices', label: 'Invoices', description: 'Survey invoices and vendor payouts (Invoice tab).', actions: ['view', 'edit'] },
   { key: 'companies', label: 'Companies', description: 'Clients and vendors on the Companies page.', actions: ['view', 'edit', 'delete'] },
   { key: 'library', label: 'Question bank', description: 'Saved questions and survey templates.', actions: ['view', 'edit', 'delete'] },
   { key: 'automation', label: 'Automation', description: 'Automation rules and their runs.', actions: ['view', 'edit', 'delete'] },
+  { key: 'reports', label: 'Reports', description: 'Combined reports across all surveys (Reports menu).', actions: ['view'] },
   { key: 'api_keys', label: 'API keys', description: 'Personal API keys for integrations.', actions: ['view', 'edit', 'delete'] },
 ] as const satisfies readonly OptionDef[];
 

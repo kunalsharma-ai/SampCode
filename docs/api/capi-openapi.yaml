@@ -63,7 +63,7 @@ components:
               assignmentId: { type: string }
               surveyId: { type: string }
               name: { type: string }
-              status: { type: string, enum: [DRAFT, LIVE, PAUSED, CLOSED], description: Only LIVE accepts new interviews. }
+              status: { type: string, enum: [DRAFT, LIVE, PAUSED, CLOSED, INVOICING], description: Only LIVE accepts new interviews. }
               target: { type: [integer, 'null'] }
               completesSynced: { type: integer }
               version:
