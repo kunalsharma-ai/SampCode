@@ -236,6 +236,8 @@ describe('survey management', () => {
     expect(copyLinks.publicUrl).not.toMatch(new RegExp(id));
 
     await http.post(`/api/surveys/${id}/archive`).set(auth).expect(409); // live
+    await http.post(`/api/surveys/${id}/status`).set(auth).send({ status: 'PAUSED' }).expect(201);
+    await http.post(`/api/surveys/${id}/archive`).set(auth).expect(409); // hold: only Draft or Closed can be archived
     await http.post(`/api/surveys/${id}/status`).set(auth).send({ status: 'CLOSED' }).expect(201);
     await http.post(`/api/surveys/${id}/archive`).set(auth).expect(200);
     const active = (

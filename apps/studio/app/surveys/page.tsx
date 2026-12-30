@@ -15,11 +15,12 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Archive, ArrowUpDown, Building2, ClipboardList, Copy, ExternalLink, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { api } from '@/lib/api';
-import { SURVEY_STATUS_LABEL, surveyStatusLabel } from '@/lib/surveyStatus';
+import { SURVEY_STATUS_LABEL, archiveConfirm, canArchive, surveyStatusLabel } from '@/lib/surveyStatus';
 import { useMe } from '@/lib/useMe';
 import { can } from '@/lib/permissions';
 import { ErrorNote, Shell, copyText } from '@/components/Shell';
 import { PageHeader } from '@/components/neon/PageHeader';
+import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { CreateSurveyDialog, type StartMode } from '@/components/neon/CreateSurvey';
 import { projectCategoryLabel } from '@/lib/categories';
 import { Pager, usePageSize } from '@/components/neon/Pager';
@@ -98,24 +99,25 @@ export default function SurveysPage() {
   const canCreate = can(me, 'survey.create');
   const canPublish = can(me, 'survey.publish');
   const canDelete = can(me, 'survey.delete');
+  const confirm = useConfirm();
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<(typeof STATUSES)[number]>('');
-  const [archived, setArchived] = useState(false);
   // Client filter (issue #141): '' = all clients, 'none' = surveys without a client, else a company id.
   const [clientId, setClientId] = useState('');
   const [clients, setClients] = useState<Array<{ id: string; name: string }>>([]);
   useEffect(() => {
     void api<Array<{ id: string; name: string }>>('/companies?kind=CLIENT').then(setClients, () => setClients([]));
   }, []);
-  // The dashboard links here with ?status=LIVE (or ?archived=1); ?client=<id> opens one client's surveys.
+  // The dashboard links here with ?status=LIVE; ?client=<id> opens one client's surveys. Archived surveys
+  // are listed under Settings > Archived surveys (Kunal 2026-12-30), not here.
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const c = p.get('client');
     if (c) setClientId(c);
     const v = p.get('status') ?? '';
     if ((STATUSES as readonly string[]).includes(v)) setStatus(v as (typeof STATUSES)[number]);
-    if (p.get('archived') === '1') setArchived(true);
+    if (p.get('archived') === '1') window.location.replace('/settings/archived');
   }, []);
   const [sort, setSort] = useState<string>('edited');
   const [pageNo, setPageNo] = useState(1);
@@ -175,7 +177,6 @@ export default function SurveysPage() {
     const p = new URLSearchParams({ sort, page: String(pageNo), pageSize: String(pageSize) });
     if (query) p.set('q', query);
     if (status) p.set('status', status);
-    if (archived) p.set('archived', 'true');
     if (clientId) p.set('clientId', clientId);
     try {
       const page = await api<Page>(`/surveys?${p}`);
@@ -185,7 +186,7 @@ export default function SurveysPage() {
     } catch (e) {
       if (ticket === latest.current) setError(e);
     }
-  }, [query, status, archived, clientId, sort, pageNo, pageSize]);
+  }, [query, status, clientId, sort, pageNo, pageSize]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -230,10 +231,9 @@ export default function SurveysPage() {
             <button
               key={s || 'all'}
               role="tab"
-              aria-selected={!archived && status === s}
+              aria-selected={status === s}
               className={s ? `status-tab status-${s.toLowerCase()}` : undefined}
               onClick={() => {
-                setArchived(false);
                 setStatus(s);
                 setPageNo(1);
               }}
@@ -242,17 +242,6 @@ export default function SurveysPage() {
               {STATUS_LABEL[s]}
             </button>
           ))}
-          <button
-            role="tab"
-            aria-selected={archived}
-            onClick={() => {
-              setArchived(true);
-              setStatus('');
-              setPageNo(1);
-            }}
-          >
-            Archived
-          </button>
         </div>
         <label className="sc-sort sc-client-filter">
           <Building2 size={15} aria-hidden="true" />
@@ -329,11 +318,11 @@ export default function SurveysPage() {
       ) : data.items.length === 0 ? (
         <div className="panel sc-empty">
           <ClipboardList size={36} aria-hidden="true" />
-          <h2>{query || status || archived || clientId ? 'No surveys match' : 'No surveys yet'}</h2>
+          <h2>{query || status || clientId ? 'No surveys match' : 'No surveys yet'}</h2>
           <p className="muted">
-            {query || status || archived || clientId ? 'Try another search or filter.' : 'Start from scratch or pick one of the templates.'}
+            {query || status || clientId ? 'Try another search or filter.' : 'Start from scratch or pick one of the templates.'}
           </p>
-          {canCreate && !(query || status || archived || clientId) ? (
+          {canCreate && !(query || status || clientId) ? (
             <div className="row" style={{ justifyContent: 'center' }}>
               <button className="primary" onClick={() => setDialog('blank')}>
                 Create from scratch
@@ -492,19 +481,21 @@ export default function SurveysPage() {
                         Edit
                       </Link>
                       {canCreate ? <CopySurveyButton survey={s} /> : null}
-                      {!canDelete ? null : s.archivedAt ? (
-                        <button onClick={() => void act(() => api(`/surveys/${s.id}/restore`, { body: {} }))}>Restore</button>
-                      ) : (
+                      {canDelete ? (
+                        // Kunal 2026-12-30: Archive works only for Draft or Closed surveys, after a confirmation.
                         <button
                           className="icon"
-                          title={s.status === 'LIVE' ? 'Pause or close it first' : 'Archive'}
+                          title={canArchive(s.status) ? 'Archive' : 'Close the survey first: only Draft or Closed surveys can be archived'}
                           aria-label={`Archive ${s.name}`}
-                          disabled={s.status === 'LIVE'}
-                          onClick={() => void act(() => api(`/surveys/${s.id}/archive`, { body: {} }))}
+                          disabled={!canArchive(s.status)}
+                          onClick={async () => {
+                            if (!(await confirm(archiveConfirm(s.name)))) return;
+                            await act(() => api(`/surveys/${s.id}/archive`, { body: {} }));
+                          }}
                         >
                           <Archive size={14} aria-hidden="true" />
                         </button>
-                      )}
+                      ) : null}
                     </td>
                   </tr>
                 );

@@ -446,10 +446,15 @@ export class SurveysController {
     return copy;
   }
 
-  /** Archive: hide from the lists and turn new respondents away. A live survey must be paused or closed first. */
+  /**
+   * Archive: hide from the lists and turn new respondents away. Kunal 2026-12-30: only a Draft or a Closed
+   * survey can be archived (a Live or Hold survey must be closed first). Archived surveys are listed under
+   * Settings > Archived surveys, where they can be restored.
+   */
   async archive(user: AuthUser, id: string, archived: boolean) {
     const survey = await this.surveys.getSurvey(user, id);
-    if (archived && survey.status === 'LIVE') throw new ConflictException('Pause or close the survey before archiving it');
+    if (archived && survey.status !== 'DRAFT' && survey.status !== 'CLOSED')
+      throw new ConflictException('Only a Draft or Closed survey can be archived; close the survey first');
     const updated = await this.prisma.survey.update({ where: { id }, data: { archivedAt: archived ? new Date() : null } });
     await this.audit.record(user, archived ? 'survey.archive' : 'survey.restore', 'survey', id);
     return updated;

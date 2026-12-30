@@ -46,9 +46,10 @@ Rules:
 
 API: `GET/POST /api/api-keys`, `DELETE /api/api-keys/:id` (revoke).
 
-## Audit log
+## Operation log (audit log)
 
-Settings → Audit log (admins). Every change in the organization, newest first: projects, surveys,
+Settings → Operation log (admins). Called "Audit log" until 2026-12-30; the page is still at
+`/settings/audit` and the API and event names are unchanged. Every change in the organization, newest first: projects, surveys,
 publishing, vendors, links, exports, QA runs, change sets, quality decisions, CAPI assignments and
 syncs, members, project access, API keys, webhooks and settings.
 
@@ -56,6 +57,15 @@ syncs, members, project access, API keys, webhooks and settings.
 - "Download CSV" exports up to 50,000 matching events (time, member, action, entity, details as
   JSON); spreadsheet formulas in values are neutralized. The export itself is audited.
 - Audit events cannot be edited or deleted through SampCode.
+
+## Users & permissions and archived surveys
+
+- Users & permissions (admins) has its own entry in the left menu, directly above Settings
+  (`/settings/users`, since 2026-12-30; before that it was a Settings tab).
+- Settings → Archived surveys (`/settings/archived`, everyone but interviewers) lists archived surveys,
+  just before Operation log. All surveys has no Archived tab. Only a **Draft or Closed** survey can be
+  archived, after a confirmation (`POST /api/surveys/:id/archive` answers 409 for Live or Hold);
+  members with "Delete and archive surveys" restore one with `POST /api/surveys/:id/restore`.
 
 API: `GET /api/audit?action=&entityType=&entityId=&actorId=&from=&to=&after=&take=`,
 `GET /api/audit/actions`, `GET /api/audit/export.csv`, `GET /api/audit/security`.

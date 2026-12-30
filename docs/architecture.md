@@ -134,7 +134,7 @@ have their own role and cannot reach the studio API. Details: [modules/capi.md](
 - **API keys.** Hashed bearer keys that act as their creator with at most programmer rights.
 - **Webhooks.** Signed JSON events from an outbox, delivered by the callback worker with the same
   retries and SSRF guard. Payloads never carry answers. [ADR 0011](adr/0011-outbound-webhooks.md)
-- **Audit log viewer** with filters, paging and CSV export.
+- **Operation log (audit log) viewer** with filters, paging and CSV export.
 - **Tenant isolation** on respondent data, applied to the studio's reads through a tenant-scoped
   Prisma client ([ADR 0040](adr/0040-mongodb.md); PostgreSQL row-level security before, ADR 0012).
 - **MongoDB** (replica set) through Prisma since November 2026. [ADR 0040](adr/0040-mongodb.md)

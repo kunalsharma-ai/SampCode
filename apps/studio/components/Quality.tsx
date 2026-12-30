@@ -355,7 +355,7 @@ function ReviewQueue({ surveyId, readOnly }: { surveyId: string; readOnly: boole
         <div className="row">
           <input
             aria-label="Review note"
-            placeholder="Note (optional, kept in the audit log)"
+            placeholder="Note (optional, kept in the operation log)"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             style={{ flex: 1 }}
@@ -732,7 +732,7 @@ function CapturesPanel({ surveyId, onTranscribed }: { surveyId: string; onTransc
         </span>{' '}
         <span className="muted small">
           {s.retentionDays ? `Deleted automatically ${s.retentionDays} days after upload.` : 'Kept until erased.'} Only your team can open
-          them, and every view is recorded in the audit log.
+          them, and every view is recorded in the operation log.
         </span>
       </div>
       {s.recordings ? (

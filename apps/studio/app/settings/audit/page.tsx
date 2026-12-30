@@ -1,5 +1,8 @@
 'use client';
-/** The organization's audit trail (administrators): filter, page through and export as CSV. */
+/**
+ * The organization's operation log (administrators; called "Audit log" until Kunal renamed it on 2026-12-30):
+ * filter, page through and export as CSV. The URL stays /settings/audit.
+ */
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
@@ -62,13 +65,13 @@ export default function AuditPage() {
 
   const crumbs = (
     <>
-      <Link href="/">Dashboard</Link> / <span>Audit log</span>
+      <Link href="/">Dashboard</Link> / <span>Operation log</span>
     </>
   );
   if (me && me.role !== 'ADMIN')
     return (
       <Shell crumbs={crumbs}>
-        <p className="muted">Only administrators can see the audit log.</p>
+        <p className="muted">Only administrators can see the operation log.</p>
       </Shell>
     );
 
@@ -76,8 +79,8 @@ export default function AuditPage() {
 
   return (
     <Shell crumbs={crumbs}>
-      <PageHeader icon={ScrollText} tone={5} eyebrow="Administration" title="Audit log" help="page.audit">
-        Every change in the organization, newest first. Audit events cannot be edited or deleted.
+      <PageHeader icon={ScrollText} tone={5} eyebrow="Administration" title="Operation log" help="page.audit">
+        Every change in the organization, newest first. Entries cannot be edited or deleted.
       </PageHeader>
       <SettingsNav />
       <form

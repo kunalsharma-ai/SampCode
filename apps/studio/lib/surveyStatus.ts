@@ -10,3 +10,17 @@ export const surveyStatusLabel = (s: string): string => SURVEY_STATUS_LABEL[s] ?
 
 /** CSS modifier for a status: `live`, `paused`, `draft`, `closed`. */
 export const surveyStatusClass = (s: string): string => s.toLowerCase();
+
+/**
+ * Kunal 2026-12-30: only a Draft or a Closed survey can be archived (the API refuses the others), always after
+ * a confirmation. Archived surveys are listed under Settings > Archived surveys, where they can be restored.
+ */
+export const canArchive = (s: string): boolean => s === 'DRAFT' || s === 'CLOSED';
+
+/** The confirmation shown before a survey is archived. */
+export const archiveConfirm = (name: string) => ({
+  title: `Archive ${name}?`,
+  message:
+    'The survey leaves All surveys and its link turns everyone away. Its questions and responses are kept: find it under Settings > Archived surveys to restore it.',
+  confirmLabel: 'Archive survey',
+});

@@ -35,7 +35,8 @@ const entries = {
     title: 'All surveys',
     what: 'Every survey in one list, by client, with its permanent link. Links never change when you edit or publish again.',
     how: [
-      'Search by name, survey ID or URL ending, or pick a status tab (Draft, Live, Hold, Closed, Archived).',
+      'Search by name, survey ID or URL ending, or pick a status tab (Draft, Live, Hold, Closed).',
+      'Archive a Draft or Closed survey with the box icon on its row (you confirm first); archived surveys are under Settings > Archived surveys.',
       'Filter by client and change the sort order with the two menus; Customize adds extra columns.',
       'Press + New survey to start a blank survey, or copy one from its row.',
     ],
@@ -119,10 +120,19 @@ const entries = {
     where: 'Use it when a developer connects SampCode to another tool.',
   },
   'page.audit': {
-    title: 'Audit log',
+    title: 'Operation log',
     what: 'A permanent record of who did what and when: sign-ins, survey publishes, team changes, data exports and settings changes.',
     how: ['Filter by person, action or date.', 'Open an entry to see the details of the change.'],
     where: 'Use it for security reviews, client audits or to find out who changed something.',
+  },
+  'page.archived': {
+    title: 'Archived surveys',
+    what: 'Every archived survey in one place. Only Draft or Closed surveys can be archived; an archived survey is hidden from All surveys and its link turns everyone away. Questions and responses are kept.',
+    how: [
+      'Search by name, survey ID or URL ending.',
+      'Press Restore on a row (you confirm first) to put the survey back in All surveys with the status it had.',
+    ],
+    where: 'Come here to find an old survey again or to bring one back.',
   },
   'page.integrations': {
     title: 'Integrations',

@@ -153,7 +153,7 @@ How it is kept safe:
   never shows them again, only their last four characters.
 - Only administrators of the operator organization can open the page, only when signed in (not with
   an API key). Customer organizations never see it.
-- Every save, test and reset is in the audit log (Settings → Audit log), saying which fields changed
+- Every save, test and reset is in the audit log (Settings → Operation log), saying which fields changed
   but never their values.
 - The test calls go only to each provider's fixed address, so the page cannot be used to reach other
   servers (SampAudience's address is itself a setting only these administrators can change).
