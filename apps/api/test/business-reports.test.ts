@@ -477,6 +477,44 @@ describe('business reports', () => {
     expect(refused.body.code).toBe('PERMISSION_DENIED');
   });
 
+  it('uses an invoice saved on the Invoice tab (runs last: earlier tests expect HCP survey without one)', async () => {
+    await prisma.survey.update({ where: { id: ids.s2! }, data: { status: 'CLOSED' } });
+    await http
+      .put(`/api/surveys/${ids.s2}/invoice`)
+      .set(admin)
+      .send({
+        currency: 'USD',
+        completes: 2,
+        ratePerComplete: 10,
+        vendorPayouts: [{ vendorId: ids.v2, name: 'PanelCo', completes: 2, cpi: 4 }],
+      })
+      .expect(200);
+    const o = (
+      await http
+        .get(`/api/business-reports/overall?${q({ projects: ids.p2!, columns: 'surveyName,complete,revenue,payout,profit' })}`)
+        .set(admin)
+        .expect(200)
+    ).body;
+    expect(o.rows).toEqual([{ surveyName: 'HCP survey', complete: 2, revenue: 20, payout: 8, profit: 12 }]);
+    const v = (
+      await http
+        .get(`/api/business-reports/vendor?${q({ vendors: ids.panelCo! })}`)
+        .set(admin)
+        .expect(200)
+    ).body;
+    expect(v.rows[0]).toMatchObject({ vendorName: 'PanelCo', revenue: 38, payout: 16, profit: 22 });
+    const c = (
+      await http
+        .get(`/api/business-reports/conversion?${q({ projects: ids.p2! })}`)
+        .set(admin)
+        .expect(200)
+    ).body;
+    expect(c.rows.map((r: Record<string, unknown>) => [r.revenue, r.payout])).toEqual([
+      [10, 4],
+      [10, 4],
+    ]);
+  });
+
   it('works out day starts in the member’s time zone', () => {
     expect(startOfDay('2026-12-30', 'Asia/Kolkata').toISOString()).toBe('2026-12-29T18:30:00.000Z');
     expect(startOfDay('2026-07-01', 'America/New_York').toISOString()).toBe('2026-07-01T04:00:00.000Z');

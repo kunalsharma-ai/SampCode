@@ -169,8 +169,20 @@ curl -s -X POST http://localhost:4000/api/surveys/$SURVEY/status -H "Authorizati
 ```
 
 Publishing does not change the survey status by itself; set `LIVE`, `PAUSED` or `CLOSED` with
-`/status`. Files: `apps/api/src/surveys/surveys.controller.ts`, `surveys.service.ts`
+`/status`, and `INVOICING` once the survey is `CLOSED` (ADR 0070). Files: `apps/api/src/surveys/surveys.controller.ts`, `surveys.service.ts`
 (`saveDraft`, `check`, `publish`, `setStatus`).
+
+### Invoice a closed survey
+
+```bash
+curl -s http://localhost:4000/api/surveys/$SURVEY/invoice -H "Authorization: Bearer $TOKEN"
+# → {"saved":false,"invoice":{"number":"INV-2026-0001","completes":412,…,"totals":{…}},"facts":{…}}
+curl -s -X PUT http://localhost:4000/api/surveys/$SURVEY/invoice -H "Authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{"currency":"USD","completes":412,"ratePerComplete":4.5,"taxPercent":18,"paymentTerms":"NET_30","issueDate":"2026-12-30"}'
+# → the saved invoice; a CLOSED survey moves to INVOICING. Then GET …/invoice.pdf or …/invoice.xlsx
+```
+
+Files: `apps/api/src/invoices/invoices.controller.ts`, totals in `packages/survey-schema/src/invoice.ts`.
 
 The `check` object is `CheckResult` in `apps/api/src/surveys/surveys.service.ts`: `schemaOk`,
 `schemaIssues`, `analysis` (the logic engine's `AnalysisReport`, with `ok` and the list of problems),

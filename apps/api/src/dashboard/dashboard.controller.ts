@@ -19,7 +19,7 @@ const RESPONSE_STATUSES: ResponseStatus[] = [
   'PARTIAL',
   'TECHNICAL_ERROR',
 ];
-const SURVEY_STATUSES: SurveyStatus[] = ['DRAFT', 'LIVE', 'PAUSED', 'CLOSED'];
+const SURVEY_STATUSES: SurveyStatus[] = ['DRAFT', 'LIVE', 'PAUSED', 'CLOSED', 'INVOICING'];
 
 export interface DashboardSummary {
   generatedAt: string;

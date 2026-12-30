@@ -22,7 +22,7 @@ const clientSchema = z.object({ clientId: z.string().min(1).max(64).nullable() }
 export const PROJECT_CATEGORIES = ['B2B', 'B2C', 'HEALTHCARE'] as const;
 const categorySchema = z.object({ category: z.enum(PROJECT_CATEGORIES).nullable() });
 
-export const PROJECT_STATUSES = ['DRAFT', 'UNDER_APPROVAL', 'APPROVED', 'RUNNING', 'PAUSED', 'COMPLETED'] as const;
+export const PROJECT_STATUSES = ['DRAFT', 'UNDER_APPROVAL', 'APPROVED', 'RUNNING', 'PAUSED', 'COMPLETED', 'INVOICING'] as const;
 export type ProjectStatusName = (typeof PROJECT_STATUSES)[number];
 const statusSchema = z.object({ status: z.enum(PROJECT_STATUSES).nullable() });
 
@@ -41,10 +41,13 @@ export function projectStatus(set: ProjectStatusName | null | undefined, surveys
     ? 'RUNNING'
     : surveys.some((s) => s.status === 'PAUSED')
       ? 'PAUSED'
-      : surveys.length > 0 && surveys.every((s) => s.status === 'CLOSED')
-        ? 'COMPLETED'
+      : // Invoicing (ADR 0070): fieldwork is over everywhere and at least one survey is being invoiced.
+        surveys.length > 0 && surveys.every((s) => s.status === 'CLOSED' || s.status === 'INVOICING')
+        ? surveys.some((s) => s.status === 'INVOICING')
+          ? 'INVOICING'
+          : 'COMPLETED'
         : null;
-  if (set === 'RUNNING' || set === 'PAUSED' || set === 'COMPLETED') return set;
+  if (set === 'RUNNING' || set === 'PAUSED' || set === 'COMPLETED' || set === 'INVOICING') return set;
   return derived ?? set ?? 'DRAFT';
 }
 

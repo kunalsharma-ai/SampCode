@@ -60,12 +60,6 @@
   background: color-mix(in srgb, var(--q-accent) 10%, transparent);
   box-shadow: none;
 }
-@media (min-width: 1024px) {
-  .nx-app.menu-rail .nx-nav-sub,
-  .nx-app.menu-rail .nx-nav-group-chevron {
-    display: none;
-  }
-}
 
 /* ---- Report switcher ---- */
 .br-kinds {
