@@ -48,6 +48,8 @@ test('left menu hides for full page view, is remembered, and account items sit i
   await expect(panel.getByTestId('plan-card')).toBeVisible();
   await expect(panel.getByRole('link', { name: 'Manage plan' })).toBeVisible();
   await expect(panel.getByTestId('my-account')).toBeVisible();
+  // Kunal 2026-12-30: Settings right under My account, same page as the left menu's Settings.
+  await expect(panel.getByTestId('profile-settings')).toHaveAttribute('href', '/settings');
   await expect(panel.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
   await expect(panel.getByTestId('sign-out-everywhere')).toBeVisible();
   await page.waitForTimeout(300);

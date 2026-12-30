@@ -3,12 +3,13 @@
  * Kunal 2026-12-30: the plan card, My account and the sign-out buttons live under the profile icon at the
  * top right (they used to fill the bottom of the left menu). Click the icon to open; click outside, press
  * Escape, pick an entry or change page to close.
+ * Kunal 2026-12-30: "Settings" sits right under My account and opens the same page as the left menu's Settings.
  */
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
-import { ChevronDown, LogOut, MonitorSmartphone, Sparkles, UserRound } from 'lucide-react';
-import { api, type Me } from '@/lib/api';
+import { ChevronDown, LogOut, MonitorSmartphone, Settings, Sparkles, UserRound } from 'lucide-react';
+import { api, hasFeature, type Me } from '@/lib/api';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 
 interface PlanSummary {
@@ -49,6 +50,9 @@ function PlanCard({ me, onNavigate }: { me: Me; onNavigate: () => void }) {
     </div>
   );
 }
+
+/** Same target as the left menu's Settings entry (Shell.tsx navFor): organization settings for admins, else Application view settings. */
+const settingsHref = (me: Me) => (me.role === 'ADMIN' && hasFeature(me, 'settings') ? '/settings' : '/settings/appearance');
 
 const initials = (name: string) =>
   name
@@ -129,6 +133,9 @@ export function ProfileMenu({ me }: { me: Me }) {
           <div className="nx-account">
             <Link href="/account" className="nx-text-btn nx-profile-item" data-testid="my-account" onClick={close}>
               <UserRound size={14} aria-hidden="true" /> My account
+            </Link>
+            <Link href={settingsHref(me)} className="nx-text-btn nx-profile-item" data-testid="profile-settings" onClick={close}>
+              <Settings size={14} aria-hidden="true" /> Settings
             </Link>
             <button
               type="button"
