@@ -346,7 +346,13 @@ export class SurveysService {
       await this.audit.record(user, 'survey.publish', 'survey', id, { version: v.version, warnings: check.analysis?.warnings ?? 0 }, tx);
       return v;
     });
-    await this.webhooks.emit(user.tenantId, 'survey.published', { surveyId: id, projectId: survey.projectId, version: published.version });
+    await this.webhooks.emit(user.tenantId, 'survey.published', {
+      surveyId: id,
+      projectId: survey.projectId,
+      version: published.version,
+      // The first publish takes the survey from Draft to Live (Settings > Email "Survey launched").
+      firstPublish: survey.status === 'DRAFT',
+    });
     return { version: published, check };
   }
 
