@@ -1,8 +1,8 @@
-# 0077. Archived surveys are restored or deleted by an admin, with the admin's own password
+# 0078. Archived surveys are restored or deleted by an admin, with the admin's own password
 
 Date: 2026-12-30 · Status: Accepted
 
-(Number 0076 is used by records of other changes made the same day.)
+(Numbers 0076 and 0077 are used by records of other changes made the same day.)
 
 ## Context
 

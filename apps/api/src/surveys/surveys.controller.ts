@@ -45,7 +45,7 @@ export function surveyUrls(survey: { id: string; slug: string | null; access?: u
   };
 }
 
-/** ADR 0077: restore and permanent delete carry the admin's own current password. Never stored or logged. */
+/** ADR 0078: restore and permanent delete carry the admin's own current password. Never stored or logged. */
 const passwordConfirmSchema = z.object({ currentPassword: currentPasswordField }).passthrough();
 
 const createSchema = z.object({
@@ -456,7 +456,7 @@ export class SurveysController {
    * Archive: hide from the lists and turn new respondents away. Kunal 2026-12-30: only a Draft or a Closed
    * survey can be archived (a Live or Hold survey must be closed first). Archived surveys are listed under
    * Settings > Archived surveys, where they can be restored.
-   * Kunal 2026-12-30: restoring is for admins only, confirmed with the admin's own current password (ADR 0077).
+   * Kunal 2026-12-30: restoring is for admins only, confirmed with the admin's own current password (ADR 0078).
    */
   async archive(user: AuthUser, id: string, archived: boolean, body?: unknown) {
     const survey = await this.surveys.getSurvey(user, id);
@@ -525,7 +525,7 @@ export class SurveysController {
   async removePermanently(user: AuthUser, id: string, body?: unknown) {
     const survey = await this.surveys.getSurvey(user, id);
     if (!survey.archivedAt) throw new ConflictException('Archive the survey before removing it permanently');
-    // ADR 0077: admins only, confirmed with the admin's own current password.
+    // ADR 0078: admins only, confirmed with the admin's own current password.
     await assertCurrentPassword(
       this.prisma,
       user,
@@ -865,7 +865,7 @@ export function surveysControllerRoutes(r: Router, c: SurveysController, kit: Ro
   );
   r.post(
     '/api/surveys/:id/restore',
-    // ADR 0077: admins only, with their own current password in the body.
+    // ADR 0078: admins only, with their own current password in the body.
     ...kit.route({ controller: 'SurveysController', handler: 'restore', method: 'post', status: 200, roles: ['ADMIN'] }, (req) =>
       c.archive(req.user as AuthUser, req.params.id, false, req.body),
     ),

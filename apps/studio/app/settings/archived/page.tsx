@@ -5,7 +5,7 @@
  * with the status it had (Draft or Closed).
  * Kunal 2026-12-30: a survey that was only ever a draft (never published or launched in any market) can also be
  * removed permanently here, after a confirmation. The API checks the same rule and writes it to the operation log.
- * Kunal 2026-12-30 (ADR 0077): only an admin restores or deletes here, after entering their own current password.
+ * Kunal 2026-12-30 (ADR 0078): only an admin restores or deletes here, after entering their own current password.
  */
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -42,7 +42,7 @@ const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(unde
 export default function ArchivedSurveysPage() {
   const me = useMe();
   const canRestore = me?.role === 'ADMIN';
-  // ADR 0077: the restore or permanent delete waiting for the admin's password.
+  // ADR 0078: the restore or permanent delete waiting for the admin's password.
   const [pending, setPending] = useState<{ row: Row; kind: 'restore' | 'delete' } | null>(null);
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');

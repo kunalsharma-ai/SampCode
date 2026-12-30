@@ -1,7 +1,7 @@
 /**
  * Kunal 2026-12-30: no "Archived" tab on All surveys; the row's Archive button works only for Draft or Closed
  * surveys and asks first; archived surveys are listed under Settings > Archived surveys (before Operation log),
- * where an admin restores them after entering their own password (ADR 0077); a never-published draft can also be deleted permanently. Set SHOTS=<folder> to also save screenshots.
+ * where an admin restores them after entering their own password (ADR 0078); a never-published draft can also be deleted permanently. Set SHOTS=<folder> to also save screenshots.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { ensureLaunchCountry } from './confirm-helper';
@@ -80,7 +80,7 @@ test('archive only Draft or Closed surveys, list and restore them under Settings
   await expect(archived.locator('tbody tr')).toHaveCount(2);
   await shot(page, 'settings-archived-surveys');
 
-  // Restore puts it back in All surveys with the status it had, after the admin's own password (ADR 0077).
+  // Restore puts it back in All surveys with the status it had, after the admin's own password (ADR 0078).
   await archived.getByRole('button', { name: 'Restore Draft study' }).click();
   const pw = page.getByTestId('password-confirm-dialog');
   await expect(pw).toContainText('Restore Draft study?');

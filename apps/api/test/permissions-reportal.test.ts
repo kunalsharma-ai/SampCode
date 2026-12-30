@@ -76,7 +76,7 @@ describe('permissions (issue #145 checkboxes, read as the ADR 0072 grid)', () =>
     const refused = await http.post(`/api/surveys/${s.id}/publish`).set(pat).expect(403);
     expect(refused.body).toMatchObject({ code: 'PERMISSION_DENIED', option: 'launch', action: 'edit' });
     await http.post(`/api/surveys/${s.id}/archive`).set(pat).expect(403);
-    // ADR 0077: restore and permanent delete are for admins only, even with the member's own password.
+    // ADR 0078: restore and permanent delete are for admins only, even with the member's own password.
     await http.post(`/api/surveys/${s.id}/restore`).set(pat).send({ currentPassword: 'member-password-1' }).expect(403);
     await http.delete(`/api/surveys/${s.id}/permanent`).set(pat).send({ currentPassword: 'member-password-1' }).expect(403);
     await http.delete(`/api/surveys/${s.id}`).set(pat).expect(403);

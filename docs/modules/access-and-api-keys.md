@@ -65,7 +65,7 @@ syncs, members, project access, API keys, webhooks and settings.
 - Settings → Archived surveys (`/settings/archived`, everyone but interviewers) lists archived surveys,
   just before Operation log. All surveys has no Archived tab. Only a **Draft or Closed** survey can be
   archived, after a confirmation (`POST /api/surveys/:id/archive` answers 409 for Live or Hold);
-  only an **admin** restores one, entering their own current password (ADR 0077):
+  only an **admin** restores one, entering their own current password (ADR 0078):
   `POST /api/surveys/:id/restore` with `{ currentPassword }` (403 for other roles, 400 when missing or wrong).
 - A survey that was only ever a draft (never published, so never launched in any market, and no real
   responses) can be **deleted permanently** from that list, after a warning:

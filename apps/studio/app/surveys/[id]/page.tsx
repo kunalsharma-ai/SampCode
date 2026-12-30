@@ -2007,7 +2007,7 @@ function SurveyActions({
         {can(me, 'survey.delete') ? (
           <>
             {survey.archivedAt ? (
-              // ADR 0077: restoring is done by an admin under Settings > Archived surveys, with their own password.
+              // ADR 0078: restoring is done by an admin under Settings > Archived surveys, with their own password.
               <Link className="btn" href="/settings/archived">
                 Restore under Settings &gt; Archived surveys
               </Link>
