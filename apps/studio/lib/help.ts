@@ -131,8 +131,9 @@ const entries = {
     how: [
       'Search by name, survey ID or URL ending.',
       'Press Restore on a row (you confirm first) to put the survey back in All surveys with the status it had.',
+      'A draft that was never published or launched also has Delete permanently (you confirm first). It cannot be undone; the operation log records it.',
     ],
-    where: 'Come here to find an old survey again or to bring one back.',
+    where: 'Come here to find an old survey again, bring one back, or clear out drafts nobody needs.',
   },
   'page.integrations': {
     title: 'Integrations',

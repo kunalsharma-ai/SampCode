@@ -66,6 +66,11 @@ syncs, members, project access, API keys, webhooks and settings.
   just before Operation log. All surveys has no Archived tab. Only a **Draft or Closed** survey can be
   archived, after a confirmation (`POST /api/surveys/:id/archive` answers 409 for Live or Hold);
   members with "Delete and archive surveys" restore one with `POST /api/surveys/:id/restore`.
+- A survey that was only ever a draft (never published, so never launched in any market, and no real
+  responses) can be **deleted permanently** from that list, after a warning:
+  `DELETE /api/surveys/:id/permanent` (archived surveys only; 409 otherwise). The survey and everything
+  stored for it, test answers included, are removed; the operation log keeps `survey.delete_permanent`
+  with the survey's name.
 
 API: `GET /api/audit?action=&entityType=&entityId=&actorId=&from=&to=&after=&take=`,
 `GET /api/audit/actions`, `GET /api/audit/export.csv`, `GET /api/audit/security`.

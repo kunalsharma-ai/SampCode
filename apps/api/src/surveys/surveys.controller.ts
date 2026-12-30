@@ -507,6 +507,57 @@ export class SurveysController {
     await this.audit.record(user, 'survey.delete', 'survey', id);
   }
 
+  /**
+   * Kunal 2026-12-30: an archived survey that was only ever a draft (never published, so never launched in any
+   * market, and no real responses) can be removed permanently from Settings > Archived surveys. The survey and
+   * everything stored for it (draft versions, QA runs, change sets, media, test responses...) are deleted; the
+   * operation log keeps a `survey.delete_permanent` entry with its name. Anything ever published can only be restored.
+   */
+  async removePermanently(user: AuthUser, id: string) {
+    const survey = await this.surveys.getSurvey(user, id);
+    if (!survey.archivedAt) throw new ConflictException('Archive the survey before removing it permanently');
+    const published = await this.prisma.surveyVersion.count({ where: { surveyId: id, status: { not: 'DRAFT' } } });
+    if (survey.status !== 'DRAFT' || survey.firstPublishedAt || survey.liveVersionId || published)
+      throw new ConflictException('Only a survey that was never published or launched can be removed permanently; restore it instead');
+    if (await this.prisma.response.count({ where: { surveyId: id, isTest: false } }))
+      throw new ConflictException('This survey has real responses, so it cannot be removed permanently');
+    const testIds = (await this.prisma.response.findMany({ where: { surveyId: id }, select: { id: true } })).map((r) => r.id);
+    const where = { surveyId: id };
+    const p = this.prisma;
+    const caseIds = (await p.catiCase.findMany({ where, select: { id: true } })).map((c) => c.id);
+    const distributionIds = (await p.distribution.findMany({ where, select: { id: true } })).map((d) => d.id);
+    // Rows that point at a test response or at the survey go first: relations are checked by Prisma on MongoDB.
+    await p.$transaction([
+      p.outboundCallback.deleteMany({ where: { responseId: { in: testIds } } }),
+      p.capture.deleteMany({ where }),
+      p.openEndFingerprint.deleteMany({ where }),
+      p.redirectEvent.deleteMany({ where }),
+      p.backCheck.deleteMany({ where }),
+      p.qualityAppeal.deleteMany({ where }),
+      p.catiCall.deleteMany({ where: { caseId: { in: caseIds } } }),
+      p.catiDial.deleteMany({ where }),
+      p.catiCase.deleteMany({ where }),
+      p.catiSettings.deleteMany({ where }),
+      p.catiDialer.deleteMany({ where }),
+      p.capiAssignment.deleteMany({ where }),
+      p.response.deleteMany({ where }),
+      p.surveyVersion.deleteMany({ where }),
+      p.quotaCount.deleteMany({ where }),
+      p.qaTestCase.deleteMany({ where }),
+      p.qaRun.deleteMany({ where }),
+      p.changeSet.deleteMany({ where }),
+      p.report.deleteMany({ where }),
+      p.mediaAsset.deleteMany({ where }),
+      p.blockExposure.deleteMany({ where }),
+      p.invitation.deleteMany({ where: { distributionId: { in: distributionIds } } }),
+      p.contact.deleteMany({ where }),
+      p.distribution.deleteMany({ where }),
+      p.sampleonAudienceRequest.deleteMany({ where }),
+      p.survey.delete({ where: { id } }),
+    ]);
+    await this.audit.record(user, 'survey.delete_permanent', 'survey', id, { name: survey.name, projectId: survey.projectId });
+  }
+
   versions(user: AuthUser, id: string) {
     return this.surveys.versions(user, id);
   }
@@ -842,6 +893,13 @@ export function surveysControllerRoutes(r: Router, c: SurveysController, kit: Ro
     '/api/surveys/:id',
     ...kit.route({ controller: 'SurveysController', handler: 'remove', method: 'delete', status: 204, roles: [...CAN_EDIT] }, (req) =>
       c.remove(req.user as AuthUser, req.params.id),
+    ),
+  );
+  r.delete(
+    '/api/surveys/:id/permanent',
+    ...kit.route(
+      { controller: 'SurveysController', handler: 'removePermanently', method: 'delete', status: 204, roles: [...CAN_EDIT] },
+      (req) => c.removePermanently(req.user as AuthUser, req.params.id),
     ),
   );
   r.get(

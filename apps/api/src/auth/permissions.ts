@@ -31,7 +31,7 @@ export function storedPermissions(role: string, picked: readonly string[] | null
 }
 
 const CREATE = new Set(['surveys', 'projects', 'projects/:projectId/surveys', 'surveys/:id/duplicate']);
-const DELETE = new Set(['surveys/:id/archive', 'surveys/:id/restore']);
+const DELETE = new Set(['surveys/:id/archive', 'surveys/:id/restore', 'surveys/:id/permanent']);
 const PUBLISH = new Set(['surveys/:id/publish', 'surveys/:id/status', 'projects/:id/status']);
 /** POST routes under a survey that only read (analysis tables, logic check). */
 const READ_ONLY_POSTS = [/^surveys\/:id\/analysis(\/|$)/, /^surveys\/:id\/check$/];

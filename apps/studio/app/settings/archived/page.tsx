@@ -3,10 +3,12 @@
  * Settings > Archived surveys (Kunal, 2026-12-30): every archived survey in one list, instead of an "Archived"
  * tab on All surveys. Members who may delete and archive surveys restore one here; it goes back to All surveys
  * with the status it had (Draft or Closed).
+ * Kunal 2026-12-30: a survey that was only ever a draft (never published or launched in any market) can also be
+ * removed permanently here, after a confirmation. The API checks the same rule and writes it to the operation log.
  */
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, Search } from 'lucide-react';
+import { Archive, ArchiveRestore, Search, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { can } from '@/lib/permissions';
@@ -21,6 +23,8 @@ interface Row {
   id: string;
   name: string;
   status: string;
+  published: boolean;
+  publishedAt: string | null;
   client?: string | null;
   responses: number;
   completes: number;
@@ -45,7 +49,7 @@ export default function ArchivedSurveysPage() {
   const [pageSize, setPageSize] = usePageSize('sampcode.archived.pageSize', 20);
   const [data, setData] = useState<Page | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const [restored, setRestored] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ name: string; kind: 'restored' | 'deleted' } | null>(null);
 
   useEffect(() => {
     if (q.trim() === query) return;
@@ -85,7 +89,29 @@ export default function ArchivedSurveysPage() {
       return;
     try {
       await api(`/surveys/${s.id}/restore`, { body: {} });
-      setRestored(s.name);
+      setNotice({ name: s.name, kind: 'restored' });
+      await load();
+    } catch (e) {
+      setError(e);
+    }
+  };
+
+  /** Only a survey that was never published (so never launched in any market) can be removed for good. */
+  const neverPublished = (s: Row) => s.status === 'DRAFT' && !s.published && !s.publishedAt;
+  const removeForGood = async (s: Row) => {
+    if (
+      !(await confirm({
+        title: `Delete ${s.name} permanently?`,
+        message:
+          'This draft was never published or launched, so it can be removed for good: its questions, design and test answers are deleted and cannot be restored. The operation log keeps a record that you deleted it.',
+        confirmLabel: 'Delete permanently',
+        tone: 'danger',
+      }))
+    )
+      return;
+    try {
+      await api(`/surveys/${s.id}/permanent`, { method: 'DELETE' });
+      setNotice({ name: s.name, kind: 'deleted' });
       await load();
     } catch (e) {
       setError(e);
@@ -107,13 +133,20 @@ export default function ArchivedSurveysPage() {
   return (
     <Shell crumbs={crumbs}>
       <PageHeader icon={Archive} tone={3} eyebrow="Administration" title="Archived surveys" help="page.archived">
-        Surveys archived from All surveys (only Draft or Closed surveys can be archived). Restore one to bring it back.
+        Surveys archived from All surveys (only Draft or Closed surveys can be archived). Restore one to bring it back; a draft that was
+        never published can also be deleted permanently.
       </PageHeader>
       <SettingsNav />
       <ErrorNote error={error} />
-      {restored ? (
-        <p className="small" role="status" data-testid="archived-restored">
-          {restored} is back in <Link href="/surveys">All surveys</Link>.
+      {notice ? (
+        <p className="small" role="status" data-testid="archived-notice">
+          {notice.kind === 'restored' ? (
+            <>
+              {notice.name} is back in <Link href="/surveys">All surveys</Link>.
+            </>
+          ) : (
+            <>{notice.name} was deleted permanently.</>
+          )}
         </p>
       ) : null}
       <div className="sc-toolbar" role="search" style={{ marginTop: 16 }}>
@@ -168,6 +201,11 @@ export default function ArchivedSurveysPage() {
                     {canRestore ? (
                       <button onClick={() => void restore(s)} aria-label={`Restore ${s.name}`}>
                         <ArchiveRestore size={14} aria-hidden="true" /> Restore
+                      </button>
+                    ) : null}
+                    {canRestore && neverPublished(s) ? (
+                      <button className="danger" onClick={() => void removeForGood(s)} aria-label={`Delete ${s.name} permanently`}>
+                        <Trash2 size={14} aria-hidden="true" /> Delete permanently
                       </button>
                     ) : null}
                   </td>
