@@ -13,7 +13,7 @@ interface Report {
     name: string;
     title: string;
     client: string | null;
-    status: 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED';
+    status: 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED' | 'INVOICING';
     archived: boolean;
     published: boolean;
     liveVersion: number | null;
@@ -41,7 +41,7 @@ interface Report {
 
 type State = { kind: 'loading' } | { kind: 'report'; report: Report } | { kind: 'sign-in' } | { kind: 'missing'; message: string };
 
-const STATUS: Record<string, string> = { DRAFT: 'Draft', LIVE: 'Live', PAUSED: 'On hold', CLOSED: 'Closed' };
+const STATUS: Record<string, string> = { DRAFT: 'Draft', LIVE: 'Live', PAUSED: 'On hold', CLOSED: 'Closed', INVOICING: 'Invoicing' };
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 const minutes = (s: number | null) => (s === null ? '—' : s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`);
 

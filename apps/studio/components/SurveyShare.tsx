@@ -15,7 +15,7 @@ import { CopyField, ErrorNote, copyText } from '@/components/Shell';
 export interface SurveyLinkInfo {
   surveyId: string;
   published: boolean;
-  status: 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED';
+  status: 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED' | 'INVOICING';
   archived: boolean;
   publicUrl: string;
   customUrl: string | null;
@@ -121,6 +121,7 @@ export function linkState(l: SurveyLinkInfo): { tone: 'ok' | 'warn' | 'off'; tex
   if (!l.access.open) return { tone: 'off', text: 'The open link is off: only vendor links and test links work.' };
   if (l.status === 'PAUSED') return { tone: 'warn', text: 'Paused: the link turns new respondents away until you resume.' };
   if (l.status === 'CLOSED') return { tone: 'off', text: 'Closed: the link turns new respondents away until you reopen.' };
+  if (l.status === 'INVOICING') return { tone: 'off', text: 'Invoicing: fieldwork is over and the link turns new respondents away.' };
   const now = Date.now();
   if (l.access.startsAt && Date.parse(l.access.startsAt) > now)
     return { tone: 'warn', text: `Scheduled: opens ${new Date(l.access.startsAt).toLocaleString()}.` };

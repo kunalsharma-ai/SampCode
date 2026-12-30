@@ -138,6 +138,7 @@ import { PreferencesController, preferencesControllerRoutes } from './users/pref
 import { UsersController, usersControllerRoutes } from './users/users.controller';
 import { VendorsController, vendorsControllerRoutes } from './vendors/vendors.controller';
 import { CompaniesController, companiesControllerRoutes } from './companies/companies.controller';
+import { InvoicesController, invoicesControllerRoutes } from './invoices/invoices.controller';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Token<T = unknown> = abstract new (...args: any[]) => T;
@@ -336,6 +337,7 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
     (get) => new SurveysController(get(SurveysService), get(PrismaService), get(ExportRunner), get(AuditService), get(AccessService)),
   ],
   [CompaniesController, (get) => new CompaniesController(get(PrismaService), get(AuditService))],
+  [InvoicesController, (get) => new InvoicesController(get(PrismaService), get(AuditService), get(AccessService))],
   [
     VendorsController,
     (get) => new VendorsController(get(PrismaService), get(AuditService), get(RedirectService), get(SecretBox), get(AccessService)),
@@ -412,6 +414,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => surveysControllerRoutes(r, get(SurveysController), kit),
   (r, get, kit) => vendorsControllerRoutes(r, get(VendorsController), kit),
   (r, get, kit) => companiesControllerRoutes(r, get(CompaniesController), kit),
+  (r, get, kit) => invoicesControllerRoutes(r, get(InvoicesController), kit),
   (r, get, kit) => libraryControllerRoutes(r, get(LibraryController), kit),
   (r, get, kit) => interviewControllerRoutes(r, get(InterviewController), kit),
   (r, get, kit) => qaControllerRoutes(r, get(QaController), kit),

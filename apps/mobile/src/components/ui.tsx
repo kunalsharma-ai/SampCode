@@ -298,6 +298,7 @@ const STATUS_TONE: Record<string, keyof Palette> = {
   QUEUED: 'warning',
   RUNNING: 'accent3',
   CLOSED: 'muted',
+  INVOICING: 'accent3',
   FAILED: 'danger',
   REJECTED: 'danger',
   ERROR: 'danger',

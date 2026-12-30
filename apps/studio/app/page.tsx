@@ -45,7 +45,7 @@ import { InfoTip } from '@/components/neon/InfoTip';
 import { useDashboardLayout } from '@/lib/dashboardLayout';
 import { DashboardCustomize } from '@/components/neon/DashboardCustomize';
 
-type SurveyStatus = 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED';
+type SurveyStatus = 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED' | 'INVOICING';
 interface Summary {
   generatedAt: string;
   projects: number;
@@ -382,6 +382,7 @@ export default function DashboardPage() {
                         ['Live', data?.surveys.byStatus.LIVE, '/surveys?status=LIVE'],
                         ['Paused', data?.surveys.byStatus.PAUSED, '/surveys?status=PAUSED'],
                         ['Closed', data?.surveys.byStatus.CLOSED, '/surveys?status=CLOSED'],
+                        ['Invoicing', data?.surveys.byStatus.INVOICING, '/surveys?status=INVOICING'],
                         ['Archived', data?.surveys.archived, '/surveys?archived=1'],
                       ] as const
                     ).map(([label, value, href]) => (

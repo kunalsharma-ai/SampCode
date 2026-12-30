@@ -19,7 +19,7 @@ import { CopySurveyButton } from '@/components/CopySurvey';
 interface Row extends PublishFields {
   id: string;
   name: string;
-  status: 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED';
+  status: 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED' | 'INVOICING';
   client?: string | null;
   responses: number;
   completes: number;

@@ -280,7 +280,7 @@ export class DistributionService {
     if (input.channel === 'SMS' && input.body.length > MAX_SMS_BODY)
       throw new BadRequestException(`Keep a text message under ${MAX_SMS_BODY} characters (the link is added to that)`);
     if (input.maxReminders > 0 && input.reminderDays < 1) throw new BadRequestException('Reminders need a number of days between emails');
-    if (s.status === 'CLOSED' || s.deletedAt) throw new BadRequestException('This survey is closed');
+    if (s.status === 'CLOSED' || s.status === 'INVOICING' || s.deletedAt) throw new BadRequestException('This survey is closed');
     // Invitation links enter through a built-in source of the project, like any panel source.
     await this.prisma.vendor.upsert({
       where: { projectId_code: { projectId: s.projectId, code: EMAIL_SOURCE } },
