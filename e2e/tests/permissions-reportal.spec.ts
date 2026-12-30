@@ -1,6 +1,7 @@
 /**
- * Issue #145: Users & permissions (create a user with permission checkboxes) and the reportal link of a survey
- * (public, or for signed-in members who can see the survey).
+ * Users & permissions (issue #145, per-option grid of ADR 0072: Access, Edit and Delete per option, full access
+ * in one click, an access period for viewers) and the reportal link of a survey (public, or for signed-in members
+ * who can see the survey).
  * Set SHOTS=<folder> to also save screenshots.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -8,6 +9,7 @@ import { ensureLaunchCountry } from './confirm-helper';
 
 const run = `pr${Date.now().toString(36)}`;
 const patEmail = `pat-${run}@test.zapx`;
+const vicEmail = `vic-${run}@test.zapx`;
 const shot = async (page: Page, name: string) => {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
 };
@@ -17,7 +19,7 @@ const definition = {
   pages: [{ id: 'P1', questions: [{ id: 'Q1', type: 'numeric', text: 'How old are you?', min: 0, max: 120 }] }],
 };
 
-test('users with permission checkboxes and the survey reportal link', async ({ page, browser }) => {
+test('users with a permissions grid, an access period and the survey reportal link', async ({ page, browser }) => {
   test.setTimeout(150_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/login');
@@ -29,25 +31,52 @@ test('users with permission checkboxes and the survey reportal link', async ({ p
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
-  // --- Users & permissions: its own page under Settings (not in the left menu), a programmer without "add" and "delete" ---
+  // --- Users & permissions: in the left menu just above Settings (Kunal 2026-12-30), a programmer without survey Edit and Delete ---
   const sidebar = page.getByRole('complementary', { name: 'Main' });
-  await expect(sidebar.getByRole('link', { name: 'Users & permissions' })).toHaveCount(0);
+  await expect(sidebar.getByRole('link', { name: 'Users & permissions' })).toBeVisible();
+  const menu = await sidebar.locator('.nx-nav').getByRole('link').allInnerTexts();
+  const usersAt = menu.findIndex((t) => t.trim() === 'Users & permissions');
+  expect(usersAt).toBeGreaterThan(-1);
+  expect(menu[usersAt + 1]?.trim()).toBe('Settings');
   await sidebar.getByRole('link', { name: 'Settings', exact: true }).click();
-  await page.getByTestId('settings-nav').getByRole('link', { name: 'Users & permissions' }).click();
+  await expect(page.getByTestId('settings-nav').getByRole('link', { name: 'Users & permissions' })).toHaveCount(0);
+  await sidebar.getByRole('link', { name: 'Users & permissions' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Users & permissions' })).toBeVisible();
   const team = page.getByTestId('team');
   await team.getByLabel('Member name').fill('Pat Programmer');
   await team.getByLabel('Member email').fill(patEmail);
   await team.getByLabel('Initial password').fill('member-password-1');
   await team.getByLabel('Role', { exact: true }).selectOption('PROGRAMMER');
-  const boxes = team.getByRole('group', { name: 'Permissions of the new member' });
-  await expect(boxes.getByRole('checkbox')).toHaveCount(6);
-  await boxes.getByLabel('Add new surveys').uncheck();
-  await boxes.getByLabel('Delete and archive surveys').uncheck();
+  const grid = team.getByRole('group', { name: 'Permissions of the new member' });
+  await expect(grid.getByTestId('grid-row-companies')).toBeVisible();
+  // One click: no access, then full access again.
+  await grid.getByTestId('grid-no-access').click();
+  await expect(grid.getByLabel('Access Surveys')).not.toBeChecked();
+  await grid.getByTestId('grid-full-access').click();
+  await expect(grid.getByLabel('Delete Surveys')).toBeChecked();
+  await grid.getByLabel('Edit Surveys').uncheck();
+  await grid.getByLabel('Delete Surveys').uncheck();
+  await expect(grid.getByLabel('Full access to Surveys')).not.toBeChecked();
+  // Companies switched off for Pat: unticking Access unticks Edit and Delete too.
+  await grid.getByLabel('Access Companies').uncheck();
+  await expect(grid.getByLabel('Edit Companies')).not.toBeChecked();
   await shot(page, 'users-permissions-add');
   await team.getByRole('button', { name: 'Add member' }).click();
   const patRow = team.getByRole('row', { name: /Pat Programmer/ });
-  await expect(patRow.getByTestId('member-permissions')).toContainText('4 of 6');
+  await expect(patRow.getByTestId('member-permissions')).toContainText('30 of 35');
+
+  // --- A viewer with an access period of 7 days ---
+  await team.getByLabel('Member name').fill('Vic Viewer');
+  await team.getByLabel('Member email').fill(vicEmail);
+  await team.getByLabel('Initial password').fill('member-password-1');
+  await team.getByLabel('Role', { exact: true }).selectOption('VIEWER');
+  await team.getByTestId('access-period').getByRole('button', { name: '7 days' }).click();
+  const vgrid = team.getByRole('group', { name: 'Permissions of the new member' });
+  await expect(vgrid.getByLabel('Edit Surveys')).toBeDisabled();
+  await team.getByRole('button', { name: 'Add member' }).click();
+  const vicRow = team.getByRole('row', { name: /Vic Viewer/ });
+  await expect(vicRow.getByTestId('member-period')).toContainText('until');
+  await expect(vicRow.getByTestId('member-permissions')).toContainText('View everything');
 
   // --- A published survey with a target ---
   const headers = { 'x-zapx-csrf': '1' };
@@ -70,6 +99,9 @@ test('users with permission checkboxes and the survey reportal link', async ({ p
   await pat.getByLabel('Password').fill('member-password-1');
   await pat.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(pat.getByTestId('dashboard-surveys')).toBeVisible();
+  // Companies is switched off for Pat: not in the menu, and the server refuses it.
+  await expect(pat.getByRole('complementary', { name: 'Main' }).getByRole('link', { name: 'Companies' })).toHaveCount(0);
+  expect((await pat.request.get('/api/companies')).status()).toBe(403);
   await expect(pat.getByTestId('dashboard-new-survey')).toHaveCount(0);
   await expect(pat.getByTestId('hero-create-survey')).toHaveCount(0);
   await pat.goto('/surveys');
@@ -114,11 +146,29 @@ test('users with permission checkboxes and the survey reportal link', async ({ p
   await pat.reload();
   await expect(pat.getByRole('heading', { name: 'Report not available' })).toBeVisible();
 
-  // --- The admin gives Pat "Add new surveys" later ---
+  // --- The admin gives Pat survey Edit later, then full access with one click ---
   await page.goto('/settings/users');
-  await patRow.getByRole('button', { name: 'Change permissions of Pat Programmer' }).click();
-  await patRow.getByRole('group', { name: 'Permissions of Pat Programmer' }).getByLabel('Add new surveys').check();
-  await patRow.getByRole('button', { name: 'Save permissions' }).click();
-  await expect(patRow.getByTestId('member-permissions')).toContainText('5 of 6');
+  await patRow.getByRole('button', { name: 'Permissions of Pat Programmer' }).click();
+  const patGrid = team.getByRole('group', { name: 'Permissions of Pat Programmer' });
+  await patGrid.getByLabel('Edit Surveys').check();
+  await shot(page, 'users-permissions-grid');
+  await team.getByRole('button', { name: 'Save permissions' }).click();
+  await expect(patRow.getByTestId('member-permissions')).toContainText('31 of 35');
   expect((await pat.request.post('/api/surveys', { data: { name: 'Allowed now' }, headers })).status()).toBe(201);
+  await patRow.getByRole('button', { name: 'Permissions of Pat Programmer' }).click();
+  await patGrid.getByTestId('grid-full-access').click();
+  await team.getByRole('button', { name: 'Save permissions' }).click();
+  await expect(patRow.getByTestId('member-permissions')).toContainText('Full access');
+
+  // --- Vic's access period ends: Vic cannot sign in any more ---
+  await vicRow.getByRole('button', { name: 'Access period of Vic Viewer' }).click();
+  await team.getByTestId('access-period').getByLabel('Access until').fill('2020-01-31');
+  await team.getByRole('button', { name: 'Save access period' }).click();
+  await expect(vicRow.getByTestId('access-expired')).toBeVisible();
+  const vic = await (await browser.newContext()).newPage();
+  await vic.goto('/login');
+  await vic.getByLabel('Email').fill(vicEmail);
+  await vic.getByLabel('Password').fill('member-password-1');
+  await vic.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(vic.getByText(/Your access ended on 2020-01-31/)).toBeVisible();
 });

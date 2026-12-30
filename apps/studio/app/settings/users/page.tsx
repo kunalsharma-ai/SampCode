@@ -1,14 +1,14 @@
 'use client';
 /**
- * Issue #145: a page to create users with the permissions they need (checkboxes: add new surveys, edit,
- * publish, delete, download data, share reportal links), and to change a member's role and survey access.
+ * Issue #145 / ADR 0072: a page to create users with the permissions they need (Access, Edit and Delete per
+ * option, full access in one click), and to change a member's role, survey access and access period.
+ * Kunal 2026-12-30: opened from its own entry in the left menu (above Settings), not from the Settings tabs.
  */
 import Link from 'next/link';
 import { UserCog } from 'lucide-react';
 import { useMe } from '@/lib/useMe';
 import { Shell } from '@/components/Shell';
 import { PageHeader } from '@/components/neon/PageHeader';
-import { SettingsNav } from '@/components/SettingsNav';
 import { Team } from '@/components/Team';
 
 export default function UsersPage() {
@@ -27,9 +27,8 @@ export default function UsersPage() {
   return (
     <Shell crumbs={crumbs}>
       <PageHeader icon={UserCog} tone={2} title="Users & permissions" help="page.users">
-        Add users and tick what each programmer may do. Viewers only read; administrators can do everything.
+        Add users and set, option by option, what each one can access, edit or delete. Viewers only read; administrators can do everything.
       </PageHeader>
-      <SettingsNav />
       <div className="stack" style={{ marginTop: 16 }}>
         {me ? <Team /> : <p className="muted">Loading…</p>}
       </div>

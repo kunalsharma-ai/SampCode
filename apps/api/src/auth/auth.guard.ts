@@ -8,7 +8,7 @@ import { API_KEY_PREFIX, AUTH_COOKIE, CLIENT_HEADER, CSRF_HEADER, lowerRole, typ
 import { SESSION_ALGORITHMS } from './session';
 import { type PlanCatalogService } from '../super-admin/plan-catalog.service';
 import { featureForRoute, resolveEntitlements, type Entitlements } from '../super-admin/features';
-import { PERMISSIONS, permissionForRoute } from './permissions';
+import { accessForRoute, accessPeriodProblem, deniedMessage, effectiveAccess, gridRole } from './permissions';
 
 /** lastSeenAt is written at most this often per member. */
 const LAST_SEEN_GRANULARITY_MS = 60_000;
@@ -25,6 +25,8 @@ const MEMBER_SELECT = {
   projectScope: true,
   permissions: true,
   disabledAt: true,
+  accessStartsAt: true,
+  accessExpiresAt: true,
   superAdmin: true,
   featureOverrides: true,
   mobileAccess: true,
@@ -40,6 +42,8 @@ interface MemberRow {
   email: string;
   projectScope: AuthUser['projectScope'];
   permissions: unknown;
+  accessStartsAt: Date | null;
+  accessExpiresAt: Date | null;
   superAdmin: boolean;
   featureOverrides: unknown;
   mobileAccess: boolean;
@@ -101,18 +105,24 @@ export class AuthGuard implements Authenticator {
     this.checkPermission(req);
   }
 
-  /** Issue #145: a programmer limited to some permissions (checkboxes on Users & permissions) is refused the rest. */
+  /**
+   * Per-option permissions (ADR 0072): a programmer or viewer whose grid on Users & permissions takes away the
+   * option and action a route needs is refused. Viewers are read only by role already, so for them only Access
+   * of the option counts.
+   */
   private checkPermission(req: RequestWithUser) {
-    const granted = req.user?.permissions;
-    if (req.user?.role !== 'PROGRAMMER' || !Array.isArray(granted)) return;
+    const u = req.user;
+    if (!u || !gridRole(u.role) || u.permissions === null || u.permissions === undefined) return;
     const path = (req.route?.path ?? req.path ?? '').replace(/^\/?api\//, '').replace(/\/$/, '');
-    const needed = permissionForRoute(req.method, path);
-    if (!needed || granted.includes(needed)) return;
-    const label = PERMISSIONS.find(([k]) => k === needed)?.[1] ?? needed;
+    const needed = accessForRoute(req.method, path);
+    if (!needed) return;
+    if (u.role === 'VIEWER') needed.action = 'view';
+    if (effectiveAccess(u.role, u.permissions)[needed.option][needed.action]) return;
     throw new ForbiddenException({
-      message: `You do not have permission for this: ${label.toLowerCase()}. Ask your administrator.`,
+      message: deniedMessage(needed),
       code: 'PERMISSION_DENIED',
-      permission: needed,
+      option: needed.option,
+      action: needed.action,
     });
   }
 
@@ -158,6 +168,9 @@ export class AuthGuard implements Authenticator {
     });
     if (!u || u.tenantId !== payload.tid) throw new UnauthorizedException('Session expired');
     if (u.disabledAt) throw new UnauthorizedException('Your account is disabled');
+    // A viewer's or interviewer's access period (ADR 0072) ends on its own.
+    const period = accessPeriodProblem(u);
+    if (period) throw new UnauthorizedException(period);
     // Signed out on the server (Milestone 20): "sign out everywhere", or this one session signed out.
     if (u.sessionsRevokedAt && issuedAtMs(payload) <= u.sessionsRevokedAt.getTime()) throw new UnauthorizedException('Session expired');
     if (payload.jti && (await this.prisma.revokedSession.findUnique({ where: { jti: payload.jti }, select: { jti: true } })))
@@ -172,7 +185,7 @@ export class AuthGuard implements Authenticator {
         email: u.email,
         projectScope: u.projectScope,
         superAdmin: u.superAdmin,
-        permissions: Array.isArray(u.permissions) ? (u.permissions as string[]) : null,
+        permissions: u.permissions ?? null,
       },
     };
   }
@@ -193,6 +206,7 @@ export class AuthGuard implements Authenticator {
     // A key never outranks the member who made it, and stops working for interviewers and disabled members.
     if (creator.tenantId !== key.tenantId || creator.role === 'INTERVIEWER') throw new UnauthorizedException('Invalid API key');
     if (disabledAt) throw new UnauthorizedException('The member who created this API key is disabled');
+    if (accessPeriodProblem(creator)) throw new UnauthorizedException('The access period of the member who created this API key is over');
     if (!key.lastUsedAt || Date.now() - key.lastUsedAt.getTime() > LAST_USED_GRANULARITY_MS) {
       await this.prisma.apiKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } }).catch(() => undefined);
     }
@@ -203,8 +217,8 @@ export class AuthGuard implements Authenticator {
       email: creator.email,
       projectScope: creator.projectScope,
       role: lowerRole(key.role, creator.role),
-      // A key is bound by its creator's permissions too (issue #145).
-      permissions: Array.isArray(creator.permissions) ? (creator.permissions as string[]) : null,
+      // A key is bound by its creator's per-option permissions too (ADR 0072).
+      permissions: creator.permissions ?? null,
       apiKeyId: key.id,
       superAdmin: false,
     };

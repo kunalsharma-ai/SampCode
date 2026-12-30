@@ -212,6 +212,32 @@ describe('permanent survey link', () => {
 });
 
 describe('survey management', () => {
+  it('removes an archived, never-published draft permanently, and nothing that was ever published', async () => {
+    const draft = (
+      await http
+        .post(`/api/projects/${projectId}/surveys`)
+        .set(auth)
+        .send({ name: `Scratch draft ${run}` })
+        .expect(201)
+    ).body.id as string;
+    // A test answer on the draft does not stop it (test link runs the newest draft).
+    const links = (await http.get(`/api/surveys/${draft}/links`).set(auth).expect(200)).body;
+    await enter(links.testUrl);
+    await http.delete(`/api/surveys/${draft}/permanent`).set(auth).expect(409); // not archived yet
+    await http.post(`/api/surveys/${draft}/archive`).set(auth).expect(200);
+    await http.delete(`/api/surveys/${draft}/permanent`).set(auth).expect(204);
+    await http.get(`/api/surveys/${draft}`).set(auth).expect(404);
+    const log = (await http.get('/api/audit?action=survey.delete_permanent').set(auth).expect(200)).body;
+    expect(log.items.find((e: { entityId: string }) => e.entityId === draft)?.data).toMatchObject({ name: `Scratch draft ${run}` });
+
+    // Published once, now closed and archived: restore only.
+    const once = await newPublishedSurvey(`Published once ${run}`);
+    await http.post(`/api/surveys/${once}/status`).set(auth).send({ status: 'CLOSED' }).expect(201);
+    await http.post(`/api/surveys/${once}/archive`).set(auth).expect(200);
+    await http.delete(`/api/surveys/${once}/permanent`).set(auth).expect(409);
+    await http.get(`/api/surveys/${once}`).set(auth).expect(200);
+  });
+
   it('lists, searches, renames, duplicates, archives and restores surveys', async () => {
     const id = await newPublishedSurvey(`Brand pulse ${run}`);
     await http
@@ -236,6 +262,8 @@ describe('survey management', () => {
     expect(copyLinks.publicUrl).not.toMatch(new RegExp(id));
 
     await http.post(`/api/surveys/${id}/archive`).set(auth).expect(409); // live
+    await http.post(`/api/surveys/${id}/status`).set(auth).send({ status: 'PAUSED' }).expect(201);
+    await http.post(`/api/surveys/${id}/archive`).set(auth).expect(409); // hold: only Draft or Closed can be archived
     await http.post(`/api/surveys/${id}/status`).set(auth).send({ status: 'CLOSED' }).expect(201);
     await http.post(`/api/surveys/${id}/archive`).set(auth).expect(200);
     const active = (

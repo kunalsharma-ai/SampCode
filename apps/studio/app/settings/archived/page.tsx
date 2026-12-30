@@ -1,0 +1,231 @@
+'use client';
+/**
+ * Settings > Archived surveys (Kunal, 2026-12-30): every archived survey in one list, instead of an "Archived"
+ * tab on All surveys. Members who may delete and archive surveys restore one here; it goes back to All surveys
+ * with the status it had (Draft or Closed).
+ * Kunal 2026-12-30: a survey that was only ever a draft (never published or launched in any market) can also be
+ * removed permanently here, after a confirmation. The API checks the same rule and writes it to the operation log.
+ */
+import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Archive, ArchiveRestore, Search, Trash2 } from 'lucide-react';
+import { api } from '@/lib/api';
+import { useMe } from '@/lib/useMe';
+import { can } from '@/lib/permissions';
+import { surveyStatusLabel } from '@/lib/surveyStatus';
+import { ErrorNote, Shell } from '@/components/Shell';
+import { PageHeader } from '@/components/neon/PageHeader';
+import { Pager, usePageSize } from '@/components/neon/Pager';
+import { useConfirm } from '@/components/neon/ConfirmDialog';
+import { SettingsNav } from '@/components/SettingsNav';
+
+interface Row {
+  id: string;
+  name: string;
+  status: string;
+  published: boolean;
+  publishedAt: string | null;
+  client?: string | null;
+  responses: number;
+  completes: number;
+  archivedAt: string | null;
+}
+interface Page {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: Row[];
+}
+
+const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '–');
+
+export default function ArchivedSurveysPage() {
+  const me = useMe();
+  const canRestore = can(me, 'survey.delete');
+  const confirm = useConfirm();
+  const [q, setQ] = useState('');
+  const [query, setQuery] = useState('');
+  const [pageNo, setPageNo] = useState(1);
+  const [pageSize, setPageSize] = usePageSize('sampcode.archived.pageSize', 20);
+  const [data, setData] = useState<Page | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [notice, setNotice] = useState<{ name: string; kind: 'restored' | 'deleted' } | null>(null);
+
+  useEffect(() => {
+    if (q.trim() === query) return;
+    const t = setTimeout(() => {
+      setQuery(q.trim());
+      setPageNo(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [q, query]);
+
+  const latest = useRef(0);
+  const load = useCallback(async () => {
+    const ticket = ++latest.current;
+    const p = new URLSearchParams({ archived: 'true', sort: 'edited', page: String(pageNo), pageSize: String(pageSize) });
+    if (query) p.set('q', query);
+    try {
+      const page = await api<Page>(`/surveys?${p}`);
+      if (ticket !== latest.current) return;
+      setData(page);
+      setError(null);
+    } catch (e) {
+      if (ticket === latest.current) setError(e);
+    }
+  }, [query, pageNo, pageSize]);
+  useEffect(() => {
+    if (me && me.role !== 'INTERVIEWER') void load();
+  }, [me, load]);
+
+  const restore = async (s: Row) => {
+    if (
+      !(await confirm({
+        title: `Restore ${s.name}?`,
+        message: `It goes back to All surveys as ${surveyStatusLabel(s.status)}. Its link works again once the survey is Live.`,
+        confirmLabel: 'Restore survey',
+      }))
+    )
+      return;
+    try {
+      await api(`/surveys/${s.id}/restore`, { body: {} });
+      setNotice({ name: s.name, kind: 'restored' });
+      await load();
+    } catch (e) {
+      setError(e);
+    }
+  };
+
+  /** Only a survey that was never published (so never launched in any market) can be removed for good. */
+  const neverPublished = (s: Row) => s.status === 'DRAFT' && !s.published && !s.publishedAt;
+  const removeForGood = async (s: Row) => {
+    if (
+      !(await confirm({
+        title: `Delete ${s.name} permanently?`,
+        message:
+          'This draft was never published or launched, so it can be removed for good: its questions, design and test answers are deleted and cannot be restored. The operation log keeps a record that you deleted it.',
+        confirmLabel: 'Delete permanently',
+        tone: 'danger',
+      }))
+    )
+      return;
+    try {
+      await api(`/surveys/${s.id}/permanent`, { method: 'DELETE' });
+      setNotice({ name: s.name, kind: 'deleted' });
+      await load();
+    } catch (e) {
+      setError(e);
+    }
+  };
+
+  const crumbs = (
+    <>
+      <Link href="/">Dashboard</Link> / <span>Archived surveys</span>
+    </>
+  );
+  if (me && me.role === 'INTERVIEWER')
+    return (
+      <Shell crumbs={crumbs}>
+        <p className="muted">Interviewers do not see archived surveys.</p>
+      </Shell>
+    );
+
+  return (
+    <Shell crumbs={crumbs}>
+      <PageHeader icon={Archive} tone={3} title="Archived surveys" help="page.archived">
+        Surveys archived from All surveys (only Draft or Closed surveys can be archived). Restore one to bring it back; a draft that was
+        never published can also be deleted permanently.
+      </PageHeader>
+      <SettingsNav />
+      <ErrorNote error={error} />
+      {notice ? (
+        <p className="small" role="status" data-testid="archived-notice">
+          {notice.kind === 'restored' ? (
+            <>
+              {notice.name} is back in <Link href="/surveys">All surveys</Link>.
+            </>
+          ) : (
+            <>{notice.name} was deleted permanently.</>
+          )}
+        </p>
+      ) : null}
+      <div className="sc-toolbar" role="search" style={{ marginTop: 16 }}>
+        <label className="sc-search">
+          <Search size={15} aria-hidden="true" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search by name, survey ID or URL ending"
+            aria-label="Search archived surveys"
+          />
+        </label>
+      </div>
+      {!data ? (
+        <p className="muted">Loading…</p>
+      ) : data.items.length === 0 ? (
+        <section className="panel sc-empty" data-testid="archived-empty">
+          <h2>{query ? 'No archived surveys match' : 'No archived surveys'}</h2>
+          <p className="muted">{query ? 'Try another search.' : 'Archive a Draft or Closed survey from All surveys and it shows here.'}</p>
+        </section>
+      ) : (
+        <div className="panel sc-table-wrap">
+          <table className="data sc-survey-table" data-testid="archived-surveys">
+            <thead>
+              <tr>
+                <th>Survey</th>
+                <th>Status</th>
+                <th>Client</th>
+                <th>Responses</th>
+                <th>Archived</th>
+                <th>
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.items.map((s) => (
+                <tr key={s.id}>
+                  <td data-label="Survey">
+                    <Link href={`/surveys/${s.id}`}>{s.name}</Link>
+                    <div className="small muted mono">{s.id}</div>
+                  </td>
+                  <td data-label="Status">
+                    <span className={`badge ${s.status.toLowerCase()}`}>{surveyStatusLabel(s.status)}</span>
+                  </td>
+                  <td data-label="Client">{s.client ?? '–'}</td>
+                  <td data-label="Responses">
+                    {s.responses} ({s.completes} complete)
+                  </td>
+                  <td data-label="Archived">{fmt(s.archivedAt)}</td>
+                  <td data-label="Actions" className="sc-row-actions">
+                    {canRestore ? (
+                      <button onClick={() => void restore(s)} aria-label={`Restore ${s.name}`}>
+                        <ArchiveRestore size={14} aria-hidden="true" /> Restore
+                      </button>
+                    ) : null}
+                    {canRestore && neverPublished(s) ? (
+                      <button className="danger" onClick={() => void removeForGood(s)} aria-label={`Delete ${s.name} permanently`}>
+                        <Trash2 size={14} aria-hidden="true" /> Delete permanently
+                      </button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <Pager
+            total={data.total}
+            page={data.page}
+            pageSize={pageSize}
+            onPage={setPageNo}
+            onPageSize={(n) => {
+              setPageSize(n);
+              setPageNo(1);
+            }}
+            testId="archived-pages"
+          />
+        </div>
+      )}
+    </Shell>
+  );
+}

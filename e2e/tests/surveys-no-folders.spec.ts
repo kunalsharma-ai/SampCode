@@ -5,7 +5,7 @@
  * Set SHOTS=<folder> to also save screenshots.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { createSurvey, openVendors } from './survey-helper';
+import { createSurvey } from './survey-helper';
 import { ensureLaunchCountry } from './confirm-helper';
 
 const run = `nf${Date.now().toString(36)}`;
@@ -39,22 +39,40 @@ test('surveys without folders: dashboard list, own vendors tab, own copy, publis
   const id = await createSurvey(page, `Wave ${run}`);
   // The survey's address bar trail has no project folder.
   await expect(page.getByRole('link', { name: 'Project', exact: true })).toHaveCount(0);
-  await openVendors(page);
-  await expect(page.getByRole('heading', { name: 'Sample vendors' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Survey redirect defaults' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Survey access' })).toBeVisible();
-  await expect(page.getByTestId('vendors-shared-note')).toHaveCount(0);
-  await shot(page, 'survey-vendors-tab');
+  // Kunal 2026-12-30: a draft has no Share & manage or Vendors & redirects tab. It opens on Build, and its
+  // test link, survey access, template, copy and delete are under Draft tools in QA lab.
+  const tabs = page.getByRole('tablist', { name: 'Survey sections' });
+  await expect(tabs.getByRole('tab', { name: 'Build' })).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs.getByRole('tab', { name: 'Share & manage' })).toHaveCount(0);
+  await expect(tabs.getByRole('tab', { name: 'Vendors & redirects' })).toHaveCount(0);
+  await tabs.getByRole('tab', { name: 'QA lab' }).click();
+  const draftTools = page.getByTestId('draft-tools');
+  await expect(draftTools.getByRole('heading', { name: 'Draft tools' })).toBeVisible();
+  await expect(draftTools.getByTestId('open-test-link')).toHaveAttribute('href', /test=/);
+  await expect(draftTools.getByRole('heading', { name: 'Survey access' })).toBeVisible();
+  await expect(draftTools.getByRole('button', { name: 'Delete' })).toBeVisible();
+  await shot(page, 'draft-tools');
+  // An old link to a hidden tab says when it opens.
+  await page.goto(`/surveys/${id}?tab=vendors`);
+  await expect(page.getByTestId('tab-after-publish')).toContainText('Vendors & redirects opens once the survey is published');
 
   const headers = { 'x-zapx-csrf': '1' };
   expect((await page.request.put(`/api/surveys/${id}/draft`, { data: { definition }, headers })).ok()).toBe(true);
   await ensureLaunchCountry(page, id);
   expect((await page.request.post(`/api/surveys/${id}/publish`, { headers })).ok()).toBe(true);
-  // Once published, the survey's own redirect defaults are hidden: end links come from the Companies page vendor details.
+  // Once published, both tabs appear. The survey's own redirect defaults stay hidden: end links come from
+  // the Companies page vendor details.
   await page.goto(`/surveys/${id}?tab=vendors`);
   await expect(page.getByTestId('survey-vendors')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sample vendors' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Survey access' })).toBeVisible();
+  await expect(page.getByTestId('vendors-shared-note')).toHaveCount(0);
   await expect(page.getByTestId('end-links-from-companies')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Survey redirect defaults' })).toHaveCount(0);
+  await expect(tabs.getByRole('tab', { name: 'Share & manage' })).toBeVisible();
+  await page.getByRole('tab', { name: 'QA lab' }).click();
+  await expect(page.getByTestId('draft-tools')).toHaveCount(0);
+  await shot(page, 'survey-vendors-tab');
 
   // All surveys: publish information per row; a copy is its own survey (not in a shared folder).
   await page.goto('/surveys');
@@ -66,8 +84,8 @@ test('surveys without folders: dashboard list, own vendors tab, own copy, publis
   await row.getByRole('button', { name: `Copy survey Wave ${run}` }).click();
   await page.getByTestId('copy-survey-dialog').getByRole('button', { name: 'Copy survey', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: `Wave ${run} (copy)` })).toBeVisible();
-  await openVendors(page);
-  await expect(page.getByTestId('vendors-shared-note')).toHaveCount(0);
+  // The copy is a draft: no Vendors & redirects tab until it is published.
+  await expect(page.getByRole('tab', { name: 'Vendors & redirects' })).toHaveCount(0);
   await page.goto('/surveys');
   await expect(
     page

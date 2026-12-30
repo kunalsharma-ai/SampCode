@@ -15,6 +15,7 @@ import { guardedFetch, isPrivateAddress } from '../common/net-guard';
 import type { AuthUser } from './auth.types';
 
 import { SsoError } from './sso-error';
+import { accessPeriodProblem } from './permissions';
 import { normalizeCerts, SamlService, SsoVerifyError } from './saml.service';
 import { signingKey } from '../common/signing-keys';
 
@@ -442,6 +443,8 @@ export class SsoService {
       }
     }
     if (user.disabledAt) throw new SsoError('Your account is disabled');
+    const period = accessPeriodProblem(user);
+    if (period) throw new SsoError(period.message);
     return { id: user.id, tenantId: user.tenantId, role: user.role, email: user.email, projectScope: user.projectScope };
   }
 }

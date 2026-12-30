@@ -61,7 +61,9 @@ test('every page header is one slim row; + Add company sits in the Companies hea
     ['/settings/appearance', 'Application view settings', 'appearance'],
     ['/settings/integrations', 'Integrations', 'integrations'],
     ['/settings/email', 'Email (SMTP)', 'email'],
-    ['/settings/audit', 'Audit log', 'audit'],
+    ['/settings/security', 'Security checks', 'security'],
+    ['/settings/archived', 'Archived surveys', 'archived'],
+    ['/settings/audit', 'Operation log', 'audit'],
   ];
   for (const [path, title, name] of pages) {
     await page.goto(path);

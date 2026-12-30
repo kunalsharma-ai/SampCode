@@ -22,11 +22,14 @@ const clientSchema = z.object({
   touch: z.boolean().optional(),
   screenShortSide: z.number().min(0).max(20000).optional(),
   automation: z.boolean().optional(),
+  /** navigator.cookieEnabled (Cookie validation security check). */
+  cookies: z.boolean().optional(),
   traits: z
     .record(z.string().max(20), z.union([z.string().max(100), z.number(), z.boolean()]))
     .refine((t) => Object.keys(t).length <= 20, 'Too many traits')
     .optional(),
 });
+const captchaSchema = z.object({ token: z.string().max(200), answer: z.string().max(20) });
 const languageSchema = z.object({ language: z.string().min(2).max(35) });
 
 /** Respondent-facing endpoints. No login: access is by signed link and an unguessable session token. */
@@ -43,7 +46,14 @@ export class InterviewController {
   ) {
     const geoHeader = config().GEO_COUNTRY_HEADER;
     const geo = geoHeader ? headers[geoHeader] : undefined;
-    const b = (body && typeof body === 'object' ? body : {}) as { query?: unknown; client?: unknown; password?: unknown };
+    const b = (body && typeof body === 'object' ? body : {}) as {
+      query?: unknown;
+      client?: unknown;
+      password?: unknown;
+      captcha?: unknown;
+    };
+    const captcha = captchaSchema.safeParse(b.captcha);
+    const cookie = headers.cookie;
     const query = (b.query && typeof b.query === 'object' ? b.query : {}) as Record<string, unknown>;
     const client = clientSchema.safeParse(b.client ?? {});
     return this.interview.start(surveyId, query, {
@@ -53,6 +63,8 @@ export class InterviewController {
       client: client.success ? client.data : {},
       geoCountry: typeof geo === 'string' ? geo.slice(0, 2) : undefined,
       password: typeof b.password === 'string' ? b.password.slice(0, 200) : undefined,
+      cookieHeader: typeof cookie === 'string' ? cookie.slice(0, 4000) : undefined,
+      captcha: captcha.success ? captcha.data : undefined,
     });
   }
 
