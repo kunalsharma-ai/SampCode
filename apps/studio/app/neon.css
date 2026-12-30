@@ -342,6 +342,16 @@ button.nx-user[aria-expanded='true'] {
 button.nx-user[aria-expanded='true'] .nx-profile-chevron {
   transform: rotate(180deg);
 }
+/* Laptops: the chip shows the avatar only, so the top bar (with the + button) never pushes the page sideways. */
+@media (max-width: 1279px) {
+  .nx-profile .nx-user-text {
+    display: none;
+  }
+  button.nx-user {
+    padding: 2px 8px 2px 2px;
+    gap: 6px;
+  }
+}
 .nx-profile-panel {
   width: 290px;
   gap: 10px;
