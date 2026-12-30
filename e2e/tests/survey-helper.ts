@@ -1,6 +1,6 @@
 /**
  * Issue #144: no survey folders. Surveys are created from the Create survey dialog (dashboard or All surveys),
- * and each survey's vendors, redirect defaults and member access are in its "Vendors & redirects" tab.
+ * and each survey's vendors and member access are in its "Vendors & redirects" tab, shown once it is published.
  */
 import { expect, type Page } from '@playwright/test';
 

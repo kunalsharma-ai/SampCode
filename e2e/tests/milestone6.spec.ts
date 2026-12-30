@@ -66,9 +66,10 @@ test('project access, API keys, webhooks and the audit log', async ({ page, brow
   await hook.getByRole('button', { name: 'Show deliveries' }).click();
   await expect(hook.getByTestId('webhook-deliveries')).toContainText('webhook.test');
 
-  // --- Survey access: add Pat to Alpha only (its Vendors & redirects tab) ---
-  await page.goto(`/surveys/${alphaId}?tab=vendors`);
-  const access = page.getByTestId('project-access');
+  // --- Survey access: add Pat to Alpha only. Alpha is a draft, so survey access is under Draft tools in
+  // QA lab (Vendors & redirects opens once published, Kunal 2026-12-30) ---
+  await page.goto(`/surveys/${alphaId}?tab=qa`);
+  const access = page.getByTestId('draft-tools').getByTestId('project-access');
   await access.getByLabel('Member to add').selectOption({ label: 'Pat Programmer (programmer)' });
   await access.getByRole('button', { name: 'Add to survey' }).click();
   await expect(access.getByRole('row', { name: /Pat Programmer/ })).toContainText('added to this survey');

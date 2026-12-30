@@ -69,5 +69,7 @@ at entry, and none had organization or vendor defaults.
   deterrents, recorded in the audit log, not proof.
 - Gate survey refuses integrations that start interviews through the public API without the survey page;
   leave it off for those vendors.
+- Permission grid (ADR 0072): survey and vendor-on-survey checks need Vendors & distribution, a vendor
+  company's checks need Companies; the organization defaults are for administrators only.
 - Tests: packages/quality-core/src/security.test.ts, apps/api/test/security-checks.test.ts,
   e2e/tests/security-checks.spec.ts.

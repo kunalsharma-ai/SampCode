@@ -15,7 +15,7 @@ import {
 import { api, ApiError } from '@/lib/api';
 import { surveyStatusLabel } from '@/lib/surveyStatus';
 import { useMe } from '@/lib/useMe';
-import { can } from '@/lib/permissions';
+import { can, canDo, type OptionKey } from '@/lib/permissions';
 import { useThemeModule } from '@/lib/theme/ThemeProvider';
 import { CopyField, ErrorNote, Shell } from '@/components/Shell';
 import { LaunchModeDialog, PhoneAppCard, phoneSurveyHref, type LaunchMode, type PhoneState } from '@/components/PhoneApp';
@@ -24,7 +24,7 @@ import { RandomDataButton } from '@/components/RandomData';
 import { CopySurveyButton } from '@/components/CopySurvey';
 import { SurveyStatusSwitch } from '@/components/SurveyStatusSwitch';
 import { fixPageIds, friendlyPath } from '@/lib/ids';
-import { SurveyLinkBar, SurveyShare, useSurveyLinks, type SurveyLinkInfo } from '@/components/SurveyShare';
+import { EndVariable, SurveyLinkBar, SurveyShare, useSurveyLinks, type SurveyLinkInfo } from '@/components/SurveyShare';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import {
   describeLiveChanges,
@@ -60,6 +60,7 @@ import {
   Building2,
   ClipboardCheck,
   ClipboardList,
+  ExternalLink,
   Code2,
   FlaskConical,
   Languages as LanguagesIcon,
@@ -86,6 +87,7 @@ import {
 import { InfoTip } from '@/components/neon/InfoTip';
 import { SurveySecurity } from '@/components/SurveySecurity';
 import { SurveyVendors } from '@/components/SurveyVendors';
+import { ProjectAccess } from '@/components/ProjectAccess';
 import { ReportalLink } from '@/components/ReportalLink';
 import { SurveyDetails } from '@/components/SurveyDetails';
 import { SurveyInvoice } from '@/components/SurveyInvoice';
@@ -159,9 +161,23 @@ const tabFrom = (t: string | null): Tab | null =>
 /**
  * Tabs that work on fieldwork and collected data (Kunal, 2026-12-16): shown once the survey is published
  * (live). QA lab stays available in draft to test the logic (Kunal's follow-up), as does RDG.
+ * Share & manage and Vendors & redirects also wait for the first publish (Kunal, 2026-12-30): a draft's
+ * test link, template, copy and delete are in the Draft tools card at the top of QA lab, and the market,
+ * vendors and link type are chosen in the launch pop-up.
  */
-const AFTER_PUBLISH: readonly Tab[] = ['distribute', 'capi', 'quality', 'results', 'analysis'];
+const AFTER_PUBLISH: readonly Tab[] = ['share', 'vendors', 'distribute', 'capi', 'quality', 'results', 'analysis'];
+/** ADR 0072: the option of Users & permissions a tab belongs to; without Access to it the tab is hidden. */
+const TAB_OPTION: Partial<Record<Tab, OptionKey>> = {
+  vendors: 'vendors',
+  distribute: 'vendors',
+  capi: 'phone',
+  quality: 'fieldwork',
+  analysis: 'analysis',
+  invoice: 'invoices',
+};
 const TAB_LABEL: Partial<Record<Tab, string>> = {
+  share: 'Share & manage',
+  vendors: 'Vendors & redirects',
   distribute: 'Distribution',
   capi: 'Interviewers',
   quality: 'Quality & fieldwork',
@@ -177,6 +193,10 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   // Issue #145: without the "Edit surveys" permission a programmer sees the survey read only.
   const readOnly = me?.role === 'VIEWER' || (!!me && !can(me, 'survey.edit'));
   const canPublish = can(me, 'survey.publish');
+  /** ADR 0072: a tab is read only without Edit of its option too. */
+  const readOnlyFor = (option: OptionKey) => readOnly || (!!me && !canDo(me, option, 'edit'));
+  // Until the member is known every tab counts as allowed, so a deep link (?tab=vendors) is not sent back to Share.
+  const tabAllowed = (t: Tab) => !me || !TAB_OPTION[t] || canDo(me, TAB_OPTION[t]!, 'view');
   const confirm = useConfirm();
   const router = useRouter();
   const [survey, setSurvey] = useState<SurveyDetail | null>(null);
@@ -444,15 +464,15 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
     }
   };
   /** Tabs hidden while the live survey is locked (Kunal, 2026-12-26). */
-  const hiddenTab = (t: Tab) => locked && (LIVE_HIDDEN_TABS as readonly string[]).includes(t);
+  const hiddenTab = (t: Tab) => (locked && (LIVE_HIDDEN_TABS as readonly string[]).includes(t)) || !tabAllowed(t);
   // A hidden tab can't stay open (default tab, deep link, voice command, or the lock coming back after publishing).
   useEffect(() => {
-    if (hiddenTab(tab)) setTab('share');
+    if (hiddenTab(tab)) setTab(isLive ? 'share' : 'build');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locked, tab]);
   // The Invoice tab leaves with the Closed / Invoicing status (for example when the survey is reopened).
   useEffect(() => {
-    if (tab === 'invoice' && survey && !invoiceable(survey.status)) setTab('share');
+    if (tab === 'invoice' && survey && !invoiceable(survey.status)) setTab(survey.liveVersionId ? 'share' : 'build');
   }, [tab, survey]);
 
   /** Publish the draft; true when it went live. */
@@ -724,11 +744,13 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           onClose={() => setChoosingLaunch(false)}
         />
       ) : null}
-      {/* The survey link bar shows once the survey is published (Kunal, 2026-12-16); drafts use the test link in Share & manage. */}
+      {/* The survey link bar shows once the survey is published (Kunal, 2026-12-16); drafts use the test link in QA lab (Draft tools). */}
       {links && isLive ? <SurveyLinkBar links={links} onShare={() => setTab('share')} /> : null}
       {/* Key fieldwork numbers pinned under the top bar on every tab once published (Kunal, 2026-12-28).
           Details shows the full Fieldwork card below it and hides it again on the next press (Kunal, 2026-12-30). */}
-      {isLive ? <FieldworkStrip surveyId={id} open={fieldworkOpen} onToggle={() => setFieldworkOpen((o) => !o)} /> : null}
+      {isLive && canDo(me, 'fieldwork') ? (
+        <FieldworkStrip surveyId={id} open={fieldworkOpen} onToggle={() => setFieldworkOpen((o) => !o)} />
+      ) : null}
       {notice ? <p className="ok-text">{notice}</p> : null}
       <ErrorNote error={error} />
       {isLive && !locked ? <LiveChangesNotice changes={liveChanges} /> : null}
@@ -788,7 +810,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           onClose={() => setPublished(null)}
         />
       ) : null}
-      {tab === 'share' ? (
+      {tab === 'share' && isLive ? (
         <SurveyManage
           survey={survey}
           def={def}
@@ -804,8 +826,12 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           reloadLinks={reloadLinks}
         />
       ) : null}
-      {tab === 'vendors' ? <SurveyVendors projectId={survey.projectId} surveyId={id} published={isLive} /> : null}
-      {tab === 'vendors' ? <SurveySecurity surveyId={id} published={isLive} /> : null}
+      {tab === 'vendors' && isLive && tabAllowed('vendors') ? (
+        <SurveyVendors projectId={survey.projectId} surveyId={id} published={isLive} readOnly={readOnlyFor('vendors')} />
+      ) : null}
+      {tab === 'vendors' && isLive && tabAllowed('vendors') ? (
+        <SurveySecurity surveyId={id} published={isLive} readOnly={readOnlyFor('vendors')} />
+      ) : null}
       {tab === 'build' || tab === 'json' ? (
         // Kunal 2026-12-26: no Logic check pane beside the editor, so the question card runs to the right edge.
         // The full check lives under QA lab; here only a one-line notice shows while errors stop publishing.
@@ -865,6 +891,19 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           focusImport={linkParams.get('focus') === 'import'}
         />
       ) : null}
+      {tab === 'qa' && !isLive ? (
+        <DraftTools
+          survey={survey}
+          def={def}
+          presentation={pres}
+          links={links}
+          readOnly={readOnly}
+          onChanged={() => void Promise.all([load(), reloadLinks()])}
+          onLinks={setLinks}
+          onEndVariable={(param, previous) => def && edit(withEndVariableInDef(def, param, previous))}
+          showAccess={tabAllowed('vendors')}
+        />
+      ) : null}
       {tab === 'qa' ? (
         <QaLab
           surveyId={id}
@@ -874,44 +913,59 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           logicCheck={<LogicReport schemaIssues={report.schemaIssues} analysis={report.analysis} languageBlockers={languageBlockers} />}
         />
       ) : null}
-      {tab === 'distribute' && isLive ? (
+      {tab === 'distribute' && isLive && tabAllowed('distribute') ? (
         <div className="stack">
-          <Distribute survey={survey} readOnly={readOnly} onChanged={() => void Promise.all([load(), reloadLinks()])} />
-          <EmailInvitations surveyId={id} readOnly={readOnly} live={!!survey.liveVersionId} />
-          <Sampleon surveyId={id} surveyName={survey.name} readOnly={readOnly} live={!!survey.liveVersionId} />
+          <Distribute survey={survey} readOnly={readOnlyFor('vendors')} onChanged={() => void Promise.all([load(), reloadLinks()])} />
+          <EmailInvitations surveyId={id} readOnly={readOnlyFor('vendors')} live={!!survey.liveVersionId} />
+          <Sampleon surveyId={id} surveyName={survey.name} readOnly={readOnlyFor('vendors')} live={!!survey.liveVersionId} />
         </div>
       ) : null}
-      {tab === 'capi' && isLive ? (
+      {tab === 'capi' && isLive && tabAllowed('capi') ? (
         <div className="stack">
-          <CapiAssignments surveyId={id} readOnly={readOnly} hasLive={!!survey.liveVersionId} />
-          <Supervisor surveyId={id} readOnly={readOnly} />
-          <CatiCalls surveyId={id} readOnly={readOnly} />
-          {!readOnly ? <DoNotCallList /> : null}
+          <CapiAssignments surveyId={id} readOnly={readOnlyFor('phone')} hasLive={!!survey.liveVersionId} />
+          {canDo(me, 'fieldwork') ? <Supervisor surveyId={id} readOnly={readOnlyFor('fieldwork')} /> : null}
+          <CatiCalls surveyId={id} readOnly={readOnlyFor('phone')} />
+          {!readOnlyFor('phone') ? <DoNotCallList /> : null}
         </div>
       ) : null}
-      {tab === 'quality' && isLive ? (
-        <Quality surveyId={id} def={def} readOnly={readOnly} onChange={edit} showFieldwork={!fieldworkOpen} />
+      {tab === 'quality' && isLive && tabAllowed('quality') ? (
+        <Quality surveyId={id} def={def} readOnly={readOnlyFor('fieldwork')} onChange={edit} showFieldwork={!fieldworkOpen} />
       ) : null}
       {tab === 'results' && isLive ? (
         <Results
           surveyId={id}
           readOnly={readOnly}
+          downloads={canDo(me, 'exports')}
+          responses={canDo(me, 'analysis')}
           /* RDG lives with the data exports in Quotas & data (Kunal 2026-12-29), only once published. */
           rdg={!readOnly ? <RandomDataButton surveyId={id} hasLive={isLive} unsaved={unsaved} onSave={() => save()} /> : null}
         />
       ) : null}
       {!isLive && AFTER_PUBLISH.includes(tab) ? (
         <p className="panel muted" data-testid="tab-after-publish">
-          {TAB_LABEL[tab]} opens once the survey is published and live. While it is a draft, check the logic in <strong>QA lab</strong> and{' '}
-          <strong>Preview</strong>. Once it is published, <strong>RDG</strong> (random data that follows the survey&apos;s logic) is here.
+          {TAB_LABEL[tab]} opens once the survey is published and live.{' '}
+          {tab === 'share' || tab === 'vendors' ? (
+            <>
+              While it is a draft, its test link, template, copy and delete are under <strong>Draft tools</strong> in{' '}
+              <button type="button" className="link" onClick={() => setTab('qa')}>
+                QA lab
+              </button>
+              . Click <strong>Publish</strong> (top right) to choose the market, vendors and link type.
+            </>
+          ) : (
+            <>
+              While it is a draft, check the logic in <strong>QA lab</strong> and <strong>Preview</strong>. Once it is published,{' '}
+              <strong>RDG</strong> (random data that follows the survey&apos;s logic) is here.
+            </>
+          )}
         </p>
       ) : null}
-      {tab === 'invoice' && invoiceable(survey.status) ? (
-        <SurveyInvoice surveyId={id} projectId={survey.projectId} readOnly={readOnly} onSurveyChanged={() => void load()} />
+      {tab === 'invoice' && invoiceable(survey.status) && tabAllowed('invoice') ? (
+        <SurveyInvoice surveyId={id} projectId={survey.projectId} readOnly={readOnlyFor('invoices')} onSurveyChanged={() => void load()} />
       ) : null}
-      {tab === 'analysis' && isLive ? (
+      {tab === 'analysis' && isLive && tabAllowed('analysis') ? (
         <div className="stack">
-          <Analysis surveyId={id} readOnly={readOnly} />
+          <Analysis surveyId={id} readOnly={readOnlyFor('analysis')} />
           <ChoiceResults surveyId={id} def={def} />
           <EyeTrackingResults surveyId={id} def={def} />
           <ResearchAssistant surveyId={id} aiConfigured={aiConfigured} />
@@ -1218,7 +1272,7 @@ function Distribute({ survey, readOnly, onChanged }: { survey: SurveyDetail; rea
   if (!survey.liveVersionId)
     return (
       <p className="muted">
-        Publish the survey to issue vendor links. Its public link and test link are in the <strong>Share &amp; manage</strong> tab.
+        Publish the survey to issue vendor links. Its test link is under <strong>Draft tools</strong> in QA lab.
       </p>
     );
   return (
@@ -1356,7 +1410,20 @@ interface ResponseRow {
   recordings?: Array<{ id: string; url: string; contentType: string }>;
 }
 
-function Results({ surveyId, readOnly, rdg }: { surveyId: string; readOnly?: boolean; rdg?: ReactNode }) {
+/** downloads and responses: the member's Access to Data downloads and to Analysis & reports (ADR 0072). */
+function Results({
+  surveyId,
+  readOnly,
+  rdg,
+  downloads = true,
+  responses: showResponses = true,
+}: {
+  surveyId: string;
+  readOnly?: boolean;
+  rdg?: ReactNode;
+  downloads?: boolean;
+  responses?: boolean;
+}) {
   const [quotas, setQuotas] = useState<QuotaRow[]>([]);
   const [editing, setEditing] = useState<Record<string, string>>({});
   const saveTarget = async (q: QuotaRow, target: number | null) => {
@@ -1375,11 +1442,11 @@ function Results({ surveyId, readOnly, rdg }: { surveyId: string; readOnly?: boo
   const load = useCallback(async () => {
     try {
       setQuotas(await api<QuotaRow[]>(`/surveys/${surveyId}/quotas`));
-      setResponses(await api<ResponseRow[]>(`/surveys/${surveyId}/responses?includeTest=${includeTest}`));
+      if (showResponses) setResponses(await api<ResponseRow[]>(`/surveys/${surveyId}/responses?includeTest=${includeTest}`));
     } catch (e) {
       setError(e);
     }
-  }, [surveyId, includeTest]);
+  }, [surveyId, includeTest, showResponses]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -1467,26 +1534,32 @@ function Results({ surveyId, readOnly, rdg }: { surveyId: string; readOnly?: boo
           </label>
           <div style={{ flex: 1 }} />
           {rdg}
-          <a className="btn" href={`/api/surveys/${surveyId}/export?format=csv&includeTest=${includeTest}`}>
-            Export CSV
-          </a>
-          <a
-            className="btn"
-            href={`/api/surveys/${surveyId}/export?format=xlsx&includeTest=${includeTest}`}
-            title="Three sheets: answers as labels, answers as codes, and the codebook"
-          >
-            Export Excel
-          </a>
-          <a
-            className="btn"
-            href={`/api/surveys/${surveyId}/export?format=sav&includeTest=${includeTest}`}
-            title="SPSS data file with variable and value labels"
-          >
-            Export SPSS (.sav)
-          </a>
+          {downloads ? (
+            <>
+              <a className="btn" href={`/api/surveys/${surveyId}/export?format=csv&includeTest=${includeTest}`}>
+                Export CSV
+              </a>
+              <a
+                className="btn"
+                href={`/api/surveys/${surveyId}/export?format=xlsx&includeTest=${includeTest}`}
+                title="Three sheets: answers as labels, answers as codes, and the codebook"
+              >
+                Export Excel
+              </a>
+              <a
+                className="btn"
+                href={`/api/surveys/${surveyId}/export?format=sav&includeTest=${includeTest}`}
+                title="SPSS data file with variable and value labels"
+              >
+                Export SPSS (.sav)
+              </a>
+            </>
+          ) : null}
         </div>
-        <ExportJobs surveyId={surveyId} includeTest={includeTest} />
-        {responses.length === 0 ? (
+        {downloads ? <ExportJobs surveyId={surveyId} includeTest={includeTest} /> : null}
+        {!showResponses ? (
+          <p className="muted">Your administrator has switched Analysis &amp; reports off for you, so responses are not listed.</p>
+        ) : responses.length === 0 ? (
           <p className="muted">No responses yet.</p>
         ) : (
           <table className="data" style={{ marginTop: 8 }}>
@@ -1634,13 +1707,9 @@ function SurveyManage({
   reloadLinks: () => Promise<void>;
 }) {
   const me = useMe();
-  const router = useRouter();
   const confirm = useConfirm();
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const [templateName, setTemplateName] = useState(survey.name);
-  const [templateCategory, setTemplateCategory] = useState<string>(TEMPLATE_CATEGORIES[0]);
-  const [templateSaved, setTemplateSaved] = useState(false);
   // While a live survey is locked the Build tab is hidden (2026-12-26), so its question list opens here.
   const [showQuestions, setShowQuestions] = useState(false);
   const counts = survey.responseCounts ?? {};
@@ -1788,121 +1857,274 @@ function SurveyManage({
               ) : null}
             </div>
           ) : null}
+          <ErrorNote error={error} />
         </section>
       </div>
       <div className="stack sc-manage-col" data-testid="manage-side">
-        <ReportalLink surveyId={survey.id} />
+        {canDo(me, 'reportal') ? <ReportalLink surveyId={survey.id} /> : null}
         <PhoneAppCard surveyId={survey.id} readOnly={readOnly} />
-        <section className="panel stack" data-testid="survey-template-file">
-          <h2 style={{ margin: 0 }}>Template and file</h2>
-          <p className="muted small" style={{ margin: 0 }}>
-            Save this survey with its design as a template for your organization, or download it as a SampCode survey file to open in
-            another workspace (All surveys › New survey › Open a SampCode file).
-          </p>
-          {!readOnly && def ? (
-            <div className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-end', gap: 8 }}>
-              <label className="field" style={{ flex: '1 1 180px' }}>
-                Template name
-                <input value={templateName} onChange={(e) => setTemplateName(e.target.value)} maxLength={200} />
-              </label>
-              <label className="field">
-                Category
-                <select value={templateCategory} onChange={(e) => setTemplateCategory(e.target.value)}>
-                  {TEMPLATE_CATEGORIES.map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
-              </label>
-              <button
-                disabled={busy || !templateName.trim()}
-                onClick={() =>
-                  void act(async () => {
-                    setTemplateSaved(false);
-                    await api('/library', {
-                      body: {
-                        kind: 'SURVEY',
-                        name: templateName.trim(),
-                        category: templateCategory,
-                        content: def,
-                        design: presentation.theme,
-                      },
-                    });
-                    setTemplateSaved(true);
-                  })
-                }
-              >
-                Save as template
+        <SurveyTemplateFile survey={survey} def={def} presentation={presentation} readOnly={readOnly} />
+        <SurveyActions
+          survey={survey}
+          onChanged={async () => {
+            await onChanged();
+            await reloadLinks();
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Save the survey as a template or download it as a SampCode survey file (Share & manage, and Draft tools). */
+function SurveyTemplateFile({
+  survey,
+  def,
+  presentation,
+  readOnly,
+}: {
+  survey: SurveyDetail;
+  def: SurveyDefinition | null;
+  presentation: Presentation;
+  readOnly: boolean;
+}) {
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const [templateName, setTemplateName] = useState(survey.name);
+  const [templateCategory, setTemplateCategory] = useState<string>(TEMPLATE_CATEGORIES[0]);
+  const [templateSaved, setTemplateSaved] = useState(false);
+  const act = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="panel stack" data-testid="survey-template-file">
+      <h2 style={{ margin: 0 }}>Template and file</h2>
+      <p className="muted small" style={{ margin: 0 }}>
+        Save this survey with its design as a template for your organization, or download it as a SampCode survey file to open in another
+        workspace (All surveys › New survey › Open a SampCode file).
+      </p>
+      {!readOnly && def ? (
+        <div className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-end', gap: 8 }}>
+          <label className="field" style={{ flex: '1 1 180px' }}>
+            Template name
+            <input value={templateName} onChange={(e) => setTemplateName(e.target.value)} maxLength={200} />
+          </label>
+          <label className="field">
+            Category
+            <select value={templateCategory} onChange={(e) => setTemplateCategory(e.target.value)}>
+              {TEMPLATE_CATEGORIES.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          <button
+            disabled={busy || !templateName.trim()}
+            onClick={() =>
+              void act(async () => {
+                setTemplateSaved(false);
+                await api('/library', {
+                  body: {
+                    kind: 'SURVEY',
+                    name: templateName.trim(),
+                    category: templateCategory,
+                    content: def,
+                    design: presentation.theme,
+                  },
+                });
+                setTemplateSaved(true);
+              })
+            }
+          >
+            Save as template
+          </button>
+          {templateSaved ? <span className="ok-text small">Saved to your templates.</span> : null}
+        </div>
+      ) : null}
+      {def ? (
+        <div className="row">
+          <button onClick={() => downloadSurveyFile(survey.name, def, presentation)}>Download survey file (.json)</button>
+        </div>
+      ) : null}
+      <ErrorNote error={error} />
+    </section>
+  );
+}
+
+/** Exports, copy, archive and delete (Share & manage, and Draft tools before the first publish). */
+function SurveyActions({
+  survey,
+  onChanged,
+  exports = true,
+}: {
+  survey: SurveyDetail;
+  onChanged: () => Promise<void> | void;
+  /** Response exports; drafts have no live responses, so Draft tools leaves them out. */
+  exports?: boolean;
+}) {
+  const me = useMe();
+  const router = useRouter();
+  const confirm = useConfirm();
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const act = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      await onChanged();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="panel stack">
+      <h2 style={{ margin: 0 }}>Actions</h2>
+      <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+        {exports && can(me, 'data.export') ? (
+          <>
+            <a className="btn" href={`/api/surveys/${survey.id}/export?format=xlsx`}>
+              Export responses (Excel)
+            </a>
+            <a className="btn" href={`/api/surveys/${survey.id}/export?format=csv`}>
+              Export responses (CSV)
+            </a>
+            <a className="btn" href={`/api/surveys/${survey.id}/export?format=sav`}>
+              Export responses (SPSS .sav)
+            </a>
+          </>
+        ) : null}
+        {can(me, 'survey.create') ? <CopySurveyButton survey={survey} /> : null}
+        {can(me, 'survey.delete') ? (
+          <>
+            {survey.archivedAt ? (
+              <button disabled={busy} onClick={() => void act(() => api(`/surveys/${survey.id}/restore`, { body: {} }))}>
+                Restore from archive
               </button>
-              {templateSaved ? <span className="ok-text small">Saved to your templates.</span> : null}
+            ) : (
+              <button
+                disabled={busy || survey.status === 'LIVE'}
+                title={
+                  survey.status === 'LIVE' ? 'Pause or close the survey first' : 'Hide it from the lists; the link turns everyone away'
+                }
+                onClick={() => void act(() => api(`/surveys/${survey.id}/archive`, { body: {} }))}
+              >
+                Archive
+              </button>
+            )}
+            <button
+              className="danger"
+              disabled={busy || survey.status === 'LIVE'}
+              title={survey.status === 'LIVE' ? 'Pause or close the survey first' : undefined}
+              onClick={async () => {
+                if (
+                  !(await confirm({
+                    title: `Delete ${survey.name}?`,
+                    message: 'The survey disappears from SampCode and its link stops working. Its responses are kept for your records.',
+                    confirmLabel: 'Delete survey',
+                    tone: 'danger',
+                  }))
+                )
+                  return;
+                await act(async () => {
+                  await api(`/surveys/${survey.id}`, { method: 'DELETE' });
+                  router.push('/surveys');
+                });
+              }}
+            >
+              Delete
+            </button>
+          </>
+        ) : null}
+      </div>
+      <ErrorNote error={error} />
+    </section>
+  );
+}
+
+/**
+ * Kunal 2026-12-30: Share & manage and Vendors & redirects stay hidden until the first publish. What a draft
+ * still needs from them sits here, at the top of QA lab: the test link (it works on drafts) and the respondent id variable, who can work on
+ * the survey, the template and file, and copy, archive and delete. The market, vendors and open or
+ * per-country links are chosen in the launch pop-up when the survey is published.
+ */
+function DraftTools({
+  survey,
+  def,
+  presentation,
+  links,
+  readOnly,
+  onChanged,
+  onLinks,
+  onEndVariable,
+  showAccess,
+}: {
+  survey: SurveyDetail;
+  def: SurveyDefinition | null;
+  presentation: Presentation;
+  links: SurveyLinkInfo | null;
+  readOnly: boolean;
+  onChanged: () => Promise<void> | void;
+  onLinks: (l: SurveyLinkInfo) => void;
+  onEndVariable: (param: string | null, previous: string | null) => void;
+  /** Survey access belongs to the Vendors option of Users & permissions (ADR 0072). */
+  showAccess: boolean;
+}) {
+  const me = useMe();
+  return (
+    <div className="stack" data-testid="draft-tools">
+      <section className="panel stack">
+        <h2 style={{ margin: 0 }}>
+          <FlaskConical size={18} aria-hidden="true" /> Draft tools
+        </h2>
+        <p className="muted small" style={{ margin: 0 }}>
+          Share &amp; manage and Vendors &amp; redirects open once the survey is published. Until then, try the survey with its test link:
+          answers are flagged as tests and kept out of reports and quotas.
+        </p>
+        {links ? (
+          <div className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-end', gap: 8 }}>
+            <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+              <CopyField label="Test link" value={links.testUrl} />
             </div>
-          ) : null}
-          {def ? (
-            <div className="row">
-              <button onClick={() => downloadSurveyFile(survey.name, def, presentation)}>Download survey file (.json)</button>
-            </div>
-          ) : null}
-        </section>
-        <section className="panel stack">
-          <h2 style={{ margin: 0 }}>Actions</h2>
-          <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-            {can(me, 'data.export') ? (
-              <>
-                <a className="btn" href={`/api/surveys/${survey.id}/export?format=xlsx`}>
-                  Export responses (Excel)
-                </a>
-                <a className="btn" href={`/api/surveys/${survey.id}/export?format=csv`}>
-                  Export responses (CSV)
-                </a>
-                <a className="btn" href={`/api/surveys/${survey.id}/export?format=sav`}>
-                  Export responses (SPSS .sav)
-                </a>
-              </>
-            ) : null}
-            {can(me, 'survey.create') ? <CopySurveyButton survey={survey} /> : null}
-            {can(me, 'survey.delete') ? (
-              <>
-                {survey.archivedAt ? (
-                  <button disabled={busy} onClick={() => void act(() => api(`/surveys/${survey.id}/restore`, { body: {} }))}>
-                    Restore from archive
-                  </button>
-                ) : (
-                  <button
-                    disabled={busy || survey.status === 'LIVE'}
-                    title={
-                      survey.status === 'LIVE' ? 'Pause or close the survey first' : 'Hide it from the lists; the link turns everyone away'
-                    }
-                    onClick={() => void act(() => api(`/surveys/${survey.id}/archive`, { body: {} }))}
-                  >
-                    Archive
-                  </button>
-                )}
-                <button
-                  className="danger"
-                  disabled={busy || survey.status === 'LIVE'}
-                  title={survey.status === 'LIVE' ? 'Pause or close the survey first' : undefined}
-                  onClick={async () => {
-                    if (
-                      !(await confirm({
-                        title: `Delete ${survey.name}?`,
-                        message: 'The survey disappears from SampCode and its link stops working. Its responses are kept for your records.',
-                        confirmLabel: 'Delete survey',
-                        tone: 'danger',
-                      }))
-                    )
-                      return;
-                    await act(async () => {
-                      await api(`/surveys/${survey.id}`, { method: 'DELETE' });
-                      router.push('/surveys');
-                    });
-                  }}
-                >
-                  Delete
-                </button>
-              </>
-            ) : null}
+            <a className="btn" href={links.testUrl} target="_blank" rel="noreferrer" data-testid="open-test-link">
+              <ExternalLink size={14} aria-hidden="true" /> Open test link
+            </a>
           </div>
-          <ErrorNote error={error} />
-        </section>
+        ) : null}
+        {/* The respondent id variable adds a variable to the questionnaire, so it is chosen before the first publish. */}
+        {links ? (
+          <EndVariable
+            links={links}
+            readOnly={readOnly}
+            taken={namesInUse(def)}
+            onSaved={(l) => {
+              const previous = links.access.endParam ?? null;
+              const next = l.access.endParam ?? null;
+              onLinks(l);
+              if (previous !== next) onEndVariable(next, previous);
+            }}
+          />
+        ) : null}
+      </section>
+      <div className="sc-manage">
+        <div className="stack sc-manage-col">
+          <SurveyTemplateFile survey={survey} def={def} presentation={presentation} readOnly={readOnly} />
+          <SurveyActions survey={survey} onChanged={onChanged} exports={false} />
+        </div>
+        {showAccess ? (
+          <div className="stack sc-manage-col">
+            <ProjectAccess projectId={survey.projectId} isAdmin={me?.role === 'ADMIN'} />
+          </div>
+        ) : null}
       </div>
     </div>
   );

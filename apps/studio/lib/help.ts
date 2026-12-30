@@ -295,10 +295,11 @@ const entries = {
     what: "This survey's client and category, the sample vendors that send respondents, their redirect end links and who may open the survey.",
     how: [
       'Pick a vendor from your Companies list (or a built-in one) and click "+ Add vendor"; check its end links and save.',
-      'Before publishing, optionally set survey redirect defaults for statuses a vendor leaves empty; after publishing, end links come from the vendor details on the Companies page.',
+      'End links come from the vendor details on the Companies page; a vendor added here also joins every country of the survey.',
       'Add members with assigned survey access under Survey access.',
     ],
-    where: 'Every survey has its own vendors, end links and tracking: there are no survey folders to group them (issue #144).',
+    where:
+      'This tab opens once the survey is published. Every survey has its own vendors, end links and tracking: there are no survey folders to group them (issue #144).',
   },
   'section.reportal': {
     title: 'Reportal link',
@@ -318,7 +319,8 @@ const entries = {
       'Open "Access & schedule" to add a password, a custom URL ending, start and end dates or a response limit.',
       'Use Pause, Resume and Close to control when new respondents are accepted.',
     ],
-    where: 'Whenever you need the survey link, or want to change who can take the survey and when.',
+    where:
+      'This tab opens once the survey is published. Before that, the test link, respondent id variable, template, copy and delete are under Draft tools in QA lab.',
     tip: 'Once the survey is live, Build, JSON, Programmer, AI & import and Design are hidden. Click Edit questions and confirm to bring them back.',
   },
   'tab.build': {
@@ -390,6 +392,7 @@ const entries = {
       'Choose how many test respondents and click "Run QA".',
       'Fix the problems in the report.',
       'Save test cases and run them after every change.',
+      'While the survey is a draft, Draft tools at the top has the test link, the respondent id variable, survey access, template and file, and copy, archive and delete.',
     ],
     where: 'Run it before every publish. It saves no responses and never touches quotas.',
   },
@@ -968,20 +971,23 @@ const entries = {
   // ---------------------------------------------------------------- settings
   'section.team': {
     title: 'Users and permissions',
-    what: 'Everyone in your organization, their role (admin, programmer, viewer or interviewer), which surveys they see and, for programmers, what they may do.',
+    what: 'Everyone in your organization, their role (admin, programmer, viewer or interviewer), which surveys they see, what they may do in each option of SampCode and, for viewers and interviewers, how long their access lasts.',
     how: [
       'Under "Add a team member", enter the name, email and a first password and choose a role.',
-      'For a programmer, tick the permissions: add new surveys, edit, publish, delete, download data, share reportal links.',
-      "Set survey access to all surveys, or to assigned surveys only (add them in a survey's Vendors & redirects tab).",
-      'Click "Change permissions of …" on a row to change a member\'s boxes later.',
+      'For a programmer or viewer, set what they may do per option: Access (switches the option on or off for them), Edit and Delete. "Full" on a row gives the whole option; "Full access" at the top gives everything in one click.',
+      'For a viewer or interviewer, set an access period: from and until dates, or 7, 30 or 90 days. When it ends they are signed out and cannot sign in until you extend it.',
+      'Click "Permissions" or "Access period" on a member\'s row to change them later, and Disable or Enable to stop or restore their account.',
     ],
     where: 'Use it when someone joins or leaves, or needs different rights. Changes apply to their next action.',
-    tip: 'A viewer with assigned survey access can read only those surveys and their members-only reportal links.',
+    tip: 'Administrators always have full access. To limit an administrator, make them a programmer first.',
   },
   'page.users': {
     title: 'Users & permissions',
-    what: 'Create users with exactly the permissions they need, as checkboxes (issue #145).',
-    how: ['Add a member and tick their permissions.', "Change a member's role, survey access or permissions from the list."],
+    what: 'Create users and decide, option by option, whether they can open it, edit in it or delete in it.',
+    how: [
+      'Add a member and set their permissions grid, or give full access in one click.',
+      "Change a member's role, survey access, permissions or access period from the list.",
+    ],
     where: 'Settings > Users & permissions, for administrators.',
   },
   'section.ai': {

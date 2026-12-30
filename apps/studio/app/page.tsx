@@ -34,7 +34,8 @@ import {
 import { api } from '@/lib/api';
 import { surveyStatusLabel } from '@/lib/surveyStatus';
 import { useMe } from '@/lib/useMe';
-import { can } from '@/lib/permissions';
+import { can, canDo } from '@/lib/permissions';
+import { useRouter } from 'next/navigation';
 import { useThemeModule } from '@/lib/theme/ThemeProvider';
 import { ErrorNote, Shell } from '@/components/Shell';
 import { DashboardSurveys } from '@/components/neon/DashboardSurveys';
@@ -153,10 +154,18 @@ export default function DashboardPage() {
   const cell = (id: string) => ({ className: `nx-dash-cell w-${layout.width(id)}`, 'data-card': id });
 
   const load = useCallback(() => api<Summary>('/dashboard').then(setData, setError), []);
+  // ADR 0072: a member whose Dashboard access is switched off starts on All surveys instead.
+  const router = useRouter();
+  const noDashboard = !!me && me.role !== 'INTERVIEWER' && !canDo(me, 'dashboard');
   useEffect(() => {
+    if (noDashboard) router.replace(canDo(me, 'surveys') ? '/surveys' : '/settings/appearance');
+  }, [noDashboard, me, router]);
+  const dashboardOk = !!me && canDo(me, 'dashboard');
+  useEffect(() => {
+    if (!dashboardOk) return;
     void load();
     void api<{ configured: boolean; model?: string }>('/ai/status').then(setAi, () => undefined);
-  }, [load]);
+  }, [load, dashboardOk]);
   const closeDialog = useCallback(() => setDialog(null), []);
 
   const latest = data?.recentSurveys[0] ?? null;

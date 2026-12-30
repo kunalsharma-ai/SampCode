@@ -29,9 +29,17 @@ interface SurveySecurityData extends SecurityCatalog {
   }>;
 }
 
-export function SurveySecurity({ surveyId, published }: { surveyId: string; published: boolean }) {
+export function SurveySecurity({
+  surveyId,
+  published,
+  readOnly: lockedOut = false,
+}: {
+  surveyId: string;
+  published: boolean;
+  readOnly?: boolean;
+}) {
   const me = useMe();
-  const readOnly = me?.role === 'VIEWER';
+  const readOnly = lockedOut || me?.role === 'VIEWER';
   const [data, setData] = useState<SurveySecurityData | null>(null);
   const [scope, setScope] = useState('survey');
   const [error, setError] = useState<unknown>(null);

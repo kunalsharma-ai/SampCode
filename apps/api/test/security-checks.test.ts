@@ -20,6 +20,7 @@ import { createApp, type ApiApp } from '../src/http/app';
 import { NetworkReputationService } from '../src/quality/network-reputation.service';
 import { EntrySecurity } from '../src/security/entry-security';
 import { PrismaService } from '../src/common/prisma.service';
+import { accessForRoute } from '../src/auth/permissions';
 import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `sc${Date.now().toString(36)}`;
@@ -142,6 +143,15 @@ describe('Security settings', () => {
     expect(byCode.BETA.effective.captcha).toEqual({ on: false, from: 'organization' });
     await http.put('/api/organization/security').set(auth).send({ nonsense: true }).expect(400);
     await clearAll();
+  });
+
+  it('follows the permission grid: survey and vendor checks are Vendors, company checks are Companies', () => {
+    expect(accessForRoute('PUT', '/api/surveys/:id/security')).toEqual({ option: 'vendors', action: 'edit' });
+    expect(accessForRoute('GET', '/api/surveys/:id/security')).toEqual({ option: 'vendors', action: 'view' });
+    expect(accessForRoute('PUT', '/api/vendors/:id/security')).toEqual({ option: 'vendors', action: 'edit' });
+    expect(accessForRoute('PUT', '/api/companies/:id/security')).toEqual({ option: 'companies', action: 'edit' });
+    // Organization defaults are for administrators only (by role), like the other organization settings.
+    expect(accessForRoute('PUT', '/api/organization/security')).toBeNull();
   });
 
   it('writes every change to the audit log', async () => {
