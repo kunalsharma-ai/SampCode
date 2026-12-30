@@ -83,6 +83,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { InfoTip } from '@/components/neon/InfoTip';
+import { SurveySecurity } from '@/components/SurveySecurity';
 import { SurveyVendors } from '@/components/SurveyVendors';
 import { ReportalLink } from '@/components/ReportalLink';
 import { SurveyDetails } from '@/components/SurveyDetails';
@@ -787,6 +788,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         />
       ) : null}
       {tab === 'vendors' ? <SurveyVendors projectId={survey.projectId} surveyId={id} published={isLive} /> : null}
+      {tab === 'vendors' ? <SurveySecurity surveyId={id} published={isLive} /> : null}
       {tab === 'build' || tab === 'json' ? (
         // Kunal 2026-12-26: no Logic check pane beside the editor, so the question card runs to the right edge.
         // The full check lives under QA lab; here only a one-line notice shows while errors stop publishing.

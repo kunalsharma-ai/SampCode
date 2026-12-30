@@ -107,6 +107,8 @@ import { QaService } from './qa/qa.service';
 import { RdgService } from './qa/rdg.service';
 import { TestCasesController, testCasesControllerRoutes } from './qa/test-cases.controller';
 import { NetworkReputationService } from './quality/network-reputation.service';
+import { EntrySecurity } from './security/entry-security';
+import { SecurityController, securityControllerRoutes } from './security/security.controller';
 import {
   FraudBlocksController,
   QualityController,
@@ -192,6 +194,7 @@ export const PROVIDERS: Array<[Token, Factory]> = [
         get(PlanService),
         get(CaptureService),
         get(NetworkReputationService),
+        get(EntrySecurity),
       ),
   ],
   [ChangeSetsService, (get) => new ChangeSetsService(get(PrismaService), get(AuditService), get(SurveysService))],
@@ -211,6 +214,7 @@ export const PROVIDERS: Array<[Token, Factory]> = [
       ),
   ],
   [NetworkReputationService, (get) => new NetworkReputationService(get(PrismaService))],
+  [EntrySecurity, (get) => new EntrySecurity(get(PrismaService), get(NetworkReputationService))],
   [TranscriptionService, (get) => new TranscriptionService(get(PrismaService), get(FileStore))],
   [
     PhoneService,
@@ -336,6 +340,7 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
     (get) => new SurveysController(get(SurveysService), get(PrismaService), get(ExportRunner), get(AuditService), get(AccessService)),
   ],
   [CompaniesController, (get) => new CompaniesController(get(PrismaService), get(AuditService))],
+  [SecurityController, (get) => new SecurityController(get(PrismaService), get(AuditService), get(AccessService))],
   [
     VendorsController,
     (get) => new VendorsController(get(PrismaService), get(AuditService), get(RedirectService), get(SecretBox), get(AccessService)),
@@ -412,6 +417,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => surveysControllerRoutes(r, get(SurveysController), kit),
   (r, get, kit) => vendorsControllerRoutes(r, get(VendorsController), kit),
   (r, get, kit) => companiesControllerRoutes(r, get(CompaniesController), kit),
+  (r, get, kit) => securityControllerRoutes(r, get(SecurityController), kit),
   (r, get, kit) => libraryControllerRoutes(r, get(LibraryController), kit),
   (r, get, kit) => interviewControllerRoutes(r, get(InterviewController), kit),
   (r, get, kit) => qaControllerRoutes(r, get(QaController), kit),

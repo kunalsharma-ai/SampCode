@@ -5,7 +5,7 @@
  *   /r/:token                    the respondent's session (bookmarkable to resume)
  * The server decides routing; this app renders the page it is given and posts answers back.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Honeypot,
   SurveyFooter,
@@ -94,12 +94,36 @@ type State =
       message: string;
       redirectUrl: string | null;
       isTest: boolean;
+      /** Set for a recorded real interview (Cookie validation, ADR 0075). */
+      surveyId?: string;
       look?: Look;
       /** End page heading, countdown and labels (older servers send none). */
       end?: EndPageText & { delaySeconds: number; fallback: boolean };
     }
   | { state: 'unavailable'; message: string }
-  | { state: 'password'; title: string; wrong: boolean; look?: Look };
+  | { state: 'password'; title: string; wrong: boolean; look?: Look }
+  /** Captcha security check (ADR 0075). */
+  | {
+      state: 'captcha';
+      title: string;
+      prompt: string;
+      answerLabel: string;
+      continueLabel: string;
+      wrongText: string;
+      challenge: string;
+      wrong: boolean;
+      look?: Look;
+    };
+
+/**
+ * Cookie validation (ADR 0075): once a real interview has ended, the browser keeps a cookie for the survey,
+ * so a second visit with another respondent id can be turned away when the check is on.
+ */
+function rememberFinished(surveyId: string | undefined) {
+  if (!surveyId) return;
+  const name = `sc_done_${surveyId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60)}`;
+  document.cookie = `${name}=1; Max-Age=${180 * 24 * 3600}; Path=/; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`;
+}
 
 /**
  * Browser traits for the same-device check (Milestone 12). Only coarse values every site can read; no
@@ -151,7 +175,7 @@ export function App() {
       setView(s);
       setErrors({});
       if (s.state !== 'unavailable' && s.look) {
-        if (s.state === 'password') document.title = s.title;
+        if (s.state === 'password' || s.state === 'captcha') document.title = s.title;
         setLook(s.look);
         document.documentElement.lang = s.look.language;
         document.documentElement.dir = textDirection(s.look.language);
@@ -166,6 +190,7 @@ export function App() {
         requestAnimationFrame(() => document.querySelector<HTMLElement>('.zx-card')?.focus());
       }
       if (s.state === 'finished') {
+        if (!s.isTest) rememberFinished(s.surveyId);
         // The end page counts down and redirects itself.
         document.title = s.end?.title || document.title;
         window.scrollTo({ top: 0 });
@@ -174,9 +199,13 @@ export function App() {
     [resetSignals],
   );
 
-  /** Enter through an /s/ link; `password` when the open link asks for one. */
+  /** The open link's password, kept so a captcha after it can enter again with it. */
+  const passwordRef = useRef<string | undefined>(undefined);
+  /** Enter through an /s/ link; `password` when the open link asks for one, `captcha` to answer the check. */
   const enter = useCallback(
-    async (surveyKey: string, password?: string) => {
+    async (surveyKey: string, password?: string, captcha?: { token: string; answer: string }) => {
+      passwordRef.current = password ?? passwordRef.current;
+      const pw = passwordRef.current;
       const query = Object.fromEntries(new URLSearchParams(window.location.search));
       // Coarse hints for device rules (iPads report a desktop user agent), whether automation software
       // drives the browser, and the traits behind the same-device check.
@@ -184,12 +213,14 @@ export function App() {
         touch: navigator.maxTouchPoints > 0,
         screenShortSide: Math.min(window.screen.width, window.screen.height),
         automation: navigator.webdriver === true,
+        cookies: navigator.cookieEnabled,
         traits: deviceTraits(),
       };
       const { data } = await api<State & { token?: string }>(`/public/s/${surveyKey}/start`, {
         query,
         client,
-        ...(password !== undefined ? { password } : {}),
+        ...(pw !== undefined ? { password: pw } : {}),
+        ...(captcha ? { captcha } : {}),
       });
       if (data.state === 'in_progress' && data.token) {
         setToken(data.token);
@@ -374,6 +405,24 @@ export function App() {
               }
             }}
           />
+        ) : view.state === 'captcha' ? (
+          <CaptchaGate
+            key={view.challenge}
+            view={view}
+            busy={busy}
+            onSubmit={async (answer) => {
+              const key = window.location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)/)?.[1];
+              if (!key) return;
+              setBusy(true);
+              try {
+                await enter(key, undefined, { token: view.challenge, answer });
+              } catch {
+                setFatal('We could not load the survey. Please check your connection and try again.');
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
         ) : view.state === 'unavailable' ? (
           <div className="zx-card">
             <p>{view.message}</p>
@@ -506,6 +555,59 @@ function PasswordGate({ title, wrong, busy, onSubmit }: { title: string; wrong: 
         <span />
         <button type="submit" className="zx-button" disabled={busy || !pw}>
           Start survey
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Captcha security check: a short sum before the first question (ADR 0075). */
+function CaptchaGate({
+  view,
+  busy,
+  onSubmit,
+}: {
+  view: Extract<State, { state: 'captcha' }>;
+  busy: boolean;
+  onSubmit: (answer: string) => void;
+}) {
+  const [answer, setAnswer] = useState('');
+  return (
+    <form
+      className="zx-card zx-captcha"
+      data-testid="captcha"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (answer.trim()) onSubmit(answer.trim());
+      }}
+    >
+      <h1 className="zx-title">{view.title}</h1>
+      <p className="zx-help" id="zx-captcha-prompt">
+        {view.prompt}
+      </p>
+      <label className="zx-text" htmlFor="zx-captcha-answer">
+        {view.answerLabel}
+      </label>
+      <input
+        id="zx-captcha-answer"
+        className="zx-input"
+        inputMode="numeric"
+        autoComplete="off"
+        value={answer}
+        onChange={(e) => setAnswer(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+        aria-invalid={view.wrong || undefined}
+        aria-describedby={view.wrong ? 'zx-captcha-prompt zx-captcha-error' : 'zx-captcha-prompt'}
+        autoFocus
+      />
+      {view.wrong ? (
+        <p id="zx-captcha-error" className="zx-error" role="alert">
+          {view.wrongText}
+        </p>
+      ) : null}
+      <div className="zx-actions">
+        <span />
+        <button type="submit" className="zx-button" disabled={busy || !answer.trim()}>
+          {view.continueLabel}
         </button>
       </div>
     </form>

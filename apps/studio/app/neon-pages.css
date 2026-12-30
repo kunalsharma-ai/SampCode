@@ -1938,3 +1938,64 @@ input.nx-rule-message {
   font-weight: 600;
   padding: 0 4px;
 }
+
+/* Security checks (ADR 0075): two columns of checks, each with Inherit / On / Off. */
+.sec-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  gap: 0 28px;
+}
+.sec-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--q-border);
+}
+.sec-label {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+.sec-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--q-accent);
+}
+.sec-icon-captcha,
+.sec-icon-tor {
+  color: var(--q-danger, #e5484d);
+}
+.sec-icon-gate {
+  color: var(--q-success, #30a46c);
+}
+.sec-icon-geolocation,
+.sec-icon-duplicates {
+  color: var(--q-warning, #f76b15);
+}
+.sec-control {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex: none;
+}
+.sec-control .segmented button {
+  padding: 4px 10px;
+  font-size: 0.85rem;
+}
+@media (max-width: 560px) {
+  .sec-grid {
+    grid-template-columns: 1fr;
+  }
+  .sec-row {
+    flex-direction: column;
+  }
+  .sec-control {
+    align-items: flex-start;
+  }
+}
