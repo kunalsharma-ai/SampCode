@@ -151,7 +151,8 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await editor.getByTestId('callback-settings').getByLabel('Complete', { exact: true }).check();
   await editor.getByRole('button', { name: 'Save vendor' }).click();
   await expect(page.getByTestId('vendor-editor')).toHaveCount(0);
-  await expect(page.getByRole('cell', { name: /Panel vid=PN/ })).toBeVisible();
+  // First: the vendor list. Added after launch, the vendor also joins the survey's country, which lists it too.
+  await expect(page.getByRole('cell', { name: /Panel vid=PN/ }).first()).toBeVisible();
 
   // Redirect QA by country shows which rule wins. Exact: the survey's country (Germany) lists the vendor too.
   await page

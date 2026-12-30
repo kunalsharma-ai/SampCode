@@ -58,7 +58,8 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   const editor = page.getByTestId('vendor-editor');
   await expect(editor.getByLabel('Vendor ID on links (vid)')).toHaveValue('PN');
   await editor.getByRole('button', { name: 'Save vendor' }).click();
-  await expect(page.getByRole('cell', { name: /Panel vid=PN/ })).toBeVisible();
+  // First: the vendor list. Added after launch, the vendor also joins the survey's country, which lists it too.
+  await expect(page.getByRole('cell', { name: /Panel vid=PN/ }).first()).toBeVisible();
   await page.getByRole('tab', { name: 'Quality & fieldwork' }).click();
   const settings = page.getByTestId('quality-settings');
   await settings.getByLabel('Minimum length (seconds)').fill('30');
