@@ -74,5 +74,6 @@ they are accepted; a later record supersedes an earlier one.
 | [0067](0067-vendor-status-and-links.md)               | Vendor status (Active, Hold, Closed) and vendor link placeholder              | Accepted                                               |
 | [0068](0068-survey-background-picture-and-fonts.md)   | Survey background picture options (fit, wash, logo) and a font list           | Accepted                                               |
 | [0069](0069-complete-vendor-registration.md)          | Only vendors with complete details can be added to a survey                   | Accepted                                               |
+| [0070](0070-survey-invoicing.md)                      | Survey invoicing: Invoicing status after Closed and an invoice per survey     | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.
