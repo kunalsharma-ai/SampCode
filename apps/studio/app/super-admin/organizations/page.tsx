@@ -23,6 +23,8 @@ interface OrgRow {
   admins: Array<{ id: string; email: string; name: string }>;
   lastActiveAt: string | null;
   overrides: number;
+  /** Plan & billing: a plan the organization's administrator asked for (answered by changing the plan). */
+  planRequest: { plan: string; planName: string; requestedAt: string; requestedByEmail: string | null } | null;
 }
 
 interface Created {
@@ -260,7 +262,19 @@ export default function OrganizationsPage() {
                       </span>
                     ) : null}
                   </td>
-                  <td>{o.planName}</td>
+                  <td>
+                    {o.planName}
+                    {o.planRequest ? (
+                      <span
+                        className="badge warn"
+                        style={{ marginLeft: 6 }}
+                        data-testid="org-plan-request"
+                        title={`Asked ${fmtDate(o.planRequest.requestedAt)}${o.planRequest.requestedByEmail ? ` by ${o.planRequest.requestedByEmail}` : ''}. Set the plan to answer it.`}
+                      >
+                        wants {o.planRequest.planName}
+                      </span>
+                    ) : null}
+                  </td>
                   <td>
                     <StatusBadge status={o.subscriptionStatus} suspended={!!o.suspendedAt} />
                   </td>
