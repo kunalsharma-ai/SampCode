@@ -98,8 +98,17 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   await expect(stripStat('Completes')).toHaveText('1');
   await page.getByRole('tab', { name: 'Share & manage' }).click();
   await expect(stripStat('Starts')).toHaveText('1');
-  await strip.getByTestId('fieldwork-strip-open').click();
-  await expect(page.getByRole('tab', { name: 'Quality & fieldwork' })).toHaveAttribute('aria-selected', 'true');
+  // Details opens the full Fieldwork card right below the strip; a second press hides it again (Kunal, 2026-12-30).
+  const details = strip.getByTestId('fieldwork-strip-open');
+  await expect(details).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('fieldwork')).toHaveCount(0);
+  await details.click();
+  await expect(details).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('fieldwork').getByRole('group', { name: 'Awaiting review' })).toContainText('1');
+  await details.click();
+  await expect(details).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('fieldwork')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Quality & fieldwork' }).click();
   await item.getByLabel('Select E2E-FAST').check();
   await queue.getByLabel('Review note').fill('Speeder, keyboard mashing');
   await queue.getByRole('button', { name: 'Reject selected' }).click();
