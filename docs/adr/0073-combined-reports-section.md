@@ -64,8 +64,9 @@ button. Until now SampCode only had per-survey analysis and the dashboard's tota
   programmers, the `data.export` permission. CSV cells that start with `= + - @` are prefixed against
   formula injection. The Excel file has the report sheet (header, rows, bold total row, number formats) and
   a Columns sheet explaining each column.
-- **Studio.** A Reports group (FileBarChart icon) after Automation opens to the five reports and stays open
-  on a report page; `/reports` opens the Overall report. The page (`components/BusinessReport.tsx`) has the
+- **Studio.** One Reports entry (FileBarChart icon) right after Automation in the left menu, highlighted on
+  every report page; `/reports` opens the Overall report. No sub-items in the menu (Kunal 2026-12-30): the
+  five reports are the tabs at the top of the page. The page (`components/BusinessReport.tsx`) has the
   PageHeader with an (i) card, report pills, a Filters panel with a date preset + dates, multi-pick filters,
   column chips (remove, Add column, Default columns; remembered per report in this browser), Run report,
   KPI tiles, a sortable table with a sticky total row, notes, and Excel/CSV downloads of exactly what is

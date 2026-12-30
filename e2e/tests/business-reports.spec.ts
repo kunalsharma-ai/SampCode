@@ -18,7 +18,7 @@ const definition = {
   pages: [{ id: 'P1', questions: [{ id: 'AGE', type: 'numeric', text: 'How old are you?', min: 0, max: 120 }] }],
 };
 
-test('reports: left menu group, overall report with filters and columns, other reports, downloads', async ({ page }) => {
+test('reports: one left menu entry, overall report with filters and columns, other reports, downloads', async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/login');
@@ -68,18 +68,18 @@ test('reports: left menu group, overall report with filters and columns, other r
   ] as const)
     await respond(vid, uid, age);
 
-  // The Reports group sits right after Automation and opens to the five reports.
+  // One Reports entry right after Automation, no sub-items (Kunal 2026-12-30): the reports are tabs on the page.
   await page.goto('/');
-  await expect(page.getByTestId('nav-reports')).toBeVisible();
-  const labels = await page.locator('nav.nx-nav > a, nav.nx-nav > div > button').allInnerTexts();
-  const names = labels.map((l) => l.trim());
+  const menu = page.getByRole('complementary', { name: 'Main' });
+  const reportsLink = menu.getByRole('link', { name: 'Reports', exact: true });
+  await expect(reportsLink).toBeVisible();
+  const names = (await page.locator('nav.nx-nav > a').allInnerTexts()).map((l) => l.trim());
   expect(names.indexOf('Reports')).toBe(names.indexOf('Automation') + 1);
-  await page.getByTestId('nav-reports').click();
-  await expect(page.getByTestId('nav-reports')).toHaveAttribute('aria-expanded', 'true');
   for (const t of ['Overall report', 'Conversion report', 'Client report', 'Vendor report', 'Clicks report'])
-    await expect(page.getByRole('group', { name: 'Reports' }).getByRole('link', { name: t })).toBeVisible();
-  await page.getByTestId('nav-report-overall').click();
+    await expect(menu.getByRole('link', { name: t })).toHaveCount(0);
+  await reportsLink.click();
   await expect(page).toHaveURL(/\/reports\/overall$/);
+  await expect(reportsLink).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { level: 1, name: /Overall report/ })).toBeVisible();
 
   // The report runs by itself: one row per vendor with clicks, completes and conversion.
@@ -145,7 +145,7 @@ test('reports: left menu group, overall report with filters and columns, other r
   await expect(a1).toContainText('Not reviewed');
   await expect(page.getByTestId('report-result').getByRole('columnheader', { name: 'IP Address' })).toBeVisible();
   await shot(page, 'reports-03-conversion', true);
-  await page.getByTestId('nav-report-client').click();
+  await page.getByRole('navigation', { name: 'Reports' }).getByRole('link', { name: 'Client report' }).click();
   await expect(page.getByTestId('filter-categories')).toContainText('B2B');
   expect(await filterIds()).toEqual([
     'filter-clients',
@@ -157,12 +157,13 @@ test('reports: left menu group, overall report with filters and columns, other r
   ]);
   await expect(page.getByTestId('report-result').getByRole('row', { name: /Acme Foods/ })).toContainText('50%');
   await shot(page, 'reports-04-client', true);
-  await page.getByTestId('nav-report-vendor').click();
+  await page.getByRole('navigation', { name: 'Reports' }).getByRole('link', { name: 'Vendor report' }).click();
   await expect(page.getByTestId('filter-vendors')).toBeVisible();
   expect(await filterIds()).toEqual(['filter-vendors', 'filter-projects']);
   await expect(page.getByTestId('report-result').getByRole('row', { name: /Quick Panel/ })).toContainText('QP');
   await shot(page, 'reports-05-vendor', true);
-  await page.getByTestId('nav-report-clicks').click();
+  await page.getByRole('navigation', { name: 'Reports' }).getByRole('link', { name: 'Clicks report' }).click();
+  await expect(reportsLink).toHaveAttribute('aria-current', 'page');
   await expect(page.getByTestId('filter-responseStatuses')).toBeVisible();
   expect(await filterIds()).toEqual(['filter-vendors', 'filter-responseStatuses', 'filter-projects', 'filter-countries']);
   await expect(page.getByTestId('report-result')).toContainText('6 rows');
