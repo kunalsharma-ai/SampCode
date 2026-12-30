@@ -107,10 +107,52 @@ export interface SecurityLayers {
   organization?: unknown;
 }
 
-export type ResolvedSecurity = Record<SecurityKey, { on: boolean; from: SecurityLevel }>;
+/**
+ * What some checks need before they can work (Kunal, 2026-12-30): a check whose setup is missing cannot be
+ * turned on, and a check that was turned on before its setup was removed counts as off at entry.
+ */
+export interface SecuritySetup {
+  /** IPinfo is set up and switched on in Settings > Integrations. */
+  ipinfo: boolean;
+  /** The organization keeps data inside the deployment, so outside lookups (IPinfo) are not made. */
+  externalBlocked?: boolean;
+  /** The edge network passes the respondent's country (GEO_COUNTRY_HEADER), so location works without IPinfo. */
+  edgeCountry?: boolean;
+}
 
-/** Each check's effective value and the level it came from. */
-export function resolveSecurity(layers: SecurityLayers): ResolvedSecurity {
+/** Where the missing setup is done, for the studio's link. */
+export const SECURITY_SETUP_LINK = { href: '/settings/integrations', label: 'Settings > Integrations' } as const;
+
+/** Why a check cannot work with this setup, or null when it can. Checks not listed here need no setup. */
+export function securityUnavailable(key: SecurityKey, setup: SecuritySetup | undefined): string | null {
+  if (!setup) return null;
+  const lookups = setup.ipinfo && !setup.externalBlocked;
+  const why = setup.ipinfo
+    ? 'This organization blocks outside data processors, so IPinfo lookups are not made.'
+    : 'Needs IPinfo, which is not set up yet.';
+  if (key === 'tor' && !lookups) return why;
+  if (key === 'geolocation' && !lookups && !setup.edgeCountry) return why;
+  return null;
+}
+
+/** Every check that cannot work with this setup, with the reason. */
+export function unavailableSecurity(setup: SecuritySetup | undefined): Partial<Record<SecurityKey, string>> {
+  const out: Partial<Record<SecurityKey, string>> = {};
+  for (const k of SECURITY_KEYS) {
+    const why = securityUnavailable(k, setup);
+    if (why) out[k] = why;
+  }
+  return out;
+}
+
+/**
+ * Each check's effective value and the level it came from. `wanted` is what the saved choices say; `on` is
+ * false when the check's setup is missing (then `unavailable` says why), so the check does not run.
+ */
+export type ResolvedSecurity = Record<SecurityKey, { on: boolean; from: SecurityLevel; wanted: boolean; unavailable?: string }>;
+
+/** Each check's effective value and the level it came from (off when its setup is missing). */
+export function resolveSecurity(layers: SecurityLayers, setup?: SecuritySetup): ResolvedSecurity {
   const order: Array<[SecurityLevel, SecurityLayer]> = [
     ['vendor', readSecurityLayer(layers.vendor)],
     ['survey', readSecurityLayer(layers.survey)],
@@ -120,7 +162,9 @@ export function resolveSecurity(layers: SecurityLayers): ResolvedSecurity {
   const out = {} as ResolvedSecurity;
   for (const k of SECURITY_KEYS) {
     const hit = order.find(([, l]) => l[k] !== undefined);
-    out[k] = hit ? { on: hit[1][k]!, from: hit[0] } : { on: SECURITY_BUILT_IN[k], from: 'default' };
+    const [from, wanted] = hit ? [hit[0], hit[1][k]!] : (['default', SECURITY_BUILT_IN[k]] as const);
+    const unavailable = securityUnavailable(k, setup);
+    out[k] = unavailable ? { on: false, from, wanted, unavailable } : { on: wanted, from, wanted };
   }
   return out;
 }

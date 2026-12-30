@@ -6,7 +6,10 @@
  *  - A survey's Vendors & redirects tab: the whole survey, or one vendor on it (Inherit / On / Off).
  * The most specific saved choice wins: vendor on this survey > survey > vendor company > organization.
  * The checks run only for real respondents of a published survey, never for test links or previews.
+ * A check whose setup is missing (IPinfo for TOR detection and Geolocation) is greyed out and cannot be
+ * turned on until the setup is done; one saved On before the setup was removed shows as inactive.
  */
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Ban,
@@ -39,13 +42,17 @@ export type SecurityKey =
   | 'cookies';
 export type SecurityLayer = Partial<Record<SecurityKey, boolean>>;
 export type SecurityLevel = 'vendor' | 'survey' | 'company' | 'organization' | 'default';
-export type Effective = Record<SecurityKey, { on: boolean; from: SecurityLevel }>;
+export type Effective = Record<SecurityKey, { on: boolean; from: SecurityLevel; wanted?: boolean; unavailable?: string }>;
 
 export interface SecurityCatalog {
   checks: Array<{ key: SecurityKey; label: string; summary: string }>;
   levels: Record<SecurityLevel, string>;
   /** IPinfo is set up in Settings > Integrations (TOR detection and location lookups need it). */
   ipinfo: boolean;
+  /** Checks that cannot be used yet because their setup is missing, with the reason. */
+  unavailable?: Partial<Record<SecurityKey, string>>;
+  /** Where that setup is done. */
+  setupLink?: { href: string; label: string };
 }
 
 const ICONS: Record<SecurityKey, LucideIcon> = {
@@ -128,21 +135,35 @@ export function SecurityChecks({
           const Icon = ICONS[c.key] ?? ShieldCheck;
           const value = mode === 'defaults' ? (draft[c.key] ? 'on' : 'off') : choiceOf(draft, c.key);
           const applied = inherited(c.key);
-          const needsIpinfo = (c.key === 'tor' || c.key === 'geolocation') && !catalog.ipinfo;
+          const why = catalog.unavailable?.[c.key];
+          const link = catalog.setupLink ?? { href: '/settings/integrations', label: 'Settings > Integrations' };
+          // Saved On (here, or below when this level inherits) while the setup is missing: kept, but not run.
+          const inactive = !!why && (value === 'on' || (value === 'inherit' && !!applied?.wanted));
           return (
-            <li key={c.key} className="sec-row" data-testid={`security-${c.key}`}>
+            <li
+              key={c.key}
+              className={`sec-row${why ? ' sec-unavailable' : ''}`}
+              data-testid={`security-${c.key}`}
+              data-unavailable={why ? 'true' : undefined}
+            >
               <div className="sec-label">
                 <Icon size={18} aria-hidden="true" className={`sec-icon sec-icon-${c.key}`} />
                 <div>
-                  <strong>{c.label}</strong>
+                  <strong>
+                    {c.label}
+                    {why ? (
+                      <span className="sec-badge" data-testid={`security-${c.key}-setup-needed`}>
+                        {inactive ? 'Inactive' : 'Setup needed'}
+                      </span>
+                    ) : null}
+                  </strong>
                   <p className="muted small" style={{ margin: 0 }}>
                     {c.summary}
                   </p>
-                  {needsIpinfo ? (
-                    <p className="warn-text small" style={{ margin: 0 }}>
-                      {c.key === 'tor'
-                        ? 'IPinfo is not set up, so this check cannot see TOR yet.'
-                        : 'Without IPinfo only the edge network country (if configured) is used.'}
+                  {why ? (
+                    <p className="warn-text small" style={{ margin: 0 }} data-testid={`security-${c.key}-why`}>
+                      {inactive ? 'Saved as On, but it does not run until the setup is done. ' : 'Turned off until the setup is done. '}
+                      {why} <Link href={link.href}>Set it up in {link.label}</Link>
                     </p>
                   ) : null}
                 </div>
@@ -155,7 +176,8 @@ export function SecurityChecks({
                       type="button"
                       role="radio"
                       aria-checked={value === ch}
-                      disabled={readOnly || busy}
+                      disabled={readOnly || busy || (!!why && ch === 'on')}
+                      title={why && ch === 'on' ? why : undefined}
                       onClick={() => (mode === 'defaults' ? set(c.key, ch === 'on' ? 'on' : 'off') : set(c.key, ch))}
                     >
                       {label[ch]}
@@ -164,7 +186,8 @@ export function SecurityChecks({
                 </div>
                 {applied && value === 'inherit' ? (
                   <span className={`small ${applied.on ? 'ok-text' : 'muted'}`} data-testid={`security-${c.key}-now`}>
-                    {applied.on ? 'On' : 'Off'} · from {catalog.levels[applied.from] ?? applied.from}
+                    {applied.on ? 'On' : applied.wanted && why ? 'On (inactive)' : 'Off'} · from{' '}
+                    {catalog.levels[applied.from] ?? applied.from}
                   </span>
                 ) : null}
               </div>
@@ -206,7 +229,9 @@ export function resolveLayers(catalog: SecurityCatalog, levels: Array<[SecurityL
   const out = {} as Effective;
   for (const { key } of catalog.checks) {
     const hit = levels.find(([, l]) => l?.[key] !== undefined);
-    out[key] = hit ? { on: !!hit[1]![key], from: hit[0] } : { on: false, from: 'default' };
+    const [from, wanted] = hit ? [hit[0], !!hit[1]![key]] : (['default', false] as const);
+    const unavailable = catalog.unavailable?.[key];
+    out[key] = { on: wanted && !unavailable, from, wanted, ...(unavailable ? { unavailable } : {}) };
   }
   return out;
 }

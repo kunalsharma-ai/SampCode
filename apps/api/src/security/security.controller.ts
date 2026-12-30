@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException } from '../http/errors';
+import { ForbiddenException, NotFoundException, UnprocessableEntityException } from '../http/errors';
 import type { Router } from 'express';
 import type { RouteKit } from '../http/routes';
 import { z } from 'zod';
@@ -7,9 +7,12 @@ import {
   SECURITY_CHECKS,
   SECURITY_KEYS,
   SECURITY_LEVEL_LABEL,
+  SECURITY_SETUP_LINK,
   readSecurityLayer,
   resolveSecurity,
   type SecurityLayer,
+  type SecuritySetup,
+  unavailableSecurity,
 } from '@zapx/quality-core';
 import { type PrismaService } from '../common/prisma.service';
 import { type AuditService } from '../common/audit.service';
@@ -17,7 +20,7 @@ import { type AccessService } from '../common/access.service';
 import { parseBody } from '../common/validation';
 import type { AuthUser } from '../auth/auth.types';
 import { CAN_EDIT } from '../auth/decorators';
-import { integration } from '../platform/integrations';
+import { type EntrySecurity } from './entry-security';
 import { VENDOR_KINDS } from '../companies/companies.controller';
 
 /** A level's choices as sent by the studio: true = on, false = off, null or missing = inherit. */
@@ -29,13 +32,30 @@ function toLayer(body: unknown): SecurityLayer {
   return readSecurityLayer(parseBody(layerSchema, body));
 }
 
-/** What the studio needs to draw the checks: labels, what each does, and whether IPinfo (TOR, location) is set. */
-function catalog() {
+/**
+ * What the studio needs to draw the checks: labels, what each does, and which checks cannot be used yet
+ * because their setup is missing (with the reason and where to set it up).
+ */
+function catalog(setup: SecuritySetup) {
   return {
     checks: SECURITY_CHECKS,
     levels: SECURITY_LEVEL_LABEL,
-    ipinfo: integration('ipinfo').enabled,
+    ipinfo: setup.ipinfo && !setup.externalBlocked,
+    unavailable: unavailableSecurity(setup),
+    setupLink: SECURITY_SETUP_LINK,
   };
+}
+
+/**
+ * A check whose setup is missing cannot be turned on (422). A check that was already on before the setup
+ * was removed may stay saved (it counts as off at entry until the setup is back), so other changes still save.
+ */
+function refuseUnavailable(before: SecurityLayer, after: SecurityLayer, setup: SecuritySetup) {
+  const missing = unavailableSecurity(setup);
+  const blocked = SECURITY_CHECKS.filter((c) => after[c.key] === true && before[c.key] !== true && missing[c.key]);
+  if (blocked.length) {
+    throw new UnprocessableEntityException(blocked.map((c) => `${c.label} cannot be turned on yet: ${missing[c.key]}`).join(' '));
+  }
 }
 
 /** What changed between two layers, for the audit log: {key: {before, after}} with "inherit" for missing. */
@@ -57,23 +77,33 @@ export class SecurityController {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly access: AccessService,
+    private readonly entry: EntrySecurity,
   ) {}
 
   // ---- Organization defaults ------------------------------------------------------------------
 
   async organization(user: AuthUser) {
-    const t = await this.prisma.tenant.findUniqueOrThrow({ where: { id: user.tenantId }, select: { securityDefaults: true } });
-    return { ...catalog(), layer: readSecurityLayer(t.securityDefaults) };
+    const t = await this.tenant(user);
+    return { ...catalog(this.entry.setup(t)), layer: readSecurityLayer(t.securityDefaults) };
   }
 
   async saveOrganization(user: AuthUser, body: unknown) {
     if (user.role !== 'ADMIN') throw new ForbiddenException('Only administrators can change the security defaults');
     const layer = toLayer(body);
-    const t = await this.prisma.tenant.findUniqueOrThrow({ where: { id: user.tenantId }, select: { securityDefaults: true } });
+    const t = await this.tenant(user);
+    const setup = this.entry.setup(t);
     const before = readSecurityLayer(t.securityDefaults);
+    refuseUnavailable(before, layer, setup);
     await this.prisma.tenant.update({ where: { id: user.tenantId }, data: { securityDefaults: layer as Prisma.InputJsonValue } });
     await this.audit.record(user, 'organization.security', 'tenant', user.tenantId, { changes: changes(before, layer) });
-    return { ...catalog(), layer };
+    return { ...catalog(setup), layer };
+  }
+
+  private tenant(user: AuthUser) {
+    return this.prisma.tenant.findUniqueOrThrow({
+      where: { id: user.tenantId },
+      select: { securityDefaults: true, blockExternalProcessors: true },
+    });
   }
 
   // ---- Vendor company -----------------------------------------------------------------------------
@@ -86,18 +116,20 @@ export class SecurityController {
 
   async companySecurity(user: AuthUser, id: string) {
     const c = await this.company(user, id);
-    const t = await this.prisma.tenant.findUniqueOrThrow({ where: { id: user.tenantId }, select: { securityDefaults: true } });
+    const t = await this.tenant(user);
+    const setup = this.entry.setup(t);
     return {
-      ...catalog(),
+      ...catalog(setup),
       organization: readSecurityLayer(t.securityDefaults),
       layer: readSecurityLayer(c.security),
-      effective: resolveSecurity({ company: c.security, organization: t.securityDefaults }),
+      effective: resolveSecurity({ company: c.security, organization: t.securityDefaults }, setup),
     };
   }
 
   async saveCompany(user: AuthUser, id: string, body: unknown) {
     const c = await this.company(user, id);
     const layer = toLayer(body);
+    refuseUnavailable(readSecurityLayer(c.security), layer, await this.entry.setupFor(user.tenantId));
     await this.prisma.company.update({ where: { id }, data: { security: layer as Prisma.InputJsonValue } });
     await this.audit.record(user, 'company.security', 'company', id, {
       name: c.name,
@@ -117,7 +149,7 @@ export class SecurityController {
   async surveySecurity(user: AuthUser, id: string) {
     const s = await this.survey(user, id);
     const [t, vendors] = await Promise.all([
-      this.prisma.tenant.findUniqueOrThrow({ where: { id: user.tenantId }, select: { securityDefaults: true } }),
+      this.tenant(user),
       this.prisma.vendor.findMany({
         where: { projectId: s.projectId, deletedAt: null },
         orderBy: { createdAt: 'asc' },
@@ -132,12 +164,13 @@ export class SecurityController {
         })
       : [];
     const byId = new Map(companies.map((c) => [c.id, c]));
+    const setup = this.entry.setup(t);
     return {
-      ...catalog(),
+      ...catalog(setup),
       organization: readSecurityLayer(t.securityDefaults),
       layer: readSecurityLayer(s.security),
       /** Respondents of the open link (no vendor). */
-      effective: resolveSecurity({ survey: s.security, organization: t.securityDefaults }),
+      effective: resolveSecurity({ survey: s.security, organization: t.securityDefaults }, setup),
       vendors: vendors.map((v) => {
         const company = v.companyId ? byId.get(v.companyId) : undefined;
         return {
@@ -147,12 +180,15 @@ export class SecurityController {
           requireSignedEntry: v.requireSignedEntry,
           company: company ? { id: company.id, name: company.name, layer: readSecurityLayer(company.security) } : null,
           layer: readSecurityLayer(v.security),
-          effective: resolveSecurity({
-            vendor: v.security,
-            survey: s.security,
-            company: company?.security,
-            organization: t.securityDefaults,
-          }),
+          effective: resolveSecurity(
+            {
+              vendor: v.security,
+              survey: s.security,
+              company: company?.security,
+              organization: t.securityDefaults,
+            },
+            setup,
+          ),
         };
       }),
     };
@@ -161,6 +197,7 @@ export class SecurityController {
   async saveSurvey(user: AuthUser, id: string, body: unknown) {
     const s = await this.survey(user, id);
     const layer = toLayer(body);
+    refuseUnavailable(readSecurityLayer(s.security), layer, await this.entry.setupFor(user.tenantId));
     await this.prisma.survey.update({ where: { id }, data: { security: layer as Prisma.InputJsonValue } });
     await this.audit.record(user, 'survey.security', 'survey', id, { changes: changes(readSecurityLayer(s.security), layer) });
     return this.surveySecurity(user, id);
@@ -170,6 +207,7 @@ export class SecurityController {
     const v = await this.prisma.vendor.findFirst({ where: { id, deletedAt: null, ...this.access.vendors(user) } });
     if (!v) throw new NotFoundException('Vendor not found');
     const layer = toLayer(body);
+    refuseUnavailable(readSecurityLayer(v.security), layer, await this.entry.setupFor(user.tenantId));
     await this.prisma.vendor.update({ where: { id }, data: { security: layer as Prisma.InputJsonValue } });
     await this.audit.record(user, 'vendor.security', 'vendor', id, {
       code: v.code,

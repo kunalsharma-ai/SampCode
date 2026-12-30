@@ -145,7 +145,7 @@ const entries = {
       'Save. The most specific saved choice wins: vendor on a survey, then survey, then vendor company, then these defaults.',
     ],
     where: 'Only real respondents of a published survey are checked. Test links, previews and the QA lab are never turned away.',
-    tip: 'TOR detection and location lookups need IPinfo in Settings › Integrations.',
+    tip: 'TOR detection and Geolocation need IPinfo in Settings › Integrations. Until it is set up they are greyed out and cannot be turned on.',
   },
   'page.audit': {
     title: 'Operation log',
