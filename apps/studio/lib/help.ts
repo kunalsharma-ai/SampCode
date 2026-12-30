@@ -114,8 +114,14 @@ const entries = {
   },
   'page.account': {
     title: 'My account',
-    what: 'Your own profile and sign-in security.',
-    how: ['Change your password here.', 'Use "Sign out everywhere" if you lost a device or think someone else signed in.'],
+    what: "Your own profile, your organization's plan and subscription, and sign-in security.",
+    how: [
+      'Check your details, role and when you last signed in.',
+      'See your plan, what it includes and how much of it is used this month.',
+      'Check whether the subscription is active and when it renews or ends.',
+      'Change your password here.',
+      'Use "Sign out everywhere" if you lost a device or think someone else signed in.',
+    ],
     where: 'Visit it when you join, and whenever you want to update your password.',
   },
   'page.settings': {
@@ -1066,6 +1072,26 @@ const entries = {
     what: 'One outside service and its connection details.',
     how: ['Paste the key, click "Test connection", then save.'],
     where: 'Use it when a feature that needs this service says it is not connected.',
+  },
+  'section.profile': {
+    title: 'Your details',
+    what: 'Who you are signed in as: name, email, role, organization and your sign-in history.',
+    how: ['Ask an administrator to change your name, email, role or access period.'],
+    where: 'My account, under the profile menu at the top right.',
+    tip: 'If the last sign-in is a time you do not recognise, change your password and use "Sign out everywhere".',
+  },
+  'section.accountPlan': {
+    title: 'Plan',
+    what: "Your organization's SampCode plan: its limits, how much is used this month and the features it includes.",
+    how: ['Bars fill up as you use the plan. Completes start again on the 1st of each month (UTC).'],
+    where: 'My account. Administrators change the plan in Settings.',
+  },
+  'section.subscription': {
+    title: 'Subscription',
+    what: "Whether your organization's subscription is active, on trial, past due or expired, and when it renews or ends.",
+    how: ['Administrators open "Manage plan" to pay, upgrade or renew.', 'Other members ask an administrator.'],
+    where: 'My account.',
+    tip: 'When online billing is on, the state comes from Stripe. Otherwise your SampCode operator sets it.',
   },
   'section.password': {
     title: 'Change password',

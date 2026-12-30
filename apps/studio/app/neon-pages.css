@@ -2060,3 +2060,110 @@ input.nx-rule-message {
     align-items: flex-start;
   }
 }
+
+/* My account (Kunal 2026-12-30): details, plan, subscription and password as cards across the width. */
+.acct-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.acct-card {
+  min-width: 0;
+}
+.acct-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.acct-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.acct-row {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 10px;
+  align-items: baseline;
+}
+.acct-row dt {
+  color: var(--q-text-muted);
+  font-size: 0.85rem;
+}
+.acct-row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.acct-inline-badge {
+  margin-left: 6px;
+}
+.acct-plan-name {
+  font-size: 1.25rem;
+  font-weight: 700;
+  background: linear-gradient(90deg, var(--q-accent-3), var(--q-accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.acct-usage {
+  display: grid;
+  gap: 5px;
+}
+.acct-usage-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.88rem;
+}
+.acct-meter-full > * {
+  background: linear-gradient(90deg, var(--q-warning, #f76b15), var(--q-danger, #e5484d));
+}
+.acct-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.acct-features summary {
+  cursor: pointer;
+  font-size: 0.88rem;
+}
+.acct-features ul {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px 10px;
+  font-size: 0.85rem;
+}
+.acct-features li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.acct-features li svg {
+  color: var(--q-success, #30a46c);
+  flex: none;
+}
+.acct-state {
+  font-size: 0.9rem;
+}
+.acct-link {
+  font-weight: 600;
+  align-self: flex-start;
+}
+/* Wide screens: details | plan | subscription with Change password under it, no empty gaps. */
+@media (min-width: 1100px) {
+  .acct-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .acct-grid > [data-testid='account-profile'],
+  .acct-grid > [data-testid='account-plan'] {
+    grid-row: span 2;
+  }
+  .acct-grid > [data-testid='change-password'] {
+    grid-column: 3;
+  }
+}

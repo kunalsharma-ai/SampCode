@@ -141,6 +141,7 @@ import { TranslateController, translateControllerRoutes } from './surveys/transl
 import { TranslationToolsController, translationToolsControllerRoutes } from './surveys/translation-tools.controller';
 import { ReportalController, reportalControllerRoutes } from './surveys/reportal.controller';
 import { PreferencesController, preferencesControllerRoutes } from './users/preferences.controller';
+import { AccountController, accountControllerRoutes } from './users/account.controller';
 import { UsersController, usersControllerRoutes } from './users/users.controller';
 import { VendorsController, vendorsControllerRoutes } from './vendors/vendors.controller';
 import { CompaniesController, companiesControllerRoutes } from './companies/companies.controller';
@@ -345,6 +346,7 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
   ],
   [UsersController, (get) => new UsersController(get(PrismaService), get(AuditService), get(PlanService), get(PasswordResetService))],
   [PreferencesController, (get) => new PreferencesController(get(PrismaService), get(AuditService))],
+  [AccountController, (get) => new AccountController(get(PrismaService), get(PlanService), get(PlanCatalogService), get(BillingService))],
   [CatiController, (get) => new CatiController(get(CatiService))],
   [PhoneController, (get) => new PhoneController(get(PhoneService))],
   [AnalysisController, (get) => new AnalysisController(get(AnalysisService), get(ResearchAssistantService))],
@@ -427,6 +429,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => authControllerRoutes(r, get(AuthController), kit),
   (r, get, kit) => usersControllerRoutes(r, get(UsersController), kit),
   (r, get, kit) => preferencesControllerRoutes(r, get(PreferencesController), kit),
+  (r, get, kit) => accountControllerRoutes(r, get(AccountController), kit),
   (r, get, kit) => catiControllerRoutes(r, get(CatiController), kit),
   (r, get, kit) => phoneControllerRoutes(r, get(PhoneController), kit),
   (r, get, kit) => analysisControllerRoutes(r, get(AnalysisController), kit),
