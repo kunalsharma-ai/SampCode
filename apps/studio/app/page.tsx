@@ -28,6 +28,7 @@ import {
   Tablet,
   Users,
   Workflow,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -41,8 +42,10 @@ import { CreateSurveyDialog, type StartMode } from '@/components/neon/CreateSurv
 import { Donut, Funnel, ShareBars, TrendChart } from '@/components/neon/Charts';
 import { Globe, Robot } from '@/components/neon/Illustrations';
 import { InfoTip } from '@/components/neon/InfoTip';
+import { useDashboardLayout } from '@/lib/dashboardLayout';
+import { DashboardCustomize } from '@/components/neon/DashboardCustomize';
 
-type SurveyStatus = 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED';
+type SurveyStatus = 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED' | 'INVOICING';
 interface Summary {
   generatedAt: string;
   projects: number;
@@ -101,6 +104,7 @@ function Kpi({
   label,
   sub,
   testId,
+  href,
 }: {
   icon: LucideIcon;
   tone: number;
@@ -108,9 +112,11 @@ function Kpi({
   label: string;
   sub: string;
   testId: string;
+  /** Kunal 2026-12-30: each count opens the matching surveys list (e.g. Live surveys -> status=LIVE). */
+  href: string;
 }) {
   return (
-    <div className={`nx-kpi tone-${tone}`} data-testid={testId}>
+    <Link href={href} className={`nx-kpi tone-${tone}`} data-testid={testId} title={`${label}: open the surveys`}>
       <span className="nx-kpi-icon" aria-hidden="true">
         <Icon size={22} />
       </span>
@@ -119,7 +125,7 @@ function Kpi({
         <div className="nx-kpi-label">{label}</div>
         <div className="nx-kpi-sub">{sub}</div>
       </div>
-    </div>
+    </Link>
   );
 }
 
@@ -141,6 +147,10 @@ export default function DashboardPage() {
   const [dialog, setDialog] = useState<StartMode | null>(null);
   // Issue #145: creating surveys needs the "Add new surveys" permission.
   const canCreate = can(me, 'survey.create');
+  // Kunal 2026-12-30: every card can be hidden or resized ("Customize"), remembered per user. The welcome
+  // banner (for new users) and the Surveys list also close with their own X.
+  const layout = useDashboardLayout(me?.id);
+  const cell = (id: string) => ({ className: `nx-dash-cell w-${layout.width(id)}`, 'data-card': id });
 
   const load = useCallback(() => api<Summary>('/dashboard').then(setData, setError), []);
   useEffect(() => {
@@ -185,474 +195,549 @@ export default function DashboardPage() {
 
   return (
     <Shell>
-      <div className="nx-dash">
+      <div className={`nx-dash${layout.shown('copilot') || layout.shown('recent') ? '' : ' no-rail'}`}>
         <div className="nx-dash-main">
-          {/* ---- Hero ---- */}
-          <section className="nx-hero panel" aria-labelledby="hero-title">
-            <div className="nx-hero-copy">
-              <h1 id="hero-title" className="nx-hero-title">
-                Build, program, test &amp; launch surveys <span className="nx-gradient-text">smarter with AI</span>
-              </h1>
-              <p className="nx-hero-sub">
-                Survey programming, QA, security and fieldwork for market research in one platform
-                {me ? (
-                  <>
-                    {' '}
-                    for <strong>{me.tenant.name}</strong>
-                  </>
-                ) : null}
-                .
-              </p>
-              {canCreate ? (
-                <div className="row nx-hero-actions">
-                  <button className="primary nx-cta" onClick={() => setDialog('blank')} data-testid="hero-create-survey">
-                    <Plus size={18} aria-hidden="true" /> Create survey
+          <DashboardCustomize
+            layout={layout}
+            // Welcome banner and Surveys list both closed: keep starting a survey one click away.
+            onNew={canCreate && !layout.shown('welcome') && !layout.shown('surveys') ? () => setDialog('blank') : undefined}
+          />
+          <div className="nx-dash-cards">
+            {/* ---- Hero ---- */}
+            {layout.shown('welcome') ? (
+              <div {...cell('welcome')}>
+                <section className="nx-hero panel" aria-labelledby="hero-title" data-testid="welcome-banner">
+                  <button
+                    type="button"
+                    className="nx-hero-close"
+                    onClick={() => layout.setShown('welcome', false)}
+                    aria-label="Close welcome banner"
+                    title="Close the welcome banner. Customize brings it back."
+                    data-testid="welcome-close"
+                  >
+                    <X size={18} aria-hidden="true" />
                   </button>
-                  <button className="nx-ghost" onClick={() => setDialog('import')}>
-                    <FileUp size={16} aria-hidden="true" /> Import questionnaire
-                  </button>
-                  <button className="nx-ghost" onClick={() => setDialog('template')}>
-                    <LayoutTemplate size={16} aria-hidden="true" /> Use a template
-                  </button>
-                  <button className="nx-ghost" onClick={() => setDialog('ai')}>
-                    <Sparkles size={16} aria-hidden="true" /> Describe it to AI
-                  </button>
-                </div>
-              ) : null}
-              <dl className="nx-hero-stats">
-                <div>
-                  <Globe2 size={20} aria-hidden="true" />
-                  <dt>Markets</dt>
-                  <dd>{data ? fmt(r!.countries) : '–'}</dd>
-                </div>
-                <div>
-                  <Users size={20} aria-hidden="true" />
-                  <dt>Respondents</dt>
-                  <dd>{data ? compact(r!.total) : '–'}</dd>
-                </div>
-                <div>
-                  <Activity size={20} aria-hidden="true" />
-                  <dt>Live surveys</dt>
-                  <dd>{data ? fmt(data.surveys.byStatus.LIVE) : '–'}</dd>
-                </div>
-              </dl>
-            </div>
-            <div className="nx-hero-art" aria-hidden="true">
-              <div className="nx-orbit">
-                {ORBIT.map(([label, Icon], i) => (
-                  <span key={label} className={`nx-orbit-chip c${i}`}>
-                    <Icon size={16} />
-                    {label}
-                  </span>
-                ))}
+                  <div className="nx-hero-copy">
+                    <h1 id="hero-title" className="nx-hero-title">
+                      Build, program, test &amp; launch surveys <span className="nx-gradient-text">smarter with AI</span>
+                    </h1>
+                    <p className="nx-hero-sub">
+                      Survey programming, QA, security and fieldwork for market research in one platform
+                      {me ? (
+                        <>
+                          {' '}
+                          for <strong>{me.tenant.name}</strong>
+                        </>
+                      ) : null}
+                      .
+                    </p>
+                    {canCreate ? (
+                      <div className="row nx-hero-actions">
+                        <button className="primary nx-cta" onClick={() => setDialog('blank')} data-testid="hero-create-survey">
+                          <Plus size={18} aria-hidden="true" /> Create survey
+                        </button>
+                        <button className="nx-ghost" onClick={() => setDialog('import')}>
+                          <FileUp size={16} aria-hidden="true" /> Import questionnaire
+                        </button>
+                        <button className="nx-ghost" onClick={() => setDialog('template')}>
+                          <LayoutTemplate size={16} aria-hidden="true" /> Use a template
+                        </button>
+                        <button className="nx-ghost" onClick={() => setDialog('ai')}>
+                          <Sparkles size={16} aria-hidden="true" /> Describe it to AI
+                        </button>
+                      </div>
+                    ) : null}
+                    <dl className="nx-hero-stats">
+                      <div>
+                        <Globe2 size={20} aria-hidden="true" />
+                        <dt>Markets</dt>
+                        <dd>{data ? fmt(r!.countries) : '–'}</dd>
+                      </div>
+                      <div>
+                        <Users size={20} aria-hidden="true" />
+                        <dt>Respondents</dt>
+                        <dd>{data ? compact(r!.total) : '–'}</dd>
+                      </div>
+                      <div>
+                        <Activity size={20} aria-hidden="true" />
+                        <dt>Live surveys</dt>
+                        <dd>{data ? fmt(data.surveys.byStatus.LIVE) : '–'}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                  <div className="nx-hero-art" aria-hidden="true">
+                    <div className="nx-orbit">
+                      {ORBIT.map(([label, Icon], i) => (
+                        <span key={label} className={`nx-orbit-chip c${i}`}>
+                          <Icon size={16} />
+                          {label}
+                        </span>
+                      ))}
+                    </div>
+                    <Robot size={210} className="nx-hero-robot" />
+                  </div>
+                </section>
               </div>
-              <Robot size={210} className="nx-hero-robot" />
-            </div>
-          </section>
-
+            ) : null}
+          </div>
           <ErrorNote error={error} />
-
-          {/* ---- KPIs ---- */}
-          <section className="nx-kpis" aria-label="Key numbers">
-            <Kpi
-              icon={LayoutTemplate}
-              tone={0}
-              testId="kpi-surveys"
-              value={data ? fmt(data.surveys.total) : '–'}
-              label="Surveys"
-              sub={data ? `${fmt(data.surveys.published ?? 0)} published` : ' '}
-            />
-            <Kpi
-              icon={Rocket}
-              tone={1}
-              testId="kpi-live"
-              value={data ? fmt(data.surveys.byStatus.LIVE) : '–'}
-              label="Live surveys"
-              sub={data ? `${fmt(data.surveys.byStatus.DRAFT)} in programming · ${fmt(data.surveys.byStatus.PAUSED)} paused` : ' '}
-            />
-            <Kpi
-              icon={Users}
-              tone={2}
-              testId="kpi-responses"
-              value={data ? compact(r!.total) : '–'}
-              label="Total responses"
-              sub={data ? `${fmt(last7)} started in the last 7 days` : ' '}
-            />
-            <Kpi
-              icon={CheckCircle2}
-              tone={3}
-              testId="kpi-completes"
-              value={data ? compact(completes) : '–'}
-              label="Completes"
-              sub={data ? `${pct(completes, finished)} of finished interviews` : ' '}
-            />
-            <Kpi
-              icon={Activity}
-              tone={0}
-              testId="kpi-completion-rate"
-              value={data ? pct(completes, r!.total) : '–'}
-              label="Completion rate"
-              sub={data ? `${fmt(completes)} completes of ${fmt(r!.total)} started` : ' '}
-            />
-            <Kpi
-              icon={Timer}
-              tone={1}
-              testId="kpi-avg-time"
-              value={data ? duration(r!.avgCompletionSeconds) : '–'}
-              label="Avg. completion time"
-              sub={data ? (r!.avgCompletionSeconds == null ? 'No completes yet' : 'Mean length of completed interviews') : ' '}
-            />
-            <Kpi
-              icon={ShieldCheck}
-              tone={4}
-              testId="kpi-qa"
-              value={data ? (data.qa.surveysTested ? pct(data.qa.surveysPassing, data.qa.surveysTested) : '–') : '–'}
-              label="QA pass rate"
-              sub={
-                data
-                  ? data.qa.surveysTested
-                    ? `${data.qa.surveysPassing} of ${data.qa.surveysTested} tested surveys pass`
-                    : 'No QA runs yet'
-                  : ' '
-              }
-            />
-            <Kpi
-              icon={Clock}
-              tone={5}
-              testId="kpi-review"
-              value={data ? fmt(r!.pendingReview) : '–'}
-              label="Awaiting review"
-              sub="Completes held for a quality check"
-            />
-          </section>
-
-          {/* ---- Surveys by status ---- */}
-          <section className="panel nx-card sc-status-strip" aria-labelledby="status-title" data-testid="survey-status-strip">
-            <h2 id="status-title">Surveys by status</h2>
-            <div className="sc-status-cells">
-              {(
-                [
-                  ['All', data?.surveys.total, '/surveys'],
-                  ['Draft', data?.surveys.byStatus.DRAFT, '/surveys?status=DRAFT'],
-                  ['Published', data?.surveys.published, '/surveys'],
-                  ['Live', data?.surveys.byStatus.LIVE, '/surveys?status=LIVE'],
-                  ['Paused', data?.surveys.byStatus.PAUSED, '/surveys?status=PAUSED'],
-                  ['Closed', data?.surveys.byStatus.CLOSED, '/surveys?status=CLOSED'],
-                  ['Archived', data?.surveys.archived, '/settings/archived'],
-                ] as const
-              ).map(([label, value, href]) => (
-                <Link key={label} href={href} className="sc-status-cell">
-                  <span className="sc-status-value">{data && value !== undefined ? fmt(value) : '–'}</span>
-                  <span className="sc-status-label">
-                    {label === 'Archived' ? <Archive size={13} aria-hidden="true" /> : null}
-                    {label}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </section>
-
-          {/* ---- Journey ---- */}
-          <section className="panel nx-card" aria-labelledby="journey-title">
-            <h2 id="journey-title">
-              Survey journey
-              <InfoTip k="section.dashJourney" />
-            </h2>
-            <ol className="nx-journey">
-              {[
-                { icon: Palette, label: 'Design & program', value: data?.surveys.byStatus.DRAFT, unit: 'in programming' },
-                {
-                  icon: FlaskConical,
-                  label: 'Test & QA',
-                  value: data?.qa.surveysTested,
-                  unit: data ? `tested · ${data.qa.surveysPassing} passing` : 'tested',
-                },
-                { icon: Rocket, label: 'Deploy', value: data?.surveys.byStatus.LIVE, unit: 'live' },
-                { icon: Users, label: 'Collect', value: r?.total, unit: 'responses' },
-                { icon: ShieldCheck, label: 'Review', value: r?.pendingReview, unit: 'awaiting review' },
-                { icon: BarChart3, label: 'Analyze', value: completes, unit: 'completes' },
-              ].map((s, i) => (
-                <li key={s.label} className={`tone-${i}`}>
-                  <span className="nx-journey-icon" aria-hidden="true">
-                    <s.icon size={22} />
-                  </span>
-                  <strong>{s.label}</strong>
-                  <span className="small muted">
-                    {data ? fmt(s.value ?? 0) : '–'} {s.unit}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          {/* ---- Charts ---- */}
-          <div className="nx-chart-grid">
-            <section className="panel nx-card nx-span-2" aria-labelledby="trend-title">
-              <div className="nx-card-head">
-                <h2 id="trend-title">
-                  Survey performance
-                  <InfoTip k="section.dashTrend" />
-                </h2>
-                <span className="small muted">Last 30 days · live data</span>
+          <div className="nx-dash-cards">
+            {/* ---- KPIs ---- */}
+            {layout.shown('kpis') ? (
+              <div {...cell('kpis')}>
+                <section className="nx-kpis" aria-label="Key numbers">
+                  <Kpi
+                    icon={LayoutTemplate}
+                    tone={0}
+                    testId="kpi-surveys"
+                    href="/surveys"
+                    value={data ? fmt(data.surveys.total) : '–'}
+                    label="Surveys"
+                    sub={data ? `${fmt(data.surveys.published ?? 0)} published` : ' '}
+                  />
+                  <Kpi
+                    icon={Rocket}
+                    tone={1}
+                    testId="kpi-live"
+                    href="/surveys?status=LIVE"
+                    value={data ? fmt(data.surveys.byStatus.LIVE) : '–'}
+                    label="Live surveys"
+                    sub={data ? `${fmt(data.surveys.byStatus.DRAFT)} in programming · ${fmt(data.surveys.byStatus.PAUSED)} paused` : ' '}
+                  />
+                  <Kpi
+                    icon={Users}
+                    tone={2}
+                    testId="kpi-responses"
+                    href="/surveys?sort=responses"
+                    value={data ? compact(r!.total) : '–'}
+                    label="Total responses"
+                    sub={data ? `${fmt(last7)} started in the last 7 days` : ' '}
+                  />
+                  <Kpi
+                    icon={CheckCircle2}
+                    tone={3}
+                    testId="kpi-completes"
+                    href="/surveys?sort=responses"
+                    value={data ? compact(completes) : '–'}
+                    label="Completes"
+                    sub={data ? `${pct(completes, finished)} of finished interviews` : ' '}
+                  />
+                  <Kpi
+                    icon={Activity}
+                    tone={0}
+                    testId="kpi-completion-rate"
+                    href="/surveys?sort=responses"
+                    value={data ? pct(completes, r!.total) : '–'}
+                    label="Completion rate"
+                    sub={data ? `${fmt(completes)} completes of ${fmt(r!.total)} started` : ' '}
+                  />
+                  <Kpi
+                    icon={Timer}
+                    tone={1}
+                    testId="kpi-avg-time"
+                    href="/surveys?sort=responses"
+                    value={data ? duration(r!.avgCompletionSeconds) : '–'}
+                    label="Avg. completion time"
+                    sub={data ? (r!.avgCompletionSeconds == null ? 'No completes yet' : 'Mean length of completed interviews') : ' '}
+                  />
+                  <Kpi
+                    icon={ShieldCheck}
+                    tone={4}
+                    testId="kpi-qa"
+                    href="/surveys"
+                    value={data ? (data.qa.surveysTested ? pct(data.qa.surveysPassing, data.qa.surveysTested) : '–') : '–'}
+                    label="QA pass rate"
+                    sub={
+                      data
+                        ? data.qa.surveysTested
+                          ? `${data.qa.surveysPassing} of ${data.qa.surveysTested} tested surveys pass`
+                          : 'No QA runs yet'
+                        : ' '
+                    }
+                  />
+                  <Kpi
+                    icon={Clock}
+                    tone={5}
+                    testId="kpi-review"
+                    href="/surveys?sort=responses"
+                    value={data ? fmt(r!.pendingReview) : '–'}
+                    label="Awaiting review"
+                    sub="Completes held for a quality check"
+                  />
+                </section>
               </div>
-              {data ? (
-                <TrendChart
-                  data={data.trend}
-                  caption="Responses started and completed per day, last 30 days"
-                  series={[
-                    { key: 'starts', label: 'Started', color: 'var(--viz-2)' },
-                    { key: 'completes', label: 'Completed', color: 'var(--viz-1)' },
-                  ]}
-                />
-              ) : (
-                <div className="nx-skeleton" style={{ height: 190 }} />
-              )}
-            </section>
-            <section className="panel nx-card" aria-labelledby="funnel-title">
-              <h2 id="funnel-title">
-                Respondent journey
-                <InfoTip k="section.dashFunnel" />
-              </h2>
-              {data && r!.total ? (
-                <Funnel
-                  stages={[
-                    { label: 'Started', value: r!.total, hint: 'Every respondent who entered a survey' },
-                    { label: 'Finished', value: finished, hint: 'Reached an outcome: complete, screened out, quota full or rejected' },
-                    { label: 'Completed', value: completes, hint: 'Qualified completes' },
-                    { label: 'Accepted', value: completes - r!.rejectedInReview, hint: 'Completes not rejected in quality review' },
-                  ]}
-                />
-              ) : (
-                <p className="muted small">{data ? 'No responses yet. Launch a survey to see the funnel.' : 'Loading…'}</p>
-              )}
-            </section>
-            <section className="panel nx-card" aria-labelledby="status-title">
-              <h2 id="status-title">
-                Response overview
-                <InfoTip k="section.dashStatus" />
-              </h2>
-              {data && r!.total ? (
-                <Donut
-                  total={r!.total}
-                  centerLabel="Responses"
-                  caption="Responses by outcome"
-                  slices={[
-                    { key: 'complete', label: 'Complete', value: completes, color: 'var(--q-good)' },
-                    { key: 'progress', label: 'In progress', value: r!.byStatus.IN_PROGRESS ?? 0, color: 'var(--viz-1)' },
-                    {
-                      key: 'screened',
-                      label: 'Screened out / quota full',
-                      value: (r!.byStatus.TERMINATE ?? 0) + (r!.byStatus.QUOTA_FULL ?? 0),
-                      color: 'var(--viz-4)',
-                    },
-                    {
-                      key: 'quality',
-                      label: 'Quality & security',
-                      value: (r!.byStatus.QUALITY_FAIL ?? 0) + (r!.byStatus.SECURITY_REJECT ?? 0) + (r!.byStatus.DUPLICATE ?? 0),
-                      color: 'var(--q-bad)',
-                    },
-                    {
-                      key: 'other',
-                      label: 'Partial / error',
-                      value: (r!.byStatus.PARTIAL ?? 0) + (r!.byStatus.TECHNICAL_ERROR ?? 0),
-                      color: 'var(--viz-neutral)',
-                    },
-                  ]}
-                />
-              ) : (
-                <p className="muted small">{data ? 'No responses yet.' : 'Loading…'}</p>
-              )}
-            </section>
-            <section className="panel nx-card" aria-labelledby="device-title">
-              <h2 id="device-title">
-                Device distribution
-                <InfoTip k="section.dashDevice" />
-              </h2>
-              {data && r!.total ? (
-                <>
-                  <ul className="nx-devices">
+            ) : null}
+
+            {/* ---- Surveys by status ---- */}
+            {layout.shown('status') ? (
+              <div {...cell('status')}>
+                <section className="panel nx-card sc-status-strip" aria-labelledby="status-title" data-testid="survey-status-strip">
+                  <h2 id="status-title">Surveys by status</h2>
+                  <div className="sc-status-cells">
                     {(
                       [
-                        ['desktop', 'Desktop', Monitor],
-                        ['mobile', 'Mobile', Smartphone],
-                        ['tablet', 'Tablet', Tablet],
+                        ['All', data?.surveys.total, '/surveys'],
+                        ['Draft', data?.surveys.byStatus.DRAFT, '/surveys?status=DRAFT'],
+                        ['Published', data?.surveys.published, '/surveys'],
+                        ['Live', data?.surveys.byStatus.LIVE, '/surveys?status=LIVE'],
+                        ['Paused', data?.surveys.byStatus.PAUSED, '/surveys?status=PAUSED'],
+                        ['Closed', data?.surveys.byStatus.CLOSED, '/surveys?status=CLOSED'],
+                        ['Invoicing', data?.surveys.byStatus.INVOICING, '/surveys?status=INVOICING'],
+                        ['Archived', data?.surveys.archived, '/settings/archived'],
                       ] as const
-                    ).map(([k, label, Icon], i) => (
-                      <li key={k} className={`tone-${i}`} title={`${label}: ${fmt(r!.byDevice[k])}`}>
-                        <span className="nx-device-bubble" aria-hidden="true">
-                          <Icon size={22} />
+                    ).map(([label, value, href]) => (
+                      <Link key={label} href={href} className="sc-status-cell">
+                        <span className="sc-status-value">{data && value !== undefined ? fmt(value) : '–'}</span>
+                        <span className="sc-status-label">
+                          {label === 'Archived' ? <Archive size={13} aria-hidden="true" /> : null}
+                          {label}
                         </span>
-                        <b>{pct(r!.byDevice[k], r!.total)}</b>
-                        <span className="small muted">{label}</span>
+                      </Link>
+                    ))}
+                  </div>
+                </section>
+              </div>
+            ) : null}
+
+            {/* ---- Journey ---- */}
+            {layout.shown('journey') ? (
+              <div {...cell('journey')}>
+                <section className="panel nx-card" aria-labelledby="journey-title">
+                  <h2 id="journey-title">
+                    Survey journey
+                    <InfoTip k="section.dashJourney" />
+                  </h2>
+                  <ol className="nx-journey">
+                    {[
+                      { icon: Palette, label: 'Design & program', value: data?.surveys.byStatus.DRAFT, unit: 'in programming' },
+                      {
+                        icon: FlaskConical,
+                        label: 'Test & QA',
+                        value: data?.qa.surveysTested,
+                        unit: data ? `tested · ${data.qa.surveysPassing} passing` : 'tested',
+                      },
+                      { icon: Rocket, label: 'Deploy', value: data?.surveys.byStatus.LIVE, unit: 'live' },
+                      { icon: Users, label: 'Collect', value: r?.total, unit: 'responses' },
+                      { icon: ShieldCheck, label: 'Review', value: r?.pendingReview, unit: 'awaiting review' },
+                      { icon: BarChart3, label: 'Analyze', value: completes, unit: 'completes' },
+                    ].map((s, i) => (
+                      <li key={s.label} className={`tone-${i}`}>
+                        <span className="nx-journey-icon" aria-hidden="true">
+                          <s.icon size={22} />
+                        </span>
+                        <strong>{s.label}</strong>
+                        <span className="small muted">
+                          {data ? fmt(s.value ?? 0) : '–'} {s.unit}
+                        </span>
                       </li>
                     ))}
-                  </ul>
-                  <h3 className="small muted nx-subhead">Interview mode</h3>
-                  <ShareBars
-                    total={r!.total}
-                    color="var(--viz-2)"
-                    rows={[
-                      { key: 'cawi', label: 'Online', value: r!.byMode.CAWI },
-                      { key: 'capi', label: 'Face to face', value: r!.byMode.CAPI },
-                      { key: 'cati', label: 'Phone', value: r!.byMode.CATI },
-                    ]}
-                  />
-                </>
-              ) : (
-                <p className="muted small">{data ? 'No responses yet.' : 'Loading…'}</p>
-              )}
-            </section>
-            <section className="panel nx-card" aria-labelledby="reach-title">
-              <h2 id="reach-title">
-                Global reach
-                <InfoTip k="section.dashReach" />
-              </h2>
-              <div className="nx-reach">
-                <div className="nx-reach-globe">
-                  <Globe size={150} />
-                  <div className="nx-reach-count">
-                    <b>{data ? fmt(r!.countries) : '–'}</b>
-                    <span>{r?.countries === 1 ? 'market' : 'markets'}</span>
-                  </div>
-                </div>
-                {data && r!.topCountries.length ? (
-                  <ShareBars
-                    total={r!.total}
-                    color="var(--viz-3)"
-                    rows={r!.topCountries.map((c) => ({ key: c.code, label: countryName(c.code), value: c.count }))}
-                  />
-                ) : (
-                  <p className="muted small">{data ? 'Respondent countries appear here once responses arrive.' : ''}</p>
-                )}
+                  </ol>
+                </section>
               </div>
-            </section>
-          </div>
+            ) : null}
 
-          {/* ---- Capabilities ---- */}
-          <section className="panel nx-card" aria-labelledby="cap-title">
-            <div className="nx-card-head">
-              <h2 id="cap-title">
-                Create, program, test &amp; launch
-                <InfoTip k="section.dashCapabilities" />
-              </h2>
-              <span className="small muted">
-                {latest ? <>Opens in your latest survey: {latest.name}</> : 'Create a survey to open these tools'}
-              </span>
-            </div>
-            <div className="nx-caps">
-              {capabilities.map((c, i) => {
-                const body = (
-                  <>
-                    <span className={`nx-cap-icon tone-${i % 6}`} aria-hidden="true">
-                      <c.icon size={22} />
-                    </span>
-                    <strong>{c.label}</strong>
-                    <span className="small muted">{c.hint}</span>
-                  </>
-                );
-                return c.href ? (
-                  <Link key={c.label} href={c.href} className="nx-cap">
-                    {body}
-                  </Link>
-                ) : (
-                  <div key={c.label} className="nx-cap disabled" aria-disabled="true">
-                    {body}
+            {/* ---- Charts ---- */}
+            {layout.shown('trend') ? (
+              <div {...cell('trend')}>
+                <section className="panel nx-card" aria-labelledby="trend-title">
+                  <div className="nx-card-head">
+                    <h2 id="trend-title">
+                      Survey performance
+                      <InfoTip k="section.dashTrend" />
+                    </h2>
+                    <span className="small muted">Last 30 days · live data</span>
                   </div>
-                );
-              })}
-            </div>
-          </section>
+                  {data ? (
+                    <TrendChart
+                      data={data.trend}
+                      caption="Responses started and completed per day, last 30 days"
+                      series={[
+                        { key: 'starts', label: 'Started', color: 'var(--viz-2)' },
+                        { key: 'completes', label: 'Completed', color: 'var(--viz-1)' },
+                      ]}
+                    />
+                  ) : (
+                    <div className="nx-skeleton" style={{ height: 190 }} />
+                  )}
+                </section>
+              </div>
+            ) : null}
+            {layout.shown('funnel') ? (
+              <div {...cell('funnel')}>
+                <section className="panel nx-card" aria-labelledby="funnel-title">
+                  <h2 id="funnel-title">
+                    Respondent journey
+                    <InfoTip k="section.dashFunnel" />
+                  </h2>
+                  {data && r!.total ? (
+                    <Funnel
+                      stages={[
+                        { label: 'Started', value: r!.total, hint: 'Every respondent who entered a survey' },
+                        { label: 'Finished', value: finished, hint: 'Reached an outcome: complete, screened out, quota full or rejected' },
+                        { label: 'Completed', value: completes, hint: 'Qualified completes' },
+                        { label: 'Accepted', value: completes - r!.rejectedInReview, hint: 'Completes not rejected in quality review' },
+                      ]}
+                    />
+                  ) : (
+                    <p className="muted small">{data ? 'No responses yet. Launch a survey to see the funnel.' : 'Loading…'}</p>
+                  )}
+                </section>
+              </div>
+            ) : null}
+            {layout.shown('statusMix') ? (
+              <div {...cell('statusMix')}>
+                <section className="panel nx-card" aria-labelledby="mix-title">
+                  <h2 id="mix-title">
+                    Response overview
+                    <InfoTip k="section.dashStatus" />
+                  </h2>
+                  {data && r!.total ? (
+                    <Donut
+                      total={r!.total}
+                      centerLabel="Responses"
+                      caption="Responses by outcome"
+                      slices={[
+                        { key: 'complete', label: 'Complete', value: completes, color: 'var(--q-good)' },
+                        { key: 'progress', label: 'In progress', value: r!.byStatus.IN_PROGRESS ?? 0, color: 'var(--viz-1)' },
+                        {
+                          key: 'screened',
+                          label: 'Screened out / quota full',
+                          value: (r!.byStatus.TERMINATE ?? 0) + (r!.byStatus.QUOTA_FULL ?? 0),
+                          color: 'var(--viz-4)',
+                        },
+                        {
+                          key: 'quality',
+                          label: 'Quality & security',
+                          value: (r!.byStatus.QUALITY_FAIL ?? 0) + (r!.byStatus.SECURITY_REJECT ?? 0) + (r!.byStatus.DUPLICATE ?? 0),
+                          color: 'var(--q-bad)',
+                        },
+                        {
+                          key: 'other',
+                          label: 'Partial / error',
+                          value: (r!.byStatus.PARTIAL ?? 0) + (r!.byStatus.TECHNICAL_ERROR ?? 0),
+                          color: 'var(--viz-neutral)',
+                        },
+                      ]}
+                    />
+                  ) : (
+                    <p className="muted small">{data ? 'No responses yet.' : 'Loading…'}</p>
+                  )}
+                </section>
+              </div>
+            ) : null}
+            {layout.shown('devices') ? (
+              <div {...cell('devices')}>
+                <section className="panel nx-card" aria-labelledby="device-title">
+                  <h2 id="device-title">
+                    Device distribution
+                    <InfoTip k="section.dashDevice" />
+                  </h2>
+                  {data && r!.total ? (
+                    <>
+                      <ul className="nx-devices">
+                        {(
+                          [
+                            ['desktop', 'Desktop', Monitor],
+                            ['mobile', 'Mobile', Smartphone],
+                            ['tablet', 'Tablet', Tablet],
+                          ] as const
+                        ).map(([k, label, Icon], i) => (
+                          <li key={k} className={`tone-${i}`} title={`${label}: ${fmt(r!.byDevice[k])}`}>
+                            <span className="nx-device-bubble" aria-hidden="true">
+                              <Icon size={22} />
+                            </span>
+                            <b>{pct(r!.byDevice[k], r!.total)}</b>
+                            <span className="small muted">{label}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <h3 className="small muted nx-subhead">Interview mode</h3>
+                      <ShareBars
+                        total={r!.total}
+                        color="var(--viz-2)"
+                        rows={[
+                          { key: 'cawi', label: 'Online', value: r!.byMode.CAWI },
+                          { key: 'capi', label: 'Face to face', value: r!.byMode.CAPI },
+                          { key: 'cati', label: 'Phone', value: r!.byMode.CATI },
+                        ]}
+                      />
+                    </>
+                  ) : (
+                    <p className="muted small">{data ? 'No responses yet.' : 'Loading…'}</p>
+                  )}
+                </section>
+              </div>
+            ) : null}
+            {layout.shown('reach') ? (
+              <div {...cell('reach')}>
+                <section className="panel nx-card" aria-labelledby="reach-title">
+                  <h2 id="reach-title">
+                    Global reach
+                    <InfoTip k="section.dashReach" />
+                  </h2>
+                  <div className="nx-reach">
+                    <div className="nx-reach-globe">
+                      <Globe size={150} />
+                      <div className="nx-reach-count">
+                        <b>{data ? fmt(r!.countries) : '–'}</b>
+                        <span>{r?.countries === 1 ? 'market' : 'markets'}</span>
+                      </div>
+                    </div>
+                    {data && r!.topCountries.length ? (
+                      <ShareBars
+                        total={r!.total}
+                        color="var(--viz-3)"
+                        rows={r!.topCountries.map((c) => ({ key: c.code, label: countryName(c.code), value: c.count }))}
+                      />
+                    ) : (
+                      <p className="muted small">{data ? 'Respondent countries appear here once responses arrive.' : ''}</p>
+                    )}
+                  </div>
+                </section>
+              </div>
+            ) : null}
 
-          <DashboardSurveys canEdit={canCreate} onNew={() => setDialog('blank')} />
+            {/* ---- Capabilities ---- */}
+            {layout.shown('capabilities') ? (
+              <div {...cell('capabilities')}>
+                <section className="panel nx-card" aria-labelledby="cap-title">
+                  <div className="nx-card-head">
+                    <h2 id="cap-title">
+                      Create, program, test &amp; launch
+                      <InfoTip k="section.dashCapabilities" />
+                    </h2>
+                    <span className="small muted">
+                      {latest ? <>Opens in your latest survey: {latest.name}</> : 'Create a survey to open these tools'}
+                    </span>
+                  </div>
+                  <div className="nx-caps">
+                    {capabilities.map((c, i) => {
+                      const body = (
+                        <>
+                          <span className={`nx-cap-icon tone-${i % 6}`} aria-hidden="true">
+                            <c.icon size={22} />
+                          </span>
+                          <strong>{c.label}</strong>
+                          <span className="small muted">{c.hint}</span>
+                        </>
+                      );
+                      return c.href ? (
+                        <Link key={c.label} href={c.href} className="nx-cap">
+                          {body}
+                        </Link>
+                      ) : (
+                        <div key={c.label} className="nx-cap disabled" aria-disabled="true">
+                          {body}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              </div>
+            ) : null}
+
+            {layout.shown('surveys') ? (
+              <div {...cell('surveys')}>
+                <DashboardSurveys canEdit={canCreate} onNew={() => setDialog('blank')} onClose={() => layout.setShown('surveys', false)} />
+              </div>
+            ) : null}
+          </div>
         </div>
 
         {/* ---- Right rail ---- */}
         <aside className="nx-rail" aria-label="Assistant and recent surveys">
-          <section className="panel nx-card nx-copilot" aria-labelledby="copilot-title">
-            <div className="nx-copilot-head">
-              <Robot size={74} platform={false} />
-              <div>
-                <h2 id="copilot-title">
-                  SampCode AI Copilot <Sparkles size={16} aria-hidden="true" className="nx-sparkle" />
-                  <InfoTip k="section.dashCopilot" />
-                </h2>
-                <p className="small muted" data-testid="ai-status">
-                  {ai === null
-                    ? 'Checking AI…'
-                    : ai.configured
-                      ? `Connected${ai.model ? ` · ${ai.model}` : ''}`
-                      : 'AI is not configured yet. File import still works.'}
-                </p>
+          {layout.shown('copilot') ? (
+            <section className="panel nx-card nx-copilot" aria-labelledby="copilot-title">
+              <div className="nx-copilot-head">
+                <Robot size={74} platform={false} />
+                <div>
+                  <h2 id="copilot-title">
+                    SampCode AI Copilot <Sparkles size={16} aria-hidden="true" className="nx-sparkle" />
+                    <InfoTip k="section.dashCopilot" />
+                  </h2>
+                  <p className="small muted" data-testid="ai-status">
+                    {ai === null
+                      ? 'Checking AI…'
+                      : ai.configured
+                        ? `Connected${ai.model ? ` · ${ai.model}` : ''}`
+                        : 'AI is not configured yet. File import still works.'}
+                  </p>
+                </div>
               </div>
-            </div>
-            <ul className="nx-copilot-list">
-              {copilot.map((c) => {
-                const inner = (
-                  <>
-                    <c.icon size={16} aria-hidden="true" />
-                    <span>{c.label}</span>
-                    <ArrowRight size={14} aria-hidden="true" className="nx-copilot-arrow" />
-                  </>
-                );
-                if (c.href !== undefined)
+              <ul className="nx-copilot-list">
+                {copilot.map((c) => {
+                  const inner = (
+                    <>
+                      <c.icon size={16} aria-hidden="true" />
+                      <span>{c.label}</span>
+                      <ArrowRight size={14} aria-hidden="true" className="nx-copilot-arrow" />
+                    </>
+                  );
+                  if (c.href !== undefined)
+                    return (
+                      <li key={c.label}>
+                        {c.href ? (
+                          <Link href={c.href} className="nx-copilot-item">
+                            {inner}
+                          </Link>
+                        ) : (
+                          <span className="nx-copilot-item disabled" title="Create a survey first">
+                            {inner}
+                          </span>
+                        )}
+                      </li>
+                    );
                   return (
                     <li key={c.label}>
-                      {c.href ? (
-                        <Link href={c.href} className="nx-copilot-item">
-                          {inner}
-                        </Link>
-                      ) : (
-                        <span className="nx-copilot-item disabled" title="Create a survey first">
-                          {inner}
-                        </span>
-                      )}
-                    </li>
-                  );
-                return (
-                  <li key={c.label}>
-                    <button className="nx-copilot-item" onClick={c.action} disabled={!canCreate}>
-                      {inner}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-
-          {/* ---- Recent surveys: a small box in the rail (client feedback 2026-11) ---- */}
-          <section className="panel nx-card nx-recent-mini" aria-labelledby="recent-title">
-            <div className="nx-card-head">
-              <h2 id="recent-title">
-                Recent surveys
-                <InfoTip k="section.dashRecent" />
-              </h2>
-              <Link href="/surveys" className="small">
-                All
-              </Link>
-            </div>
-            {!data ? (
-              <p className="muted small">Loading…</p>
-            ) : data.recentSurveys.length === 0 ? (
-              <p className="muted small">No surveys yet.</p>
-            ) : (
-              <ul className="nx-recent-list">
-                {data.recentSurveys.slice(0, 6).map((s) => {
-                  const rate = s.responses ? Math.round((s.completes / s.responses) * 100) : 0;
-                  return (
-                    <li key={s.id}>
-                      <Link href={`/surveys/${s.id}`} className="nx-recent-name" title={s.name}>
-                        {s.name}
-                      </Link>
-                      <span className={`badge ${s.status.toLowerCase()}`}>{surveyStatusLabel(s.status)}</span>
-                      <span className="small muted nx-recent-meta" title={`${fmt(s.completes)} completes of ${fmt(s.responses)} responses`}>
-                        {fmt(s.responses)} resp. · {s.responses ? `${rate}%` : '–'} · {new Date(s.updatedAt).toLocaleDateString()}
-                      </span>
+                      <button className="nx-copilot-item" onClick={c.action} disabled={!canCreate}>
+                        {inner}
+                      </button>
                     </li>
                   );
                 })}
               </ul>
-            )}
-          </section>
+            </section>
+          ) : null}
+
+          {/* ---- Recent surveys: a small box in the rail (client feedback 2026-11) ---- */}
+          {layout.shown('recent') ? (
+            <section className="panel nx-card nx-recent-mini" aria-labelledby="recent-title">
+              <div className="nx-card-head">
+                <h2 id="recent-title">
+                  Recent surveys
+                  <InfoTip k="section.dashRecent" />
+                </h2>
+                <Link href="/surveys" className="small">
+                  All
+                </Link>
+              </div>
+              {!data ? (
+                <p className="muted small">Loading…</p>
+              ) : data.recentSurveys.length === 0 ? (
+                <p className="muted small">No surveys yet.</p>
+              ) : (
+                <ul className="nx-recent-list">
+                  {data.recentSurveys.slice(0, 6).map((s) => {
+                    const rate = s.responses ? Math.round((s.completes / s.responses) * 100) : 0;
+                    return (
+                      <li key={s.id}>
+                        <Link href={`/surveys/${s.id}`} className="nx-recent-name" title={s.name}>
+                          {s.name}
+                        </Link>
+                        <span className={`badge ${s.status.toLowerCase()}`}>{surveyStatusLabel(s.status)}</span>
+                        <span
+                          className="small muted nx-recent-meta"
+                          title={`${fmt(s.completes)} completes of ${fmt(s.responses)} responses`}
+                        >
+                          {fmt(s.responses)} resp. · {s.responses ? `${rate}%` : '–'} · {new Date(s.updatedAt).toLocaleDateString()}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          ) : null}
 
           <p className="small muted nx-generated">
             <MousePointerClick size={13} aria-hidden="true" /> Numbers exclude test responses. Updated{' '}

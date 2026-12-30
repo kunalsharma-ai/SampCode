@@ -8,7 +8,7 @@
  * their own end links for that country if needed, or removed from that country.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { countryOptions } from '@zapx/survey-schema';
+import { countryOptions, vendorCompanyGaps } from '@zapx/survey-schema';
 import { api } from '@/lib/api';
 import { ErrorNote } from '@/components/Shell';
 import { InfoTip } from '@/components/neon/InfoTip';
@@ -235,7 +235,10 @@ function CountryCard({
   const others = vendors.filter((v) => !c.vendorIds.includes(v.id));
   // Vendors of the company list that this survey does not have yet: adding one adds it to the survey too.
   const onSurvey = new Set(vendors.map((v) => v.companyId).filter(Boolean));
-  const fromList = vendorCompanies.filter((co) => !onSurvey.has(co.id) && !vendors.some((v) => v.code === co.code));
+  // Only vendors whose Companies-page details are complete can be added (Kunal, 2026-12-30).
+  const fromList = vendorCompanies.filter(
+    (co) => !onSurvey.has(co.id) && !vendors.some((v) => v.code === co.code) && vendorCompanyGaps(co).length === 0,
+  );
 
   const saveTarget = () => {
     const n = target.trim() ? Math.floor(Number(target)) : null;

@@ -98,6 +98,12 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await expect(company.getByText(/Fix these links .*Complete/)).toBeVisible();
   await company.getByLabel('Vendor ID (on links as vid=…)').fill('PN');
   await company.getByLabel('Complete URL', { exact: true }).fill('https://panel.test/c?u=[UID]');
+  // Kunal 2026-12-30: the main end links are required, since surveys take the vendor as registered here.
+  await company.getByRole('button', { name: 'Save company' }).click();
+  await expect(company.getByText('Enter the end links for: Terminate, Quota full, Security reject.')).toBeVisible();
+  await company.getByLabel('Terminate URL', { exact: true }).fill('https://panel.test/t?u=[UID]');
+  await company.getByLabel('Quota full URL', { exact: true }).fill('https://panel.test/q?u=[UID]');
+  await company.getByLabel('Security reject URL', { exact: true }).fill('https://panel.test/s?u=[UID]');
   await shot(page, 'm4-company-vendor-form');
   await company.getByRole('button', { name: 'Save company' }).click();
   await expect(page.getByTestId('company-Panel').getByTestId('company-kind')).toHaveText('Vendor');
@@ -121,14 +127,27 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
 
   // --- Direct vendor from the company list, with a German override and callbacks ---
   await page.getByLabel('Vendor to add', { exact: true }).selectOption({ label: 'Panel (vid=PN)' });
-  await page.getByRole('button', { name: '+ Add vendor' }).click();
+  // Kunal 2026-12-30: the vendor's registered details are shown (not typed again), and adding it shows its unique link.
+  const details = page.getByTestId('vendor-details');
+  await expect(details).toContainText('ravi@panel.test');
+  await expect(details).toContainText('https://panel.test/s?u=[UID]');
+  await expect(page.getByRole('button', { name: '+ Add vendor' })).toHaveCount(0);
+  await shot(page, 'm4-vendor-details-before-add');
+  await details.getByRole('button', { name: '+ Add Panel to this survey' }).click();
+  const unique = page.getByTestId('vendor-survey-link');
+  await expect(unique).toContainText('Unique survey link for Panel');
+  await expect(unique.getByLabel('Live link for Panel')).toHaveValue(/\/s\/[^?]+\?vid=PN&uid=$/);
+  await shot(page, 'm4-vendor-unique-link');
+  // Panel is on the survey now, so it is no longer offered.
+  await expect(page.getByLabel('Vendor to add', { exact: true }).locator('option', { hasText: 'Panel (vid=PN)' })).toHaveCount(0);
+  await page
+    .getByRole('row', { name: /Panel vid=PN/ })
+    .getByRole('button', { name: 'Edit' })
+    .click();
   const editor = page.getByTestId('vendor-editor');
   // Name, vendor ID and end links come from the Companies page.
   await expect(editor.getByLabel('Vendor ID on links (vid)')).toHaveValue('PN');
   await expect(editor.getByLabel('Complete URL', { exact: true })).toHaveValue('https://panel.test/c?u=[UID]');
-  await editor.getByLabel('Name').fill('Panel');
-  await editor.getByLabel('Vendor ID on links (vid)').fill('PN');
-  await editor.getByLabel('Complete URL', { exact: true }).fill('https://panel.test/c?u=[UID]');
   await editor.getByLabel('New country code (vendor)').fill('de');
   await editor.getByRole('button', { name: 'Add country' }).click();
   await editor.getByLabel('DE Complete URL').fill('https://panel-de.test/c?u=[UID]');
@@ -149,9 +168,8 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await expect(preview.getByRole('row', { name: /^Complete/ })).toContainText(
     'https://panel-de.test/c?u=TEST123  (static, vendor + country)',
   );
-  await expect(preview.getByRole('row', { name: /^Terminate/ })).toContainText(
-    'https://project.test/t?u=TEST123&s=terminate  (static, survey)',
-  );
+  // The vendor's registered Terminate link wins over the survey default (complete registration, 2026-12-30).
+  await expect(preview.getByRole('row', { name: /^Terminate/ })).toContainText('https://panel.test/t?u=TEST123  (static, vendor)');
 
   // --- A German respondent completes and goes to the German URL ---
   await editor.getByRole('button', { name: 'Close' }).click();

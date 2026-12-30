@@ -31,7 +31,7 @@ interface Row {
   id: string;
   name: string;
   description: string | null;
-  status: 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED';
+  status: 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED' | 'INVOICING';
   projectId: string;
   projectName: string;
   client?: string | null;
@@ -62,7 +62,7 @@ interface Page {
   items: Row[];
 }
 
-const STATUSES = ['', 'DRAFT', 'LIVE', 'PAUSED', 'CLOSED'] as const;
+const STATUSES = ['', 'DRAFT', 'LIVE', 'PAUSED', 'CLOSED', 'INVOICING'] as const;
 /** What the team calls each status (as on projects: paused is "Hold"). */
 const STATUS_LABEL: Record<string, string> = { '': 'All', ...SURVEY_STATUS_LABEL };
 
@@ -109,8 +109,8 @@ export default function SurveysPage() {
   useEffect(() => {
     void api<Array<{ id: string; name: string }>>('/companies?kind=CLIENT').then(setClients, () => setClients([]));
   }, []);
-  // The dashboard links here with ?status=LIVE; ?client=<id> opens one client's surveys. Archived surveys
-  // are listed under Settings > Archived surveys (Kunal 2026-12-30), not here.
+  // The dashboard links here with ?status=LIVE (or ?sort=responses); ?client=<id> opens one client's surveys.
+  // Archived surveys are listed under Settings > Archived surveys (Kunal 2026-12-30); ?archived=1 goes there.
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const c = p.get('client');
@@ -120,6 +120,11 @@ export default function SurveysPage() {
     if (p.get('archived') === '1') window.location.replace('/settings/archived');
   }, []);
   const [sort, setSort] = useState<string>('edited');
+  // Kunal 2026-12-30: the dashboard response counts link here with ?sort=responses.
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get('sort');
+    if (v && SORTS.some(([k]) => k === v)) setSort(v);
+  }, []);
   const [pageNo, setPageNo] = useState(1);
   // Rows per page under the list (10, 20, 30, 50, 100), remembered in this browser.
   const [pageSize, setPageSize] = usePageSize('sampcode.surveys.pageSize', 20);

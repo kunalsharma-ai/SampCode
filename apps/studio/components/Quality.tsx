@@ -82,16 +82,19 @@ export function Quality({
   def,
   readOnly,
   onChange,
+  showFieldwork = true,
 }: {
   surveyId: string;
   def: SurveyDefinition;
   readOnly: boolean;
   onChange: (d: SurveyDefinition) => void;
+  /** False while the same Fieldwork card is open under the pinned strip, so it isn't shown twice. */
+  showFieldwork?: boolean;
 }) {
   const [reviewKey, setReviewKey] = useState(0);
   return (
     <div className="stack">
-      <FieldworkPanel surveyId={surveyId} />
+      {showFieldwork ? <FieldworkPanel surveyId={surveyId} /> : null}
       <ReviewQueue key={reviewKey} surveyId={surveyId} readOnly={readOnly} />
       <QualitySettingsEditor def={def} readOnly={readOnly} onChange={onChange} />
       <CaptureSettingsEditor def={def} readOnly={readOnly} onChange={onChange} />
@@ -101,7 +104,7 @@ export function Quality({
   );
 }
 
-function FieldworkPanel({ surveyId }: { surveyId: string }) {
+export function FieldworkPanel({ surveyId, id }: { surveyId: string; id?: string }) {
   const [f, setF] = useState<Fieldwork | null>(null);
   const [error, setError] = useState<unknown>(null);
   const load = useCallback(async () => {
@@ -118,7 +121,7 @@ function FieldworkPanel({ surveyId }: { surveyId: string }) {
   }, [load]);
   const t = f?.total;
   return (
-    <section className="panel stack" data-testid="fieldwork">
+    <section className="panel stack" data-testid="fieldwork" id={id}>
       <div className="row">
         <h2 style={{ margin: 0 }}>
           Fieldwork

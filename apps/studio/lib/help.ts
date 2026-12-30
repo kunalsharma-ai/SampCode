@@ -94,6 +94,17 @@ const entries = {
     ],
     where: 'Set rules up before fieldwork starts; check "Waiting for approval" and "Recent runs" during fieldwork.',
   },
+  'page.reports': {
+    title: 'Reports',
+    what: 'One combined view of every survey you can see. Overall, Client and Vendor reports add up clicks, completes, conversion and (once a survey is invoiced) revenue, payout and profit; Conversion and Clicks reports list every respondent with UID, VID, status, LOI and approval.',
+    how: [
+      'Pick a report under Reports in the left menu, or switch report at the top.',
+      'Choose the dates and the report’s filters (each report has its own, for example client, vendor, project, response status or country).',
+      'Add or remove columns, then click "Run report". Download the result as Excel or CSV.',
+    ],
+    where:
+      'Test responses are never counted. Revenue and payout come from survey invoices (Invoice tab); a survey without an invoice shows "—", not 0. Project manager and sales person are not tracked in SampCode yet, and IP addresses are never stored.',
+  },
   'page.appearance': {
     title: 'Application view settings',
     what: 'How the SampCode workspace looks to you: theme, light or dark mode, density, motion and accessibility options.',
@@ -397,6 +408,16 @@ const entries = {
     how: ['Watch quota cells fill up.', 'Open a response to see its answers.', 'Start an export and download it when ready.'],
     where: 'Use it during and after fieldwork to monitor targets and to deliver data.',
   },
+  'tab.invoice': {
+    title: 'Invoice',
+    what: 'The client invoice for this survey, made once fieldwork is over: completes x rate or a fixed fee, extra lines, discount, tax, payment terms, and what each vendor is owed.',
+    how: [
+      'Close the survey, then choose Invoicing in the status list (or just save the invoice).',
+      'Check the completes billed, the rate or fixed fee, tax and terms, then save.',
+      'Download the PDF for the client and mark the invoice Sent, then Paid when the money arrives.',
+    ],
+    where: 'Use it after fieldwork. Vendor payouts and margin are for the team only and are not on the PDF.',
+  },
   'tab.analysis': {
     title: 'Analysis',
     what: 'Frequencies, crosstabs, charts, weighting and an AI research assistant, all on the live data.',
@@ -409,6 +430,56 @@ const entries = {
   },
 
   // ---------------------------------------------------------------- build tab
+  'section.questionLogic': {
+    title: 'Logic & validation',
+    what: 'Everything that decides when this question is asked, which answers it offers and which answers it accepts.',
+    how: [
+      'Display condition: show the question only to some respondents.',
+      'Skip logic: jump ahead or terminate when an answer is chosen.',
+      'Carry forward: offer only the options chosen at an earlier question.',
+      'Validation: check the answer before the respondent can go on.',
+    ],
+    where: 'Open it from the logic button on any question. Press the (i) next to each heading for details.',
+  },
+  'section.displayCondition': {
+    title: 'Display condition',
+    what: 'Shows this question only to respondents whose earlier answers match the rule; everyone else never sees it.',
+    how: [
+      'Press + Add display condition and build the rule from earlier questions.',
+      'Only questions asked before this one can be used.',
+      'Press Remove to show the question to everyone again.',
+    ],
+    where: 'Use it for follow-up questions, e.g. ask "Which brand?" only to people who said they own a car.',
+  },
+  'section.skipLogic': {
+    title: 'Skip logic',
+    what: 'Jump ahead when an answer is chosen. The questions and pages in between are hidden for that respondent.',
+    how: [
+      'Press + Add skip logic, pick the answers and where to jump to. The preview lists what will be hidden.',
+      'Each hidden question or page gets a display condition, so you can still see and change it there.',
+      'Press + Terminate if selected to screen the respondent out when they pick one of the answers.',
+    ],
+    where: 'Single and multiple choice questions. Use it for screeners and to skip sections that do not apply.',
+  },
+  'section.carryForward': {
+    title: 'Carry forward answer options',
+    what: 'Offer only the options the respondent chose (or did not choose) at an earlier question, e.g. "Which of the brands you know do you use?".',
+    how: [
+      'Pick the earlier question under "Show only the options" and choose chosen or not chosen.',
+      "To show an earlier answer in the question text, type {{Q1}} (the earlier question's ID).",
+    ],
+    where: 'Single choice, multiple choice and ranking questions that share options with an earlier question.',
+  },
+  'section.validation': {
+    title: 'Validation',
+    what: 'Check the answer before the respondent can go on, e.g. age between 18 and 99, or the total must be 100.',
+    how: [
+      'Press + Add validation and build the rule the answer must meet.',
+      'Each rule must hold for the answer to be accepted; otherwise the respondent sees its message.',
+      'Rules can use this question and the questions before it.',
+    ],
+    where: 'Any question that collects an answer, to catch impossible or inconsistent answers early.',
+  },
   'section.surveySettings': {
     title: 'Survey settings',
     what: 'Settings for the whole survey: title, welcome and thank-you texts, going back, progress bar and similar options.',

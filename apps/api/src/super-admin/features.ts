@@ -242,6 +242,9 @@ const RULES: RouteRule[] = [
   { pattern: /^surveys\/:id\/analysis(\/|$)/, feature: 'analysis' },
   { pattern: /^surveys\/:id\/reports/, feature: 'reports' },
   { pattern: /^reports\/:id\/export\.xlsx$/, feature: 'exports' },
+  // Reports section (ADR 0073): combined reports across surveys; their downloads are exports.
+  { pattern: /^business-reports\/:kind\/export\.(csv|xlsx)$/, feature: 'exports' },
+  { pattern: /^business-reports(\/|$)/, feature: 'reports' },
   { pattern: /^reports(\/|$)/, feature: 'reports' },
   { pattern: /^surveys\/:id\/(export|jobs\/export)$/, feature: 'exports' },
   { pattern: /^surveys\/:id\/(ai\/propose|jobs\/ai)$/, feature: 'ai_assist' },
