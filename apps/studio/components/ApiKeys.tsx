@@ -26,7 +26,8 @@ function state(k: Key) {
   return <span className="badge good">active</span>;
 }
 
-export function ApiKeys({ isAdmin }: { isAdmin: boolean }) {
+/** canCreate and canRevoke: the member's Edit and Delete of the API keys option (ADR 0072); both on for administrators. */
+export function ApiKeys({ isAdmin, canCreate = true, canRevoke = true }: { isAdmin: boolean; canCreate?: boolean; canRevoke?: boolean }) {
   const confirm = useConfirm();
   const [keys, setKeys] = useState<Key[]>([]);
   const [form, setForm] = useState({ name: '', role: 'VIEWER' as Key['role'], expiresInDays: '90' });
@@ -89,7 +90,7 @@ export function ApiKeys({ isAdmin }: { isAdmin: boolean }) {
                   <td>{k.expiresAt ? new Date(k.expiresAt).toLocaleDateString() : 'never'}</td>
                   <td>{state(k)}</td>
                   <td>
-                    {!k.revokedAt ? (
+                    {!k.revokedAt && canRevoke ? (
                       <button
                         className="link"
                         onClick={async () => {
@@ -122,52 +123,54 @@ export function ApiKeys({ isAdmin }: { isAdmin: boolean }) {
       ) : (
         <p className="muted small">No API keys yet.</p>
       )}
-      <form
-        className="row"
-        style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setError(null);
-          try {
-            const k = await api<Key & { key: string }>('/api-keys', {
-              body: { name: form.name, role: form.role, ...(form.expiresInDays ? { expiresInDays: Number(form.expiresInDays) } : {}) },
-            });
-            setCreated({ name: k.name, key: k.key });
-            setForm({ ...form, name: '' });
-            await load();
-          } catch (err) {
-            setError(err);
-          }
-        }}
-      >
-        <label className="field">
-          Key label
-          <input
-            required
-            maxLength={120}
-            placeholder="e.g. Nightly export"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-          />
-        </label>
-        <label className="field">
-          Key role
-          <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Key['role'] })}>
-            <option value="VIEWER">viewer (read only)</option>
-            <option value="PROGRAMMER">programmer (can change surveys)</option>
-          </select>
-        </label>
-        <label className="field">
-          Expires after
-          <select value={form.expiresInDays} onChange={(e) => setForm({ ...form, expiresInDays: e.target.value })}>
-            <option value="30">30 days</option>
-            <option value="90">90 days</option>
-            <option value="365">1 year</option>
-            <option value="">never</option>
-          </select>
-        </label>
-        <button className="primary">Create API key</button>
-      </form>
+      {canCreate ? (
+        <form
+          className="row"
+          style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setError(null);
+            try {
+              const k = await api<Key & { key: string }>('/api-keys', {
+                body: { name: form.name, role: form.role, ...(form.expiresInDays ? { expiresInDays: Number(form.expiresInDays) } : {}) },
+              });
+              setCreated({ name: k.name, key: k.key });
+              setForm({ ...form, name: '' });
+              await load();
+            } catch (err) {
+              setError(err);
+            }
+          }}
+        >
+          <label className="field">
+            Key label
+            <input
+              required
+              maxLength={120}
+              placeholder="e.g. Nightly export"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            Key role
+            <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Key['role'] })}>
+              <option value="VIEWER">viewer (read only)</option>
+              <option value="PROGRAMMER">programmer (can change surveys)</option>
+            </select>
+          </label>
+          <label className="field">
+            Expires after
+            <select value={form.expiresInDays} onChange={(e) => setForm({ ...form, expiresInDays: e.target.value })}>
+              <option value="30">30 days</option>
+              <option value="90">90 days</option>
+              <option value="365">1 year</option>
+              <option value="">never</option>
+            </select>
+          </label>
+          <button className="primary">Create API key</button>
+        </form>
+      ) : null}
       <ErrorNote error={error} />
     </section>
   );

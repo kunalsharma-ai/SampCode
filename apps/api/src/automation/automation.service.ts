@@ -7,7 +7,8 @@ import { type AccessService } from '../common/access.service';
 import { type PlanService } from '../plans/plan.service';
 import type { AuthUser } from '../auth/auth.types';
 import { config } from '../config';
-import { emailProvider } from '../distribution/mailer';
+import { EmailError } from '../distribution/mailer';
+import { type EmailSettingsService } from '../notifications/email-settings.service';
 import { type WebhookService } from '../integrations/webhook.service';
 import { CAUSED_BY_AUTOMATION } from './automation.queue';
 import {
@@ -70,6 +71,7 @@ export class AutomationService {
     private readonly access: AccessService,
     private readonly plans: PlanService,
     private readonly webhooks: WebhookService,
+    private readonly email: EmailSettingsService,
   ) {}
 
   // ---- Rules ------------------------------------------------------------------------------------
@@ -364,15 +366,22 @@ export class AutomationService {
         return { type: a.type, ok: users.length > 0, detail: users.length ? `Notified ${users.length} member(s)` : 'Nobody to notify' };
       }
       case 'email': {
-        const provider = emailProvider();
-        if (!provider)
-          return { type: a.type, ok: false, detail: 'Email sending is off (Settings > Integrations > SMTP email or SendGrid)' };
+        // The organization's mail server (Settings > Email, ADR 0074): its own SMTP or the shared one.
+        const sender = await this.email.sender(r.tenantId).catch((e: unknown) => (e instanceof EmailError ? e : null));
+        if (!sender || sender instanceof EmailError)
+          return { type: a.type, ok: false, detail: sender?.message ?? 'Email sending is off (Settings > Email)' };
         const users = await this.recipients(r, a.to, surveyId);
         let sent = 0;
         const url = `${config().STUDIO_URL.replace(/\/$/, '')}${link}`;
         for (const u of users) {
-          await provider.send(
-            { to: { email: u.email, name: u.name }, subject: `[SampCode] ${r.name}`, text: `${a.message || summary}\n\n${url}` },
+          await sender.provider.send(
+            {
+              to: { email: u.email, name: u.name },
+              subject: `[SampCode] ${r.name}`,
+              text: `${a.message || summary}\n\n${url}`,
+              fromName: sender.fromName,
+              replyTo: sender.replyTo,
+            },
             AbortSignal.timeout(20_000),
           );
           sent++;

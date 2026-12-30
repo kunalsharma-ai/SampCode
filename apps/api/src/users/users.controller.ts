@@ -8,7 +8,13 @@ import { type PrismaService } from '../common/prisma.service';
 import { type AuditService } from '../common/audit.service';
 import { parseBody } from '../common/validation';
 import type { AuthUser } from '../auth/auth.types';
-import { PERMISSION_KEYS, storedPermissions } from '../auth/permissions';
+import { ACTIONS, OPTION_KEYS, periodRole, readGrid, storedGrid } from '../auth/permissions';
+
+/** Issue #145 keys, still accepted from older clients and read as the matching grid. */
+const LEGACY_KEYS = ['survey.create', 'survey.edit', 'survey.publish', 'survey.delete', 'data.export', 'reportal.manage'] as const;
+/** ADR 0072: the per-option grid, e.g. {surveys: ['view', 'edit'], companies: []}; null = full access. */
+const accessSchema = z.partialRecord(z.enum(OPTION_KEYS), z.array(z.enum(ACTIONS)).max(3)).nullable();
+const dateSchema = z.coerce.date().nullable();
 
 import { type PlanService } from '../plans/plan.service';
 import { type PasswordResetService } from '../auth/password-reset.service';
@@ -23,8 +29,13 @@ const createSchema = z.object({
     .refine((p) => !isCommonPassword(p), 'This password is too common. Choose another one.'),
   role: z.enum(['ADMIN', 'PROGRAMMER', 'VIEWER', 'INTERVIEWER']),
   projectScope: z.enum(['ALL', 'ASSIGNED']).default('ALL'),
-  /** Issue #145: the ticked permissions of a programmer; left out or null = all of them. */
-  permissions: z.array(z.enum(PERMISSION_KEYS)).max(20).nullish(),
+  /** ADR 0072: what a programmer or viewer may do per option; left out or null = full access. */
+  access: accessSchema.optional(),
+  /** Issue #145 checkboxes (older clients); used only when `access` is left out. */
+  permissions: z.array(z.enum(LEGACY_KEYS)).max(20).nullish(),
+  /** ADR 0072: a viewer's or interviewer's access period; null = no limit. */
+  accessStartsAt: dateSchema.optional(),
+  accessExpiresAt: dateSchema.optional(),
 });
 
 const updateSchema = z
@@ -33,10 +44,45 @@ const updateSchema = z
     projectScope: z.enum(['ALL', 'ASSIGNED']).optional(),
     /** Disable (true) or re-enable (false) the member. Disabled members cannot sign in. */
     disabled: z.boolean().optional(),
-    /** Issue #145: the ticked permissions of a programmer; null = all of them. */
-    permissions: z.array(z.enum(PERMISSION_KEYS)).max(20).nullable().optional(),
+    /** ADR 0072: what a programmer or viewer may do per option; null = full access. */
+    access: accessSchema.optional(),
+    /** Issue #145 checkboxes (older clients); used only when `access` is left out. */
+    permissions: z.array(z.enum(LEGACY_KEYS)).max(20).nullable().optional(),
+    /** ADR 0072: a viewer's or interviewer's access period; null = no limit. */
+    accessStartsAt: dateSchema.optional(),
+    accessExpiresAt: dateSchema.optional(),
   })
-  .refine((v) => v.role || v.projectScope || v.disabled !== undefined || v.permissions !== undefined, 'Nothing to change');
+  .refine(
+    (v) =>
+      v.role ||
+      v.projectScope ||
+      v.disabled !== undefined ||
+      v.access !== undefined ||
+      v.permissions !== undefined ||
+      v.accessStartsAt !== undefined ||
+      v.accessExpiresAt !== undefined,
+    'Nothing to change',
+  );
+
+/** The grid asked for: `access` when given, else the older checkboxes, else undefined (unchanged). */
+const pickedGrid = (input: { access?: unknown; permissions?: readonly string[] | null }) =>
+  input.access !== undefined ? input.access : input.permissions !== undefined ? input.permissions : undefined;
+
+/** An access period for the role: kept only for viewers and interviewers, and the end must come after the start. */
+function periodFor(role: string, startsAt: Date | null, expiresAt: Date | null) {
+  if (!periodRole(role)) return { accessStartsAt: null, accessExpiresAt: null };
+  if (startsAt && expiresAt && expiresAt.getTime() <= startsAt.getTime())
+    throw new BadRequestException('The access end date must be after its start date');
+  return { accessStartsAt: startsAt, accessExpiresAt: expiresAt };
+}
+
+/** A member as the API answers it: `access` is the grid (null = full access), never the raw stored value. */
+function present<T extends { permissions?: unknown; role: string }>(m: T) {
+  const { permissions, ...rest } = m;
+  return { ...rest, access: storedGrid(m.role, permissions ?? null) };
+}
+/** For the audit log: the grid as stored, null = full access. */
+const gridOf = (role: string, stored: unknown) => (stored === null || stored === undefined ? null : storedGrid(role, readGrid(stored)));
 
 export const USER_SELECT = {
   id: true,
@@ -45,6 +91,8 @@ export const USER_SELECT = {
   role: true,
   projectScope: true,
   permissions: true,
+  accessStartsAt: true,
+  accessExpiresAt: true,
   disabledAt: true,
   ssoSubject: true,
   scimExternalId: true,
@@ -81,12 +129,13 @@ export class UsersController {
     return { url: link.url, expiresAt: link.expiresAt, emailed };
   }
 
-  list(user: AuthUser) {
-    return this.prisma.user.findMany({
+  async list(user: AuthUser) {
+    const rows = await this.prisma.user.findMany({
       where: { tenantId: user.tenantId },
       select: { ...SELECT, _count: { select: { projects: true } } },
       orderBy: { createdAt: 'asc' },
     });
+    return rows.map(present);
   }
 
   async create(user: AuthUser, body: unknown) {
@@ -101,7 +150,8 @@ export class UsersController {
         name: input.name,
         role: input.role,
         projectScope: scopeFor(input.role, input.projectScope),
-        permissions: storedPermissions(input.role, input.permissions) ?? null,
+        permissions: storedGrid(input.role, pickedGrid(input)) ?? null,
+        ...periodFor(input.role, input.accessStartsAt ?? null, input.accessExpiresAt ?? null),
         passwordHash: await hash(input.password, 10),
       },
       select: SELECT,
@@ -110,9 +160,11 @@ export class UsersController {
       email: created.email,
       role: created.role,
       projectScope: created.projectScope,
-      permissions: created.permissions ?? null,
+      access: gridOf(created.role, created.permissions),
+      accessStartsAt: created.accessStartsAt,
+      accessExpiresAt: created.accessExpiresAt,
     });
-    return created;
+    return present(created);
   }
 
   /** Change a member's role or project access. Applies to their next request (the guard reads it fresh). */
@@ -125,22 +177,36 @@ export class UsersController {
     const role = input.role ?? before.role;
     const projectScope = scopeFor(role, input.projectScope ?? before.projectScope);
     const disabledAt = input.disabled === undefined ? before.disabledAt : input.disabled ? (before.disabledAt ?? new Date()) : null;
-    // Permissions belong to programmers; a role change keeps the ticked ones only while they stay a programmer.
-    const permissions = storedPermissions(
+    // The grid belongs to programmers and viewers; a role change keeps it only while it still applies.
+    const picked = pickedGrid(input);
+    const permissions = storedGrid(role, picked !== undefined ? picked : (before.permissions ?? null));
+    // The access period belongs to viewers and interviewers; another role drops it.
+    const period = periodFor(
       role,
-      input.permissions !== undefined ? input.permissions : Array.isArray(before.permissions) ? (before.permissions as string[]) : null,
+      input.accessStartsAt !== undefined ? input.accessStartsAt : before.accessStartsAt,
+      input.accessExpiresAt !== undefined ? input.accessExpiresAt : before.accessExpiresAt,
     );
+    if (id === user.id && (picked !== undefined || input.accessStartsAt !== undefined || input.accessExpiresAt !== undefined))
+      throw new BadRequestException('You cannot change your own permissions or access period');
     // Re-enabling, or moving between interviewer and studio seats, takes a seat of the new kind.
     const kind = (r: string) => (r === 'INTERVIEWER' ? 'i' : 's');
     if (!disabledAt && (before.disabledAt || kind(role) !== kind(before.role))) await this.plans.assertSeat(user.tenantId, role);
     const updated = await this.prisma.user.update({
       where: { id },
-      data: { role, projectScope, disabledAt, permissions: permissions ?? null },
+      data: { role, projectScope, disabledAt, permissions: permissions ?? null, ...period },
       select: SELECT,
     });
     await this.audit.record(
       user,
-      input.disabled === undefined ? 'user.update' : input.disabled ? 'user.disable' : 'user.enable',
+      input.disabled !== undefined
+        ? input.disabled
+          ? 'user.disable'
+          : 'user.enable'
+        : picked !== undefined
+          ? 'user.permissions_update'
+          : input.accessStartsAt !== undefined || input.accessExpiresAt !== undefined
+            ? 'user.access_period_update'
+            : 'user.update',
       'user',
       id,
       {
@@ -148,12 +214,14 @@ export class UsersController {
           role: before.role,
           projectScope: before.projectScope,
           disabled: !!before.disabledAt,
-          permissions: before.permissions ?? null,
+          access: gridOf(before.role, before.permissions),
+          accessStartsAt: before.accessStartsAt,
+          accessExpiresAt: before.accessExpiresAt,
         },
-        after: { role, projectScope, disabled: !!disabledAt, permissions },
+        after: { role, projectScope, disabled: !!disabledAt, access: permissions, ...period },
       },
     );
-    return updated;
+    return present(updated);
   }
 }
 

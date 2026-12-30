@@ -5,6 +5,7 @@ import { Shell, ErrorNote } from '@/components/Shell';
 import { CreateSurveyDialog } from '@/components/neon/CreateSurvey';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
+import { canDo } from '@/lib/permissions';
 import { useThemeModule } from '@/lib/theme/ThemeProvider';
 import { PageHeader } from '@/components/neon/PageHeader';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
@@ -38,7 +39,9 @@ export default function QuestionBankPage() {
   const confirm = useConfirm();
   const me = useMe();
   useThemeModule('library');
-  const canEdit = me?.role === 'ADMIN' || me?.role === 'PROGRAMMER';
+  // ADR 0072: Edit and Delete of the Question bank option on Users & permissions.
+  const canEdit = canDo(me, 'library', 'edit');
+  const canDelete = canDo(me, 'library', 'delete');
   const [pane, setPane] = useState<Pane>('QUESTION');
   const [q, setQ] = useState('');
   const [items, setItems] = useState<LibraryItem[] | null>(null);
@@ -79,7 +82,7 @@ export default function QuestionBankPage() {
 
   return (
     <Shell>
-      <PageHeader icon={Library} tone={2} eyebrow="Reuse" title="Question bank" help="page.library">
+      <PageHeader icon={Library} tone={2} title="Question bank" help="page.library">
         Questions and surveys your team saved for reuse, and ready-made templates. Save a question from the survey editor with &ldquo;Save
         to question bank&rdquo;, and add it to another survey with &ldquo;Insert from question bank&rdquo;.
       </PageHeader>
@@ -162,22 +165,24 @@ export default function QuestionBankPage() {
                   ))}
                 </div>
               ) : null}
-              {canEdit ? (
+              {canEdit || canDelete ? (
                 <div className="library-card-actions">
-                  {item.kind === 'SURVEY' ? (
+                  {item.kind === 'SURVEY' && canDo(me, 'surveys', 'edit') ? (
                     <button className="primary" onClick={() => setUseTemplate(`l:${item.id}`)}>
                       Start a survey from it
                     </button>
                   ) : null}
-                  <button
-                    className="danger library-remove-btn"
-                    onClick={() => void remove(item)}
-                    aria-label={`Remove ${item.name}`}
-                    data-tip="Remove"
-                    data-testid="library-remove"
-                  >
-                    <Trash2 size={16} aria-hidden="true" />
-                  </button>
+                  {canDelete ? (
+                    <button
+                      className="danger library-remove-btn"
+                      onClick={() => void remove(item)}
+                      aria-label={`Remove ${item.name}`}
+                      data-tip="Remove"
+                      data-testid="library-remove"
+                    >
+                      <Trash2 size={16} aria-hidden="true" />
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
             </article>

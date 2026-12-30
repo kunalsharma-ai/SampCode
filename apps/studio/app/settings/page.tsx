@@ -11,6 +11,7 @@ import { useThemeModule } from '@/lib/theme/ThemeProvider';
 import { ErrorNote, Shell } from '@/components/Shell';
 import { LayerEditor, emptyLayer, type Layer } from '@/components/RedirectRules';
 import { ApiKeys } from '@/components/ApiKeys';
+import { canDo } from '@/lib/permissions';
 import { Webhooks } from '@/components/Webhooks';
 import { DataGovernance } from '@/components/DataGovernance';
 import { Billing, PlanUsage, ScimSettings, SsoSettings } from '@/components/Identity';
@@ -106,17 +107,23 @@ export default function SettingsPage() {
       <Shell crumbs={<Link href="/">Dashboard</Link>}>
         <PageHeader icon={KeyRound} title="API keys" help="page.apiKeys" actions={<ThemeMenu />} />
         <SettingsNav />
-        <ApiKeys isAdmin={false} />
+        {/* ADR 0072: the API keys option on Users & permissions. */}
+        {canDo(me, 'api_keys') ? (
+          <ApiKeys isAdmin={false} canCreate={canDo(me, 'api_keys', 'edit')} canRevoke={canDo(me, 'api_keys', 'delete')} />
+        ) : (
+          <p className="muted">Your administrator has switched API keys off for you.</p>
+        )}
       </Shell>
     );
   }
   if (me && me.role !== 'ADMIN') {
     return (
       <Shell crumbs={<Link href="/">Dashboard</Link>}>
-        <PageHeader icon={Settings} title="Settings" help="page.settings" actions={<ThemeMenu />}>
-          Only administrators can change organization settings. Your own theme and colours are in Application view settings.
-        </PageHeader>
+        <PageHeader icon={Settings} title="Settings" help="page.settings" actions={<ThemeMenu />} />
         <SettingsNav />
+        <p className="muted">
+          Only administrators can change organization settings. Your own theme and colours are in Application view settings.
+        </p>
       </Shell>
     );
   }
@@ -141,7 +148,6 @@ export default function SettingsPage() {
       <PageHeader
         icon={Settings}
         tone={0}
-        eyebrow="Administration"
         title="Organization settings"
         help="page.settings"
         actions={

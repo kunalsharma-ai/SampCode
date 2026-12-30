@@ -4,6 +4,7 @@ import { Check, Play, Plus, Trash2, Workflow, X } from 'lucide-react';
 import { Shell, ErrorNote } from '@/components/Shell';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
+import { canDo } from '@/lib/permissions';
 import { useThemeModule } from '@/lib/theme/ThemeProvider';
 import { PageHeader } from '@/components/neon/PageHeader';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
@@ -120,7 +121,9 @@ export default function AutomationPage() {
   const confirm = useConfirm();
   const me = useMe();
   useThemeModule('settings');
-  const canEdit = me?.role === 'ADMIN' || me?.role === 'PROGRAMMER';
+  // ADR 0072: Edit and Delete of the Automation option on Users & permissions.
+  const canEdit = canDo(me, 'automation', 'edit');
+  const canDelete = canDo(me, 'automation', 'delete');
   const isAdmin = me?.role === 'ADMIN';
   const [rules, setRules] = useState<Rule[] | null>(null);
   const [runs, setRuns] = useState<Run[]>([]);
@@ -169,7 +172,6 @@ export default function AutomationPage() {
       <PageHeader
         icon={Workflow}
         tone={1}
-        eyebrow="Rules & schedules"
         title="Automation"
         help="page.automation"
         actions={
@@ -321,16 +323,18 @@ export default function AutomationPage() {
                   >
                     <Play size={14} aria-hidden /> Check now
                   </button>
-                  <button
-                    aria-label={`Delete rule ${r.name}`}
-                    onClick={async () => {
-                      if (!(await confirm({ title: `Delete the rule "${r.name}"?`, confirmLabel: 'Delete', tone: 'danger' }))) return;
-                      await api(`/automation/rules/${r.id}`, { method: 'DELETE' }).catch(setError);
-                      await load();
-                    }}
-                  >
-                    <Trash2 size={14} aria-hidden />
-                  </button>
+                  {canDelete ? (
+                    <button
+                      aria-label={`Delete rule ${r.name}`}
+                      onClick={async () => {
+                        if (!(await confirm({ title: `Delete the rule "${r.name}"?`, confirmLabel: 'Delete', tone: 'danger' }))) return;
+                        await api(`/automation/rules/${r.id}`, { method: 'DELETE' }).catch(setError);
+                        await load();
+                      }}
+                    >
+                      <Trash2 size={14} aria-hidden />
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
             </article>

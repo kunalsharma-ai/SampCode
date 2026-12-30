@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, HttpException, HttpStatus, UnauthorizedException } from '../http/errors';
 import { type JwtService } from '../http/jwt';
-import { effectivePermissions } from './permissions';
+import { accessPeriodProblem, effectiveAccess, legacyPermissions } from './permissions';
 import type { Router } from 'express';
 import type { RouteKit } from '../http/routes';
 import { compare, hash, hashSync } from 'bcryptjs';
@@ -77,6 +77,9 @@ export class AuthController {
       await this.prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
     }
     if (user.disabledAt) throw new UnauthorizedException('Your account is disabled. Ask your administrator.');
+    // A viewer's or interviewer's access period (ADR 0072) ends on its own.
+    const period = accessPeriodProblem(user);
+    if (period) throw new UnauthorizedException(period);
     if (!user.superAdmin) {
       const t = await this.prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { suspendedAt: true } });
       if (t?.suspendedAt)
@@ -225,6 +228,7 @@ export class AuthController {
         projectScope: true,
         superAdmin: true,
         permissions: true,
+        accessExpiresAt: true,
         tenant: { select: { id: true, name: true, platformOperator: true } },
       },
     });
@@ -234,8 +238,10 @@ export class AuthController {
       ...u,
       tenant,
       role: user.role,
-      // Issue #145: what this member may do (checkboxes); the studio hides what is not granted.
-      permissions: effectivePermissions(user.role, u.permissions),
+      // ADR 0072: what this member may do per option (Access, Edit, Delete); the studio hides what is not granted.
+      access: effectiveAccess(user.role, u.permissions),
+      // Issue #145 keys, for older clients.
+      permissions: legacyPermissions(user.role, u.permissions),
       viaApiKey: user.apiKeyId ?? null,
       // Administrators of the organization that runs the installation manage Settings > Integrations.
       canManageIntegrations:

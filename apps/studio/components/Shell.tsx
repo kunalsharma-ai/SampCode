@@ -29,6 +29,7 @@ import { ModeToggle } from '@/components/neon/ModeToggle';
 import { friendlyPath } from '@/lib/ids';
 import { ProfileMenu } from '@/components/ProfileMenu';
 import { QuickCreate } from '@/components/QuickCreate';
+import { canDo, type OptionKey } from '@/lib/permissions';
 
 interface NavItem {
   href: string;
@@ -60,16 +61,20 @@ function navFor(me: Me | null): NavItem[] {
       { href: '/settings/appearance', label: 'Settings', icon: Settings },
     ];
   const items: NavItem[] = [];
+  // ADR 0072: options an administrator switched off for this member on Users & permissions are hidden too.
+  const may = (option: OptionKey) => canDo(me, option, 'view');
   if (me.superAdmin) items.push({ href: '/super-admin', label: 'Super admin', icon: ShieldCheck });
-  if (on('dashboard')) items.push({ href: '/', label: 'Dashboard', icon: LayoutDashboard });
+  if (on('dashboard') && may('dashboard')) items.push({ href: '/', label: 'Dashboard', icon: LayoutDashboard });
   // Issue #133: one pane for surveys and projects. Issue #144: old /projects/<id> links open the survey's Vendors tab.
-  if (on('projects')) items.push({ href: '/surveys', label: 'All surveys', icon: ClipboardList, match: ['/surveys', '/projects'] });
-  if (on('projects')) items.push({ href: '/companies', label: 'Companies', icon: Building2 });
-  if (on('library')) items.push({ href: '/library', label: 'Question bank', icon: Library });
-  if (me.role !== 'VIEWER' && (on('cati') || on('calls'))) items.push({ href: '/calls', label: 'Fieldwork calls', icon: PhoneCall });
-  if (on('automation')) items.push({ href: '/automation', label: 'Automation', icon: Workflow });
+  if (on('projects') && may('surveys'))
+    items.push({ href: '/surveys', label: 'All surveys', icon: ClipboardList, match: ['/surveys', '/projects'] });
+  if (on('projects') && may('companies')) items.push({ href: '/companies', label: 'Companies', icon: Building2 });
+  if (on('library') && may('library')) items.push({ href: '/library', label: 'Question bank', icon: Library });
+  if (me.role !== 'VIEWER' && (on('cati') || on('calls')) && may('phone'))
+    items.push({ href: '/calls', label: 'Fieldwork calls', icon: PhoneCall });
+  if (on('automation') && may('automation')) items.push({ href: '/automation', label: 'Automation', icon: Workflow });
   // Kunal 2026-12-30: a Reports section right after Automation, combining every survey (ADR 0073).
-  if (on('reports')) items.push({ href: '/reports', label: 'Reports', icon: FileBarChart, children: REPORT_LINKS });
+  if (on('reports') && may('reports')) items.push({ href: '/reports', label: 'Reports', icon: FileBarChart, children: REPORT_LINKS });
   // Kunal 2026-12-16: "Themes & appearance" is no longer its own menu entry; it is the "Application view
   // settings" section of Settings (/settings/appearance), which every member can open.
   const viewSettings = ['/settings/appearance', '/settings/integrations', '/settings/users', '/settings/audit'];
@@ -77,7 +82,7 @@ function navFor(me: Me | null): NavItem[] {
   else
     items.push({ href: '/settings/appearance', label: 'Settings', icon: Settings, match: ['/settings/integrations', '/settings/audit'] });
   // Kunal 2026-12-26: "Users & permissions" (issue #145) and "Audit log" are only under Settings, not in this menu.
-  if (me.role === 'PROGRAMMER' && on('api_keys')) items.push({ href: '/settings', label: 'API keys', icon: KeyRound });
+  if (me.role === 'PROGRAMMER' && on('api_keys') && may('api_keys')) items.push({ href: '/settings', label: 'API keys', icon: KeyRound });
   return items;
 }
 
