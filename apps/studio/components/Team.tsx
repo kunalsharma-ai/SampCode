@@ -10,6 +10,7 @@ import { useMe } from '@/lib/useMe';
 import { ErrorNote } from './Shell';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { InfoTip } from '@/components/neon/InfoTip';
+import { PasswordConfirmDialog } from '@/components/neon/PasswordConfirmDialog';
 import {
   ACTIONS,
   ACTION_LABEL,
@@ -260,6 +261,8 @@ export function Team() {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [note, setNote] = useState<string | null>(null);
+  // ADR 0076: the role change waiting for the admin's password confirmation.
+  const [roleChange, setRoleChange] = useState<{ m: Member; role: Role } | null>(null);
   const [resetLink, setResetLink] = useState<{ name: string; url: string; expiresAt: string; emailed: boolean } | null>(null);
 
   const load = useCallback(async () => {
@@ -297,6 +300,14 @@ export function Team() {
       setError(e);
       return false;
     }
+  };
+
+  /** ADR 0076: saves a role change with the admin's own password; throws so the dialog can show a wrong password. */
+  const saveRole = async (m: Member, role: Role, currentPassword: string) => {
+    await api(`/users/${m.id}`, { method: 'PATCH', body: { role, currentPassword } });
+    setRoleChange(null);
+    setNote(`Changed ${m.name}'s role from ${m.role.toLowerCase()} to ${role.toLowerCase()}. It applies to their next action.`);
+    await load();
   };
 
   const reset = async (m: Member) => {
@@ -365,7 +376,11 @@ export function Team() {
                         <select
                           aria-label={`Role of ${m.name}`}
                           value={m.role}
-                          onChange={(e) => void change(m, { role: e.target.value as Role })}
+                          onChange={(e) => {
+                            setError(null);
+                            setNote(null);
+                            if (e.target.value !== m.role) setRoleChange({ m, role: e.target.value as Role });
+                          }}
                         >
                           {(Object.keys(ROLE_HELP) as Role[]).map((r) => (
                             <option key={r} value={r}>
@@ -508,6 +523,35 @@ export function Team() {
           </tbody>
         </table>
       </div>
+      {roleChange ? (
+        <PasswordConfirmDialog
+          title={`Change ${roleChange.m.name}'s role?`}
+          confirmLabel="Change role"
+          message={
+            <div className="stack" style={{ gap: 6 }} data-testid="role-change-summary">
+              <span>
+                {roleChange.m.name} ({roleChange.m.email}) goes from <strong>{roleChange.m.role.toLowerCase()}</strong> to{' '}
+                <strong>{roleChange.role.toLowerCase()}</strong>: {ROLE_HELP[roleChange.role]}.
+              </span>
+              {gridRole(roleChange.m.role) && !gridRole(roleChange.role) && roleChange.m.access ? (
+                <span>Their per-option permissions are removed.</span>
+              ) : null}
+              {periodRole(roleChange.m.role) &&
+              !periodRole(roleChange.role) &&
+              (roleChange.m.accessStartsAt || roleChange.m.accessExpiresAt) ? (
+                <span>Their access period is removed.</span>
+              ) : null}
+              <span>Enter your own password to confirm.</span>
+            </div>
+          }
+          onConfirm={(pw) => saveRole(roleChange.m, roleChange.role, pw)}
+          onCancel={() => setRoleChange(null)}
+          onError={(e) => {
+            setRoleChange(null);
+            setError(e);
+          }}
+        />
+      ) : null}
       {resetLink ? (
         <div className="stack" role="status" data-testid="reset-link">
           <p className="small" style={{ margin: 0 }}>

@@ -15,6 +15,7 @@ import { ActivityFeed, type ActivityEvent } from '@/components/super-admin/Activ
 import { InfoTip } from '@/components/neon/InfoTip';
 import { CredentialsCard, CredentialsChoice, type LoginCredentials } from '@/components/super-admin/Credentials';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
+import { PasswordConfirmDialog } from '@/components/neon/PasswordConfirmDialog';
 
 type Overrides = Partial<Record<Surface, Record<string, boolean>>>;
 
@@ -275,6 +276,8 @@ function MemberRow({ m, d, features, onSaved }: { m: Member; d: Detail; features
   const [link, setLink] = useState<{ url: string; emailed: boolean } | null>(null);
   const [creds, setCreds] = useState<LoginCredentials | null>(null);
   const patch = (body: Record<string, unknown>) => api(`/super/users/${m.id}`, { method: 'PATCH', body }).then(onSaved, setError);
+  // ADR 0076: a role change waits for the super admin's own password.
+  const [newRole, setNewRole] = useState<string | null>(null);
   const removed = SURFACES.reduce((n, s) => n + Object.keys(m.featureOverrides[s] ?? {}).length, 0);
   return (
     <>
@@ -289,12 +292,41 @@ function MemberRow({ m, d, features, onSaved }: { m: Member; d: Detail; features
           <div className="muted">{m.email}</div>
         </td>
         <td>
-          <select aria-label={`Role of ${m.email}`} value={m.role} onChange={(e) => void patch({ role: e.target.value })}>
+          <select
+            aria-label={`Role of ${m.email}`}
+            value={m.role}
+            onChange={(e) => {
+              setError(null);
+              if (e.target.value !== m.role) setNewRole(e.target.value);
+            }}
+          >
             <option value="ADMIN">Admin</option>
             <option value="PROGRAMMER">Programmer</option>
             <option value="VIEWER">Viewer</option>
             <option value="INTERVIEWER">Interviewer</option>
           </select>
+          {newRole ? (
+            <PasswordConfirmDialog
+              title={`Change ${m.name}'s role?`}
+              confirmLabel="Change role"
+              message={
+                <span data-testid="role-change-summary">
+                  {m.name} ({m.email}) in {d.organization.name} goes from <strong>{m.role.toLowerCase()}</strong> to{' '}
+                  <strong>{newRole.toLowerCase()}</strong>. Enter your own password to confirm.
+                </span>
+              }
+              onConfirm={async (currentPassword) => {
+                await api(`/super/users/${m.id}`, { method: 'PATCH', body: { role: newRole, currentPassword } });
+                setNewRole(null);
+                onSaved();
+              }}
+              onCancel={() => setNewRole(null)}
+              onError={(e) => {
+                setNewRole(null);
+                setError(e);
+              }}
+            />
+          ) : null}
         </td>
         <td>
           <label className="check">
