@@ -18,6 +18,7 @@ import { InfoTip } from '@/components/neon/InfoTip';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { STATUSES, StatusTable, cleanMap } from '@/components/RedirectRules';
 import { isClientKind, isVendorKind, type Company, type CompanyKind } from '@/lib/companies';
+import { CompanySecurity } from '@/components/CompanySecurity';
 import {
   COMPANY_FORM_REQUIRED_FIELDS,
   CONTACT_LIMITS,
@@ -181,6 +182,8 @@ export default function CompaniesPage() {
           }}
         />
       ) : null}
+      {/* ADR 0075: a saved vendor company's own security checks, saved on their own. */}
+      {editing?.id && isVendorKind(editing.kind) ? <CompanySecurity companyId={editing.id} name={editing.name || 'this vendor'} /> : null}
 
       <section className="panel stack" aria-label="Companies" data-testid="companies-list">
         {list === null ? (

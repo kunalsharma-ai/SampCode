@@ -65,6 +65,7 @@ import { signingKey } from '../common/signing-keys';
 import { checkPassword, entryBlocked, readAccess, validTestLinkKey, withEndVariable } from '../surveys/survey-access';
 import { countryEntry, readCountries } from '../surveys/survey-countries';
 import { vendorStatus } from '../vendors/vendor-status';
+import { type EntrySecurity } from '../security/entry-security';
 
 /** Messages for the public link settings (shown when a visitor is turned away). */
 const ACCESS_MESSAGE = {
@@ -178,13 +179,27 @@ export type InterviewState =
       message: string;
       redirectUrl: string | null;
       isTest: boolean;
+      /** Set when a real interview was recorded: the respondent page then keeps a finished cookie (ADR 0075). */
+      surveyId?: string;
       look?: Look;
       /** What the end page shows: its heading, the countdown before redirectUrl and its button labels. */
       end: EndPage;
     }
   | { state: 'unavailable'; message: string }
   /** The open link is password protected: ask for it (wrong: the last one did not match). */
-  | { state: 'password'; title: string; wrong: boolean; look?: Look };
+  | { state: 'password'; title: string; wrong: boolean; look?: Look }
+  /** Captcha security check (ADR 0075): answer the challenge and enter again with it. */
+  | {
+      state: 'captcha';
+      title: string;
+      prompt: string;
+      answerLabel: string;
+      continueLabel: string;
+      wrongText: string;
+      challenge: string;
+      wrong: boolean;
+      look?: Look;
+    };
 
 export class InterviewValidationError extends UnprocessableEntityException {
   constructor(public readonly errors: FieldError[]) {
@@ -316,11 +331,15 @@ export interface EntryMeta {
   /** Network address, used only as a keyed hash for same-network quality checks. */
   ip?: string;
   acceptLanguage?: string;
-  client?: DeviceHints & { automation?: boolean; traits?: DeviceTraits };
+  client?: DeviceHints & { automation?: boolean; cookies?: boolean; traits?: DeviceTraits };
   /** Country from the edge network header (GEO_COUNTRY_HEADER), when configured. */
   geoCountry?: string;
   /** Password typed by a visitor of a password-protected open link. */
   password?: string;
+  /** Cookie header (Cookie validation security check). */
+  cookieHeader?: string;
+  /** Answer to the captcha security check: the challenge it answers and the answer. */
+  captcha?: { token?: string; answer?: string };
 }
 
 /** What the runtime reports with each page (Milestone 12 fraud signals). */
@@ -385,6 +404,7 @@ export class InterviewService {
     private readonly plans: PlanService,
     private readonly captures: CaptureService,
     private readonly reputation: NetworkReputationService,
+    private readonly security: EntrySecurity,
   ) {}
 
   // ---- Entry --------------------------------------------------------------------------------
@@ -462,6 +482,8 @@ export class InterviewService {
     // Only a test may run an unpublished draft. Real respondents wait for the first publish.
     if (!survey.liveVersionId && !isTest) return { state: 'unavailable', message: 'This survey is not live yet.' };
 
+    /** What a captcha answer is tied to: the respondent id the link brought ('' when none). */
+    const captchaSubject = params.uid ?? '';
     /** Entered through the survey's open public link (no vendor, not a test). */
     let openLink = false;
     if (!vendor && !isTest) {
@@ -565,6 +587,44 @@ export class InterviewService {
       return this.rejectWithoutRecord(survey, vendor, uid, params, 'terminate', `${countryCheck.reason}:${countryCheck.country}`, ctx);
     }
 
+    // Security checks (ADR 0075): defaults from Settings, overridden for the vendor company, the survey and the
+    // vendor on this survey. Only real respondents of the published survey: test links are never checked.
+    let timeZone: string | null = null;
+    if (!isTest) {
+      const verdict = await this.security.check({
+        survey,
+        vendor,
+        captchaSubject,
+        signedParams,
+        linkCountry: params.cc && /^[A-Za-z]{2}$/.test(params.cc) ? params.cc.toUpperCase() : null,
+        surveyCountries: countries.list.map((c) => c.code),
+        geoCountry,
+        surveyLanguages: [sourceDef.language, ...offered],
+        acceptLanguage: meta.acceptLanguage,
+        ip: meta.ip,
+        client: meta.client,
+        deviceHash: this.quality.deviceHash(survey.tenantId, meta.userAgent, meta.client?.traits),
+        ipHash: this.quality.networkHash(survey.tenantId, meta.ip),
+        cookieHeader: meta.cookieHeader,
+        captcha: meta.captcha,
+      });
+      if (verdict.ok === false) return this.rejectWithoutRecord(survey, vendor, uid, params, verdict.status, verdict.reason, ctx);
+      if (verdict.ok === 'captcha') {
+        return {
+          state: 'captcha',
+          title: ctx.msg.captchaTitle,
+          prompt: fillMessage(ctx.msg.captchaPrompt, { a: verdict.a, b: verdict.b }),
+          answerLabel: ctx.msg.captchaAnswer,
+          continueLabel: ctx.msg.captchaContinue,
+          wrongText: ctx.msg.captchaWrong,
+          challenge: verdict.challenge,
+          wrong: verdict.wrong,
+          look: ctx.look,
+        };
+      }
+      timeZone = verdict.timeZone;
+    }
+
     // One response per device (open link): a device that already finished is turned away.
     if (openLink && access.onePerDevice) {
       const deviceHash = this.quality.deviceHash(survey.tenantId, meta.userAgent, meta.client?.traits);
@@ -629,6 +689,7 @@ export class InterviewService {
           ipHash: this.quality.networkHash(survey.tenantId, meta.ip),
           deviceHash: this.quality.deviceHash(survey.tenantId, meta.userAgent, meta.client?.traits),
           geoCountry,
+          timeZone,
           signals: (meta.client?.automation ? { automation: true } : {}) as Prisma.InputJsonValue,
           entryParams: entryParams as Prisma.InputJsonValue,
           returnUrl,
@@ -838,7 +899,16 @@ export class InterviewService {
       stayLabel: ctx.msg.endStay,
       paused: ctx.msg.endPaused,
     };
-    return { state: 'finished', status, message: text, redirectUrl, isTest: r.isTest, look: ctx.look, end };
+    return {
+      state: 'finished',
+      status,
+      message: text,
+      redirectUrl,
+      isTest: r.isTest,
+      ...(!r.isTest && r.id !== 'none' ? { surveyId: r.surveyId } : {}),
+      look: ctx.look,
+      end,
+    };
   }
 
   /** Open-link respondents who complete go to the survey's redirect address, when one is set. */

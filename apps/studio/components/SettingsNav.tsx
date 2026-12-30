@@ -6,7 +6,7 @@
  */
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { KeyRound, Mail, Monitor, Plug, ScrollText, Settings, UserCog } from 'lucide-react';
+import { KeyRound, Mail, Monitor, Plug, ScrollText, Settings, ShieldCheck, UserCog } from 'lucide-react';
 import { hasFeature } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { canDo } from '@/lib/permissions';
@@ -20,6 +20,8 @@ export function SettingsNav() {
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings', label: 'Organization', icon: Settings });
   // Issue #145: users with permission checkboxes have their own page.
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/users', label: 'Users & permissions', icon: UserCog });
+  // ADR 0075: organization defaults of the security checks at survey entry.
+  if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/security', label: 'Security checks', icon: ShieldCheck });
   if (me.role === 'PROGRAMMER' && on('api_keys') && canDo(me, 'api_keys'))
     items.push({ href: '/settings', label: 'API keys', icon: KeyRound });
   // Settings > Email (ADR 0074): the organization's mail server and notification emails.

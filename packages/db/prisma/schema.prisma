@@ -148,6 +148,8 @@ model Tenant {
   name                    String
   /// Organization-level redirect defaults: {urls, words, countries} (lowest precedence).
   redirectDefaults        Json            @default("{}")
+  /// Security checks at survey entry (ADR 0075): organization defaults {checkKey: true|false}; missing = off.
+  securityDefaults        Json            @default("{}")
   /// Plan code (Milestone 8): free, team, business or enterprise. Limits live in code (plans.ts).
   plan                    String          @default("enterprise")
   /// Billing (Milestone 13): the Stripe customer and subscription behind the plan, when billing is on.
@@ -354,6 +356,8 @@ model Company {
   statusWords Json        @default("{}")
   /// Vendors: name of the respondent id variable that ends their links (uid, pid, rid…).
   uidParam    String?
+  /// Vendors: security checks for this vendor on every survey (ADR 0075), {checkKey: true|false}; missing = inherit.
+  security    Json        @default("{}")
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
   deletedAt   DateTime?
@@ -396,6 +400,8 @@ model Survey {
   access          Json?
   /// Multi-country survey (ADR 0061, apps/api/src/surveys/survey-countries.ts): {linkMode, list: [{code, target, vendorIds}]}.
   countries       Json?
+  /// Security checks of this survey (ADR 0075), {checkKey: true|false}; missing = inherit. Not versioned: applies at once.
+  security        Json             @default("{}")
   /// When the survey was first published.
   firstPublishedAt DateTime?
   /// Last edit of the survey's questions or design (draft saves), for "last modified".
@@ -476,6 +482,8 @@ model Vendor {
   status              VendorStatus?
   /// When the status last changed.
   statusChangedAt     DateTime?
+  /// Security checks for this vendor on this survey (ADR 0075), {checkKey: true|false}; missing = inherit. Highest precedence.
+  security            Json               @default("{}")
   /// Shared secret for signed entry links and signed redirects.
   secret              String
   /// The vendor company of the organization's company list this vendor was added from (Companies page).
@@ -581,6 +589,8 @@ model Response {
   /// Milestone 16: what a network reputation service said about the respondent's address (vpn, proxy,
   /// tor, relay, hosting). Only these words are kept: not the address, not the provider's answer.
   networkFlags String[]  @default([])
+  /// Browser time zone (IANA name), recorded when the Timezone tracking security check is on (ADR 0075).
+  timeZone     String?
   /// CAPI: {start?, end?: {lat, lon, accuracy, at}} and {audioConsent?}. Rounded to about a metre.
   location     Json?
   captures     Capture[]

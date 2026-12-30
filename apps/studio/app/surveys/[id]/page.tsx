@@ -85,6 +85,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { InfoTip } from '@/components/neon/InfoTip';
+import { SurveySecurity } from '@/components/SurveySecurity';
 import { SurveyVendors } from '@/components/SurveyVendors';
 import { ProjectAccess } from '@/components/ProjectAccess';
 import { ReportalLink } from '@/components/ReportalLink';
@@ -827,6 +828,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       ) : null}
       {tab === 'vendors' && isLive && tabAllowed('vendors') ? (
         <SurveyVendors projectId={survey.projectId} surveyId={id} published={isLive} readOnly={readOnlyFor('vendors')} />
+      ) : null}
+      {tab === 'vendors' && isLive && tabAllowed('vendors') ? (
+        <SurveySecurity surveyId={id} published={isLive} readOnly={readOnlyFor('vendors')} />
       ) : null}
       {tab === 'build' || tab === 'json' ? (
         // Kunal 2026-12-26: no Logic check pane beside the editor, so the question card runs to the right edge.

@@ -207,6 +207,8 @@ const RULES: Rule[] = [
   // Every survey's own permanent links show on Share & manage; making vendor links is distribution.
   { pattern: /^surveys\/:id\/links$/, option: 'vendors', readOption: 'surveys' },
   { pattern: /^surveys\/:id\/(distributions|contacts|links|sampleon)(\/|$)/, option: 'vendors' },
+  // Security checks of the survey and its vendors (ADR 0075) sit in the Vendors & redirects tab.
+  { pattern: /^surveys\/:id\/security$/, option: 'vendors' },
   { pattern: /^surveys\/:id\/(fieldwork|supervisor|backchecks|appeals|quality|captures)(\/|$)/, option: 'fieldwork' },
   { pattern: /^(quality\/blocks|captures)(\/|$)/, option: 'fieldwork' },
   { pattern: /^surveys\/:id\/(cati|phone|capi)(\/|$)/, option: 'phone' },

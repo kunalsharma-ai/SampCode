@@ -129,6 +129,17 @@ const entries = {
     how: ['Create a key, give it a clear name and copy it straight away (it is shown only once).', 'Revoke keys that are no longer used.'],
     where: 'Use it when a developer connects SampCode to another tool.',
   },
+  'page.securityChecks': {
+    title: 'Security checks',
+    what: 'Checks at survey entry that turn away bots, duplicates and respondents from the wrong place: gate survey, prescreening, URL protection, geolocation, browser fingerprinting, captcha, duplicate detection, browser language, time zone, TOR and cookies.',
+    how: [
+      'Set each check On or Off as the default for every survey.',
+      'Override a check for a vendor company on the Companies page, for a survey or for one vendor on a survey in its Vendors & redirects tab.',
+      'Save. The most specific saved choice wins: vendor on a survey, then survey, then vendor company, then these defaults.',
+    ],
+    where: 'Only real respondents of a published survey are checked. Test links, previews and the QA lab are never turned away.',
+    tip: 'TOR detection and location lookups need IPinfo in Settings › Integrations.',
+  },
   'page.audit': {
     title: 'Audit log',
     what: 'A permanent record of who did what and when: sign-ins, survey publishes, team changes, data exports and settings changes.',
@@ -240,6 +251,16 @@ const entries = {
     ],
     where: 'Set vendors up before launch, on each survey: every survey has its own vendors, end links and tracking.',
     tip: 'Use the test link first: test responses never redirect to the vendor.',
+  },
+  'section.securityChecks': {
+    title: 'Security checks',
+    what: "This survey's security checks at entry, for all respondents or for one vendor. Each check can follow the level below (Inherit) or be turned On or Off here.",
+    how: [
+      'Pick "Whole survey" or a vendor in the list.',
+      'Choose Inherit, On or Off for each check. Next to Inherit you see what applies and where it comes from.',
+      'Save. Your choice is kept and wins over the vendor company and organization defaults.',
+    ],
+    where: 'Applies once the survey is published, to real respondents only. Test links are never checked.',
   },
   'section.countries': {
     title: 'Countries',
