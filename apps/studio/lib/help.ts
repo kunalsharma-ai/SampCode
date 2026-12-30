@@ -992,7 +992,7 @@ const entries = {
     how: [
       'Under "Add a team member", enter the name, email and a first password and choose a role.',
       'For a programmer or viewer, set what they may do per option: Access (switches the option on or off for them), Edit and Delete. "Full" on a row gives the whole option; "Full access" at the top gives everything in one click.',
-      'For a viewer or interviewer, set an access period: from and until dates, or 7, 30 or 90 days. When it ends they are signed out and cannot sign in until you extend it.',
+      'For a viewer or interviewer, set an access period with the from and until dates (No end date clears them). When it ends they are signed out and cannot sign in until you extend it.',
       'Click "Permissions" or "Access period" on a member\'s row to change them later, and Disable or Enable to stop or restore their account.',
     ],
     where: 'Use it when someone joins or leaves, or needs different rights. Changes apply to their next action.',
