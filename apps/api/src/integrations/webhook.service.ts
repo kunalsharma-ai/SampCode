@@ -6,6 +6,7 @@ import { type PrismaService } from '../common/prisma.service';
 import { type SecretBox } from '../platform/secret-box';
 import { type HttpDelivery } from './http-delivery';
 import { type AutomationQueue } from '../automation/automation.queue';
+import { type EmailSettingsService } from '../notifications/email-settings.service';
 import { SIGNATURE_HEADER, signWebhook } from './webhook-signing';
 import { claim } from '../common/mongo-compat';
 
@@ -40,12 +41,16 @@ export class WebhookService {
     private readonly http: HttpDelivery,
     private readonly box: SecretBox,
     private readonly automation: AutomationQueue,
+    /** Settings > Email notifications (ADR 0074); optional so tests can build the service without it. */
+    private readonly email?: EmailSettingsService,
   ) {}
 
   /** Queue an event for every active webhook of the tenant subscribed to it. */
   async emit(tenantId: string, event: WebhookEvent, data: Record<string, unknown>): Promise<number> {
     // Blueprint phase 5: automation rules see the same events (never throws either).
     await this.automation.enqueue(tenantId, event, data);
+    // Settings > Email: notification emails for the same events (never throws either).
+    await this.email?.enqueue(tenantId, event, data);
     try {
       const hooks = await this.prisma.webhook.findMany({ where: { tenantId, active: true, events: { has: event } }, select: { id: true } });
       if (hooks.length === 0) return 0;

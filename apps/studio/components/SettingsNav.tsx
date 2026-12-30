@@ -8,7 +8,7 @@
  */
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Archive, KeyRound, Monitor, Plug, ScrollText, Settings } from 'lucide-react';
+import { Archive, KeyRound, Mail, Monitor, Plug, ScrollText, Settings } from 'lucide-react';
 import { hasFeature } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 
@@ -20,6 +20,8 @@ export function SettingsNav() {
   const items: Array<{ href: string; label: string; icon: typeof Settings }> = [];
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings', label: 'Organization', icon: Settings });
   if (me.role === 'PROGRAMMER' && on('api_keys')) items.push({ href: '/settings', label: 'API keys', icon: KeyRound });
+  // Settings > Email (ADR 0074): the organization's mail server and notification emails.
+  if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/email', label: 'Email (SMTP)', icon: Mail });
   items.push({ href: '/settings/appearance', label: 'Application view settings', icon: Monitor });
   if (me.canManageIntegrations) items.push({ href: '/settings/integrations', label: 'Integrations', icon: Plug });
   if (me.role !== 'INTERVIEWER' && on('projects')) items.push({ href: '/settings/archived', label: 'Archived surveys', icon: Archive });

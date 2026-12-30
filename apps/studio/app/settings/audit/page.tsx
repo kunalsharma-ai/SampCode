@@ -79,7 +79,7 @@ export default function AuditPage() {
 
   return (
     <Shell crumbs={crumbs}>
-      <PageHeader icon={ScrollText} tone={5} eyebrow="Administration" title="Operation log" help="page.audit">
+      <PageHeader icon={ScrollText} tone={5} title="Operation log" help="page.audit">
         Every change in the organization, newest first. Entries cannot be edited or deleted.
       </PageHeader>
       <SettingsNav />

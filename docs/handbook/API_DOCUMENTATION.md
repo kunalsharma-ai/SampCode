@@ -814,6 +814,28 @@ never returned in full ([ADR 0035](../adr/0035-integrations-in-the-crm.md)).
 left empty falls back to the environment variable; `DELETE` removes the row so the environment
 applies again.
 
+### Email (SMTP) settings and notification emails ([ADR 0074](../adr/0074-email-smtp-settings-and-notifications.md))
+
+Backend: `apps/api/src/notifications` · Frontend: `apps/studio/app/settings/email/page.tsx`. Organization
+administrators, signed in (API keys get 403). The SMTP password is sealed with `SECRETS_KEY` and is never
+returned (only `passwordSet` and `passwordHint`, its last four characters).
+
+| Method | Endpoint                                   | Who can call it | Handler                                                                                                |
+| ------ | ------------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------ |
+| GET    | `/api/email-settings`                      | ADMIN           | [`EmailSettingsController.get`](../../apps/api/src/notifications/email-settings.controller.ts)         |
+| PUT    | `/api/email-settings`                      | ADMIN           | [`EmailSettingsController.save`](../../apps/api/src/notifications/email-settings.controller.ts)        |
+| DELETE | `/api/email-settings/server`               | ADMIN           | [`EmailSettingsController.resetServer`](../../apps/api/src/notifications/email-settings.controller.ts) |
+| POST   | `/api/email-settings/test`                 | ADMIN           | [`EmailSettingsController.test`](../../apps/api/src/notifications/email-settings.controller.ts)        |
+| POST   | `/api/email-settings/send-test`            | ADMIN           | [`EmailSettingsController.sendTest`](../../apps/api/src/notifications/email-settings.controller.ts)    |
+| GET    | `/api/email-settings/messages`             | ADMIN           | [`EmailSettingsController.messages`](../../apps/api/src/notifications/email-settings.controller.ts)    |
+| POST   | `/api/email-settings/messages/{id}/resend` | ADMIN           | [`EmailSettingsController.resend`](../../apps/api/src/notifications/email-settings.controller.ts)      |
+
+`PUT` body: `{ "mode": "platform" | "own", "smtp": { "host", "port": "465" | "587" | "2525", "security":
+"ssl" | "starttls", "user", "password" (left out or empty keeps the saved one), "fromEmail" }, "fromName",
+"replyTo", "events": { "<event>": { "enabled", "team", "admins", "extra": [], "subject", "body", "every" } } }`.
+Events: `respondent_complete`, `survey_live`, `survey_hold`, `survey_closed`, `quota_full`,
+`target_reached`, `completes_milestone`.
+
 ### Mobile app _(PR #40)_
 
 Backend: `apps/api/src/mobile/mobile.controller.ts` · Client: `apps/mobile` ([ADR 0037](../adr/0037-mobile-app.md)).

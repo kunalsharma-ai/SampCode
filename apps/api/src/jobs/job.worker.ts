@@ -18,6 +18,7 @@ import { type FilesService } from './files.service';
 import { JOB_TYPES } from './jobs.service';
 import { type DistributionService } from '../distribution/distribution.service';
 import { type AutomationService } from '../automation/automation.service';
+import { type EmailSettingsService } from '../notifications/email-settings.service';
 import { type GovernanceService } from '../governance/governance.service';
 
 const LEASE_MS = 5 * 60_000;
@@ -60,6 +61,7 @@ export class JobWorker implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly distribution: DistributionService,
     private readonly automation: AutomationService,
     private readonly governance: GovernanceService,
+    private readonly email?: EmailSettingsService,
   ) {}
 
   onApplicationBootstrap() {
@@ -102,6 +104,8 @@ export class JobWorker implements OnApplicationBootstrap, OnModuleDestroy {
     await this.distribution.pass().catch((e) => this.log.error(`Email pass failed: ${(e as Error).message}`));
     // Blueprint phase 5: scheduled rules and queued automation runs.
     await this.automation.pass().catch((e) => this.log.error(`Automation pass failed: ${(e as Error).message}`));
+    // Settings > Email (ADR 0074): queued notification emails.
+    await this.email?.deliverDue().catch((e) => this.log.error(`Notification email pass failed: ${(e as Error).message}`));
     if (Date.now() - this.lastHousekeeping > HOUSEKEEPING_MS) {
       this.lastHousekeeping = Date.now();
       await this.housekeeping().catch((e) => this.log.error(`Housekeeping failed: ${(e as Error).message}`));
@@ -330,6 +334,7 @@ export class JobWorker implements OnApplicationBootstrap, OnModuleDestroy {
       where: { state: { in: ['DONE', 'SKIPPED', 'REJECTED', 'FAILED'] }, createdAt: { lt: jobCutoff } },
     });
     await this.prisma.notification.deleteMany({ where: { readAt: { lt: jobCutoff } } });
+    await this.email?.prune();
     const retention = await this.governance.applyRetention();
     // Unfinished SAML sign-ins (Milestone 13) and applied billing events older than 90 days.
     const ssoRequests = await this.prisma.ssoRequest.deleteMany({ where: { expiresAt: { lt: new Date() } } });

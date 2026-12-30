@@ -55,7 +55,7 @@ export function SuperAdminFrame({
     );
   return (
     <Shell crumbs={crumbs}>
-      <PageHeader icon={ShieldCheck} eyebrow="Super admin" title={title} help={help} actions={actions}>
+      <PageHeader icon={ShieldCheck} title={title} help={help} actions={actions}>
         {intro}
       </PageHeader>
       <nav className="sa-tabs" aria-label="Super admin sections">

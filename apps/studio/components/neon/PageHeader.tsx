@@ -4,8 +4,13 @@ import type { HelpKey } from '@/lib/help';
 import { InfoTip } from './InfoTip';
 
 /**
- * The neon page header used on every signed-in page: a glowing icon tile, an optional eyebrow line,
- * the page title (the page's only h1), a description and actions on the right. Visual only.
+ * The neon page header used on every signed-in page: a glowing icon tile, the page title (the page's
+ * only h1), the "i" help card and actions on the right. Visual only.
+ *
+ * Kunal 2026-12-30: one slim row is the default on every page, to save height. The description
+ * (`children`) is not shown under the title any more: it opens at the top of the "i" help card, above
+ * the lib/help.ts text. `compact={false}` keeps the older tall card (eyebrow + description under the
+ * title); only the survey workspace uses it, with its own slim styling.
  */
 export function PageHeader({
   icon: Icon,
@@ -15,19 +20,19 @@ export function PageHeader({
   children,
   actions,
   help,
-  compact = false,
+  compact = true,
 }: {
   icon: LucideIcon;
   /** Colour of the icon tile, the same six tones as the dashboard KPI cards. */
   tone?: 0 | 1 | 2 | 3 | 4 | 5;
   eyebrow?: ReactNode;
   title: ReactNode;
-  /** Description and status line under the title. */
+  /** Description: opens at the top of the help card (compact) or shows under the title (`compact={false}`). */
   children?: ReactNode;
   actions?: ReactNode;
   /** Key of the "i" help card shown next to the title (text in lib/help.ts). */
   help?: HelpKey;
-  /** One slim row: smaller icon and title, no eyebrow; the description moves into the help card. */
+  /** One slim row (default): smaller icon and title, no eyebrow; the description moves into the help card. */
   compact?: boolean;
 }) {
   if (compact) {
@@ -38,7 +43,7 @@ export function PageHeader({
         </span>
         <h1>
           {title}
-          {help ? <InfoTip k={help} size={15} /> : null}
+          {help ? <InfoTip k={help} size={15} intro={children} /> : null}
         </h1>
         {actions ? <div className="nx-head-actions">{actions}</div> : null}
       </header>

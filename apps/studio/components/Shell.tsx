@@ -76,7 +76,7 @@ function navFor(me: Me | null): NavItem[] {
   // Kunal 2026-12-30: "Users & permissions" (issue #145) is back in this menu, just above Settings. The
   // operation log (was "Audit log") and archived surveys stay under Settings only.
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/users', label: 'Users & permissions', icon: UserCog });
-  const viewSettings = ['/settings/appearance', '/settings/integrations', '/settings/archived', '/settings/audit'];
+  const viewSettings = ['/settings/appearance', '/settings/email', '/settings/integrations', '/settings/archived', '/settings/audit'];
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings', label: 'Settings', icon: Settings, match: viewSettings });
   else
     items.push({
