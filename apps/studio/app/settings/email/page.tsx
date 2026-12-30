@@ -354,7 +354,7 @@ export default function EmailSettingsPage() {
 
   return (
     <Shell crumbs={crumbs}>
-      <PageHeader icon={Mail} tone={2} eyebrow="Administration" title="Email (SMTP)" help="page.email">
+      <PageHeader icon={Mail} tone={2} title="Email (SMTP)" help="page.email">
         The mail server your organization&apos;s emails are sent from, and which survey events send a notification or acknowledgement email.
       </PageHeader>
       <SettingsNav />

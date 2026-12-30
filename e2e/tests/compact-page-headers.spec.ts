@@ -60,6 +60,7 @@ test('every page header is one slim row; + Add company sits in the Companies hea
     ['/settings/users', 'Users & permissions', 'users'],
     ['/settings/appearance', 'Application view settings', 'appearance'],
     ['/settings/integrations', 'Integrations', 'integrations'],
+    ['/settings/email', 'Email (SMTP)', 'email'],
     ['/settings/audit', 'Audit log', 'audit'],
   ];
   for (const [path, title, name] of pages) {
