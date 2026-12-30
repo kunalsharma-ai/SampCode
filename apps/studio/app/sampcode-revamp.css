@@ -923,6 +923,8 @@ label.field {
 }
 .sc-perm-table input[type='checkbox']:disabled {
   cursor: not-allowed;
+}
+
 /* Survey Invoice tab (Kunal 2026-12-30, ADR 0070). */
 .sc-inv-grid {
   display: grid;
