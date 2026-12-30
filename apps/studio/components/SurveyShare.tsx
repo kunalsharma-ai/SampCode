@@ -388,7 +388,7 @@ export function endParamProblem(name: string, taken: string[] = []): string | nu
  * `?pid=`, where the panel or CRM appends the respondent's id, and creates the variable `pid` that holds
  * it in every response (data, exports, piping with {{pid}}, logic).
  */
-function EndVariable({
+export function EndVariable({
   links,
   readOnly,
   taken,

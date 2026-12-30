@@ -46,6 +46,12 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   });
   expect(made.ok(), await made.text()).toBe(true);
   await createSurvey(page, 'Field survey');
+
+  await page.getByRole('tab', { name: 'JSON' }).click();
+  await page.getByLabel('Survey definition JSON').fill(demo);
+  await page.getByRole('button', { name: 'Apply JSON' }).click();
+  await publishForFieldworkTabs(page);
+  // Vendors & redirects opens once the survey is published (Kunal, 2026-12-30).
   await openVendors(page);
   await page.getByLabel('Vendor to add', { exact: true }).selectOption({ label: 'Panel (vid=PN)' });
   await page.getByRole('button', { name: '+ Add vendor' }).click();
@@ -53,11 +59,6 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   await expect(editor.getByLabel('Vendor ID on links (vid)')).toHaveValue('PN');
   await editor.getByRole('button', { name: 'Save vendor' }).click();
   await expect(page.getByRole('cell', { name: /Panel vid=PN/ })).toBeVisible();
-
-  await page.getByRole('tab', { name: 'JSON' }).click();
-  await page.getByLabel('Survey definition JSON').fill(demo);
-  await page.getByRole('button', { name: 'Apply JSON' }).click();
-  await publishForFieldworkTabs(page);
   await page.getByRole('tab', { name: 'Quality & fieldwork' }).click();
   const settings = page.getByTestId('quality-settings');
   await settings.getByLabel('Minimum length (seconds)').fill('30');

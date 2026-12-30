@@ -54,13 +54,6 @@ test('survey title and description are asked at creation and edited in Build, no
   await expect(page.getByRole('heading', { level: 1, name: `Brand tracker ${run}` })).toBeVisible();
   await shot(page, 'build-survey-details');
 
-  // 3. Share & manage has no Details card any more.
-  await page.getByRole('tab', { name: 'Share & manage' }).click();
-  await expect(page.getByTestId('manage-side')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Details', exact: true })).toHaveCount(0);
-  await expect(page.getByTestId('survey-details')).toHaveCount(0);
-  await shot(page, 'share-manage-no-details');
-
   // 4. Live survey (questions locked, Build hidden): the card shows above the locked question list.
   const headers = { 'x-zapx-csrf': '1' };
   expect((await page.request.put(`/api/surveys/${id}/draft`, { data: { definition }, headers })).ok()).toBe(true);
@@ -73,6 +66,12 @@ test('survey title and description are asked at creation and edited in Build, no
   expect(published.ok(), await published.text()).toBe(true);
   await page.goto(`/surveys/${id}?tab=share`);
   await expect(page.getByRole('tab', { name: 'Build' })).toHaveCount(0);
+  // 3. Share & manage (shown once published, Kunal 2026-12-30) has no Details card any more.
+  await expect(page.getByTestId('manage-side')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Details', exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('survey-details')).toHaveCount(0);
+  await shot(page, 'share-manage-no-details');
+
   await page.getByTestId('view-live-questions').click();
   const liveCard = page.getByTestId('survey-details');
   await liveCard.getByLabel('Description').fill('Wave 2 of the brand tracker.');

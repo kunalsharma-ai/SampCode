@@ -108,16 +108,31 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
 
   // --- Survey for a client from the list (issue #144: no project folder; vendors are in the survey) ---
   await createSurvey(page, 'Panel survey', { client: 'Acme Pharma' });
+  await page.getByRole('tab', { name: 'JSON' }).click();
+  await page.getByLabel('Survey definition JSON').fill(demo);
+  await page.getByRole('button', { name: 'Apply JSON' }).click();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText(/Saved draft v1/)).toBeVisible();
+  // The German respondent below needs Germany as the survey's market (ADR 0064).
+  await autoLaunchOnline(page, 'DE');
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await expect(page.getByText(/Published version 1/)).toBeVisible();
+  const surveyId = page.url().match(/\/surveys\/([^/?#]+)/)![1];
+
+  // Vendors & redirects opens once the survey is published (Kunal, 2026-12-30).
   await openVendors(page);
   await expect(page.getByLabel('Survey client')).toHaveValue(/.+/);
 
-  // Survey default for terminates
-  const defaults = page.getByTestId('project-redirect-defaults');
-  // A survey without default links opens the editor straight away.
-  await expect(defaults.getByRole('button', { name: 'Hide' })).toBeVisible();
-  await defaults.getByLabel('Terminate URL', { exact: true }).fill('https://project.test/t?u=[UID]&s=[STATUS]');
-  await defaults.getByRole('button', { name: 'Save defaults' }).click();
-  await expect(defaults.getByText('Saved')).toBeVisible();
+  // Survey default for terminates. The survey's redirect defaults panel shows only on drafts, and drafts have
+  // no Vendors & redirects tab (Kunal, 2026-12-30), so it is set through the API; it still fills gaps.
+  const project = (await (await page.request.get(`/api/surveys/${surveyId}`)).json()) as { projectId: string };
+  const savedDefaults = await page.request.put(`/api/projects/${project.projectId}/redirect-defaults`, {
+    data: { urls: { terminate: 'https://project.test/t?u=[UID]&s=[STATUS]' }, words: {}, countries: {} },
+    headers: { 'x-zapx-csrf': '1' },
+  });
+  expect(savedDefaults.ok()).toBe(true);
+  await page.goto(`/surveys/${surveyId}?tab=vendors`);
+  await expect(page.getByTestId('survey-vendors')).toBeVisible();
 
   // --- Direct vendor from the company list, with a German override and callbacks ---
   await page.getByLabel('Vendor to add', { exact: true }).selectOption({ label: 'Panel (vid=PN)' });
@@ -138,10 +153,10 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await expect(page.getByTestId('vendor-editor')).toHaveCount(0);
   await expect(page.getByRole('cell', { name: /Panel vid=PN/ })).toBeVisible();
 
-  // Redirect QA by country shows which rule wins
+  // Redirect QA by country shows which rule wins. Exact: the survey's country (Germany) lists the vendor too.
   await page
     .getByRole('row', { name: /Panel vid=PN/ })
-    .getByRole('button', { name: 'Edit' })
+    .getByRole('button', { name: 'Edit', exact: true })
     .click();
   await editor.getByLabel('Preview country').fill('DE');
   await editor.getByRole('button', { name: 'Preview every status for UID TEST123' }).click();
@@ -153,18 +168,9 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
     'https://project.test/t?u=TEST123&s=terminate  (static, survey)',
   );
 
-  // --- A German respondent completes and goes to the German URL ---
   await editor.getByRole('button', { name: 'Close' }).click();
-  await page.getByRole('tab', { name: 'JSON' }).click();
-  await page.getByLabel('Survey definition JSON').fill(demo);
-  await page.getByRole('button', { name: 'Apply JSON' }).click();
-  await page.getByRole('button', { name: 'Save draft' }).click();
-  await expect(page.getByText(/Saved draft v1/)).toBeVisible();
-  // The German respondent below needs Germany as the survey's market (ADR 0064).
-  await autoLaunchOnline(page, 'DE');
-  await page.getByRole('button', { name: 'Publish' }).click();
-  await expect(page.getByText(/Published version 1/)).toBeVisible();
-  const surveyId = page.url().match(/\/surveys\/([^/?#]+)/)![1];
+
+  // --- A German respondent completes and goes to the German URL ---
 
   const r = await context.newPage();
   await r.goto(`http://localhost:5173/s/${surveyId}?vid=PN&uid=E2E-DE&cc=DE`);

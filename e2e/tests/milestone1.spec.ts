@@ -45,19 +45,9 @@ test('program, publish, respond, redirect, export', async ({ page, context }) =>
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
-  // Issue #144: no project folder. The survey is made first; its vendors are in its Vendors & redirects tab.
+  // Issue #144: no project folder. The survey is made first; its vendors are in its Vendors & redirects tab,
+  // which opens once the survey is published (Kunal, 2026-12-30).
   await createSurvey(page, 'Demo screener');
-  await openVendors(page);
-
-  // --- Vendor from the Sampledge preset ---
-  await page.getByLabel('Vendor to add', { exact: true }).selectOption('preset:sampledge');
-  await page.getByRole('button', { name: '+ Add vendor' }).click();
-  await expect(page.getByTestId('vendor-editor').getByLabel('Quota full URL')).toHaveValue(
-    'https://platform.sampledge.com/response/status?status=[STATUS]&uid=[UID]',
-  );
-  await expect(page.getByTestId('vendor-editor').getByLabel('Quota full status word')).toHaveValue('overquota');
-  await page.getByRole('button', { name: 'Save vendor' }).click();
-  await expect(page.getByText('vid=SE')).toBeVisible();
 
   // --- Survey: paste the definition, check, publish ---
   await page.getByRole('tab', { name: 'JSON' }).click();
@@ -95,6 +85,20 @@ test('program, publish, respond, redirect, export', async ({ page, context }) =>
   await expect(page.getByText(/Published version 1/)).toBeVisible();
   // Published: the page moves to Share & manage (Build and the other editing tabs hide), which shows the badge too.
   await expect(page.locator('.badge.live').first()).toBeVisible();
+
+  // Share & manage and Vendors & redirects appear only now.
+  await openVendors(page);
+
+  // --- Vendor from the Sampledge preset ---
+  await page.getByLabel('Vendor to add', { exact: true }).selectOption('preset:sampledge');
+  await page.getByRole('button', { name: '+ Add vendor' }).click();
+  await expect(page.getByTestId('vendor-editor').getByLabel('Quota full URL')).toHaveValue(
+    'https://platform.sampledge.com/response/status?status=[STATUS]&uid=[UID]',
+  );
+  await expect(page.getByTestId('vendor-editor').getByLabel('Quota full status word')).toHaveValue('overquota');
+  await page.getByRole('button', { name: 'Save vendor' }).click();
+  // First: added after launch, the vendor also joins the survey's country (India), which lists it too.
+  await expect(page.getByText('vid=SE', { exact: true }).first()).toBeVisible();
 
   // --- Links ---
   await page.getByRole('tab', { name: 'Distribution' }).click();
