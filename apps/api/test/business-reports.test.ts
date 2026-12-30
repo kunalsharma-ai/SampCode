@@ -244,7 +244,7 @@ describe('business reports', () => {
     expect(byContact.totals.complete).toBe(6);
     const byVendor = (
       await http
-        .get(`/api/business-reports/vendor?${q({ vendors: ids.panelCo! })}`)
+        .get(`/api/business-reports/vendor?${q({ vendors: ids.panelCo!, columns: 'vendorName,surveys,complete,payout' })}`)
         .set(admin)
         .expect(200)
     ).body;
@@ -271,14 +271,6 @@ describe('business reports', () => {
         .expect(200)
     ).body;
     expect(phone.totals).toEqual({ clicks: 2, grossClicks: 2, complete: 1 });
-    const project = (
-      await http
-        .get(`/api/business-reports/conversion?${q({ projects: ids.p1! })}`)
-        .set(admin)
-        .expect(200)
-    ).body;
-    expect(project.rows).toHaveLength(1);
-    expect(project.rows[0]).toMatchObject({ surveyName: 'Brand health', target: 100, clicks: 13, complete: 6, conversionRatio: 46.2 });
     await http
       .get(`/api/business-reports/overall?${q({ from: '2026-02-10', to: '2026-02-01' })}`)
       .set(admin)
@@ -286,20 +278,147 @@ describe('business reports', () => {
     await http.get('/api/business-reports/nope').set(admin).expect(400);
   });
 
-  it('client and clicks reports group by client and by day', async () => {
+  it('client and vendor reports default to the reference columns', async () => {
     const c = (await http.get('/api/business-reports/client').set(admin).expect(200)).body;
-    expect(c.rows.map((x: Record<string, unknown>) => [x.clientName, x.contactPerson, x.surveys, x.complete])).toEqual([
-      ['Acme Corp', 'Riya Sen', 1, 6],
-      ['Globex', 'Hank Scorpio', 1, 2],
+    expect(c.columns.map((x: { label: string }) => x.label)).toEqual([
+      'Client',
+      'Revenue',
+      'Payout',
+      'Profit',
+      'Revenue per Click',
+      'Cost per Click',
+      'Profit per Click',
+      'Clicks',
+      'Conversion Ratio',
     ]);
-    const d = (
+    expect(c.rows.map((x: Record<string, unknown>) => [x.clientName, x.clicks, x.revenue])).toEqual([
+      ['Acme Corp', 13, 27],
+      ['Globex', 2, null],
+    ]);
+    const withContact = (
+      await http
+        .get(`/api/business-reports/client?${q({ columns: 'clientName,contactPerson,surveys,complete' })}`)
+        .set(admin)
+        .expect(200)
+    ).body;
+    expect(withContact.rows[0]).toEqual({ clientName: 'Acme Corp', contactPerson: 'Riya Sen', surveys: 1, complete: 6 });
+    const v = (await http.get('/api/business-reports/vendor').set(admin).expect(200)).body;
+    expect(v.columns.map((x: { key: string }) => x.key).slice(0, 2)).toEqual(['vendorCode', 'vendorName']);
+    expect(v.rows.find((x: Record<string, unknown>) => x.vendorName === 'PanelCo')).toMatchObject({
+      vendorCode: 'PC1',
+      clicks: 12,
+      payout: 8,
+    });
+  });
+
+  it('conversion report: one row per finished interview with conversion and approval status', async () => {
+    const r = (
+      await http
+        .get(`/api/business-reports/conversion?${q({ projects: ids.p1! })}`)
+        .set(admin)
+        .expect(200)
+    ).body;
+    expect(r.columns.map((c: { label: string }) => c.label)).toEqual([
+      'Project',
+      'UID',
+      'VID',
+      'Response Status',
+      'Vendor Name',
+      'Vendor ID',
+      'Revenue',
+      'Payout',
+      'LOI (min)',
+      'Approval Status',
+      'IP Address',
+    ]);
+    // 13 real interviews on Brand health, one still in progress.
+    expect(r.rowCount).toBe(12);
+    const pcComplete = r.rows.find((x: Record<string, unknown>) => x.vid === 'PC1' && x.responseStatus === 'Complete' && x.loi === 10);
+    expect(pcComplete).toMatchObject({
+      projectName: 'Brand tracker',
+      vendorName: 'PanelCo',
+      revenue: 4.5,
+      payout: 2,
+      approvalStatus: 'Not reviewed',
+      ipAddress: null,
+    });
+    expect(r.rows.filter((x: Record<string, unknown>) => x.approvalStatus === 'Rejected')).toHaveLength(1);
+    expect(r.rows.find((x: Record<string, unknown>) => x.responseStatus === 'Terminate')).toMatchObject({
+      revenue: 0,
+      payout: 0,
+      approvalStatus: null,
+    });
+    expect(r.notes.join(' ')).toMatch(/never stores respondents’ IP addresses/);
+    const converted = (
+      await http
+        .get(`/api/business-reports/conversion?${q({ conversionStatuses: 'CONVERTED' })}`)
+        .set(admin)
+        .expect(200)
+    ).body;
+    expect(converted.rowCount).toBe(8);
+    expect(converted.summary.find((x: { label: string }) => x.label === 'Converted').value).toBe(8);
+    const notConverted = (
+      await http
+        .get(`/api/business-reports/conversion?${q({ conversionStatuses: 'NOT_CONVERTED', projects: ids.p1! })}`)
+        .set(admin)
+        .expect(200)
+    ).body;
+    expect(notConverted.rowCount).toBe(6);
+    const terminates = (
+      await http
+        .get(`/api/business-reports/conversion?${q({ responseStatuses: 'TERMINATE' })}`)
+        .set(admin)
+        .expect(200)
+    ).body;
+    expect(terminates.rowCount).toBe(3);
+  });
+
+  it('clicks report: every click, entries turned away at the door included', async () => {
+    const r = (
       await http
         .get(`/api/business-reports/clicks?${q({ tz: 'Asia/Kolkata' })}`)
         .set(admin)
         .expect(200)
     ).body;
-    expect(d.rows).toHaveLength(2);
-    expect(d.totals).toMatchObject({ clicks: 15, grossClicks: 17, complete: 8 });
+    expect(r.rowCount).toBe(17);
+    expect(r.rows.filter((x: Record<string, unknown>) => String(x.responseStatus).startsWith('Turned away at entry'))).toHaveLength(2);
+    const entries = (
+      await http
+        .get(`/api/business-reports/clicks?${q({ responseStatuses: 'ENTRY_REJECTED' })}`)
+        .set(admin)
+        .expect(200)
+    ).body;
+    expect(entries.rowCount).toBe(2);
+    expect(entries.rows[0]).toMatchObject({ vendorName: 'Quick Panel', vid: 'QP', revenue: 0 });
+    const inProgress = (
+      await http
+        .get(`/api/business-reports/clicks?${q({ responseStatuses: 'IN_PROGRESS', vendors: ids.panelCo! })}`)
+        .set(admin)
+        .expect(200)
+    ).body;
+    expect(inProgress.rowCount).toBe(1);
+    const csv = await http
+      .get(`/api/business-reports/clicks/export.csv?${q({ columns: 'uid,vid,responseStatus' })}`)
+      .set(admin)
+      .expect(200);
+    expect(
+      csv.text
+        .replace(/^\uFEFF/, '')
+        .trim()
+        .split(/\r\n/),
+    ).toHaveLength(1 + 17 + 1);
+  });
+
+  it('lists each report’s own filters', async () => {
+    const o = (await http.get('/api/business-reports/options').set(admin).expect(200)).body;
+    const f = Object.fromEntries(o.kinds.map((k: { value: string; filters: string[] }) => [k.value, k.filters]));
+    expect(f).toEqual({
+      overall: ['clients', 'contacts', 'vendors', 'categories', 'projectManager', 'salesPerson', 'projects'],
+      conversion: ['projects', 'vendors', 'responseStatuses', 'conversionStatuses', 'countries'],
+      client: ['clients', 'contacts', 'projectManager', 'salesPerson', 'projects', 'categories'],
+      vendor: ['vendors', 'projects'],
+      clicks: ['vendors', 'responseStatuses', 'projects', 'countries'],
+    });
   });
 
   it('never shows another organization’s data', async () => {
@@ -340,7 +459,7 @@ describe('business reports', () => {
     await wb.xlsx.load(xlsx.body as unknown as ArrayBuffer);
     const ws = wb.worksheets[0]!;
     expect(ws.getCell('A1').value).toBe('Vendor report');
-    expect(ws.getRow(5).getCell(1).value).toBe('Vendor Name');
+    expect(ws.getRow(5).getCell(1).value).toBe('Vendor ID');
     expect(wb.getWorksheet('Columns')).toBeTruthy();
   });
 

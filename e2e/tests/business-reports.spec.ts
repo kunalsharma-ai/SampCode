@@ -124,16 +124,48 @@ test('reports: left menu group, overall report with filters and columns, other r
   // The other reports.
   await page.getByRole('navigation', { name: 'Reports' }).getByRole('link', { name: 'Conversion report' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /Conversion report/ })).toBeVisible();
-  const conv = page.getByTestId('report-result').getByRole('row', { name: new RegExp(`Coffee ${run}`) });
-  await expect(conv).toContainText('50%'); // 3 completes of 6 clicks
+  // One row per respondent whose interview ended (A4 is still answering), with each report's own filters.
+  const filterIds = async () =>
+    await page
+      .getByTestId('report-filters')
+      .locator('[data-testid^="filter-"]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+  await expect(page.getByTestId('filter-conversionStatuses')).toBeVisible();
+  expect(await filterIds()).toEqual([
+    'filter-projects',
+    'filter-vendors',
+    'filter-responseStatuses',
+    'filter-conversionStatuses',
+    'filter-countries',
+  ]);
+  await expect(page.getByTestId('report-result')).toContainText('5 rows');
+  const a1 = page.getByTestId('report-result').getByRole('row', { name: /\bA1\b/ });
+  await expect(a1).toContainText('Complete');
+  await expect(a1).toContainText('PanelCo');
+  await expect(a1).toContainText('Not reviewed');
+  await expect(page.getByTestId('report-result').getByRole('columnheader', { name: 'IP Address' })).toBeVisible();
   await shot(page, 'reports-03-conversion', true);
   await page.getByTestId('nav-report-client').click();
-  await expect(page.getByTestId('report-result').getByRole('row', { name: /Acme Foods/ })).toContainText('Riya Sen');
+  await expect(page.getByTestId('filter-categories')).toContainText('B2B');
+  expect(await filterIds()).toEqual([
+    'filter-clients',
+    'filter-contacts',
+    'filter-projectManager',
+    'filter-salesPerson',
+    'filter-projects',
+    'filter-categories',
+  ]);
+  await expect(page.getByTestId('report-result').getByRole('row', { name: /Acme Foods/ })).toContainText('50%');
   await shot(page, 'reports-04-client', true);
   await page.getByTestId('nav-report-vendor').click();
-  await expect(page.getByTestId('report-result').getByRole('row', { name: /Quick Panel/ })).toBeVisible();
+  await expect(page.getByTestId('filter-vendors')).toBeVisible();
+  expect(await filterIds()).toEqual(['filter-vendors', 'filter-projects']);
+  await expect(page.getByTestId('report-result').getByRole('row', { name: /Quick Panel/ })).toContainText('QP');
   await shot(page, 'reports-05-vendor', true);
   await page.getByTestId('nav-report-clicks').click();
-  await expect(page.getByTestId('report-total')).toContainText('6');
+  await expect(page.getByTestId('filter-responseStatuses')).toBeVisible();
+  expect(await filterIds()).toEqual(['filter-vendors', 'filter-responseStatuses', 'filter-projects', 'filter-countries']);
+  await expect(page.getByTestId('report-result')).toContainText('6 rows');
+  await expect(page.getByTestId('report-result').getByRole('row', { name: /\bA4\b/ })).toContainText('In progress');
   await shot(page, 'reports-06-clicks', true);
 });

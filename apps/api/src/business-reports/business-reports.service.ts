@@ -1,13 +1,14 @@
 /**
  * Reports section (ADR 0073): one combined view of every survey the member can see, across projects, clients and
- * vendors. Five reports share one engine: the same response counts, grouped differently.
+ * vendors. Five reports share the same scoping and money rules.
  *
  *   overall     one row per survey and sample source (vendor, or the survey's own link)
- *   conversion  one row per survey: the respondent funnel and its ratios
+ *   conversion  one row per respondent whose interview ended, with its conversion and approval status
  *   client      one row per client company
  *   vendor      one row per vendor company
- *   clicks      one row per day
+ *   clicks      one row per click: every respondent who entered, plus entries turned away at the door
  *
+ * Each report has its own filters and default columns (Kunal's reference screens, KIND_FILTERS / KIND_COLUMNS).
  * Counts come from Response (real interviews only, test links left out) started inside the date range, plus entry
  * rejections that never became an interview (RedirectEvent without a response), which count as gross clicks only.
  * Money comes only from survey invoices (ADR 0070, SurveyInvoice): a survey without a saved invoice has no revenue
@@ -24,6 +25,9 @@ import { BadRequestException } from '../http/errors';
 
 export const REPORT_KINDS = ['overall', 'conversion', 'client', 'vendor', 'clicks'] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
+/** Reports with one row per respondent (click) rather than totals per group. */
+export const ROW_KINDS: readonly ReportKind[] = ['conversion', 'clicks'];
+const isRowKind = (k: ReportKind) => ROW_KINDS.includes(k);
 
 export type ColumnType = 'text' | 'int' | 'money' | 'percent' | 'minutes';
 export interface ColumnDef {
@@ -36,7 +40,6 @@ export interface ColumnDef {
 
 /** Every column a report can show. Which ones a report offers is in KIND_COLUMNS. */
 export const COLUMNS: ColumnDef[] = [
-  { key: 'date', label: 'Date', type: 'text', hint: 'Day the respondents started (your time zone).' },
   { key: 'clientName', label: 'Client Name', type: 'text', hint: "The project's client (Companies page)." },
   { key: 'contactPerson', label: "Client's Contact Person", type: 'text', hint: 'Contact name saved on the client company.' },
   { key: 'vendorName', label: 'Vendor Name', type: 'text', hint: 'Sample vendor, or "Survey link" for respondents who came without one.' },
@@ -45,8 +48,43 @@ export const COLUMNS: ColumnDef[] = [
   { key: 'projectName', label: 'Project Name', type: 'text', hint: 'Project the survey belongs to.' },
   { key: 'surveyName', label: 'Survey Name', type: 'text', hint: 'Survey name.' },
   { key: 'surveyStatus', label: 'Survey Status', type: 'text', hint: 'Draft, Live, Hold or Closed now.' },
-  { key: 'category', label: 'Sample Option', type: 'text', hint: 'Project category: B2B, B2C or Healthcare.' },
+  { key: 'category', label: 'Project Category', type: 'text', hint: 'Project category: B2B, B2C or Healthcare.' },
   { key: 'surveys', label: 'Surveys', type: 'int', hint: 'Surveys with activity in the date range.' },
+  // ---- One row per respondent (Conversion and Clicks reports)
+  { key: 'uid', label: 'UID', type: 'text', hint: 'Respondent ID the vendor sent (uid=, or the vendor’s own variable).' },
+  { key: 'vid', label: 'VID', type: 'text', hint: 'Vendor ID on the respondent’s link (vid=); empty for the survey’s own link.' },
+  {
+    key: 'responseStatus',
+    label: 'Response Status',
+    type: 'text',
+    hint: 'How the interview ended: complete, terminate, quota full, rejects, in progress.',
+  },
+  {
+    key: 'conversionStatus',
+    label: 'Conversion Status',
+    type: 'text',
+    hint: 'Converted = a counted complete (not rejected in review); everything else is not converted.',
+  },
+  {
+    key: 'approvalStatus',
+    label: 'Approval Status',
+    type: 'text',
+    hint: 'Quality review of the interview: Approved, Rejected, Pending review or Not reviewed.',
+  },
+  { key: 'loi', label: 'LOI (min)', type: 'minutes', hint: 'Length of interview, start to finish, in minutes.' },
+  {
+    key: 'ipAddress',
+    label: 'IP Address',
+    type: 'text',
+    hint: 'SampCode never stores respondents’ IP addresses (only a keyed fingerprint for duplicate checks), so this stays empty.',
+  },
+  { key: 'country', label: 'Country', type: 'text', hint: 'Respondent country.' },
+  { key: 'mode', label: 'Mode', type: 'text', hint: 'Online, phone or face to face.' },
+  { key: 'device', label: 'Device', type: 'text', hint: 'Desktop, tablet or mobile.' },
+  { key: 'startedAt', label: 'Started', type: 'text', hint: 'When the respondent entered (your time zone).' },
+  { key: 'finishedAt', label: 'Finished', type: 'text', hint: 'When the interview ended (your time zone).' },
+  { key: 'qualityScore', label: 'Quality Score', type: 'int', hint: 'Quality score 0-100, when scoring is on.' },
+  // ---- Totals per group
   { key: 'clicks', label: 'Clicks', type: 'int', hint: 'Unique respondents who entered the survey (one per respondent ID).' },
   {
     key: 'grossClicks',
@@ -55,7 +93,6 @@ export const COLUMNS: ColumnDef[] = [
     hint: 'Clicks plus entries turned away before the survey started (duplicates, closed vendor, security).',
   },
   { key: 'complete', label: 'Complete', type: 'int', hint: 'Counted completes (completes rejected in quality review left out).' },
-  { key: 'target', label: 'Target', type: 'int', hint: 'Completes the survey needs (set after publishing).' },
   { key: 'terminate', label: 'Terminate', type: 'int', hint: 'Screened out by termination rules.' },
   { key: 'quotaFull', label: 'Quota Full', type: 'int', hint: 'Turned away because their quota was full.' },
   {
@@ -79,12 +116,49 @@ export const COLUMNS: ColumnDef[] = [
   { key: 'currency', label: 'Currency', type: 'text', hint: 'Currency of the invoice the money columns come from.' },
 ];
 const COLUMN = new Map(COLUMNS.map((c) => [c.key, c]));
+/** Kunal's reference screens name some columns differently per report. */
+const LABELS: Partial<Record<ReportKind, Record<string, string>>> = {
+  overall: { category: 'Sample Option' },
+  client: { clientName: 'Client' },
+  conversion: { projectName: 'Project' },
+  clicks: { projectName: 'Project' },
+};
+export const columnFor = (kind: ReportKind, key: string): ColumnDef => {
+  const c = COLUMN.get(key)!;
+  const label = LABELS[kind]?.[key];
+  return label ? { ...c, label } : c;
+};
 
 const FUNNEL = ['clicks', 'grossClicks', 'complete', 'terminate', 'quotaFull', 'rejected', 'dropOff'];
 const MONEY = ['revenue', 'payout', 'profit', 'costPerClick', 'revenuePerClick', 'profitPerClick', 'currency'];
 const RATIOS = ['conversionRatio', 'incidence', 'rejectionRatio', 'dropOffRatio', 'avgLoi'];
+const PER_RESPONDENT = [
+  'projectName',
+  'uid',
+  'vid',
+  'responseStatus',
+  'vendorName',
+  'vendorCode',
+  'revenue',
+  'payout',
+  'loi',
+  'approvalStatus',
+  'ipAddress',
+];
+const PER_RESPONDENT_EXTRA = [
+  'surveyName',
+  'clientName',
+  'conversionStatus',
+  'country',
+  'mode',
+  'device',
+  'startedAt',
+  'finishedAt',
+  'qualityScore',
+  'currency',
+];
 
-/** Columns each report offers, in order, and the ones ticked when the report opens. */
+/** Columns each report offers, in order, and the ones ticked when the report opens (Kunal's reference screens). */
 export const KIND_COLUMNS: Record<ReportKind, { all: string[]; defaults: string[] }> = {
   overall: {
     all: [
@@ -118,55 +192,60 @@ export const KIND_COLUMNS: Record<ReportKind, { all: string[]; defaults: string[
       'rejectionRatio',
     ],
   },
-  conversion: {
-    all: ['projectId', 'projectName', 'surveyName', 'surveyStatus', 'clientName', 'target', ...FUNNEL, ...RATIOS],
-    defaults: [
-      'projectName',
-      'surveyName',
-      'surveyStatus',
-      'target',
-      ...FUNNEL,
-      'conversionRatio',
-      'incidence',
-      'rejectionRatio',
-      'dropOffRatio',
-      'avgLoi',
-    ],
-  },
+  conversion: { all: [...PER_RESPONDENT, ...PER_RESPONDENT_EXTRA], defaults: PER_RESPONDENT },
   client: {
     all: ['clientName', 'contactPerson', 'surveys', ...FUNNEL, ...MONEY, ...RATIOS],
     defaults: [
       'clientName',
-      'contactPerson',
-      'surveys',
-      'clicks',
-      'complete',
       'revenue',
       'payout',
       'profit',
+      'revenuePerClick',
+      'costPerClick',
+      'profitPerClick',
+      'clicks',
       'conversionRatio',
-      'rejectionRatio',
     ],
   },
   vendor: {
-    all: ['vendorName', 'vendorCode', 'surveys', ...FUNNEL, ...MONEY, ...RATIOS],
+    all: ['vendorCode', 'vendorName', 'surveys', ...FUNNEL, ...MONEY, ...RATIOS],
     defaults: [
+      'vendorCode',
       'vendorName',
-      'surveys',
-      'clicks',
-      'grossClicks',
-      'complete',
-      'rejected',
+      'revenue',
       'payout',
-      'costPerClick',
+      'profit',
+      'clicks',
       'conversionRatio',
-      'rejectionRatio',
+      'revenuePerClick',
+      'costPerClick',
+      'profitPerClick',
     ],
   },
-  clicks: {
-    all: ['date', 'surveys', ...FUNNEL, 'conversionRatio', 'rejectionRatio'],
-    defaults: ['date', 'surveys', 'clicks', 'grossClicks', 'complete', 'conversionRatio', 'rejectionRatio'],
-  },
+  clicks: { all: [...PER_RESPONDENT, ...PER_RESPONDENT_EXTRA], defaults: PER_RESPONDENT },
+};
+
+export type FilterKey =
+  | 'clients'
+  | 'contacts'
+  | 'vendors'
+  | 'categories'
+  | 'projects'
+  | 'surveys'
+  | 'modes'
+  | 'countries'
+  | 'statuses'
+  | 'responseStatuses'
+  | 'conversionStatuses'
+  | 'projectManager'
+  | 'salesPerson';
+/** Filters of each report, in screen order (Kunal's reference screens). projectManager / salesPerson are not stored. */
+export const KIND_FILTERS: Record<ReportKind, FilterKey[]> = {
+  overall: ['clients', 'contacts', 'vendors', 'categories', 'projectManager', 'salesPerson', 'projects'],
+  conversion: ['projects', 'vendors', 'responseStatuses', 'conversionStatuses', 'countries'],
+  client: ['clients', 'contacts', 'projectManager', 'salesPerson', 'projects', 'categories'],
+  vendor: ['vendors', 'projects'],
+  clicks: ['vendors', 'responseStatuses', 'projects', 'countries'],
 };
 
 export const KIND_TITLE: Record<ReportKind, string> = {
@@ -177,7 +256,30 @@ export const KIND_TITLE: Record<ReportKind, string> = {
   clicks: 'Clicks report',
 };
 
+/** Most rows a report shows on screen; downloads carry up to EXPORT_ROWS. */
+export const SCREEN_ROWS = 2000;
+export const EXPORT_ROWS = 100_000;
+
 const MODES: InterviewMode[] = ['CAWI', 'CATI', 'CAPI'];
+const RESPONSE_STATUS_LABEL: Record<string, string> = {
+  COMPLETE: 'Complete',
+  TERMINATE: 'Terminate',
+  QUOTA_FULL: 'Quota full',
+  QUALITY_FAIL: 'Quality fail',
+  SECURITY_REJECT: 'Security reject',
+  DUPLICATE: 'Duplicate',
+  IN_PROGRESS: 'In progress',
+  PARTIAL: 'Partial',
+  TECHNICAL_ERROR: 'Technical error',
+  ENTRY_REJECTED: 'Turned away at entry',
+};
+const APPROVAL_LABEL: Record<string, string> = {
+  NONE: 'Not reviewed',
+  PENDING: 'Pending review',
+  ACCEPTED: 'Approved',
+  REJECTED: 'Rejected',
+};
+const MODE_LABEL: Record<string, string> = { CAWI: 'Online', CATI: 'Phone', CAPI: 'Face to face' };
 const list = z
   .union([z.string(), z.array(z.string())])
   .optional()
@@ -207,6 +309,10 @@ export const reportQuerySchema = z.object({
   projects: list,
   surveys: list,
   statuses: list,
+  /** Conversion and Clicks reports: response statuses (COMPLETE, TERMINATE…, ENTRY_REJECTED). */
+  responseStatuses: list,
+  /** Conversion report: CONVERTED and/or NOT_CONVERTED. */
+  conversionStatuses: list,
   columns: list,
 });
 export type ReportQuery = z.infer<typeof reportQuerySchema>;
@@ -223,6 +329,10 @@ export interface ReportResult {
   columns: ColumnDef[];
   rows: ReportRow[];
   totals: ReportRow;
+  /** Key numbers shown as tiles above the table. */
+  summary: Array<{ label: string; value: Cell; type: ColumnType }>;
+  /** Rows the report has; `rows` holds at most SCREEN_ROWS of them on screen. */
+  rowCount: number;
   notes: string[];
 }
 
@@ -393,8 +503,10 @@ export class BusinessReportsService {
       kinds: REPORT_KINDS.map((k) => ({
         value: k,
         label: KIND_TITLE[k],
-        columns: KIND_COLUMNS[k].all,
+        columns: KIND_COLUMNS[k].all.map((c) => columnFor(k, c)),
         defaults: KIND_COLUMNS[k].defaults,
+        filters: KIND_FILTERS[k],
+        perRespondent: isRowKind(k),
       })),
       columns: COLUMNS,
       filters: {
@@ -415,6 +527,11 @@ export class BusinessReportsService {
         projects: [...projects.values()].sort(byLabel),
         surveys: surveys.map((s) => ({ value: s.id, label: s.name, project: s.project.name, projectId: s.projectId })),
         statuses: ['DRAFT', 'LIVE', 'PAUSED', 'CLOSED', 'INVOICING'].map((s) => ({ value: s, label: STATUS_LABEL[s]! })),
+        responseStatuses: Object.entries(RESPONSE_STATUS_LABEL).map(([value, label]) => ({ value, label })),
+        conversionStatuses: [
+          { value: 'CONVERTED', label: 'Converted (counted complete)' },
+          { value: 'NOT_CONVERTED', label: 'Not converted' },
+        ],
       },
       /** Filters of other tools that SampCode has no data for. */
       unavailable: [
@@ -424,7 +541,7 @@ export class BusinessReportsService {
     };
   }
 
-  async run(user: AuthUser, kind: string, rawQuery: unknown): Promise<ReportResult> {
+  async run(user: AuthUser, kind: string, rawQuery: unknown, limit = SCREEN_ROWS): Promise<ReportResult> {
     if (!(REPORT_KINDS as readonly string[]).includes(kind)) throw new BadRequestException(`Unknown report "${kind}"`);
     const k = kind as ReportKind;
     const parsed = reportQuerySchema.safeParse(rawQuery ?? {});
@@ -514,9 +631,11 @@ export class BusinessReportsService {
     const modes = q.modes.filter((m): m is InterviewMode => (MODES as string[]).includes(m));
     const countries = q.countries.map((c) => c.toUpperCase());
     const countryMatch = countries.length ? { country: { $in: [...countries, ...countries.map((c) => c.toLowerCase())] } } : {};
-    const dayExpr = (field: string) => ({ $dateToString: { format: '%Y-%m-%d', date: `$${field}`, timezone: tz } });
 
-    type Agg = { _id: { s: string; v: string | null; d?: string; st: string; rr: boolean }; n: number; loi: number; loiN: number };
+    if (isRowKind(k))
+      return this.respondentRows(user, k, q, { tz, from, toExclusive, surveys, vendors, vendorIdFilter, directWanted, countries, limit });
+
+    type Agg = { _id: { s: string; v: string | null; st: string; rr: boolean }; n: number; loi: number; loiN: number };
     const responseAgg: Agg[] = surveyIds.length
       ? ((await this.prisma.response.aggregateRaw({
           pipeline: [
@@ -537,7 +656,6 @@ export class BusinessReportsService {
                 vendorId: 1,
                 status: 1,
                 rr: { $and: [{ $eq: ['$status', 'COMPLETE'] }, { $eq: ['$reviewState', 'REJECTED'] }] },
-                d: dayExpr('startedAt'),
                 ms: {
                   $cond: [
                     { $and: [{ $eq: ['$status', 'COMPLETE'] }, { $ne: ['$completedAt', null] }, { $ne: ['$startedAt', null] }] },
@@ -549,7 +667,7 @@ export class BusinessReportsService {
             },
             {
               $group: {
-                _id: { s: '$surveyId', v: '$vendorId', st: '$status', rr: '$rr', ...(k === 'clicks' ? { d: '$d' } : {}) },
+                _id: { s: '$surveyId', v: '$vendorId', st: '$status', rr: '$rr' },
                 n: { $sum: 1 },
                 // Interviews over 24 hours are left out of the length, as on the dashboard.
                 loi: { $sum: { $cond: [{ $and: [{ $gte: ['$ms', 0] }, { $lte: ['$ms', 86_400_000] }] }, '$ms', 0] } },
@@ -561,7 +679,7 @@ export class BusinessReportsService {
       : [];
     // Entry rejections without an interview (closed vendor, duplicate, security): gross clicks only. They carry no
     // mode or country, so a mode or country filter leaves them out.
-    type EntryAgg = { _id: { s: string; v: string | null; d?: string }; n: number };
+    type EntryAgg = { _id: { s: string; v: string | null }; n: number };
     const entryAgg: EntryAgg[] =
       surveyIds.length && !modes.length && !countries.length
         ? ((await this.prisma.redirectEvent.aggregateRaw({
@@ -577,22 +695,22 @@ export class BusinessReportsService {
                 },
               },
               {
-                $group: { _id: { s: '$surveyId', v: '$vendorId', ...(k === 'clicks' ? { d: dayExpr('createdAt') } : {}) }, n: { $sum: 1 } },
+                $group: { _id: { s: '$surveyId', v: '$vendorId' }, n: { $sum: 1 } },
               },
             ],
           })) as unknown as EntryAgg[])
         : [];
 
-    // Per survey + vendor (+ day for the clicks report).
-    const cells = new Map<string, { s: string; v: string | null; d: string | null; c: Counts }>();
-    const cell = (s: string, v: string | null, d: string | null) => {
-      const key = `${s}|${v ?? ''}|${d ?? ''}`;
+    // Per survey + vendor.
+    const cells = new Map<string, { s: string; v: string | null; c: Counts }>();
+    const cell = (s: string, v: string | null) => {
+      const key = `${s}|${v ?? ''}`;
       let c = cells.get(key);
-      if (!c) cells.set(key, (c = { s, v, d, c: zero() }));
+      if (!c) cells.set(key, (c = { s, v, c: zero() }));
       return c.c;
     };
     for (const r of responseAgg) {
-      const c = cell(r._id.s, r._id.v ?? null, r._id.d ?? null);
+      const c = cell(r._id.s, r._id.v ?? null);
       const n = Number(r.n);
       c.clicks += n;
       if (r._id.st === 'COMPLETE' && !r._id.rr) c.complete += n;
@@ -606,7 +724,7 @@ export class BusinessReportsService {
         c.loiN += Number(r.loiN);
       }
     }
-    for (const r of entryAgg) cell(r._id.s, r._id.v ?? null, r._id.d ?? null).rejectedAtEntry += Number(r.n);
+    for (const r of entryAgg) cell(r._id.s, r._id.v ?? null).rejectedAtEntry += Number(r.n);
 
     // ---- Money from invoices ---------------------------------------------------------------------------------
     const invoices = await this.invoices(user.tenantId, surveyIds);
@@ -652,29 +770,14 @@ export class BusinessReportsService {
           surveyStatus: STATUS_LABEL[s.status] ?? s.status,
           category: CATEGORY_LABEL[s.category] ?? (s.category || null),
         };
-      } else if (k === 'conversion') {
-        key = x.s;
-        sort = `${s.projectName}|${s.name}`.toLowerCase();
-        fixed = {
-          projectId: s.projectId,
-          projectName: s.projectName,
-          surveyName: s.name,
-          surveyStatus: STATUS_LABEL[s.status] ?? s.status,
-          clientName: s.clientName || null,
-          target: s.targetCompletes,
-        };
       } else if (k === 'client') {
         key = s.clientKey;
         sort = (s.clientName || '~').toLowerCase();
         fixed = { clientName: s.clientName || 'No client', contactPerson: s.contactPerson || null };
-      } else if (k === 'vendor') {
+      } else {
         key = x.v ? (v?.key ?? x.v) : DIRECT;
         sort = vendorName.toLowerCase();
         fixed = { vendorName, vendorCode: x.v ? ((v && company.get(v.key)?.code) ?? v?.code ?? null) : null };
-      } else {
-        key = x.d ?? '';
-        sort = key;
-        fixed = { date: x.d };
       }
       let g = groups.get(key);
       if (!g)
@@ -684,14 +787,12 @@ export class BusinessReportsService {
         );
       addCounts(g.c, x.c);
       g.surveys.add(x.s);
-      if (k !== 'clicks' && k !== 'conversion') {
-        const m = moneyOf(x.s, x.v, x.c.complete);
-        if (m.currency) g.currencies.add(m.currency);
-        if (m.revenue === null) g.unpriced = true;
-        else g.revenue = (g.revenue ?? 0) + m.revenue;
-        if (m.payout !== null) g.payout = (g.payout ?? 0) + m.payout;
-        else if (x.c.complete > 0) g.unpriced = true;
-      }
+      const m = moneyOf(x.s, x.v, x.c.complete);
+      if (m.currency) g.currencies.add(m.currency);
+      if (m.revenue === null) g.unpriced = true;
+      else g.revenue = (g.revenue ?? 0) + m.revenue;
+      if (m.payout !== null) g.payout = (g.payout ?? 0) + m.payout;
+      else if (x.c.complete > 0) g.unpriced = true;
     }
 
     const finish = (
@@ -749,13 +850,11 @@ export class BusinessReportsService {
       unpriced ||= g.unpriced;
     }
     const totals = finish({}, all, allSurveys.size, rev, pay, currencies);
-    // A target only adds up per survey.
-    if (k === 'conversion') totals.target = [...allSurveys].reduce((n, id) => n + (surveys.get(id)?.targetCompletes ?? 0), 0) || null;
 
     // ---- Columns and notes ----------------------------------------------------------------------------------
     const offered = KIND_COLUMNS[k].all;
     const picked = q.columns.filter((c) => offered.includes(c));
-    const columns = (picked.length ? picked : KIND_COLUMNS[k].defaults).map((key) => COLUMN.get(key)!);
+    const columns = (picked.length ? picked : KIND_COLUMNS[k].defaults).map((key) => columnFor(k, key));
     const notes: string[] = [];
     const wantsMoney = columns.some((c) => c.type === 'money');
     if (wantsMoney && invoices.size === 0)
@@ -780,8 +879,266 @@ export class BusinessReportsService {
       tz,
       generatedAt: new Date().toISOString(),
       columns,
-      rows: rows.map((r) => pick(r, columns)),
+      rows: rows.slice(0, limit).map((r) => pick(r, columns)),
       totals: pick(totals, columns),
+      summary: [
+        { label: 'Clicks', value: totals.clicks ?? null, type: 'int' },
+        { label: 'Complete', value: totals.complete ?? null, type: 'int' },
+        { label: 'Conversion Ratio', value: totals.conversionRatio ?? null, type: 'percent' },
+        { label: 'Revenue', value: totals.revenue ?? null, type: 'money' },
+        { label: 'Profit', value: totals.profit ?? null, type: 'money' },
+      ],
+      rowCount: rows.length,
+      notes,
+    };
+  }
+
+  /**
+   * Conversion and Clicks reports: one row per respondent. Clicks = every real entry in the range (interviews, and
+   * entries turned away before an interview existed); Conversion = interviews that ended (not still in progress),
+   * with their conversion status (Converted = a counted complete).
+   */
+  private async respondentRows(
+    user: AuthUser,
+    k: ReportKind,
+    q: ReportQuery,
+    ctx: {
+      tz: string;
+      from: Date | null;
+      toExclusive: Date | null;
+      surveys: Map<string, SurveyInfo>;
+      vendors: Map<string, VendorInfo>;
+      vendorIdFilter: string[] | null;
+      directWanted: boolean;
+      countries: string[];
+      limit: number;
+    },
+  ): Promise<ReportResult> {
+    const surveyIds = [...ctx.surveys.keys()];
+    const statuses = q.responseStatuses.filter((st) => st in RESPONSE_STATUS_LABEL);
+    const interviewStatuses = statuses.filter((st) => st !== 'ENTRY_REJECTED');
+    const conv = new Set(q.conversionStatuses);
+    const range =
+      ctx.from || ctx.toExclusive
+        ? { ...(ctx.from ? { gte: ctx.from } : {}), ...(ctx.toExclusive ? { lt: ctx.toExclusive } : {}) }
+        : undefined;
+    const vendorWhere = ctx.vendorIdFilter
+      ? { OR: [{ vendorId: { in: ctx.vendorIdFilter } }, ...(ctx.directWanted ? [{ vendorId: null }] : [])] }
+      : {};
+    const countryWhere = ctx.countries.length ? { country: { in: [...ctx.countries, ...ctx.countries.map((c) => c.toLowerCase())] } } : {};
+    // Converted / not converted (Conversion report only; both or none = all).
+    const convWhere =
+      k === 'conversion' && conv.size === 1
+        ? conv.has('CONVERTED')
+          ? { status: 'COMPLETE' as const, reviewState: { not: 'REJECTED' as const } }
+          : { NOT: { status: 'COMPLETE' as const, reviewState: { not: 'REJECTED' as const } } }
+        : {};
+    const skipInterviews = statuses.length > 0 && interviewStatuses.length === 0;
+    const where = {
+      tenantId: user.tenantId,
+      surveyId: { in: surveyIds },
+      isTest: false,
+      ...(range ? { startedAt: range } : {}),
+      ...vendorWhere,
+      ...countryWhere,
+      ...(interviewStatuses.length
+        ? { status: { in: interviewStatuses as never } }
+        : k === 'conversion'
+          ? { status: { notIn: ['IN_PROGRESS'] as never } }
+          : {}),
+      ...convWhere,
+    };
+    const [interviews, interviewCount] =
+      surveyIds.length && !skipInterviews
+        ? await Promise.all([
+            this.prisma.response.findMany({
+              where,
+              select: {
+                surveyId: true,
+                vendorId: true,
+                uid: true,
+                status: true,
+                reviewState: true,
+                country: true,
+                mode: true,
+                device: true,
+                startedAt: true,
+                completedAt: true,
+                qualityScore: true,
+              },
+              orderBy: { startedAt: 'desc' },
+              take: ctx.limit,
+            }),
+            this.prisma.response.count({ where }),
+          ])
+        : [[], 0];
+    // Clicks report: entries turned away before an interview existed (no country, so a country filter leaves them out).
+    const wantEntries =
+      k === 'clicks' && surveyIds.length && !ctx.countries.length && (!statuses.length || statuses.includes('ENTRY_REJECTED'));
+    const entryWhere = {
+      tenantId: user.tenantId,
+      surveyId: { in: surveyIds },
+      isTest: false,
+      responseId: null,
+      ...(range ? { createdAt: range } : {}),
+      ...vendorWhere,
+    };
+    const [entries, entryCount] = wantEntries
+      ? await Promise.all([
+          this.prisma.redirectEvent.findMany({
+            where: entryWhere,
+            select: { surveyId: true, vendorId: true, uid: true, reason: true, createdAt: true },
+            orderBy: { createdAt: 'desc' },
+            take: ctx.limit,
+          }),
+          this.prisma.redirectEvent.count({ where: entryWhere }),
+        ])
+      : [[], 0];
+
+    const invoices = await this.invoices(user.tenantId, surveyIds);
+    const when = (d: Date | null) =>
+      d
+        ? new Intl.DateTimeFormat('en-GB', { timeZone: ctx.tz, dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' }).format(d)
+        : null;
+    type Raw = { at: number; row: ReportRow; counted: boolean; loi: number | null };
+    const raw: Raw[] = [];
+    const currencies = new Set<string>();
+    let unpriced = false;
+    const base = (surveyId: string, vendorId: string | null, uid: string) => {
+      const s = ctx.surveys.get(surveyId)!;
+      const v = vendorId ? ctx.vendors.get(vendorId) : undefined;
+      return {
+        projectName: s.projectName,
+        surveyName: s.name,
+        clientName: s.clientName || null,
+        uid,
+        vid: v?.code ?? null,
+        vendorName: vendorId ? (v?.name ?? 'Removed vendor') : 'Survey link',
+        vendorCode: v?.code ?? null,
+        ipAddress: null,
+      };
+    };
+    for (const r of interviews) {
+      if (!ctx.surveys.has(r.surveyId)) continue;
+      const counted = r.status === 'COMPLETE' && r.reviewState !== 'REJECTED';
+      const inv = invoices.get(r.surveyId);
+      let revenue: number | null = null;
+      let payout: number | null = null;
+      if (inv) {
+        currencies.add(inv.currency);
+        revenue = counted ? inv.revenuePerComplete : 0;
+        const cpi = inv.cpi.get(r.vendorId ?? '');
+        payout = counted ? (cpi ?? null) : 0;
+        if (counted && cpi === undefined) unpriced = true;
+      } else if (counted) unpriced = true;
+      const ms = r.completedAt && r.startedAt ? r.completedAt.getTime() - r.startedAt.getTime() : null;
+      const loi = ms !== null && ms >= 0 && ms <= 86_400_000 ? Math.round((ms / 60_000) * 10) / 10 : null;
+      raw.push({
+        at: r.startedAt.getTime(),
+        counted,
+        loi,
+        row: {
+          ...base(r.surveyId, r.vendorId, r.uid),
+          responseStatus: RESPONSE_STATUS_LABEL[r.status] ?? r.status,
+          conversionStatus: counted ? 'Converted' : 'Not converted',
+          approvalStatus: r.status === 'COMPLETE' ? (APPROVAL_LABEL[r.reviewState] ?? r.reviewState) : null,
+          revenue: money(revenue),
+          payout: money(payout),
+          loi,
+          country: r.country ? r.country.toUpperCase() : null,
+          mode: MODE_LABEL[r.mode] ?? r.mode,
+          device: r.device ?? null,
+          startedAt: when(r.startedAt),
+          finishedAt: when(r.completedAt),
+          qualityScore: r.qualityScore,
+          currency: inv?.currency ?? null,
+        },
+      });
+    }
+    for (const e of entries) {
+      if (!ctx.surveys.has(e.surveyId)) continue;
+      raw.push({
+        at: e.createdAt.getTime(),
+        counted: false,
+        loi: null,
+        row: {
+          ...base(e.surveyId, e.vendorId, e.uid),
+          responseStatus: e.reason
+            ? `${RESPONSE_STATUS_LABEL.ENTRY_REJECTED} (${e.reason.replace(/_/g, ' ')})`
+            : RESPONSE_STATUS_LABEL.ENTRY_REJECTED!,
+          conversionStatus: 'Not converted',
+          approvalStatus: null,
+          revenue: invoices.has(e.surveyId) ? 0 : null,
+          payout: invoices.has(e.surveyId) ? 0 : null,
+          loi: null,
+          startedAt: when(e.createdAt),
+          finishedAt: when(e.createdAt),
+          currency: invoices.get(e.surveyId)?.currency ?? null,
+        },
+      });
+    }
+    raw.sort((a, b) => b.at - a.at);
+    const shown = raw.slice(0, ctx.limit);
+    const rowCount = interviewCount + entryCount;
+
+    const offered = KIND_COLUMNS[k].all;
+    const picked = q.columns.filter((c) => offered.includes(c));
+    const columns = (picked.length ? picked : KIND_COLUMNS[k].defaults).map((key) => columnFor(k, key));
+    const mixed = currencies.size > 1;
+    const sum = (key: string) => {
+      const vals = shown.map((r) => r.row[key]).filter((v): v is number => typeof v === 'number');
+      return mixed || !vals.length ? null : money(vals.reduce((a, b) => a + b, 0));
+    };
+    const lois = shown.map((r) => r.loi).filter((v): v is number => v !== null);
+    const avgLoi = lois.length ? Math.round((lois.reduce((a, b) => a + b, 0) / lois.length) * 10) / 10 : null;
+    const totalsAll: ReportRow = {
+      revenue: sum('revenue'),
+      payout: sum('payout'),
+      loi: avgLoi,
+      currency: mixed ? 'Mixed' : ([...currencies][0] ?? null),
+    };
+    const counted = shown.filter((r) => r.counted).length;
+
+    const notes: string[] = [];
+    if (rowCount > shown.length)
+      notes.push(
+        `Showing the newest ${shown.length.toLocaleString('en')} of ${rowCount.toLocaleString('en')} rows. Totals cover the rows shown; downloads carry up to ${EXPORT_ROWS.toLocaleString('en')} rows.`,
+      );
+    if (columns.some((c) => c.type === 'money')) {
+      if (invoices.size === 0)
+        notes.push(
+          'Revenue and payout come from survey invoices. No survey in this report has an invoice yet, so the money columns are empty.',
+        );
+      else if (unpriced)
+        notes.push(
+          'Some completes have no revenue or payout because their survey has no invoice yet, or the invoice has no cost per complete for that vendor.',
+        );
+      if (mixed) notes.push('Invoices use more than one currency, so money is not added up.');
+    }
+    if (columns.some((c) => c.key === 'ipAddress'))
+      notes.push(
+        'IP Address stays empty: SampCode never stores respondents’ IP addresses, only a keyed fingerprint used for duplicate checks.',
+      );
+    if (columns.some((c) => c.key === 'loi')) notes.push('The LOI total is the average length of the rows shown.');
+
+    return {
+      kind: k,
+      title: KIND_TITLE[k],
+      from: q.from ?? null,
+      to: q.to ?? null,
+      tz: ctx.tz,
+      generatedAt: new Date().toISOString(),
+      columns,
+      rows: shown.map((r) => pick(r.row, columns)),
+      totals: pick(totalsAll, columns),
+      summary: [
+        { label: k === 'clicks' ? 'Clicks' : 'Responses', value: rowCount, type: 'int' },
+        { label: 'Converted', value: counted, type: 'int' },
+        { label: 'Conversion Ratio', value: pct(counted, shown.length), type: 'percent' },
+        { label: 'Revenue', value: totalsAll.revenue ?? null, type: 'money' },
+        { label: 'Payout', value: totalsAll.payout ?? null, type: 'money' },
+      ],
+      rowCount,
       notes,
     };
   }
@@ -841,7 +1198,7 @@ export class BusinessReportsService {
   // ---- Downloads ---------------------------------------------------------------------------------------------
 
   async csv(user: AuthUser, kind: string, query: unknown) {
-    const r = await this.run(user, kind, query);
+    const r = await this.run(user, kind, query, EXPORT_ROWS);
     const esc = (v: Cell) => {
       if (v === null || v === undefined) return '';
       const s = String(v);
@@ -856,7 +1213,7 @@ export class BusinessReportsService {
   }
 
   async xlsx(user: AuthUser, kind: string, query: unknown) {
-    const r = await this.run(user, kind, query);
+    const r = await this.run(user, kind, query, EXPORT_ROWS);
     const wb = new ExcelJS.Workbook();
     wb.creator = 'SampCode';
     const ws = wb.addWorksheet(r.title.slice(0, 31));

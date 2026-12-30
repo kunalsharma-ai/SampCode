@@ -95,14 +95,14 @@ const entries = {
   },
   'page.reports': {
     title: 'Reports',
-    what: 'One combined view of every survey you can see: clicks, completes, terminates, rejects, conversion and, once a survey is invoiced, revenue, payout and profit, by survey and vendor, client, vendor or day.',
+    what: 'One combined view of every survey you can see. Overall, Client and Vendor reports add up clicks, completes, conversion and (once a survey is invoiced) revenue, payout and profit; Conversion and Clicks reports list every respondent with UID, VID, status, LOI and approval.',
     how: [
       'Pick a report under Reports in the left menu, or switch report at the top.',
-      'Choose the dates and any filters (client, contact person, vendor, sample option, project, survey, mode, country, status).',
+      'Choose the dates and the report’s filters (each report has its own, for example client, vendor, project, response status or country).',
       'Add or remove columns, then click "Run report". Download the result as Excel or CSV.',
     ],
     where:
-      'Test responses are never counted. Revenue and payout come from survey invoices (Invoice tab); a survey without an invoice shows "—", not 0. Project manager and sales person are not tracked in SampCode yet.',
+      'Test responses are never counted. Revenue and payout come from survey invoices (Invoice tab); a survey without an invoice shows "—", not 0. Project manager and sales person are not tracked in SampCode yet, and IP addresses are never stored.',
   },
   'page.appearance': {
     title: 'Application view settings',

@@ -25,10 +25,10 @@ const TITLES: Record<ReportKind, string> = {
 };
 const BLURBS: Record<ReportKind, string> = {
   overall: 'Every survey by sample source: clicks, completes, money and ratios across all your surveys.',
-  conversion: 'The respondent funnel of each survey: clicks to completes, terminates, quota full, rejects and drop-offs.',
+  conversion: 'Every respondent whose interview ended: UID, VID, response status, conversion and approval, money and LOI.',
   client: 'Totals per client company across all their surveys.',
   vendor: 'Totals per sample vendor across every survey they sent respondents to.',
-  clicks: 'Clicks and completes per day.',
+  clicks: 'Every click: each respondent who entered a survey, including entries turned away at the door.',
 };
 
 type ColumnType = 'text' | 'int' | 'money' | 'percent' | 'minutes';
@@ -45,9 +45,9 @@ interface Option {
   used?: boolean;
 }
 interface Options {
-  kinds: Array<{ value: ReportKind; label: string; columns: string[]; defaults: string[] }>;
+  kinds: Array<{ value: ReportKind; label: string; columns: Column[]; defaults: string[]; filters: string[]; perRespondent: boolean }>;
   columns: Column[];
-  filters: Record<FilterKey, Option[]>;
+  filters: Partial<Record<FilterKey, Option[]>>;
   unavailable: Array<{ key: string; label: string; reason: string }>;
 }
 type Cell = string | number | null;
@@ -61,33 +61,55 @@ interface Result {
   columns: Column[];
   rows: Array<Record<string, Cell>>;
   totals: Record<string, Cell>;
+  summary: Array<{ label: string; value: Cell; type: ColumnType }>;
+  rowCount: number;
   notes: string[];
 }
 
-type FilterKey = 'clients' | 'contacts' | 'vendors' | 'categories' | 'projects' | 'surveys' | 'modes' | 'countries' | 'statuses';
-const FILTERS: Array<{ key: FilterKey; label: string; all: string }> = [
-  { key: 'clients', label: 'Client', all: 'All clients' },
-  { key: 'contacts', label: "Client's contact person", all: 'All contact people' },
-  { key: 'vendors', label: 'Vendor', all: 'All vendors' },
-  { key: 'categories', label: 'Sample option', all: 'B2B, B2C and Healthcare' },
-  { key: 'projects', label: 'Project', all: 'All projects' },
-  { key: 'surveys', label: 'Survey', all: 'All surveys' },
-  { key: 'modes', label: 'Mode', all: 'Online, phone and face to face' },
-  { key: 'countries', label: 'Country', all: 'All countries' },
-  { key: 'statuses', label: 'Survey status', all: 'Any status' },
+type FilterKey =
+  | 'clients'
+  | 'contacts'
+  | 'vendors'
+  | 'categories'
+  | 'projects'
+  | 'surveys'
+  | 'modes'
+  | 'countries'
+  | 'statuses'
+  | 'responseStatuses'
+  | 'conversionStatuses';
+const FILTER_KEYS: FilterKey[] = [
+  'clients',
+  'contacts',
+  'vendors',
+  'categories',
+  'projects',
+  'surveys',
+  'modes',
+  'countries',
+  'statuses',
+  'responseStatuses',
+  'conversionStatuses',
 ];
+/** Label and "nothing picked" text of each filter; some reports name a filter differently (Kunal's reference screens). */
+const FILTER_TEXT: Record<FilterKey, { label: string; all: string }> = {
+  clients: { label: 'Client', all: 'All clients' },
+  contacts: { label: "Client's contact person", all: 'All contact people' },
+  vendors: { label: 'Vendor', all: 'All vendors' },
+  categories: { label: 'Sample options', all: 'B2B, B2C and Healthcare' },
+  projects: { label: 'Project', all: 'All projects' },
+  surveys: { label: 'Survey', all: 'All surveys' },
+  modes: { label: 'Mode', all: 'Online, phone and face to face' },
+  countries: { label: 'Country', all: 'All countries' },
+  statuses: { label: 'Survey status', all: 'Any status' },
+  responseStatuses: { label: 'Response status', all: 'Every status' },
+  conversionStatuses: { label: 'Conversion status', all: 'Converted and not converted' },
+};
+const filterText = (kind: ReportKind, key: FilterKey) =>
+  kind === 'client' && key === 'categories' ? { label: 'Project category', all: 'B2B, B2C and Healthcare' } : FILTER_TEXT[key];
+const isFilterKey = (k: string): k is FilterKey => (FILTER_KEYS as string[]).includes(k);
 type Picked = Record<FilterKey, string[]>;
-const noFilters = (): Picked => ({
-  clients: [],
-  contacts: [],
-  vendors: [],
-  categories: [],
-  projects: [],
-  surveys: [],
-  modes: [],
-  countries: [],
-  statuses: [],
-});
+const noFilters = (): Picked => Object.fromEntries(FILTER_KEYS.map((k) => [k, []])) as unknown as Picked;
 
 // ---- Dates ---------------------------------------------------------------------------------------------------
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -267,7 +289,8 @@ export function BusinessReport({ kind }: { kind: ReportKind }) {
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
   const tz = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', []);
   const kindInfo = options?.kinds.find((k) => k.value === kind);
-  const columnInfo = useMemo(() => new Map((options?.columns ?? []).map((c) => [c.key, c])), [options]);
+  const columnInfo = useMemo(() => new Map((kindInfo?.columns ?? []).map((c) => [c.key, c])), [kindInfo]);
+  const kindFilters = useMemo(() => (kindInfo?.filters ?? []).filter(isFilterKey), [kindInfo]);
   const canDownload = !me?.permissions || me.permissions.includes('data.export');
 
   useEffect(() => {
@@ -286,7 +309,7 @@ export function BusinessReport({ kind }: { kind: ReportKind }) {
       saved = [];
     }
     const valid = Array.isArray(saved)
-      ? (saved as unknown[]).filter((c): c is string => typeof c === 'string' && kindInfo.columns.includes(c))
+      ? (saved as unknown[]).filter((c): c is string => typeof c === 'string' && kindInfo.columns.some((x) => x.key === c))
       : [];
     setColumns(valid.length ? valid : kindInfo.defaults);
     setResult(null);
@@ -299,11 +322,11 @@ export function BusinessReport({ kind }: { kind: ReportKind }) {
       if (from) p.set('from', from);
       if (to) p.set('to', to);
       p.set('tz', tz);
-      for (const f of FILTERS) if (picked[f.key].length) p.set(f.key, picked[f.key].join(','));
+      for (const f of kindFilters) if (picked[f].length) p.set(f, picked[f].join(','));
       if (cols.length) p.set('columns', cols.join(','));
       return p.toString();
     },
-    [from, to, tz, picked],
+    [from, to, tz, picked, kindFilters],
   );
 
   const run = useCallback(
@@ -363,14 +386,9 @@ export function BusinessReport({ kind }: { kind: ReportKind }) {
     });
   }, [result, sort]);
 
-  const filterCount = FILTERS.reduce((n, f) => n + (picked[f.key].length ? 1 : 0), 0);
-  const unpicked = (kindInfo?.columns ?? []).filter((c) => !columns.includes(c));
+  const filterCount = kindFilters.reduce((n, f) => n + (picked[f].length ? 1 : 0), 0);
+  const unpicked = (kindInfo?.columns ?? []).map((c) => c.key).filter((c) => !columns.includes(c));
   const dateText = from || to ? `${from ? showDay(from) : 'First survey'} – ${to ? showDay(to) : 'Today'}` : 'All time';
-  const kpis = result
-    ? (['clicks', 'complete', 'conversionRatio', 'rejectionRatio', 'revenue', 'profit'] as const)
-        .map((k) => ({ k, col: result.columns.find((c) => c.key === k) }))
-        .filter((x): x is { k: (typeof x)['k']; col: Column } => !!x.col)
-    : [];
   const stale =
     result && (result.columns.map((c) => c.key).join() !== columns.join() || result.from !== (from || null) || result.to !== (to || null));
 
@@ -444,37 +462,43 @@ export function BusinessReport({ kind }: { kind: ReportKind }) {
         </div>
 
         <div className="br-filter-grid">
-          {FILTERS.map((f) => (
-            <MultiPick
-              key={f.key}
-              id={f.key}
-              label={f.label}
-              all={f.all}
-              options={options?.filters[f.key] ?? []}
-              value={picked[f.key]}
-              onChange={(v) => setPicked({ ...picked, [f.key]: v })}
-            />
-          ))}
-          {(options?.unavailable ?? []).map((u) => (
-            <div className="br-pick" key={u.key}>
-              <span className="br-pick-label">
-                {u.label}
-                <InfoTip
-                  size={13}
-                  entry={{
-                    title: u.label,
-                    what: u.reason,
-                    how: [],
-                    where:
-                      'This filter will work once SampCode records it. Until then it is shown so the report matches the layout you know.',
-                  }}
-                />
-              </span>
-              <button type="button" className="br-pick-btn" disabled data-testid={`filter-${u.key}`}>
-                <span className="ellipsis">Not tracked in SampCode yet</span>
-              </button>
-            </div>
-          ))}
+          {(kindInfo?.filters ?? []).map((key) => {
+            const unavailable = options?.unavailable.find((u) => u.key === key);
+            if (unavailable)
+              return (
+                <div className="br-pick" key={key}>
+                  <span className="br-pick-label">
+                    {unavailable.label}
+                    <InfoTip
+                      size={13}
+                      entry={{
+                        title: unavailable.label,
+                        what: unavailable.reason,
+                        how: [],
+                        where:
+                          'This filter will work once SampCode records it. Until then it is shown so the report matches the layout you know.',
+                      }}
+                    />
+                  </span>
+                  <button type="button" className="br-pick-btn" disabled data-testid={`filter-${key}`}>
+                    <span className="ellipsis">Not tracked in SampCode yet</span>
+                  </button>
+                </div>
+              );
+            if (!isFilterKey(key)) return null;
+            const t = filterText(kind, key);
+            return (
+              <MultiPick
+                key={key}
+                id={key}
+                label={t.label}
+                all={t.all}
+                options={options?.filters[key] ?? []}
+                value={picked[key]}
+                onChange={(v) => setPicked({ ...picked, [key]: v })}
+              />
+            );
+          })}
         </div>
 
         <div className="br-columns" role="group" aria-labelledby="br-columns-title">
@@ -569,7 +593,8 @@ export function BusinessReport({ kind }: { kind: ReportKind }) {
             <div>
               <h2 id="br-result-title">{result.title}</h2>
               <p className="muted small">
-                {dateText} · {result.rows.length.toLocaleString()} {result.rows.length === 1 ? 'row' : 'rows'}
+                {dateText} · {result.rowCount.toLocaleString()} {result.rowCount === 1 ? 'row' : 'rows'}
+                {result.rowCount > result.rows.length ? ` (newest ${result.rows.length.toLocaleString()} shown, all in the download)` : ''}
                 {stale ? <span className="br-stale"> · Settings changed: run the report again to update</span> : null}
               </p>
             </div>
@@ -593,12 +618,12 @@ export function BusinessReport({ kind }: { kind: ReportKind }) {
             ) : null}
           </div>
 
-          {kpis.length ? (
+          {result.summary.length ? (
             <div className="br-kpis">
-              {kpis.map(({ k, col }) => (
-                <div key={k} className="br-kpi">
-                  <span className="muted small">{col.label}</span>
-                  <strong>{formatCell(result.totals[k] ?? null, col.type)}</strong>
+              {result.summary.map((x) => (
+                <div key={x.label} className="br-kpi">
+                  <span className="muted small">{x.label}</span>
+                  <strong>{formatCell(x.value, x.type)}</strong>
                 </div>
               ))}
             </div>
