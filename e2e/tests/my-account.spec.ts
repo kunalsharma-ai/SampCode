@@ -45,7 +45,7 @@ test('My account shows details, plan and subscription next to Change password', 
   const sub = page.getByTestId('account-subscription');
   await expect(page.getByTestId('account-subscription-state')).toHaveText('Active');
   await expect(page.getByTestId('account-subscription-end')).toContainText('No end date');
-  await expect(sub.getByTestId('account-manage-plan')).toHaveAttribute('href', '/settings#billing');
+  await expect(sub.getByTestId('account-manage-plan')).toHaveAttribute('href', '/settings/plan');
 
   await expect(page.getByTestId('change-password')).toBeVisible();
   // Cards sit side by side across the width, not in one narrow column.

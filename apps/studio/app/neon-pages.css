@@ -2167,3 +2167,66 @@ input.nx-rule-message {
     grid-column: 3;
   }
 }
+
+/* Settings > Plan & billing (Kunal 2026-12-30): current plan + usage, plan comparison, invoices. */
+.plan-top {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.plan-counters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.plan-counters > div {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--q-surface-2);
+}
+.plan-counters strong {
+  font-size: 1.15rem;
+}
+.plan-compare-wrap {
+  overflow-x: auto;
+}
+table.plan-compare {
+  min-width: 640px;
+  width: 100%;
+  table-layout: fixed;
+}
+table.plan-compare thead th:first-child {
+  width: 210px;
+}
+table.plan-compare td {
+  vertical-align: top;
+}
+table.plan-compare th[scope='row'] {
+  text-align: left;
+  font-weight: 600;
+  white-space: nowrap;
+}
+table.plan-compare .is-current {
+  background: color-mix(in srgb, var(--q-accent) 8%, transparent);
+}
+table.plan-compare .is-over {
+  color: var(--q-bad);
+}
+.plan-col-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.plan-over-note {
+  color: var(--q-bad);
+}
+table.plan-compare button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}

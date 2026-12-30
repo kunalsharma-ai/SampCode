@@ -10,6 +10,7 @@ import { type PasswordResetService } from '../auth/password-reset.service';
 import { type IntegrationSettingsService } from '../platform/integration-settings.service';
 import type { AuthUser, RoleName } from '../auth/auth.types';
 import { type PlanCatalogService, readLimits } from './plan-catalog.service';
+import { readPlanRequest } from '../plans/plan-billing.service';
 import { type EntitlementsService } from './entitlements.service';
 import { FEATURES, SURFACES, isFeatureKey, readOverrides, resolveEntitlements, type Overrides, type Surface } from './features';
 import type { CreateOrgInput, CreateUserInput, OrgPatch, PlanInput, UserPatch, ActivityQuery } from './super-admin.schemas';
@@ -155,6 +156,7 @@ export class SuperAdminService {
         platformOperator: true,
         createdAt: true,
         featureOverrides: true,
+        planChangeRequest: true,
         _count: { select: { users: true, projects: true } },
         users: {
           where: { role: 'ADMIN' },
@@ -170,11 +172,14 @@ export class SuperAdminService {
       _max: { lastSeenAt: true },
     });
     const seen = new Map(lastSeen.map((l) => [l.tenantId, l._max.lastSeenAt]));
-    return rows.map(({ featureOverrides, users, _count, ...t }) => {
+    return rows.map(({ featureOverrides, users, _count, planChangeRequest, ...t }) => {
       const o = readOverrides(featureOverrides);
+      const request = readPlanRequest(planChangeRequest);
       return {
         ...t,
         planName: this.catalog.get(t.plan).name,
+        // Settings > Plan & billing: a plan the organization's administrator asked for (no online purchase).
+        planRequest: request ? { ...request, planName: this.catalog.get(request.plan).name } : null,
         members: _count.users,
         projects: _count.projects,
         admins: users,
@@ -311,7 +316,8 @@ export class SuperAdminService {
       where: { id },
       data: {
         ...(patch.name !== undefined ? { name: patch.name } : {}),
-        ...(patch.plan !== undefined ? { plan: patch.plan } : {}),
+        // Setting the plan answers any plan change request of the organization.
+        ...(patch.plan !== undefined ? { plan: patch.plan, ...(patch.plan !== before.plan ? { planChangeRequest: null } : {}) } : {}),
         ...(patch.subscriptionStatus !== undefined ? { subscriptionStatus: patch.subscriptionStatus } : {}),
         ...(patch.subscriptionEndsAt !== undefined
           ? { subscriptionEndsAt: patch.subscriptionEndsAt ? new Date(patch.subscriptionEndsAt) : null }
