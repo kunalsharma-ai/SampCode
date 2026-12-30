@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
+import { canDo } from '@/lib/permissions';
 import { ErrorNote, Shell } from '@/components/Shell';
 import { PageHeader } from '@/components/neon/PageHeader';
 import { InfoTip } from '@/components/neon/InfoTip';
@@ -66,7 +67,9 @@ function KindTags({ kind }: { kind: CompanyKind }) {
 
 export default function CompaniesPage() {
   const me = useMe();
-  const canEdit = !!me && me.role !== 'VIEWER';
+  // ADR 0072: Edit and Delete of the Companies option on Users & permissions.
+  const canEdit = canDo(me, 'companies', 'edit');
+  const canDelete = canDo(me, 'companies', 'delete');
   const confirm = useConfirm();
   const [filter, setFilter] = useState<Filter>('ALL');
   const [list, setList] = useState<Company[] | null>(null);
@@ -222,14 +225,18 @@ export default function CompaniesPage() {
                       <KindTags kind={c.kind} />
                     </td>
                     <td>
-                      {canEdit ? (
+                      {canEdit || canDelete ? (
                         <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-                          <button className="link" onClick={() => setEditing(c)} aria-label={`Edit ${c.name}`}>
-                            Edit
-                          </button>
-                          <button className="link danger" onClick={() => void remove(c)} aria-label={`Remove ${c.name}`}>
-                            Remove
-                          </button>
+                          {canEdit ? (
+                            <button className="link" onClick={() => setEditing(c)} aria-label={`Edit ${c.name}`}>
+                              Edit
+                            </button>
+                          ) : null}
+                          {canDelete ? (
+                            <button className="link danger" onClick={() => void remove(c)} aria-label={`Remove ${c.name}`}>
+                              Remove
+                            </button>
+                          ) : null}
                         </span>
                       ) : null}
                     </td>

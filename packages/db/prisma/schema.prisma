@@ -257,9 +257,13 @@ model User {
   passwordHash      String
   role              Role             @default(PROGRAMMER)
   projectScope      ProjectScope     @default(ALL)
-  /// Issue #145: permissions a programmer is limited to (keys from apps/api/src/auth/permissions.ts);
-  /// null = everything the role allows.
+  /// Per-option permissions (ADR 0072; apps/api/src/auth/permissions.ts): {option: ['view','edit','delete']} for
+  /// programmers and viewers; null = everything the role allows. Older rows may hold the issue #145 key array.
   permissions       Json?
+  /// ADR 0072: a viewer's or interviewer's access period. Outside it they cannot sign in and every request is
+  /// refused; null = no limit.
+  accessStartsAt    DateTime?
+  accessExpiresAt   DateTime?
   /// Disabled members cannot sign in, and their sessions and API keys stop working at once.
   disabledAt        DateTime?
   /// Personal preferences, e.g. {appearance: {...}} (Quantum Design System). Follows the member across devices.

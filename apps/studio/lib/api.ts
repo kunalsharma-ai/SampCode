@@ -61,6 +61,8 @@ export interface Me {
   superAdmin?: boolean;
   /** Issue #145: what this member may do (permission checkboxes); missing on older servers = the role's default. */
   permissions?: string[];
+  /** ADR 0072: what this member may do per option (Access, Edit, Delete); read with `canDo` in lib/permissions. */
+  access?: import('./permissions').Access;
   /** Features of this member in the web CRM; kept up to date live by useMe. */
   entitlements?: Entitlements;
 }
