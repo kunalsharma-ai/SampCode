@@ -53,6 +53,8 @@ import { AccessService } from './common/access.service';
 import { AuditService } from './common/audit.service';
 import { PrismaService } from './common/prisma.service';
 import { DashboardController, dashboardControllerRoutes } from './dashboard/dashboard.controller';
+import { BusinessReportsController, businessReportsControllerRoutes } from './business-reports/business-reports.controller';
+import { BusinessReportsService } from './business-reports/business-reports.service';
 import {
   DistributionController,
   UnsubscribeController,
@@ -305,6 +307,7 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
   [HealthController, (get) => new HealthController(get(PrismaService))],
   [MobileController, () => new MobileController()],
   [DashboardController, (get) => new DashboardController(get(PrismaService), get(AccessService))],
+  [BusinessReportsController, (get) => new BusinessReportsController(new BusinessReportsService(get(PrismaService), get(AccessService)))],
   [PlatformIntegrationsController, (get) => new PlatformIntegrationsController(get(IntegrationSettingsService))],
   [TelephonyController, (get) => new TelephonyController(get(TelephonyService))],
   [
@@ -395,6 +398,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => healthControllerRoutes(r, get(HealthController), kit),
   (r, get, kit) => mobileControllerRoutes(r, get(MobileController), kit),
   (r, get, kit) => dashboardControllerRoutes(r, get(DashboardController), kit),
+  (r, get, kit) => businessReportsControllerRoutes(r, get(BusinessReportsController), kit),
   (r, get, kit) => platformIntegrationsControllerRoutes(r, get(PlatformIntegrationsController), kit),
   (r, get, kit) => telephonyControllerRoutes(r, get(TelephonyController), kit),
   (r, get, kit) => authControllerRoutes(r, get(AuthController), kit),

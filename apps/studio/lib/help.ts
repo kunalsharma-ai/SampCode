@@ -93,6 +93,17 @@ const entries = {
     ],
     where: 'Set rules up before fieldwork starts; check "Waiting for approval" and "Recent runs" during fieldwork.',
   },
+  'page.reports': {
+    title: 'Reports',
+    what: 'One combined view of every survey you can see: clicks, completes, terminates, rejects, conversion and, once a survey is invoiced, revenue, payout and profit, by survey and vendor, client, vendor or day.',
+    how: [
+      'Pick a report under Reports in the left menu, or switch report at the top.',
+      'Choose the dates and any filters (client, contact person, vendor, sample option, project, survey, mode, country, status).',
+      'Add or remove columns, then click "Run report". Download the result as Excel or CSV.',
+    ],
+    where:
+      'Test responses are never counted. Revenue and payout come from survey invoices (Invoice tab); a survey without an invoice shows "—", not 0. Project manager and sales person are not tracked in SampCode yet.',
+  },
   'page.appearance': {
     title: 'Application view settings',
     what: 'How the SampCode workspace looks to you: theme, light or dark mode, density, motion and accessibility options.',

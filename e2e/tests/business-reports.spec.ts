@@ -1,0 +1,139 @@
+/**
+ * Reports section (Kunal 2026-12-30, ADR 0071): a Reports group right after Automation in the left menu with
+ * the overall, conversion, client, vendor and clicks reports; filters, columns, Run report and Excel/CSV
+ * downloads over every survey. Set SHOTS=<folder> to also save screenshots.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { createSurvey } from './survey-helper';
+import { ensureLaunchCountry } from './confirm-helper';
+
+const run = `rp${Date.now().toString(36)}`;
+const shot = async (p: Page, name: string, fullPage = false) => {
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage });
+};
+const definition = {
+  schemaVersion: 1,
+  title: 'Coffee habits',
+  terminations: [{ id: 'T_YOUNG', condition: 'AGE < 18', label: 'Under 18' }],
+  pages: [{ id: 'P1', questions: [{ id: 'AGE', type: 'numeric', text: 'How old are you?', min: 0, max: 120 }] }],
+};
+
+test('reports: left menu group, overall report with filters and columns, other reports, downloads', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'New here? Create an organization' }).click();
+  await page.getByLabel('Organization').fill(`E2E Reports ${run}`);
+  await page.getByLabel('Your name').fill('E2E Admin');
+  await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
+  await page.getByLabel('Password').fill('e2e-password-123');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
+
+  // Data: a client, a survey with two vendors, and a few real respondents (completes and terminates).
+  const headers = { 'x-zapx-csrf': '1' };
+  const client = await page.request.post('/api/companies', {
+    data: { kind: 'CLIENT', name: 'Acme Foods', contactName: 'Riya Sen' },
+    headers,
+  });
+  expect(client.ok(), await client.text()).toBe(true);
+  const id = await createSurvey(page, `Coffee ${run}`, { client: 'Acme Foods' });
+  const survey = await (await page.request.get(`/api/surveys/${id}`)).json();
+  for (const [name, code] of [
+    ['PanelCo', 'PC'],
+    ['Quick Panel', 'QP'],
+  ]) {
+    const r = await page.request.post(`/api/projects/${survey.projectId}/vendors`, { data: { name, code }, headers });
+    expect(r.ok(), await r.text()).toBe(true);
+  }
+  expect((await page.request.put(`/api/surveys/${id}/draft`, { data: { definition }, headers })).ok()).toBe(true);
+  await ensureLaunchCountry(page, id);
+  expect((await page.request.post(`/api/surveys/${id}/publish`, { headers })).ok()).toBe(true);
+  const respond = async (vid: string, uid: string, age: number | null) => {
+    const start = await page.request.post(`/api/public/s/${id}/start`, { data: { query: { vid, uid } } });
+    expect(start.ok(), await start.text()).toBe(true);
+    const { token } = await start.json();
+    if (age !== null)
+      expect((await page.request.post(`/api/public/r/${token}/answers`, { data: { pageId: 'P1', answers: { AGE: age } } })).ok()).toBe(
+        true,
+      );
+  };
+  for (const [vid, uid, age] of [
+    ['PC', 'A1', 30],
+    ['PC', 'A2', 41],
+    ['PC', 'A3', 16],
+    ['PC', 'A4', null],
+    ['QP', 'B1', 25],
+    ['QP', 'B2', 12],
+  ] as const)
+    await respond(vid, uid, age);
+
+  // The Reports group sits right after Automation and opens to the five reports.
+  await page.goto('/');
+  await expect(page.getByTestId('nav-reports')).toBeVisible();
+  const labels = await page.locator('nav.nx-nav > a, nav.nx-nav > div > button').allInnerTexts();
+  const names = labels.map((l) => l.trim());
+  expect(names.indexOf('Reports')).toBe(names.indexOf('Automation') + 1);
+  await page.getByTestId('nav-reports').click();
+  await expect(page.getByTestId('nav-reports')).toHaveAttribute('aria-expanded', 'true');
+  for (const t of ['Overall report', 'Conversion report', 'Client report', 'Vendor report', 'Clicks report'])
+    await expect(page.getByRole('group', { name: 'Reports' }).getByRole('link', { name: t })).toBeVisible();
+  await page.getByTestId('nav-report-overall').click();
+  await expect(page).toHaveURL(/\/reports\/overall$/);
+  await expect(page.getByRole('heading', { level: 1, name: /Overall report/ })).toBeVisible();
+
+  // The report runs by itself: one row per vendor with clicks, completes and conversion.
+  const result = page.getByTestId('report-result');
+  await expect(result.getByRole('row', { name: /PanelCo/ })).toBeVisible();
+  const pc = result.getByRole('row', { name: /PanelCo/ });
+  await expect(pc).toContainText('Acme Foods');
+  await expect(pc).toContainText('50%'); // 2 completes of 4 clicks
+  await expect(page.getByTestId('report-total')).toContainText('Total');
+  // No invoice yet: money columns are empty, and the note says why.
+  await expect(page.getByTestId('report-notes')).toContainText('invoice');
+  await expect(page.getByTestId('filter-projectManager')).toBeDisabled();
+  await shot(page, 'reports-01-overall', true);
+
+  // Filter by vendor and run again.
+  await page.getByTestId('filter-vendors').click();
+  await page.getByRole('dialog', { name: 'Vendor' }).getByText('Quick Panel').click();
+  await page.getByRole('dialog', { name: 'Vendor' }).getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByTestId('filter-vendors')).toContainText('Quick Panel');
+  await page.getByTestId('run-report').click();
+  await expect(result.getByRole('row', { name: /PanelCo/ })).toHaveCount(0);
+  await expect(result.getByRole('row', { name: /Quick Panel/ })).toBeVisible();
+
+  // Columns: remove one, add one; the table follows after Run report.
+  await page.getByRole('button', { name: 'Remove column Payout' }).click();
+  await page.getByRole('button', { name: 'Add column' }).click();
+  await page.getByRole('menuitem', { name: /Terminate/ }).click();
+  await page.getByTestId('run-report').click();
+  await expect(result.getByRole('columnheader', { name: 'Terminate' })).toBeVisible();
+  await expect(result.getByRole('columnheader', { name: 'Payout' })).toHaveCount(0);
+  await shot(page, 'reports-02-filtered-columns', true);
+
+  // Downloads carry the same columns and filters.
+  const [csv] = await Promise.all([page.waitForEvent('download'), page.getByTestId('download-csv').click()]);
+  expect(csv.suggestedFilename()).toMatch(/^sampcode-overall-report.*\.csv$/);
+  // (A second click download in one page is held by the browser's multiple-downloads guard, so fetch the Excel link.)
+  const xlsx = await page.request.get((await page.getByTestId('download-xlsx').getAttribute('href'))!);
+  expect(xlsx.ok()).toBe(true);
+  expect(xlsx.headers()['content-type']).toContain('spreadsheetml');
+  expect(xlsx.headers()['content-disposition']).toMatch(/sampcode-overall-report.*\.xlsx/);
+
+  // The other reports.
+  await page.getByRole('navigation', { name: 'Reports' }).getByRole('link', { name: 'Conversion report' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /Conversion report/ })).toBeVisible();
+  const conv = page.getByTestId('report-result').getByRole('row', { name: new RegExp(`Coffee ${run}`) });
+  await expect(conv).toContainText('50%'); // 3 completes of 6 clicks
+  await shot(page, 'reports-03-conversion', true);
+  await page.getByTestId('nav-report-client').click();
+  await expect(page.getByTestId('report-result').getByRole('row', { name: /Acme Foods/ })).toContainText('Riya Sen');
+  await shot(page, 'reports-04-client', true);
+  await page.getByTestId('nav-report-vendor').click();
+  await expect(page.getByTestId('report-result').getByRole('row', { name: /Quick Panel/ })).toBeVisible();
+  await shot(page, 'reports-05-vendor', true);
+  await page.getByTestId('nav-report-clicks').click();
+  await expect(page.getByTestId('report-total')).toContainText('6');
+  await shot(page, 'reports-06-clicks', true);
+});
