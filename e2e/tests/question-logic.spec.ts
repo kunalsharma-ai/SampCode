@@ -79,7 +79,16 @@ test('Logic & validation panel: skip logic, carry forward and validation in one 
   await expect(logic.getByRole('heading', { name: 'Display condition' })).toBeVisible();
   await expect(logic.getByRole('heading', { name: 'Skip logic' })).toBeVisible();
   await expect(logic.getByRole('heading', { name: 'Carry forward answer options' })).toBeVisible();
-  await expect(logic.getByRole('heading', { name: 'Validation', exact: true })).toBeVisible();
+  await expect(logic.getByRole('heading', { name: /^Validation( Help)?$/ })).toBeVisible();
+  // The explanations live in (i) help cards next to each heading, not as text in the panel.
+  await expect(logic.getByText(/Jump ahead when an answer is chosen/)).toHaveCount(0);
+  await expect(logic.getByRole('button', { name: 'Help', exact: true })).toHaveCount(5);
+  await logic
+    .getByRole('heading', { name: /^Skip logic/ })
+    .getByRole('button', { name: 'Help' })
+    .click();
+  await expect(page.getByText(/Jump ahead when an answer is chosen/)).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // Skip logic: "No" skips AGE and page 2, landing on page 3.
   await logic.getByRole('button', { name: '+ Add skip logic' }).click();
@@ -123,10 +132,16 @@ test('Logic & validation panel: skip logic, carry forward and validation in one 
   // Carry forward: USE offers only the brands chosen at AWARE.
   await outline.getByRole('button', { name: /^USE\b/ }).click();
   await page.getByRole('button', { name: 'Logic & validation' }).click();
+  // Unused sections are folded to their heading and a + button.
+  await expect(page.getByTestId('question-logic').getByLabel('Dynamic list')).toHaveCount(0);
+  await page.getByTestId('question-logic').getByRole('button', { name: '+ Add carry forward' }).click();
   await page.getByTestId('question-logic').getByLabel('Dynamic list').selectOption({ label: 'chosen at AWARE' });
   // Validation from the same panel.
   await page.getByTestId('question-logic').getByRole('button', { name: '+ Add validation' }).click();
   await expect(page.getByTestId('validations')).toBeVisible();
+  // A new rule opens its editor; Done folds it to a one-line summary.
+  await page.getByTestId('validations').getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByTestId('validation-summary')).toContainText('Rule 1: answered(USE)');
   await shot(page, 'carry-forward-validation', page.getByTestId('question-logic'));
   await expect
     .poll(async () => {

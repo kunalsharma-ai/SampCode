@@ -1939,6 +1939,16 @@ input.nx-rule-message {
   padding: 0 4px;
 }
 
+/* Logic & validation: a saved validation rule folded to one line (Edit opens its editor). */
+.validation-summary {
+  gap: 12px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.validation-summary code {
+  font-size: 0.85em;
+}
+
 /* Survey > Vendors & redirects: a Companies-page vendor's registered details before adding it (2026-12-30). */
 .sc-vendor-details {
   display: grid;
