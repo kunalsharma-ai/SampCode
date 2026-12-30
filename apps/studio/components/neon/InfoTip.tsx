@@ -29,12 +29,15 @@ export function InfoTip({
   size = 15,
   demo,
   trigger,
+  intro,
 }: {
   k?: HelpKey;
   /** Text to show instead of a `lib/help.ts` entry (e.g. a question library type's description). */
   entry?: HelpEntry;
   /** Visible text after the icon. */ label?: string;
   size?: number;
+  /** Extra text at the top of the card, above "What it is for" (a page header's description). */
+  intro?: ReactNode;
   /** A live demo shown next to the text (built only while open). */
   demo?: () => ReactNode;
   /**
@@ -213,6 +216,11 @@ export function InfoTip({
                 </div>
                 <div className="nx-info-split">
                   <div className="nx-info-text">
+                    {intro ? (
+                      <p className="nx-info-intro" data-testid="help-intro">
+                        {intro}
+                      </p>
+                    ) : null}
                     <div className="nx-info-row">
                       <Target size={14} aria-hidden="true" />
                       <div>

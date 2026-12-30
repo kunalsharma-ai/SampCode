@@ -113,10 +113,11 @@ export default function SettingsPage() {
   if (me && me.role !== 'ADMIN') {
     return (
       <Shell crumbs={<Link href="/">Dashboard</Link>}>
-        <PageHeader icon={Settings} title="Settings" help="page.settings" actions={<ThemeMenu />}>
-          Only administrators can change organization settings. Your own theme and colours are in Application view settings.
-        </PageHeader>
+        <PageHeader icon={Settings} title="Settings" help="page.settings" actions={<ThemeMenu />} />
         <SettingsNav />
+        <p className="muted">
+          Only administrators can change organization settings. Your own theme and colours are in Application view settings.
+        </p>
       </Shell>
     );
   }
@@ -141,7 +142,6 @@ export default function SettingsPage() {
       <PageHeader
         icon={Settings}
         tone={0}
-        eyebrow="Administration"
         title="Organization settings"
         help="page.settings"
         actions={

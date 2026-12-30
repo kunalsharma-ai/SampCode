@@ -146,6 +146,17 @@ const entries = {
     how: ['Filter by person, action or date.', 'Open an entry to see the details of the change.'],
     where: 'Use it for security reviews, client audits or to find out who changed something.',
   },
+  'page.email': {
+    title: 'Email (SMTP)',
+    what: "Choose the mail server your organization's emails are sent from, and which survey events send an email: a thank-you to respondents, survey launched, on hold or closed, quota full and completes alerts.",
+    how: [
+      'Keep SampCode\'s shared mail server, or pick "Our own SMTP server" and fill in the server, port, encryption, user name and password (for Zoho with two-factor sign-in, an app password).',
+      'Press "Send test email" to check delivery. The status at the top shows whether email works.',
+      'Switch on the events you want, choose who receives them and edit the subject and text. {{placeholders}} are filled in for each email.',
+    ],
+    where:
+      'The password is stored encrypted and is never shown again. The delivery log at the bottom lists every email of the last 30 days.',
+  },
   'page.integrations': {
     title: 'Integrations',
     what: 'Connections to outside services that power features: Claude (AI), IPinfo (fraud checks), Deepgram (transcription), Twilio (calls and SMS), SMTP email such as Zoho Mail or SendGrid (email), Stripe (billing), S3 (file storage), SampAudience (audiences) and an optional CDN. Every API key lives here, encrypted in the database, not in server files.',
