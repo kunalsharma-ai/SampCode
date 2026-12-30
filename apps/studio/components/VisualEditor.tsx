@@ -28,7 +28,7 @@ import { sanitizeQuestionHtml, textToHtml } from '@zapx/survey-renderer';
 import { openPreviewTab, syncPreviewTab } from './PreviewTab';
 import { ConditionBuilder, subjectsBefore } from './ConditionBuilder';
 import { QuestionPreviewButton } from './QuestionDemo';
-import { FilePlus2, GitBranch, Plus, Scissors } from 'lucide-react';
+import { FilePlus2, GitBranch, Plus, Scissors, X } from 'lucide-react';
 import { SkipLogicEditor } from './SkipLogic';
 import { insertPageBreak, removePageBreak } from '@zapx/logic-engine';
 import { newQuestion } from './newQuestion';
@@ -2051,9 +2051,24 @@ function HtmlEditor({ q, onChange }: { q: Question; onChange: (q: Question) => v
       </div>
     );
   return (
-    <div className="panel stack html-editor">
+    <div
+      className="panel stack html-editor"
+      data-testid="html-editor"
+      onKeyDown={(e) => {
+        // Escape closes the HTML view without applying, like Cancel.
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          setOpen(false);
+        }
+      }}
+    >
+      <div className="html-editor-head">
+        <strong>Question HTML</strong>
+        <button type="button" className="icon" aria-label="Close HTML code" title="Close HTML code (Esc)" onClick={() => setOpen(false)}>
+          <X size={16} />
+        </button>
+      </div>
       <label className="field">
-        Question HTML
         <textarea
           className="mono"
           rows={8}
