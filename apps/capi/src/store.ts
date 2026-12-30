@@ -9,7 +9,7 @@ export interface PackagedSurvey {
   assignmentId: string;
   surveyId: string;
   name: string;
-  status: 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED';
+  status: 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED' | 'INVOICING';
   target: number | null;
   completesSynced: number;
   version: { id: string; version: number; definition: unknown; presentation: unknown };

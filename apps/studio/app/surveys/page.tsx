@@ -30,7 +30,7 @@ interface Row {
   id: string;
   name: string;
   description: string | null;
-  status: 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED';
+  status: 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED' | 'INVOICING';
   projectId: string;
   projectName: string;
   client?: string | null;
@@ -61,7 +61,7 @@ interface Page {
   items: Row[];
 }
 
-const STATUSES = ['', 'DRAFT', 'LIVE', 'PAUSED', 'CLOSED'] as const;
+const STATUSES = ['', 'DRAFT', 'LIVE', 'PAUSED', 'CLOSED', 'INVOICING'] as const;
 /** What the team calls each status (as on projects: paused is "Hold"). */
 const STATUS_LABEL: Record<string, string> = { '': 'All', ...SURVEY_STATUS_LABEL };
 

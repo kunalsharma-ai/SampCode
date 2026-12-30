@@ -86,7 +86,7 @@ const SURVEY_SORTS = ['edited', 'created', 'name', 'responses'] as const;
 const draftSchema = z.object({ definition: z.unknown(), presentation: z.unknown().optional(), expectedUpdatedAt: z.string().optional() });
 const presentationBody = z.object({ presentation: z.unknown(), expectedUpdatedAt: z.string().optional() });
 const quotaTargetSchema = z.object({ target: z.number().int().min(0).max(10_000_000).nullable() });
-const statusSchema = z.object({ status: z.enum(['LIVE', 'PAUSED', 'CLOSED']) });
+const statusSchema = z.object({ status: z.enum(['LIVE', 'PAUSED', 'CLOSED', 'INVOICING']) });
 const linkSchema = z.object({
   vendorId: z.string().optional(),
   uid: z
@@ -274,7 +274,9 @@ export class SurveysController {
           }
         : {}),
       archivedAt: archived ? { not: null } : null,
-      ...(['DRAFT', 'LIVE', 'PAUSED', 'CLOSED'].includes(statusRaw) ? { status: statusRaw as 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED' } : {}),
+      ...(['DRAFT', 'LIVE', 'PAUSED', 'CLOSED', 'INVOICING'].includes(statusRaw)
+        ? { status: statusRaw as 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED' | 'INVOICING' }
+        : {}),
       ...(search
         ? { OR: [{ name: { contains: search, mode: 'insensitive' as const } }, { id: search }, { slug: search.toLowerCase() }] }
         : {}),
