@@ -53,6 +53,7 @@ test('every page header is one slim row; + Add company sits in the Companies hea
   const pages: Array<[string, string, string]> = [
     ['/library', 'Question bank', 'library'],
     ['/automation', 'Automation', 'automation'],
+    ['/reports/overall', 'Overall report', 'reports'],
     ['/calls', 'Calls', 'calls'],
     ['/account', 'My account', 'account'],
     ['/settings', 'Organization settings', 'settings'],
