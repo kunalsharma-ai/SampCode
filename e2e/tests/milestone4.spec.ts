@@ -155,9 +155,10 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await shot(page, 'm4-vendor-unique-link');
   // Panel is on the survey now, so it is no longer offered.
   await expect(page.getByLabel('Vendor to add', { exact: true }).locator('option', { hasText: 'Panel (vid=PN)' })).toHaveCount(0);
+  // Exact: added after launch, the vendor joins the survey's country (Germany), whose row has "Edit vendor".
   await page
     .getByRole('row', { name: /Panel vid=PN/ })
-    .getByRole('button', { name: 'Edit' })
+    .getByRole('button', { name: 'Edit', exact: true })
     .click();
   const editor = page.getByTestId('vendor-editor');
   // Name, vendor ID and end links come from the Companies page.
