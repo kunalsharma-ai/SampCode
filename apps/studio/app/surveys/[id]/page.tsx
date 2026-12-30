@@ -2007,9 +2007,10 @@ function SurveyActions({
         {can(me, 'survey.delete') ? (
           <>
             {survey.archivedAt ? (
-              <button disabled={busy} onClick={() => void act(() => api(`/surveys/${survey.id}/restore`, { body: {} }))}>
-                Restore from archive
-              </button>
+              // ADR 0077: restoring is done by an admin under Settings > Archived surveys, with their own password.
+              <Link className="btn" href="/settings/archived">
+                Restore under Settings &gt; Archived surveys
+              </Link>
             ) : (
               <button
                 disabled={busy || !canArchive(survey.status)}

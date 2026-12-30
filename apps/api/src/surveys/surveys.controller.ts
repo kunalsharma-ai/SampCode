@@ -13,6 +13,7 @@ import { type AccessService, isScoped } from '../common/access.service';
 import { parseBody } from '../common/validation';
 import type { AuthUser } from '../auth/auth.types';
 import { CAN_EDIT } from '../auth/decorators';
+import { assertCurrentPassword, currentPasswordField } from '../auth/confirm-password';
 import { type SurveysService } from './surveys.service';
 import { ExportRunner } from '../exports/export-runner.service';
 import { signParams } from '@zapx/redirect-core';
@@ -43,6 +44,9 @@ export function surveyUrls(survey: { id: string; slug: string | null; access?: u
     testUrl: `${publicUrl}?test=${testLinkKey(survey.id)}&${endParam ?? 'uid'}=`,
   };
 }
+
+/** ADR 0077: restore and permanent delete carry the admin's own current password. Never stored or logged. */
+const passwordConfirmSchema = z.object({ currentPassword: currentPasswordField }).passthrough();
 
 const createSchema = z.object({
   name: z.string().min(1).max(200),
@@ -452,9 +456,12 @@ export class SurveysController {
    * Archive: hide from the lists and turn new respondents away. Kunal 2026-12-30: only a Draft or a Closed
    * survey can be archived (a Live or Hold survey must be closed first). Archived surveys are listed under
    * Settings > Archived surveys, where they can be restored.
+   * Kunal 2026-12-30: restoring is for admins only, confirmed with the admin's own current password (ADR 0077).
    */
-  async archive(user: AuthUser, id: string, archived: boolean) {
+  async archive(user: AuthUser, id: string, archived: boolean, body?: unknown) {
     const survey = await this.surveys.getSurvey(user, id);
+    if (!archived)
+      await assertCurrentPassword(this.prisma, user, parseBody(passwordConfirmSchema, body ?? {}).currentPassword, 'Restoring a survey');
     if (archived && survey.status !== 'DRAFT' && survey.status !== 'CLOSED')
       throw new ConflictException('Only a Draft or Closed survey can be archived; close the survey first');
     const updated = await this.prisma.survey.update({ where: { id }, data: { archivedAt: archived ? new Date() : null } });
@@ -515,9 +522,16 @@ export class SurveysController {
    * everything stored for it (draft versions, QA runs, change sets, media, test responses...) are deleted; the
    * operation log keeps a `survey.delete_permanent` entry with its name. Anything ever published can only be restored.
    */
-  async removePermanently(user: AuthUser, id: string) {
+  async removePermanently(user: AuthUser, id: string, body?: unknown) {
     const survey = await this.surveys.getSurvey(user, id);
     if (!survey.archivedAt) throw new ConflictException('Archive the survey before removing it permanently');
+    // ADR 0077: admins only, confirmed with the admin's own current password.
+    await assertCurrentPassword(
+      this.prisma,
+      user,
+      parseBody(passwordConfirmSchema, body ?? {}).currentPassword,
+      'Deleting a survey permanently',
+    );
     const published = await this.prisma.surveyVersion.count({ where: { surveyId: id, status: { not: 'DRAFT' } } });
     if (survey.status !== 'DRAFT' || survey.firstPublishedAt || survey.liveVersionId || published)
       throw new ConflictException('Only a survey that was never published or launched can be removed permanently; restore it instead');
@@ -851,8 +865,9 @@ export function surveysControllerRoutes(r: Router, c: SurveysController, kit: Ro
   );
   r.post(
     '/api/surveys/:id/restore',
-    ...kit.route({ controller: 'SurveysController', handler: 'restore', method: 'post', status: 200, roles: [...CAN_EDIT] }, (req) =>
-      c.archive(req.user as AuthUser, req.params.id, false),
+    // ADR 0077: admins only, with their own current password in the body.
+    ...kit.route({ controller: 'SurveysController', handler: 'restore', method: 'post', status: 200, roles: ['ADMIN'] }, (req) =>
+      c.archive(req.user as AuthUser, req.params.id, false, req.body),
     ),
   );
   r.get(
@@ -900,8 +915,8 @@ export function surveysControllerRoutes(r: Router, c: SurveysController, kit: Ro
   r.delete(
     '/api/surveys/:id/permanent',
     ...kit.route(
-      { controller: 'SurveysController', handler: 'removePermanently', method: 'delete', status: 204, roles: [...CAN_EDIT] },
-      (req) => c.removePermanently(req.user as AuthUser, req.params.id),
+      { controller: 'SurveysController', handler: 'removePermanently', method: 'delete', status: 204, roles: ['ADMIN'] },
+      (req) => c.removePermanently(req.user as AuthUser, req.params.id, req.body),
     ),
   );
   r.get(

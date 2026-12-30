@@ -5,18 +5,18 @@
  * with the status it had (Draft or Closed).
  * Kunal 2026-12-30: a survey that was only ever a draft (never published or launched in any market) can also be
  * removed permanently here, after a confirmation. The API checks the same rule and writes it to the operation log.
+ * Kunal 2026-12-30 (ADR 0077): only an admin restores or deletes here, after entering their own current password.
  */
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Archive, ArchiveRestore, Search, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
-import { can } from '@/lib/permissions';
 import { surveyStatusLabel } from '@/lib/surveyStatus';
 import { ErrorNote, Shell } from '@/components/Shell';
 import { PageHeader } from '@/components/neon/PageHeader';
 import { Pager, usePageSize } from '@/components/neon/Pager';
-import { useConfirm } from '@/components/neon/ConfirmDialog';
+import { PasswordConfirmDialog } from '@/components/neon/PasswordConfirmDialog';
 import { SettingsNav } from '@/components/SettingsNav';
 
 interface Row {
@@ -41,8 +41,9 @@ const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(unde
 
 export default function ArchivedSurveysPage() {
   const me = useMe();
-  const canRestore = can(me, 'survey.delete');
-  const confirm = useConfirm();
+  const canRestore = me?.role === 'ADMIN';
+  // ADR 0077: the restore or permanent delete waiting for the admin's password.
+  const [pending, setPending] = useState<{ row: Row; kind: 'restore' | 'delete' } | null>(null);
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [pageNo, setPageNo] = useState(1);
@@ -78,44 +79,18 @@ export default function ArchivedSurveysPage() {
     if (me && me.role !== 'INTERVIEWER') void load();
   }, [me, load]);
 
-  const restore = async (s: Row) => {
-    if (
-      !(await confirm({
-        title: `Restore ${s.name}?`,
-        message: `It goes back to All surveys as ${surveyStatusLabel(s.status)}. Its link works again once the survey is Live.`,
-        confirmLabel: 'Restore survey',
-      }))
-    )
-      return;
-    try {
-      await api(`/surveys/${s.id}/restore`, { body: {} });
-      setNotice({ name: s.name, kind: 'restored' });
-      await load();
-    } catch (e) {
-      setError(e);
-    }
-  };
-
   /** Only a survey that was never published (so never launched in any market) can be removed for good. */
   const neverPublished = (s: Row) => s.status === 'DRAFT' && !s.published && !s.publishedAt;
-  const removeForGood = async (s: Row) => {
-    if (
-      !(await confirm({
-        title: `Delete ${s.name} permanently?`,
-        message:
-          'This draft was never published or launched, so it can be removed for good: its questions, design and test answers are deleted and cannot be restored. The operation log keeps a record that you deleted it.',
-        confirmLabel: 'Delete permanently',
-        tone: 'danger',
-      }))
-    )
-      return;
-    try {
-      await api(`/surveys/${s.id}/permanent`, { method: 'DELETE' });
-      setNotice({ name: s.name, kind: 'deleted' });
-      await load();
-    } catch (e) {
-      setError(e);
-    }
+
+  /** Sends the restore or permanent delete with the admin's password; throws so the dialog can show a wrong one. */
+  const run = async (currentPassword: string) => {
+    if (!pending) return;
+    const { row, kind } = pending;
+    if (kind === 'restore') await api(`/surveys/${row.id}/restore`, { body: { currentPassword } });
+    else await api(`/surveys/${row.id}/permanent`, { method: 'DELETE', body: { currentPassword } });
+    setPending(null);
+    setNotice({ name: row.name, kind: kind === 'restore' ? 'restored' : 'deleted' });
+    await load();
   };
 
   const crumbs = (
@@ -133,11 +108,41 @@ export default function ArchivedSurveysPage() {
   return (
     <Shell crumbs={crumbs}>
       <PageHeader icon={Archive} tone={3} title="Archived surveys" help="page.archived">
-        Surveys archived from All surveys (only Draft or Closed surveys can be archived). Restore one to bring it back; a draft that was
-        never published can also be deleted permanently.
+        Surveys archived from All surveys (only Draft or Closed surveys can be archived). An admin restores one to bring it back, after
+        entering their own password; a draft that was never published can also be deleted permanently.
       </PageHeader>
       <SettingsNav />
       <ErrorNote error={error} />
+      {me && !canRestore ? (
+        <p className="small muted" data-testid="archived-admin-only">
+          Only an admin can restore or delete archived surveys.
+        </p>
+      ) : null}
+      {pending ? (
+        <PasswordConfirmDialog
+          title={pending.kind === 'restore' ? `Restore ${pending.row.name}?` : `Delete ${pending.row.name} permanently?`}
+          message={
+            pending.kind === 'restore' ? (
+              <p>
+                It goes back to All surveys as {surveyStatusLabel(pending.row.status)}. Its link works again once the survey is Live. Enter
+                your own password to confirm.
+              </p>
+            ) : (
+              <p>
+                This draft was never published or launched, so it can be removed for good: its questions, design and test answers are
+                deleted and cannot be restored. The operation log keeps a record that you deleted it. Enter your own password to confirm.
+              </p>
+            )
+          }
+          confirmLabel={pending.kind === 'restore' ? 'Restore survey' : 'Delete permanently'}
+          onConfirm={run}
+          onCancel={() => setPending(null)}
+          onError={(e) => {
+            setPending(null);
+            setError(e);
+          }}
+        />
+      ) : null}
       {notice ? (
         <p className="small" role="status" data-testid="archived-notice">
           {notice.kind === 'restored' ? (
@@ -199,12 +204,16 @@ export default function ArchivedSurveysPage() {
                   <td data-label="Archived">{fmt(s.archivedAt)}</td>
                   <td data-label="Actions" className="sc-row-actions">
                     {canRestore ? (
-                      <button onClick={() => void restore(s)} aria-label={`Restore ${s.name}`}>
+                      <button onClick={() => setPending({ row: s, kind: 'restore' })} aria-label={`Restore ${s.name}`}>
                         <ArchiveRestore size={14} aria-hidden="true" /> Restore
                       </button>
                     ) : null}
                     {canRestore && neverPublished(s) ? (
-                      <button className="danger" onClick={() => void removeForGood(s)} aria-label={`Delete ${s.name} permanently`}>
+                      <button
+                        className="danger"
+                        onClick={() => setPending({ row: s, kind: 'delete' })}
+                        aria-label={`Delete ${s.name} permanently`}
+                      >
                         <Trash2 size={14} aria-hidden="true" /> Delete permanently
                       </button>
                     ) : null}

@@ -1,7 +1,7 @@
 /**
  * Kunal 2026-12-30: no "Archived" tab on All surveys; the row's Archive button works only for Draft or Closed
  * surveys and asks first; archived surveys are listed under Settings > Archived surveys (before Operation log),
- * where they can be restored; a never-published draft can also be deleted permanently. Set SHOTS=<folder> to also save screenshots.
+ * where an admin restores them after entering their own password (ADR 0077); a never-published draft can also be deleted permanently. Set SHOTS=<folder> to also save screenshots.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { ensureLaunchCountry } from './confirm-helper';
@@ -80,9 +80,17 @@ test('archive only Draft or Closed surveys, list and restore them under Settings
   await expect(archived.locator('tbody tr')).toHaveCount(2);
   await shot(page, 'settings-archived-surveys');
 
-  // Restore puts it back in All surveys with the status it had.
+  // Restore puts it back in All surveys with the status it had, after the admin's own password (ADR 0077).
   await archived.getByRole('button', { name: 'Restore Draft study' }).click();
-  await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Restore survey' }).click();
+  const pw = page.getByTestId('password-confirm-dialog');
+  await expect(pw).toContainText('Restore Draft study?');
+  await pw.getByTestId('confirm-password').fill('not-my-password');
+  await pw.getByRole('button', { name: 'Restore survey' }).click();
+  await expect(pw).toContainText('Your current password is incorrect');
+  await shot(page, 'restore-password');
+  await pw.getByTestId('confirm-password').fill('e2e-password-123');
+  await pw.getByRole('button', { name: 'Restore survey' }).click();
+  await expect(pw).toHaveCount(0);
   await expect(page.getByTestId('archived-notice')).toContainText('Draft study');
   await expect(archived.locator('tbody tr')).toHaveCount(1);
   // A survey that was ever published can only be restored, never deleted permanently.
@@ -93,9 +101,10 @@ test('archive only Draft or Closed surveys, list and restore them under Settings
   expect((await page.request.post(`/api/surveys/${scratch}/archive`, { headers })).ok()).toBe(true);
   await page.reload();
   await archived.getByRole('button', { name: 'Delete Scratch study permanently' }).click();
-  await expect(page.getByTestId('confirm-dialog')).toContainText('cannot be restored');
-  await shot(page, 'delete-permanently-confirm');
-  await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Delete permanently' }).click();
+  await expect(pw).toContainText('cannot be restored');
+  await pw.getByTestId('confirm-password').fill('e2e-password-123');
+  await shot(page, 'delete-permanently-password');
+  await pw.getByRole('button', { name: 'Delete permanently' }).click();
   await expect(page.getByTestId('archived-notice')).toContainText('Scratch study was deleted permanently');
   await expect(archived.getByText('Scratch study', { exact: true })).toHaveCount(0);
   expect((await page.request.get(`/api/surveys/${scratch}`)).status()).toBe(404);
