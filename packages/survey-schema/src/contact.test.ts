@@ -10,6 +10,8 @@ import {
   checkWebsite,
   countryOptions,
   findCountry,
+  isVendorCompanyComplete,
+  vendorCompanyGaps,
 } from './contact.js';
 
 describe('company contact checks (feedback 2026-12-19)', () => {
@@ -73,5 +75,45 @@ describe('company contact checks (feedback 2026-12-19)', () => {
     expect(checkUidParam('1uid')).toMatch(/starting with a letter/);
     expect(checkRedirectUrl('https://panel.test/c?u=[UID]')).toBeNull();
     expect(checkRedirectUrl('panel.test/c')).toMatch(/http/);
+  });
+});
+
+describe('complete vendor registration (Kunal, 2026-12-30)', () => {
+  const links = {
+    complete: 'https://panel.test/end?s=c&u=[UID]',
+    terminate: 'https://panel.test/end?s=t&u=[UID]',
+    quota_full: 'https://panel.test/end?s=q&u=[UID]',
+    security_reject: 'https://panel.test/end?s=s&u=[UID]',
+  };
+  const full = {
+    name: 'Panel Nine',
+    contactName: 'Asha Rao',
+    email: 'asha@panel.test',
+    country: 'India',
+    phone: '9876543210',
+    code: 'PN',
+    uidParam: 'uid',
+    staticUrls: links,
+  };
+
+  it('needs the form fields, a vendor ID and the four main end links', () => {
+    expect(vendorCompanyGaps(full)).toEqual([]);
+    expect(isVendorCompanyComplete(full)).toBe(true);
+    expect(vendorCompanyGaps({ name: 'Panel Nine', code: 'PN' })).toEqual([
+      'contact person',
+      'email',
+      'country',
+      'phone',
+      'Complete end link',
+      'Terminate end link',
+      'Quota full end link',
+      'Security reject end link',
+    ]);
+    expect(vendorCompanyGaps({ ...full, code: '', staticUrls: { ...links, terminate: 'panel.test/t' } })).toEqual([
+      'vendor ID',
+      'Terminate end link',
+    ]);
+    expect(vendorCompanyGaps({ ...full, phone: '12' })).toEqual(['phone']);
+    expect(vendorCompanyGaps({ ...full, website: 'not a site' })).toEqual(['website']);
   });
 });

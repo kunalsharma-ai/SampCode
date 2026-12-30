@@ -32,7 +32,22 @@ test('multi-country survey: countries, link per country, vendors per country', a
 
   const headers = { 'x-zapx-csrf': '1' };
   const company = await page.request.post('/api/companies', {
-    data: { kind: 'VENDOR', name: 'Gamma', code: 'GM', staticUrls: { complete: 'https://gamma.example/c?id=[UID]' } },
+    // A complete registration: only complete vendors are offered on surveys (2026-12-30).
+    data: {
+      kind: 'VENDOR',
+      name: 'Gamma',
+      code: 'GM',
+      contactName: 'Asha Rao',
+      email: 'asha@gamma.example',
+      country: 'India',
+      phone: '9876543210',
+      staticUrls: {
+        complete: 'https://gamma.example/c?id=[UID]',
+        terminate: 'https://gamma.example/t?id=[UID]',
+        quota_full: 'https://gamma.example/q?id=[UID]',
+        security_reject: 'https://gamma.example/s?id=[UID]',
+      },
+    },
     headers,
   });
   expect(company.ok(), await company.text()).toBe(true);

@@ -41,17 +41,30 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   // --- Survey, vendor and quality rules set in the studio (issue #144: no project folder) ---
   // Vendors are added from the organization's company list (Companies page).
   const made = await page.request.post('/api/companies', {
-    data: { kind: 'VENDOR', name: 'Panel', code: 'PN' },
+    data: {
+      kind: 'VENDOR',
+      name: 'Panel',
+      code: 'PN',
+      contactName: 'Ravi Kumar',
+      email: 'ravi@panel.test',
+      country: 'India',
+      phone: '9876543211',
+      staticUrls: {
+        complete: 'https://panel.test/c?u=[UID]',
+        terminate: 'https://panel.test/t?u=[UID]',
+        quota_full: 'https://panel.test/q?u=[UID]',
+        security_reject: 'https://panel.test/s?u=[UID]',
+      },
+    },
     headers: { 'x-zapx-csrf': '1' },
   });
   expect(made.ok(), await made.text()).toBe(true);
   await createSurvey(page, 'Field survey');
   await openVendors(page);
   await page.getByLabel('Vendor to add', { exact: true }).selectOption({ label: 'Panel (vid=PN)' });
-  await page.getByRole('button', { name: '+ Add vendor' }).click();
-  const editor = page.getByTestId('vendor-editor');
-  await expect(editor.getByLabel('Vendor ID on links (vid)')).toHaveValue('PN');
-  await editor.getByRole('button', { name: 'Save vendor' }).click();
+  // Its registered details are shown, then it is added as registered (2026-12-30).
+  await expect(page.getByTestId('vendor-details')).toContainText('ravi@panel.test');
+  await page.getByRole('button', { name: '+ Add Panel to this survey' }).click();
   await expect(page.getByRole('cell', { name: /Panel vid=PN/ })).toBeVisible();
 
   await page.getByRole('tab', { name: 'JSON' }).click();
