@@ -42,7 +42,7 @@ interface NavItem {
   badge?: number;
 }
 
-/** Support Assistance is for every member, whatever their role or permissions (ADR 0077). */
+/** Support Assistance is for every member, whatever their role or permissions (ADR 0079). */
 const SUPPORT_ITEM: NavItem = { href: '/support', label: 'Support Assistance', icon: LifeBuoy };
 
 function navFor(me: Me | null): NavItem[] {
@@ -93,7 +93,7 @@ function navFor(me: Me | null): NavItem[] {
       match: ['/settings/integrations', '/settings/archived', '/settings/audit'],
     });
   if (me.role === 'PROGRAMMER' && on('api_keys') && may('api_keys')) items.push({ href: '/settings', label: 'API keys', icon: KeyRound });
-  // Kunal 2026-12-30 (ADR 0077): FAQ, chat with the support team and support tickets, last in the menu.
+  // Kunal 2026-12-30 (ADR 0079): FAQ, chat with the support team and support tickets, last in the menu.
   items.push(SUPPORT_ITEM);
   return items;
 }

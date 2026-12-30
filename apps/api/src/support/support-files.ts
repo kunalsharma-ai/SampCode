@@ -1,5 +1,5 @@
 /**
- * Support ticket attachments (ADR 0077): which files are accepted and how big. The type comes from the
+ * Support ticket attachments (ADR 0079): which files are accepted and how big. The type comes from the
  * file's first bytes (and, for Office files and plain text, its extension); the browser's claimed type is
  * never trusted. Scripts, executables, HTML and SVG are refused.
  */

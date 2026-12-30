@@ -7,7 +7,7 @@ import { type SupportService } from './support.service';
 import { MAX_FILE_MB, MAX_FILES } from './support-files';
 
 /**
- * Support Assistance (ADR 0077). Every role (interviewers too) can chat with support and raise tickets, so
+ * Support Assistance (ADR 0079). Every role (interviewers too) can chat with support and raise tickets, so
  * nobody is ever locked out of help: these routes are outside the feature gate and the permissions grid.
  * The /api/support/inbox routes are for the SampCode support team only (checked in SupportService).
  */

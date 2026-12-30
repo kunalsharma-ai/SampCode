@@ -1,6 +1,6 @@
 'use client';
 /**
- * Support Assistance (Kunal 2026-12-30, ADR 0077), for every member whatever their role or permissions:
+ * Support Assistance (Kunal 2026-12-30, ADR 0079), for every member whatever their role or permissions:
  *
  *   FAQ             setup guidance for each area and every screen, with a search bar
  *   Chat            talk to the SampCode support team directly

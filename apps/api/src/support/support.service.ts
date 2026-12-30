@@ -1,5 +1,5 @@
 /**
- * Support Assistance (Kunal 2026-12-30, ADR 0077).
+ * Support Assistance (Kunal 2026-12-30, ADR 0079).
  *
  * - Chat: every member has one conversation with the SampCode support team. The support team is the
  *   administrators of the organization that runs the installation (platformOperator) and the super admin;

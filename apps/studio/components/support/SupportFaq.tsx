@@ -1,6 +1,6 @@
 'use client';
 /**
- * Support Assistance > FAQ (ADR 0077): every answer and every screen guide, searchable, grouped by area.
+ * Support Assistance > FAQ (ADR 0079): every answer and every screen guide, searchable, grouped by area.
  * When nothing helps, the member moves on to the chat or a ticket from here.
  */
 import Link from 'next/link';

@@ -1,5 +1,5 @@
 /**
- * Support Assistance (Kunal 2026-12-30, ADR 0077), through the real UI: a customer searches the FAQ, chats
+ * Support Assistance (Kunal 2026-12-30, ADR 0079), through the real UI: a customer searches the FAQ, chats
  * with the SampCode support team (administrators of the operator organization), who answer from the Support
  * inbox, and raises a ticket with an attachment. No mail server is set up in this run, so the ticket is saved
  * and the pop-up says the email was not sent.

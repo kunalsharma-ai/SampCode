@@ -1,5 +1,5 @@
 /**
- * Support Assistance (Kunal 2026-12-30, ADR 0077): chat with the SampCode support team and support tickets
+ * Support Assistance (Kunal 2026-12-30, ADR 0079): chat with the SampCode support team and support tickets
  * emailed to support@sampledge.com. A local SMTP server (smtp-server) plays SampCode's shared mail server.
  */
 import { vi } from 'vitest';

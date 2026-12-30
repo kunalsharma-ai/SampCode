@@ -1,8 +1,8 @@
-# 0077. Support Assistance: FAQ, chat with the support team and support tickets
+# 0079. Support Assistance: FAQ, chat with the support team and support tickets
 
 Date: 2026-12-30 · Status: Accepted
 
-(Number 0076 is used by the role-change password record of another change made the same day.)
+(Numbers 0076 to 0078 are used by records of other changes made the same day.)
 
 ## Context
 

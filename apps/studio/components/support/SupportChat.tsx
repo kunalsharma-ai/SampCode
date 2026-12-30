@@ -1,6 +1,6 @@
 'use client';
 /**
- * Support Assistance > Chat with support (ADR 0077): the member's one conversation with the SampCode
+ * Support Assistance > Chat with support (ADR 0079): the member's one conversation with the SampCode
  * support team. Messages are plain text; new replies arrive by polling every 10 seconds while the page is
  * visible. `ChatThread` and `ChatComposer` are shared with the support team's inbox.
  */

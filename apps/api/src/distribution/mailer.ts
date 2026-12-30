@@ -22,7 +22,7 @@ export interface OutgoingEmail {
   fromName?: string | null;
   /** Settings > Email: where replies go. */
   replyTo?: string | null;
-  /** Files sent with the email (support tickets, ADR 0077). Checked by the caller (type and size). */
+  /** Files sent with the email (support tickets, ADR 0079). Checked by the caller (type and size). */
   attachments?: EmailAttachment[];
 }
 

@@ -1,6 +1,6 @@
 'use client';
 /**
- * Support inbox (ADR 0077): only for the SampCode support team (administrators of the organization that
+ * Support inbox (ADR 0079): only for the SampCode support team (administrators of the organization that
  * runs the installation, and the super admin). Every organization's chats, newest first with unread counts,
  * and every ticket with its status. Refreshes every 15 seconds while visible.
  */

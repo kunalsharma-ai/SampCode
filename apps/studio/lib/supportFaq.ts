@@ -1,5 +1,5 @@
 /**
- * Support Assistance FAQ (Kunal 2026-12-30, ADR 0077): setup guidance for every area of SampCode, searchable.
+ * Support Assistance FAQ (Kunal 2026-12-30, ADR 0079): setup guidance for every area of SampCode, searchable.
  *
  * Two sources, searched together:
  *   1. FAQS below: the questions people ask most, each with numbered steps and a link to the right page.
