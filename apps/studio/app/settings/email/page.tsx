@@ -42,7 +42,20 @@ interface EventView {
   setting: EventSetting;
 }
 
+interface MailAccount {
+  id: 'own' | 'shared_smtp' | 'sendgrid';
+  name: string;
+  setUpIn: string;
+  state: Status | 'standby';
+  stateText: string;
+  details: Array<{ label: string; value: string }>;
+  usedFor: string;
+  inUse: boolean;
+  editHref: string | null;
+}
+
 interface Settings {
+  accounts: MailAccount[];
   mode: 'platform' | 'own';
   smtp: {
     host: string;
@@ -108,6 +121,15 @@ const EVENT_FIELD: Record<string, string> = {
   subject: 'subject',
   body: 'email text',
   every: 'every how many completes',
+};
+
+const ACCOUNT_BADGE: Record<MailAccount['state'], string> = {
+  connected: 'badge good',
+  untested: 'badge warn',
+  failed: 'badge bad',
+  incomplete: 'badge warn',
+  off: 'badge',
+  standby: 'badge',
 };
 
 const STATUS: Record<Status, { text: string; cls: string }> = {
@@ -369,6 +391,12 @@ export default function EmailSettingsPage() {
     }
   };
 
+  /** After a test: the status, last test and account list again, without touching what is typed. */
+  const refreshStatus = async () => {
+    const fresh = await api<Settings>('/email-settings');
+    setS((prev) => (prev ? { ...prev, status: fresh.status, lastTest: fresh.lastTest, accounts: fresh.accounts } : fresh));
+  };
+
   /** What the status means for the emails, after a save. */
   const afterSave = (next: Settings): Notice => {
     const st = next.status;
@@ -413,9 +441,7 @@ export default function EmailSettingsPage() {
       // not when the first notification fails.
       if (next.mode === 'own' && next.status.state === 'untested') {
         const r = await api<TestResult>('/email-settings/test', { method: 'POST', body: {} });
-        setS((prev) =>
-          prev ? { ...prev, status: r.status, lastTest: { ok: r.ok, message: r.message, at: new Date().toISOString() } } : prev,
-        );
+        await refreshStatus();
         return r.ok
           ? { tone: 'ok', text: `Saved. ${r.message}` }
           : { tone: 'error', text: `Saved, but the mail server does not work with these settings: ${r.message}` };
@@ -435,9 +461,7 @@ export default function EmailSettingsPage() {
         method: 'POST',
         body: kind === 'send-test' && testTo.trim() ? { to: testTo.trim() } : {},
       });
-      setS((prev) =>
-        prev ? { ...prev, status: r.status, lastTest: { ok: r.ok, message: r.message, at: new Date().toISOString() } } : prev,
-      );
+      await refreshStatus();
       if (kind === 'send-test') void loadMessages();
       return { tone: r.ok ? 'ok' : 'error', text: r.message };
     });
@@ -491,7 +515,79 @@ export default function EmailSettingsPage() {
         <p className="muted">Loading…</p>
       ) : (
         <div className="stack" style={{ gap: 16 }}>
-          <section className="panel stack" data-testid="email-server">
+          <section className="panel stack" data-testid="email-accounts">
+            <div>
+              <h2 style={{ margin: 0 }}>All mail accounts</h2>
+              <p className="muted small" style={{ margin: '4px 0 0' }}>
+                Every account SampCode can send email with, whether it was set up here or in Settings &gt; Integrations. Passwords and keys
+                are never shown, only their last characters.
+              </p>
+            </div>
+            <table className="data small">
+              <thead>
+                <tr>
+                  <th>Account</th>
+                  <th>Status</th>
+                  <th>Details</th>
+                  <th>Sends</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {s.accounts.map((a) => (
+                  <tr key={a.id} data-testid={`mail-account-${a.id}`}>
+                    <td>
+                      <strong>{a.name}</strong>
+                      {a.inUse ? (
+                        <>
+                          {' '}
+                          <span className="badge good">In use</span>
+                        </>
+                      ) : null}
+                      <div className="muted">Set up in {a.setUpIn}</div>
+                    </td>
+                    <td>
+                      <span className={ACCOUNT_BADGE[a.state]}>{a.stateText}</span>
+                    </td>
+                    <td>
+                      {a.details.length ? (
+                        a.details.map((d) => (
+                          <div key={d.label}>
+                            <span className="muted">{d.label}:</span> <span className="mono">{d.value}</span>
+                          </div>
+                        ))
+                      ) : (
+                        <span className="muted">None</span>
+                      )}
+                    </td>
+                    <td>{a.usedFor}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {a.id === 'own' ? (
+                        <button
+                          type="button"
+                          className="link small"
+                          onClick={() => {
+                            setMode('own');
+                            document.getElementById('email-server')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                          }}
+                        >
+                          {a.state === 'off' ? 'Set up' : 'Change'}
+                        </button>
+                      ) : a.editHref ? (
+                        <Link className="link small" href={a.editHref}>
+                          {a.state === 'off' ? 'Set up' : 'Change'} in Integrations
+                        </Link>
+                      ) : (
+                        <span className="muted">Managed by your platform administrator</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+
+          <section className="panel stack" id="email-server" data-testid="email-server">
             <div className="row" style={{ alignItems: 'baseline', flexWrap: 'wrap' }}>
               <h2 style={{ margin: 0 }}>Mail server</h2>
               <span className={st!.cls} data-testid="email-status">

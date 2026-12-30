@@ -29,6 +29,11 @@ test('email settings: own SMTP server, status and an edited notification templat
   await expect(page.getByRole('heading', { level: 1, name: /Email \(SMTP\)/ })).toBeVisible();
   const server = page.getByTestId('email-server');
   await expect(server.getByTestId('email-status')).toBeVisible();
+  // Every mail account is listed in one place, wherever it is set up (own server here, shared ones in Integrations).
+  const accounts = page.getByTestId('email-accounts');
+  await expect(accounts.getByTestId('mail-account-own')).toContainText('Not set up');
+  await expect(accounts.getByTestId('mail-account-shared_smtp')).toContainText('Set up in Integrations');
+  await expect(accounts.getByTestId('mail-account-sendgrid')).toBeVisible();
   await shot(page.locator('main'), 'email-settings-start');
 
   await server.getByLabel('Our own SMTP server').check();
@@ -55,6 +60,11 @@ test('email settings: own SMTP server, status and an edited notification templat
   await expect(note).toContainText('Saved, but the mail server does not work with these settings');
   await expect(note).toContainText('Could not find the SMTP server smtp.acme-research.example');
   await expect(server.getByTestId('email-status')).toHaveText('Not working');
+  await expect(accounts.getByTestId('mail-account-own')).toContainText('In use');
+  await expect(accounts.getByTestId('mail-account-own')).toContainText('Not working');
+  await expect(accounts.getByTestId('mail-account-own')).toContainText('smtp.acme-research.example:465');
+  await expect(accounts.getByTestId('mail-account-own')).toContainText('saved, ends in 4321');
+  await shot(accounts, 'email-settings-all-accounts');
   // The password is never shown again, only its last four characters.
   await expect(server.locator('#smtp-password')).toHaveValue('');
   await expect(server.locator('#smtp-password')).toHaveAttribute('placeholder', /ends in 4321/);
