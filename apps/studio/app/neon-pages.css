@@ -754,6 +754,12 @@ fieldset {
 .html-editor {
   border-style: dashed;
 }
+.html-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .html-preview {
   padding: 10px 12px;
   border: 1px solid var(--border);
