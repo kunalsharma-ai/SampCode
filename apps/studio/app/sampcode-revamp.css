@@ -896,6 +896,14 @@ label.field {
 .sc-perm-table th[scope='row'] {
   text-align: left;
   font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 13px;
+  color: inherit;
+}
+.sc-perm-grid button[aria-pressed='true'] {
+  border-color: var(--accent, #8b5cf6);
+  box-shadow: 0 0 0 1px var(--accent, #8b5cf6) inset;
 }
 .sc-perm-table td,
 .sc-perm-table thead th:not(:first-child) {

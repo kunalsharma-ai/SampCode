@@ -83,13 +83,7 @@ export function PermissionGrid({ value, onChange, role, who }: { value: Grid; on
   return (
     <div className="sc-perm-grid stack" role="group" aria-label={`Permissions of ${who}`} data-testid="permission-grid">
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <button
-          type="button"
-          className={everything ? 'primary' : undefined}
-          onClick={() => onChange(fullFor(role))}
-          aria-pressed={everything}
-          data-testid="grid-full-access"
-        >
+        <button type="button" onClick={() => onChange(fullFor(role))} aria-pressed={everything} data-testid="grid-full-access">
           Full access
         </button>
         <button type="button" onClick={() => onChange(emptyGrid())} data-testid="grid-no-access">

@@ -179,8 +179,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   const readOnly = me?.role === 'VIEWER' || (!!me && !can(me, 'survey.edit'));
   const canPublish = can(me, 'survey.publish');
   /** ADR 0072: a tab is read only without Edit of its option too. */
-  const readOnlyFor = (option: OptionKey) => readOnly || !canDo(me, option, 'edit');
-  const tabAllowed = (t: Tab) => !TAB_OPTION[t] || canDo(me, TAB_OPTION[t]!, 'view');
+  const readOnlyFor = (option: OptionKey) => readOnly || (!!me && !canDo(me, option, 'edit'));
+  // Until the member is known every tab counts as allowed, so a deep link (?tab=vendors) is not sent back to Share.
+  const tabAllowed = (t: Tab) => !me || !TAB_OPTION[t] || canDo(me, TAB_OPTION[t]!, 'view');
   const confirm = useConfirm();
   const router = useRouter();
   const [survey, setSurvey] = useState<SurveyDetail | null>(null);
