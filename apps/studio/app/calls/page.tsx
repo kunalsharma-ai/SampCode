@@ -246,7 +246,7 @@ export default function CallsPage() {
 
   return (
     <Shell forInterviewers crumbs={<span>Calls</span>}>
-      <PageHeader icon={PhoneCall} tone={3} eyebrow="Fieldwork" title="Calls" help="page.calls">
+      <PageHeader icon={PhoneCall} tone={3} title="Calls" help="page.calls">
         Phone interviews assigned to you. Take the next case, call the respondent and record the outcome.
       </PageHeader>
       {member && member.role !== 'INTERVIEWER' && addSurveyId !== undefined ? (

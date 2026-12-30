@@ -146,6 +146,14 @@ body {
     margin-left: 0;
     width: 100%;
   }
+  .nx-head-compact {
+    padding: 10px 12px;
+  }
+  .nx-head-compact .nx-head-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 11px;
+  }
 }
 
 /* ---- Panels: a lit top edge like the dashboard cards ---- */
@@ -639,6 +647,14 @@ button.nx-info:focus-visible {
   color: var(--q-accent-text);
   background: color-mix(in srgb, var(--q-accent-text) 16%, transparent);
   box-shadow: 0 0 16px -4px var(--nx-glow-a);
+}
+/* A page header's description, moved into its help card by the slim header (Kunal 2026-12-30). */
+.nx-info-intro {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--q-accent) 9%, transparent);
+  line-height: 1.45;
 }
 .nx-info-row {
   display: grid;
