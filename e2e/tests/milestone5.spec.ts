@@ -41,17 +41,30 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   // --- Survey, vendor and quality rules set in the studio (issue #144: no project folder) ---
   // Vendors are added from the organization's company list (Companies page).
   const made = await page.request.post('/api/companies', {
-    data: { kind: 'VENDOR', name: 'Panel', code: 'PN' },
+    data: {
+      kind: 'VENDOR',
+      name: 'Panel',
+      code: 'PN',
+      contactName: 'Ravi Kumar',
+      email: 'ravi@panel.test',
+      country: 'India',
+      phone: '9876543211',
+      staticUrls: {
+        complete: 'https://panel.test/c?u=[UID]',
+        terminate: 'https://panel.test/t?u=[UID]',
+        quota_full: 'https://panel.test/q?u=[UID]',
+        security_reject: 'https://panel.test/s?u=[UID]',
+      },
+    },
     headers: { 'x-zapx-csrf': '1' },
   });
   expect(made.ok(), await made.text()).toBe(true);
   await createSurvey(page, 'Field survey');
   await openVendors(page);
   await page.getByLabel('Vendor to add', { exact: true }).selectOption({ label: 'Panel (vid=PN)' });
-  await page.getByRole('button', { name: '+ Add vendor' }).click();
-  const editor = page.getByTestId('vendor-editor');
-  await expect(editor.getByLabel('Vendor ID on links (vid)')).toHaveValue('PN');
-  await editor.getByRole('button', { name: 'Save vendor' }).click();
+  // Its registered details are shown, then it is added as registered (2026-12-30).
+  await expect(page.getByTestId('vendor-details')).toContainText('ravi@panel.test');
+  await page.getByRole('button', { name: '+ Add Panel to this survey' }).click();
   await expect(page.getByRole('cell', { name: /Panel vid=PN/ })).toBeVisible();
 
   await page.getByRole('tab', { name: 'JSON' }).click();
@@ -98,8 +111,17 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   await expect(stripStat('Completes')).toHaveText('1');
   await page.getByRole('tab', { name: 'Share & manage' }).click();
   await expect(stripStat('Starts')).toHaveText('1');
-  await strip.getByTestId('fieldwork-strip-open').click();
-  await expect(page.getByRole('tab', { name: 'Quality & fieldwork' })).toHaveAttribute('aria-selected', 'true');
+  // Details opens the full Fieldwork card right below the strip; a second press hides it again (Kunal, 2026-12-30).
+  const details = strip.getByTestId('fieldwork-strip-open');
+  await expect(details).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('fieldwork')).toHaveCount(0);
+  await details.click();
+  await expect(details).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('fieldwork').getByRole('group', { name: 'Awaiting review' })).toContainText('1');
+  await details.click();
+  await expect(details).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('fieldwork')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Quality & fieldwork' }).click();
   await item.getByLabel('Select E2E-FAST').check();
   await queue.getByLabel('Review note').fill('Speeder, keyboard mashing');
   await queue.getByRole('button', { name: 'Reject selected' }).click();

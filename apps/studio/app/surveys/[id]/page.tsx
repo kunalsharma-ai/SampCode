@@ -186,6 +186,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   const [presDirty, setPresDirty] = useState(false);
   const [aiConfigured, setAiConfigured] = useState(false);
   const [tab, setTab] = useState<Tab>('build');
+  /** Full Fieldwork card open under the pinned strip (Details toggles it). */
+  const [fieldworkOpen, setFieldworkOpen] = useState(false);
   // Blueprint phase 5: each studio area can have its own theme family.
   useThemeModule(tab === 'analysis' ? 'analysis' : ['distribute', 'capi', 'quality', 'results'].includes(tab) ? 'fieldwork' : 'build');
   // Kunal 2026-12-26: a survey is launched online or as a phone survey (phone = in the phone app).
@@ -722,8 +724,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       ) : null}
       {/* The survey link bar shows once the survey is published (Kunal, 2026-12-16); drafts use the test link in Share & manage. */}
       {links && isLive ? <SurveyLinkBar links={links} onShare={() => setTab('share')} /> : null}
-      {/* Key fieldwork numbers pinned under the top bar on every tab once published (Kunal, 2026-12-28). */}
-      {isLive ? <FieldworkStrip surveyId={id} onOpen={() => setTab('quality')} /> : null}
+      {/* Key fieldwork numbers pinned under the top bar on every tab once published (Kunal, 2026-12-28).
+          Details shows the full Fieldwork card below it and hides it again on the next press (Kunal, 2026-12-30). */}
+      {isLive ? <FieldworkStrip surveyId={id} open={fieldworkOpen} onToggle={() => setFieldworkOpen((o) => !o)} /> : null}
       {notice ? <p className="ok-text">{notice}</p> : null}
       <ErrorNote error={error} />
       {isLive && !locked ? <LiveChangesNotice changes={liveChanges} /> : null}
@@ -883,7 +886,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           {!readOnly ? <DoNotCallList /> : null}
         </div>
       ) : null}
-      {tab === 'quality' && isLive ? <Quality surveyId={id} def={def} readOnly={readOnly} onChange={edit} /> : null}
+      {tab === 'quality' && isLive ? (
+        <Quality surveyId={id} def={def} readOnly={readOnly} onChange={edit} showFieldwork={!fieldworkOpen} />
+      ) : null}
       {tab === 'results' && isLive ? (
         <Results
           surveyId={id}

@@ -2,7 +2,7 @@
 
 Date: 2026-12-30 · Status: Accepted
 
-(Number 0069 is taken by the vendor complete details record on another branch.)
+(Number 0069 is the complete vendor registration record.)
 
 ## Context
 
