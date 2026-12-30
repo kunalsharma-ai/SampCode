@@ -8,9 +8,10 @@
  */
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Archive, KeyRound, Mail, Monitor, Plug, ScrollText, Settings } from 'lucide-react';
+import { Archive, KeyRound, Mail, Monitor, Plug, ScrollText, Settings, ShieldCheck } from 'lucide-react';
 import { hasFeature } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
+import { canDo } from '@/lib/permissions';
 
 export function SettingsNav() {
   const me = useMe();
@@ -19,12 +20,16 @@ export function SettingsNav() {
   const on = (key: string) => hasFeature(me, key);
   const items: Array<{ href: string; label: string; icon: typeof Settings }> = [];
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings', label: 'Organization', icon: Settings });
-  if (me.role === 'PROGRAMMER' && on('api_keys')) items.push({ href: '/settings', label: 'API keys', icon: KeyRound });
+  // ADR 0075: organization defaults of the security checks at survey entry.
+  if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/security', label: 'Security checks', icon: ShieldCheck });
+  if (me.role === 'PROGRAMMER' && on('api_keys') && canDo(me, 'api_keys'))
+    items.push({ href: '/settings', label: 'API keys', icon: KeyRound });
   // Settings > Email (ADR 0074): the organization's mail server and notification emails.
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/email', label: 'Email (SMTP)', icon: Mail });
   items.push({ href: '/settings/appearance', label: 'Application view settings', icon: Monitor });
   if (me.canManageIntegrations) items.push({ href: '/settings/integrations', label: 'Integrations', icon: Plug });
-  if (me.role !== 'INTERVIEWER' && on('projects')) items.push({ href: '/settings/archived', label: 'Archived surveys', icon: Archive });
+  if (me.role !== 'INTERVIEWER' && on('projects') && canDo(me, 'surveys'))
+    items.push({ href: '/settings/archived', label: 'Archived surveys', icon: Archive });
   if (me.role === 'ADMIN' && on('audit_log')) items.push({ href: '/settings/audit', label: 'Operation log', icon: ScrollText });
   return (
     <nav className="tabs nx-tabs sc-settings-nav" aria-label="Settings sections" data-testid="settings-nav">

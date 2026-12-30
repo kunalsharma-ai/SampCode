@@ -11,6 +11,7 @@ import { useThemeModule } from '@/lib/theme/ThemeProvider';
 import { ErrorNote, Shell } from '@/components/Shell';
 import { LayerEditor, emptyLayer, type Layer } from '@/components/RedirectRules';
 import { ApiKeys } from '@/components/ApiKeys';
+import { canDo } from '@/lib/permissions';
 import { Webhooks } from '@/components/Webhooks';
 import { DataGovernance } from '@/components/DataGovernance';
 import { Billing, PlanUsage, ScimSettings, SsoSettings } from '@/components/Identity';
@@ -106,7 +107,12 @@ export default function SettingsPage() {
       <Shell crumbs={<Link href="/">Dashboard</Link>}>
         <PageHeader icon={KeyRound} title="API keys" help="page.apiKeys" actions={<ThemeMenu />} />
         <SettingsNav />
-        <ApiKeys isAdmin={false} />
+        {/* ADR 0072: the API keys option on Users & permissions. */}
+        {canDo(me, 'api_keys') ? (
+          <ApiKeys isAdmin={false} canCreate={canDo(me, 'api_keys', 'edit')} canRevoke={canDo(me, 'api_keys', 'delete')} />
+        ) : (
+          <p className="muted">Your administrator has switched API keys off for you.</p>
+        )}
       </Shell>
     );
   }

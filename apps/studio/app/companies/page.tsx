@@ -11,12 +11,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
+import { canDo } from '@/lib/permissions';
 import { ErrorNote, Shell } from '@/components/Shell';
 import { PageHeader } from '@/components/neon/PageHeader';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { STATUSES, StatusTable, cleanMap } from '@/components/RedirectRules';
 import { isClientKind, isVendorKind, type Company, type CompanyKind } from '@/lib/companies';
+import { CompanySecurity } from '@/components/CompanySecurity';
 import {
   COMPANY_FORM_REQUIRED_FIELDS,
   CONTACT_LIMITS,
@@ -66,7 +68,9 @@ function KindTags({ kind }: { kind: CompanyKind }) {
 
 export default function CompaniesPage() {
   const me = useMe();
-  const canEdit = !!me && me.role !== 'VIEWER';
+  // ADR 0072: Edit and Delete of the Companies option on Users & permissions.
+  const canEdit = canDo(me, 'companies', 'edit');
+  const canDelete = canDo(me, 'companies', 'delete');
   const confirm = useConfirm();
   const [filter, setFilter] = useState<Filter>('ALL');
   const [list, setList] = useState<Company[] | null>(null);
@@ -178,6 +182,8 @@ export default function CompaniesPage() {
           }}
         />
       ) : null}
+      {/* ADR 0075: a saved vendor company's own security checks, saved on their own. */}
+      {editing?.id && isVendorKind(editing.kind) ? <CompanySecurity companyId={editing.id} name={editing.name || 'this vendor'} /> : null}
 
       <section className="panel stack" aria-label="Companies" data-testid="companies-list">
         {list === null ? (
@@ -222,14 +228,18 @@ export default function CompaniesPage() {
                       <KindTags kind={c.kind} />
                     </td>
                     <td>
-                      {canEdit ? (
+                      {canEdit || canDelete ? (
                         <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-                          <button className="link" onClick={() => setEditing(c)} aria-label={`Edit ${c.name}`}>
-                            Edit
-                          </button>
-                          <button className="link danger" onClick={() => void remove(c)} aria-label={`Remove ${c.name}`}>
-                            Remove
-                          </button>
+                          {canEdit ? (
+                            <button className="link" onClick={() => setEditing(c)} aria-label={`Edit ${c.name}`}>
+                              Edit
+                            </button>
+                          ) : null}
+                          {canDelete ? (
+                            <button className="link danger" onClick={() => void remove(c)} aria-label={`Remove ${c.name}`}>
+                              Remove
+                            </button>
+                          ) : null}
                         </span>
                       ) : null}
                     </td>

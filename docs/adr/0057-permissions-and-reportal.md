@@ -1,6 +1,6 @@
 # 0057. Permission checkboxes for users, and a reportal link per survey
 
-Date: 2026-12-25 · Status: Accepted
+Date: 2026-12-25 · Status: Accepted (the permission checkboxes are replaced by the per-option grid of [ADR 0072](0072-per-option-permissions-and-access-period.md))
 
 ## Context
 

@@ -11,7 +11,7 @@ import { config } from '../config';
  * Setting it for the first time is a one-off change: old test links stop working and duplicate checks
  * start comparing against new hashes (see docs/handbook/DEPLOYMENT.md, "Rotating secrets").
  */
-export type SigningPurpose = 'test-link' | 'network-hash' | 'device-hash' | 'sso-state';
+export type SigningPurpose = 'test-link' | 'network-hash' | 'device-hash' | 'sso-state' | 'captcha';
 
 const cache = new Map<string, Buffer>();
 
