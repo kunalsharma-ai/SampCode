@@ -85,7 +85,8 @@ test('SAML single sign-on from the login page, and the billing panel', async ({ 
   await other.goto('/login');
   await other.getByLabel('Email').fill(`sam@${domain}`);
   await other.getByRole('button', { name: 'Sign in with SSO' }).click();
-  await expect(other.getByTestId('dashboard-surveys')).toBeVisible();
+  // ADR 0080: a viewer lands on the survey status dashboard.
+  await expect(other.getByTestId('viewer-status')).toBeVisible();
   await expect(other.getByText('Sam Saml · viewer')).toBeVisible();
 
   // Someone outside the configured domains is sent back to the login page with the reason.

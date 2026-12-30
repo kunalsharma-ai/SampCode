@@ -22,7 +22,8 @@ interface PlanSummary {
 function PlanCard({ me, onNavigate }: { me: Me; onNavigate: () => void }) {
   const [plan, setPlan] = useState<PlanSummary | null>(null);
   useEffect(() => {
-    if (me.role === 'INTERVIEWER') return;
+    // Interviewers and viewers (ADR 0080) do not see the organization's plan.
+    if (me.role === 'INTERVIEWER' || me.role === 'VIEWER') return;
     void api<PlanSummary>('/plan').then(setPlan, () => undefined);
   }, [me.role]);
   if (!plan) return null;

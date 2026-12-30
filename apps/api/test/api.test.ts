@@ -300,12 +300,18 @@ describe('Milestone 1 flow: create, check, publish, respond, redirect, quota, ex
       expect(list).toEqual([]);
     });
 
-    it('viewers can read but not change', async () => {
+    it('viewers see only the status of their surveys and change nothing (ADR 0080)', async () => {
       const email = `viewer-${run}@test.zapx`;
-      await http.post('/api/users').set(auth).send({ name: 'V', email, password: 'viewer-password-1', role: 'VIEWER' }).expect(201);
+      await http
+        .post('/api/users')
+        .set(auth)
+        .send({ name: 'V', email, password: 'viewer-password-1', role: 'VIEWER', surveyIds: [surveyId] })
+        .expect(201);
       const login = await http.post('/api/auth/login').send({ email, password: 'viewer-password-1' }).expect(200);
       const viewer = { Authorization: `Bearer ${login.body.token}` };
-      await http.get(`/api/surveys/${surveyId}`).set(viewer).expect(200);
+      await http.get(`/api/surveys/${surveyId}`).set(viewer).expect(403);
+      const status = (await http.get('/api/viewer/surveys').set(viewer).expect(200)).body;
+      expect(status.surveys.map((s: { id: string }) => s.id)).toEqual([surveyId]);
       await http.post(`/api/surveys/${surveyId}/publish`).set(viewer).expect(403);
       await http
         .post('/api/users')

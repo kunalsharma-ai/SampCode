@@ -131,6 +131,7 @@ export default function AppearancePage() {
 
   return (
     <Shell
+      forViewers
       crumbs={
         <>
           <Link href="/">Dashboard</Link> / <Link href={isAdmin ? '/settings' : '/settings/appearance'}>Settings</Link>

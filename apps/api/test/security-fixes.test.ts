@@ -26,6 +26,7 @@ import { resetConfig } from '../src/config';
 import { tokenHash } from '../src/auth/password-reset.service';
 import { clearIntegrations, saveIntegration } from './support/integrations';
 import { RETIRED_ENV } from '../src/platform/installation-secrets';
+import { readOnlyKey } from './support/read-only-key';
 
 const run = `sec${Date.now().toString(36)}`;
 const password = 'correct-horse-battery';
@@ -91,7 +92,8 @@ describe('vendor shared secret', () => {
     expect(created.secret).toMatch(/^[0-9a-f]{64}$/);
 
     const programmer = await member('PROGRAMMER');
-    const viewer = await member('VIEWER');
+    // ADR 0080: viewer members only see the survey status dashboard; a read-only key is the read-only actor.
+    const viewer = { headers: await readOnlyKey(http, admin) };
 
     const asProgrammer = (await http.get(`/api/vendors/${created.id}`).set(programmer.headers).expect(200)).body;
     expect(asProgrammer.code).toBe('SX');
@@ -119,7 +121,8 @@ describe('vendor shared secret for the super admin', () => {
   it('is returned to a super admin whatever their role, but not through their API key', async () => {
     const projectId = (await http.post('/api/projects').set(admin).send({ name: 'Super secrets' }).expect(201)).body.id as string;
     const vendor = (await http.post(`/api/projects/${projectId}/vendors`).set(admin).send({ name: 'Panel', code: 'SY' }).expect(201)).body;
-    const viewer = await member('VIEWER');
+    // Any non-admin role (ADR 0080: viewers only see survey status, so a programmer here).
+    const viewer = await member('PROGRAMMER');
     await http
       .get(`/api/vendors/${vendor.id}`)
       .set(viewer.headers)
