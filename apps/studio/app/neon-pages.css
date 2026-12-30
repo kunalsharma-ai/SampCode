@@ -1938,3 +1938,13 @@ input.nx-rule-message {
   font-weight: 600;
   padding: 0 4px;
 }
+
+/* Logic & validation: a saved validation rule folded to one line (Edit opens its editor). */
+.validation-summary {
+  gap: 12px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.validation-summary code {
+  font-size: 0.85em;
+}

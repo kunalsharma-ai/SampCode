@@ -398,6 +398,56 @@ const entries = {
   },
 
   // ---------------------------------------------------------------- build tab
+  'section.questionLogic': {
+    title: 'Logic & validation',
+    what: 'Everything that decides when this question is asked, which answers it offers and which answers it accepts.',
+    how: [
+      'Display condition: show the question only to some respondents.',
+      'Skip logic: jump ahead or terminate when an answer is chosen.',
+      'Carry forward: offer only the options chosen at an earlier question.',
+      'Validation: check the answer before the respondent can go on.',
+    ],
+    where: 'Open it from the logic button on any question. Press the (i) next to each heading for details.',
+  },
+  'section.displayCondition': {
+    title: 'Display condition',
+    what: 'Shows this question only to respondents whose earlier answers match the rule; everyone else never sees it.',
+    how: [
+      'Press + Add display condition and build the rule from earlier questions.',
+      'Only questions asked before this one can be used.',
+      'Press Remove to show the question to everyone again.',
+    ],
+    where: 'Use it for follow-up questions, e.g. ask "Which brand?" only to people who said they own a car.',
+  },
+  'section.skipLogic': {
+    title: 'Skip logic',
+    what: 'Jump ahead when an answer is chosen. The questions and pages in between are hidden for that respondent.',
+    how: [
+      'Press + Add skip logic, pick the answers and where to jump to. The preview lists what will be hidden.',
+      'Each hidden question or page gets a display condition, so you can still see and change it there.',
+      'Press + Terminate if selected to screen the respondent out when they pick one of the answers.',
+    ],
+    where: 'Single and multiple choice questions. Use it for screeners and to skip sections that do not apply.',
+  },
+  'section.carryForward': {
+    title: 'Carry forward answer options',
+    what: 'Offer only the options the respondent chose (or did not choose) at an earlier question, e.g. "Which of the brands you know do you use?".',
+    how: [
+      'Pick the earlier question under "Show only the options" and choose chosen or not chosen.',
+      "To show an earlier answer in the question text, type {{Q1}} (the earlier question's ID).",
+    ],
+    where: 'Single choice, multiple choice and ranking questions that share options with an earlier question.',
+  },
+  'section.validation': {
+    title: 'Validation',
+    what: 'Check the answer before the respondent can go on, e.g. age between 18 and 99, or the total must be 100.',
+    how: [
+      'Press + Add validation and build the rule the answer must meet.',
+      'Each rule must hold for the answer to be accepted; otherwise the respondent sees its message.',
+      'Rules can use this question and the questions before it.',
+    ],
+    where: 'Any question that collects an answer, to catch impossible or inconsistent answers early.',
+  },
   'section.surveySettings': {
     title: 'Survey settings',
     what: 'Settings for the whole survey: title, welcome and thank-you texts, going back, progress bar and similar options.',
