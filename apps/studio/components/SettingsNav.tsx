@@ -1,12 +1,14 @@
 'use client';
 /**
  * Sub-sections of Settings (Kunal, 2026-12-16): the organization's settings, "Application view
- * settings" (themes and appearance, for every member), integrations and the audit log. Each member sees
- * only the sections their role can open.
+ * settings" (themes and appearance, for every member), integrations, archived surveys and the operation log.
+ * Each member sees only the sections their role can open.
+ * Kunal 2026-12-30: "Users & permissions" moved to the left menu (just above Settings); "Archived surveys"
+ * sits before "Operation log" (the audit log, renamed).
  */
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { KeyRound, Mail, Monitor, Plug, ScrollText, Settings, ShieldCheck, UserCog } from 'lucide-react';
+import { Archive, KeyRound, Mail, Monitor, Plug, ScrollText, Settings, ShieldCheck } from 'lucide-react';
 import { hasFeature } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { canDo } from '@/lib/permissions';
@@ -18,8 +20,6 @@ export function SettingsNav() {
   const on = (key: string) => hasFeature(me, key);
   const items: Array<{ href: string; label: string; icon: typeof Settings }> = [];
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings', label: 'Organization', icon: Settings });
-  // Issue #145: users with permission checkboxes have their own page.
-  if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/users', label: 'Users & permissions', icon: UserCog });
   // ADR 0075: organization defaults of the security checks at survey entry.
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/security', label: 'Security checks', icon: ShieldCheck });
   if (me.role === 'PROGRAMMER' && on('api_keys') && canDo(me, 'api_keys'))
@@ -28,7 +28,9 @@ export function SettingsNav() {
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/email', label: 'Email (SMTP)', icon: Mail });
   items.push({ href: '/settings/appearance', label: 'Application view settings', icon: Monitor });
   if (me.canManageIntegrations) items.push({ href: '/settings/integrations', label: 'Integrations', icon: Plug });
-  if (me.role === 'ADMIN' && on('audit_log')) items.push({ href: '/settings/audit', label: 'Audit log', icon: ScrollText });
+  if (me.role !== 'INTERVIEWER' && on('projects') && canDo(me, 'surveys'))
+    items.push({ href: '/settings/archived', label: 'Archived surveys', icon: Archive });
+  if (me.role === 'ADMIN' && on('audit_log')) items.push({ href: '/settings/audit', label: 'Operation log', icon: ScrollText });
   return (
     <nav className="tabs nx-tabs sc-settings-nav" aria-label="Settings sections" data-testid="settings-nav">
       {items.map(({ href, label, icon: Icon }) => (

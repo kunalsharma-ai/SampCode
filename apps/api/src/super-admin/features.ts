@@ -121,7 +121,13 @@ export const FEATURES: FeatureDef[] = [
     description: 'OIDC/SAML sign-on and SCIM provisioning.',
     surfaces: WEB,
   },
-  { key: 'audit_log', label: 'Audit log', group: 'Organization', description: 'The organization audit log.', surfaces: BOTH },
+  {
+    key: 'audit_log',
+    label: 'Operation log',
+    group: 'Organization',
+    description: 'The organization operation log (who did what, when).',
+    surfaces: BOTH,
+  },
   {
     key: 'governance',
     label: 'Data governance',

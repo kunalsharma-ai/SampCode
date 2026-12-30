@@ -31,11 +31,16 @@ test('users with a permissions grid, an access period and the survey reportal li
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
-  // --- Users & permissions: its own page under Settings (not in the left menu), a programmer without survey Edit and Delete ---
+  // --- Users & permissions: in the left menu just above Settings (Kunal 2026-12-30), a programmer without survey Edit and Delete ---
   const sidebar = page.getByRole('complementary', { name: 'Main' });
-  await expect(sidebar.getByRole('link', { name: 'Users & permissions' })).toHaveCount(0);
+  await expect(sidebar.getByRole('link', { name: 'Users & permissions' })).toBeVisible();
+  const menu = await sidebar.locator('.nx-nav').getByRole('link').allInnerTexts();
+  const usersAt = menu.findIndex((t) => t.trim() === 'Users & permissions');
+  expect(usersAt).toBeGreaterThan(-1);
+  expect(menu[usersAt + 1]?.trim()).toBe('Settings');
   await sidebar.getByRole('link', { name: 'Settings', exact: true }).click();
-  await page.getByTestId('settings-nav').getByRole('link', { name: 'Users & permissions' }).click();
+  await expect(page.getByTestId('settings-nav').getByRole('link', { name: 'Users & permissions' })).toHaveCount(0);
+  await sidebar.getByRole('link', { name: 'Users & permissions' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Users & permissions' })).toBeVisible();
   const team = page.getByTestId('team');
   await team.getByLabel('Member name').fill('Pat Programmer');

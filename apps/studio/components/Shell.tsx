@@ -16,6 +16,7 @@ import {
   PhoneCall,
   Settings,
   ShieldCheck,
+  UserCog,
   Workflow,
   X,
   type LucideIcon,
@@ -77,11 +78,25 @@ function navFor(me: Me | null): NavItem[] {
   if (on('reports') && may('reports')) items.push({ href: '/reports', label: 'Reports', icon: FileBarChart, children: REPORT_LINKS });
   // Kunal 2026-12-16: "Themes & appearance" is no longer its own menu entry; it is the "Application view
   // settings" section of Settings (/settings/appearance), which every member can open.
-  const viewSettings = ['/settings/appearance', '/settings/integrations', '/settings/users', '/settings/audit'];
+  // Kunal 2026-12-30: "Users & permissions" (issue #145) is back in this menu, just above Settings. The
+  // operation log (was "Audit log") and archived surveys stay under Settings only.
+  if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/users', label: 'Users & permissions', icon: UserCog });
+  const viewSettings = [
+    '/settings/appearance',
+    '/settings/email',
+    '/settings/security',
+    '/settings/integrations',
+    '/settings/archived',
+    '/settings/audit',
+  ];
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings', label: 'Settings', icon: Settings, match: viewSettings });
   else
-    items.push({ href: '/settings/appearance', label: 'Settings', icon: Settings, match: ['/settings/integrations', '/settings/audit'] });
-  // Kunal 2026-12-26: "Users & permissions" (issue #145) and "Audit log" are only under Settings, not in this menu.
+    items.push({
+      href: '/settings/appearance',
+      label: 'Settings',
+      icon: Settings,
+      match: ['/settings/integrations', '/settings/archived', '/settings/audit'],
+    });
   if (me.role === 'PROGRAMMER' && on('api_keys') && may('api_keys')) items.push({ href: '/settings', label: 'API keys', icon: KeyRound });
   return items;
 }

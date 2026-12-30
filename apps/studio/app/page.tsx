@@ -392,7 +392,7 @@ export default function DashboardPage() {
                         ['Paused', data?.surveys.byStatus.PAUSED, '/surveys?status=PAUSED'],
                         ['Closed', data?.surveys.byStatus.CLOSED, '/surveys?status=CLOSED'],
                         ['Invoicing', data?.surveys.byStatus.INVOICING, '/surveys?status=INVOICING'],
-                        ['Archived', data?.surveys.archived, '/surveys?archived=1'],
+                        ['Archived', data?.surveys.archived, '/settings/archived'],
                       ] as const
                     ).map(([label, value, href]) => (
                       <Link key={label} href={href} className="sc-status-cell">

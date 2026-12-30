@@ -74,11 +74,16 @@ test('project access, API keys, webhooks and the audit log', async ({ page, brow
   await access.getByRole('button', { name: 'Add to survey' }).click();
   await expect(access.getByRole('row', { name: /Pat Programmer/ })).toContainText('added to this survey');
 
-  // --- Audit log: under Settings only, not in the left menu (Kunal 2026-12-26) ---
+  // --- Operation log (was "Audit log", Kunal 2026-12-30): under Settings only, not in the left menu ---
   const sidebar = page.getByRole('complementary', { name: 'Main' });
-  await expect(sidebar.getByRole('link', { name: 'Audit log' })).toHaveCount(0);
+  await expect(sidebar.getByRole('link', { name: 'Operation log' })).toHaveCount(0);
   await sidebar.getByRole('link', { name: 'Settings', exact: true }).click();
-  await page.getByTestId('settings-nav').getByRole('link', { name: 'Audit log' }).click();
+  // Archived surveys sits just before Operation log, the last tab.
+  await expect(page.getByTestId('settings-nav').getByRole('link').last()).toHaveText('Operation log');
+  const tabs = (await page.getByTestId('settings-nav').getByRole('link').allInnerTexts()).map((t) => t.trim());
+  expect(tabs.slice(-2)).toEqual(['Archived surveys', 'Operation log']);
+  await page.getByTestId('settings-nav').getByRole('link', { name: 'Operation log' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Operation log' })).toBeVisible();
   await expect(page).toHaveURL(/\/settings\/audit$/);
   const table = page.getByTestId('audit-table');
   await expect(table).toContainText('project.member_add');

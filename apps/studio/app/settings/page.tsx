@@ -1,7 +1,7 @@
 'use client';
 /**
  * Organization settings (administrators): AI permissions, limits and usage, redirect defaults, the
- * team, API keys, webhooks and the audit log. Programmers see only their own API keys here.
+ * team, API keys, webhooks and the operation log. Programmers see only their own API keys here.
  */
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
@@ -159,7 +159,7 @@ export default function SettingsPage() {
               </Link>
             ) : null}
             <Link href="/settings/audit" className="btn">
-              Audit log
+              Operation log
             </Link>
           </>
         }

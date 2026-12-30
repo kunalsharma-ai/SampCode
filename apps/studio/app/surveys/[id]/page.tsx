@@ -13,7 +13,7 @@ import {
   type SurveyDefinition,
 } from '@zapx/survey-schema';
 import { api, ApiError } from '@/lib/api';
-import { surveyStatusLabel } from '@/lib/surveyStatus';
+import { archiveConfirm, canArchive, surveyStatusLabel } from '@/lib/surveyStatus';
 import { useMe } from '@/lib/useMe';
 import { can, canDo, type OptionKey } from '@/lib/permissions';
 import { useThemeModule } from '@/lib/theme/ThemeProvider';
@@ -2012,11 +2012,16 @@ function SurveyActions({
               </button>
             ) : (
               <button
-                disabled={busy || survey.status === 'LIVE'}
+                disabled={busy || !canArchive(survey.status)}
                 title={
-                  survey.status === 'LIVE' ? 'Pause or close the survey first' : 'Hide it from the lists; the link turns everyone away'
+                  canArchive(survey.status)
+                    ? 'Hide it from the lists; the link turns everyone away'
+                    : 'Close the survey first: only Draft or Closed surveys can be archived'
                 }
-                onClick={() => void act(() => api(`/surveys/${survey.id}/archive`, { body: {} }))}
+                onClick={async () => {
+                  if (!(await confirm(archiveConfirm(survey.name)))) return;
+                  await act(() => api(`/surveys/${survey.id}/archive`, { body: {} }));
+                }}
               >
                 Archive
               </button>
