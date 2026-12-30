@@ -124,6 +124,18 @@ const entries = {
     ],
     where: 'Visit it when you join, and whenever you want to update your password.',
   },
+  'page.support': {
+    title: 'Support Assistance',
+    what: 'Help for every part of SampCode in one place: searchable setup guides, a chat with the SampCode support team, and support tickets.',
+    how: [
+      'FAQ & setup guides: type what you want to do (for example "vendor link" or "SMTP") and open an answer for its steps.',
+      'Chat with support: write your question; replies show here, in the bell and as a number next to Support Assistance in the menu.',
+      'Raise a ticket: give a subject, full details, screenshots or files, your email, phone and priority. It is emailed to support@sampledge.com and the team connects within 24 to 48 hours.',
+      'My tickets: follow the status of your tickets.',
+    ],
+    where: 'Every member can use it, whatever their role. Never send passwords or API keys in a chat or ticket.',
+    tip: 'Administrators of the organization that runs SampCode also see the Support inbox, where they answer chats and tickets of every organization.',
+  },
   'page.settings': {
     title: 'Organization settings',
     what: 'Administration for your whole organization: team members and roles, AI, redirect defaults, single sign-on, API keys, webhooks, plan and data rules.',

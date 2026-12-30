@@ -22,6 +22,14 @@ export interface OutgoingEmail {
   fromName?: string | null;
   /** Settings > Email: where replies go. */
   replyTo?: string | null;
+  /** Files sent with the email (support tickets, ADR 0077). Checked by the caller (type and size). */
+  attachments?: EmailAttachment[];
+}
+
+export interface EmailAttachment {
+  filename: string;
+  contentType: string;
+  content: Buffer;
 }
 
 export class EmailError extends Error {}
@@ -49,6 +57,16 @@ export class SendGridProvider implements EmailProvider {
         ...(mail.replyTo ? { reply_to: { email: mail.replyTo } } : {}),
         subject: mail.subject,
         content: [{ type: 'text/plain', value: mail.text }],
+        ...(mail.attachments?.length
+          ? {
+              attachments: mail.attachments.map((a) => ({
+                content: a.content.toString('base64'),
+                filename: a.filename,
+                type: a.contentType,
+                disposition: 'attachment',
+              })),
+            }
+          : {}),
         ...(mail.unsubscribeUrl
           ? { headers: { 'List-Unsubscribe': `<${mail.unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } }
           : {}),
@@ -156,6 +174,9 @@ export class SmtpProvider implements EmailProvider {
       to: mail.to.name ? { name: mail.to.name, address: mail.to.email } : mail.to.email,
       subject: mail.subject,
       text: mail.text,
+      ...(mail.attachments?.length
+        ? { attachments: mail.attachments.map((a) => ({ filename: a.filename, contentType: a.contentType, content: a.content })) }
+        : {}),
       ...(mail.unsubscribeUrl
         ? { headers: { 'List-Unsubscribe': `<${mail.unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } }
         : {}),

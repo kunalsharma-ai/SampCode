@@ -1749,3 +1749,69 @@ model SurveyInvoice {
   @@unique([tenantId, number])
   @@index([tenantId, status])
 }
+
+/// Support Assistance (Kunal 2026-12-30, ADR 0077): one chat per member with the SampCode support team.
+/// The support team is the administrators of the organization that runs the installation (and the super admin).
+model SupportConversation {
+  id               String    @id @default(cuid()) @map("_id")
+  tenantId         String
+  /// The member who chats with support; one conversation per member.
+  userId           String    @unique
+  /// OPEN or RESOLVED. A new message from the member opens it again.
+  status           String    @default("OPEN")
+  lastMessageAt    DateTime  @default(now())
+  /// When the member, and the support team, last read the conversation (unread = newer messages from the other side).
+  userReadAt       DateTime  @default(now())
+  supportReadAt    DateTime?
+  /// Messages from the member not read by support yet, and replies not read by the member yet.
+  unreadForSupport Int       @default(0)
+  unreadForUser    Int       @default(0)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([lastMessageAt])
+}
+
+/// One chat message (plain text, at most 2,000 characters).
+model SupportMessage {
+  id             String   @id @default(cuid()) @map("_id")
+  conversationId String
+  tenantId       String
+  authorId       String
+  authorName     String
+  /// true when a support team member wrote it.
+  fromSupport    Boolean  @default(false)
+  body           String
+  createdAt      DateTime @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+/// A support ticket (ADR 0077): saved first, then emailed to support@sampledge.com with its attachments.
+model SupportTicket {
+  id          String    @id @default(cuid()) @map("_id")
+  /// SC-<year>-<6 digits>, unique on the installation.
+  number      String    @unique
+  tenantId    String
+  userId      String
+  subject     String
+  details     String
+  /// Where the support team replies (the email's reply-to).
+  email       String
+  phone       String?
+  /// LOW, MEDIUM, HIGH or URGENT.
+  priority    String    @default("MEDIUM")
+  /// OPEN, IN_PROGRESS, RESOLVED or CLOSED.
+  status      String    @default("OPEN")
+  /// [{id, name, contentType, size, storageKey}]: files kept in the file store.
+  attachments Json      @default("[]")
+  /// SENT, FAILED or NOT_CONFIGURED (no mail server in Settings > Integrations).
+  emailState  String    @default("NOT_CONFIGURED")
+  emailError  String?
+  emailedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}

@@ -9,6 +9,7 @@ import {
   KeyRound,
   LayoutDashboard,
   Library,
+  LifeBuoy,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -20,7 +21,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { hasFeature, type Me } from '@/lib/api';
+import { api, hasFeature, type Me } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { BrandMark, BrandWordmark } from '@/components/neon/Brand';
 import { GlobalSearch } from '@/components/neon/GlobalSearch';
@@ -37,7 +38,12 @@ interface NavItem {
   icon: LucideIcon;
   /** Also active on these path prefixes. */
   match?: string[];
+  /** Unread count shown on the right of the entry. */
+  badge?: number;
 }
+
+/** Support Assistance is for every member, whatever their role or permissions (ADR 0077). */
+const SUPPORT_ITEM: NavItem = { href: '/support', label: 'Support Assistance', icon: LifeBuoy };
 
 function navFor(me: Me | null): NavItem[] {
   if (!me) return [];
@@ -48,6 +54,7 @@ function navFor(me: Me | null): NavItem[] {
       ...(on('cati') || on('calls') ? [{ href: '/calls', label: 'Calls', icon: PhoneCall }] : []),
       // Kunal 2026-12-16: themes and appearance live under Settings > Application view settings.
       { href: '/settings/appearance', label: 'Settings', icon: Settings },
+      SUPPORT_ITEM,
     ];
   const items: NavItem[] = [];
   // ADR 0072: options an administrator switched off for this member on Users & permissions are hidden too.
@@ -86,7 +93,39 @@ function navFor(me: Me | null): NavItem[] {
       match: ['/settings/integrations', '/settings/archived', '/settings/audit'],
     });
   if (me.role === 'PROGRAMMER' && on('api_keys') && may('api_keys')) items.push({ href: '/settings', label: 'API keys', icon: KeyRound });
+  // Kunal 2026-12-30 (ADR 0077): FAQ, chat with the support team and support tickets, last in the menu.
+  items.push(SUPPORT_ITEM);
   return items;
+}
+
+/**
+ * Unread support messages for the menu badge: replies for the member, plus unread chats for the SampCode
+ * support team. Asked every minute while the page is visible, and right away when a page says so.
+ */
+export function useSupportUnread(me: Me | null): number {
+  const [count, setCount] = useState(0);
+  const userId = me?.id;
+  useEffect(() => {
+    if (!userId) return;
+    let stopped = false;
+    const load = () => {
+      if (document.visibilityState === 'hidden') return;
+      api<{ unread: number; agent: boolean; inbox: number }>('/support/summary')
+        .then((s) => !stopped && setCount(s.unread + (s.agent ? s.inbox : 0)))
+        .catch(() => undefined);
+    };
+    load();
+    const t = setInterval(load, 60_000);
+    window.addEventListener('sampcode:support-read', load);
+    document.addEventListener('visibilitychange', load);
+    return () => {
+      stopped = true;
+      clearInterval(t);
+      window.removeEventListener('sampcode:support-read', load);
+      document.removeEventListener('visibilitychange', load);
+    };
+  }, [userId]);
+  return count;
 }
 
 function isActive(item: NavItem, path: string) {
@@ -155,7 +194,8 @@ export function Shell({ children, crumbs, forInterviewers }: { children: ReactNo
       window.removeEventListener('keydown', onKey);
     };
   }, []);
-  const items = navFor(me);
+  const supportUnread = useSupportUnread(me);
+  const items = navFor(me).map((i) => (i === SUPPORT_ITEM ? { ...i, badge: supportUnread } : i));
 
   const [menu, setMenuState] = useState<MenuLayout>(MENU_DEFAULT);
   const userId = me?.id;
@@ -223,6 +263,12 @@ export function Shell({ children, crumbs, forInterviewers }: { children: ReactNo
               >
                 <Icon size={18} aria-hidden="true" />
                 <span>{item.label}</span>
+                {item.badge ? (
+                  <span className="nx-nav-badge" data-testid="support-unread-badge">
+                    {item.badge > 99 ? '99+' : item.badge}
+                    <span className="sr-only"> unread</span>
+                  </span>
+                ) : null}
               </Link>
             );
           })}
