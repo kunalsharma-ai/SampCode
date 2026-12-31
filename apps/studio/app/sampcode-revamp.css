@@ -888,6 +888,12 @@ label.field {
 .sc-team-editor > td {
   background: var(--panel-2, rgba(127, 127, 127, 0.06));
 }
+/* ADR 0083: "Add a team member" and "Add a viewer or interviewer" as two separate boxes. */
+.sc-team-add {
+  border: 1px solid var(--q-border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+}
 .sc-perm-grid {
   gap: 8px;
 }
