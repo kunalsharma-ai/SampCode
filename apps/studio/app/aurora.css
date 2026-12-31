@@ -97,7 +97,7 @@ h1,
 h2,
 h3 {
   text-wrap: balance;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 h1 {
   font-weight: 720;
@@ -256,7 +256,7 @@ td,
 th,
 li,
 dd {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 td.num,
 th.num,
