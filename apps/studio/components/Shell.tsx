@@ -436,9 +436,13 @@ export function Shell({
             <ViewerStatus />
           ) : (
             <>
-              {/* Viewers and interviewers have no dashboard to go back to. */}
-              {me && me.role !== 'VIEWER' && me.role !== 'INTERVIEWER' ? (
-                <Breadcrumbs trail={crumbs ?? trailFor(path, me.role === 'ADMIN' ? '/settings' : '/settings/appearance')} path={path} />
+              {/* Viewers and interviewers have no dashboard to go back to. Shown before the member is known too,
+                  so the page does not jump down when the trail appears (2026-12-31 performance work, CLS). */}
+              {!me || (me.role !== 'VIEWER' && me.role !== 'INTERVIEWER') ? (
+                <Breadcrumbs
+                  trail={crumbs ?? trailFor(path, !me || me.role === 'ADMIN' ? '/settings' : '/settings/appearance')}
+                  path={path}
+                />
               ) : null}
               {children}
             </>

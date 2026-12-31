@@ -3,8 +3,9 @@ import { SurveySteps } from '@/components/neon/SurveySteps';
 import { SurveyGreeting } from '@/components/greetings/SurveyGreeting';
 import { leaveSurveyEvent } from '@/lib/greetings/client';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { use, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { analyzeSurvey, translationStatus, type AnalysisReport } from '@zapx/logic-engine';
 import {
   defaultPresentation,
@@ -39,24 +40,7 @@ import {
   liveQuestionChanges,
   UNLOCK_CONFIRM,
 } from '@/components/LiveLock';
-import { Programmer } from '@/components/Programmer';
-import { JsonEditor } from '@/components/JsonEditor';
-import { Assist } from '@/components/Assist';
-import { QaLab } from '@/components/QaLab';
-import { DesignStudio } from '@/components/DesignStudio';
-import { Languages } from '@/components/Languages';
 import { FieldworkStrip } from '@/components/FieldworkStrip';
-import { Quality } from '@/components/Quality';
-import { CapiAssignments } from '@/components/CapiAssignments';
-import { Supervisor } from '@/components/Supervisor';
-import { ChoiceResults } from '@/components/ChoiceResults';
-import { EyeTrackingResults } from '@/components/EyeTrackingResults';
-import { ResearchAssistant } from '@/components/ResearchAssistant';
-import { EmailInvitations } from '@/components/EmailInvitations';
-import { Sampleon } from '@/components/Sampleon';
-import { CatiCalls, DoNotCallList } from '@/components/CatiCalls';
-import { ExportJobs } from '@/components/ExportJobs';
-import { Analysis } from '@/components/Analysis';
 import { PageHeader } from '@/components/neon/PageHeader';
 import {
   BarChart3,
@@ -91,12 +75,88 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { InfoTip } from '@/components/neon/InfoTip';
-import { SurveySecurity } from '@/components/SurveySecurity';
-import { SurveyVendors } from '@/components/SurveyVendors';
-import { ProjectAccess } from '@/components/ProjectAccess';
-import { ReportalLink } from '@/components/ReportalLink';
 import { SurveyDetails } from '@/components/SurveyDetails';
-import { SurveyInvoice } from '@/components/SurveyInvoice';
+
+/**
+ * Tab contents are loaded when their tab is first opened (2026-12-31 performance work): the code editors,
+ * analysis, design studio, fieldwork and vendor tools are not downloaded and run for every survey page.
+ */
+function lazyTab<P extends object>(load: () => Promise<ComponentType<P>>) {
+  return dynamic(load, { loading: () => <TabLoading /> });
+}
+function TabLoading() {
+  return (
+    <div className="panel tab-loading" role="status" aria-live="polite">
+      <span className="muted small">Loading…</span>
+    </div>
+  );
+}
+const loadProgrammer = () => import('@/components/Programmer');
+const loadJsonEditor = () => import('@/components/JsonEditor');
+const loadAssist = () => import('@/components/Assist');
+const loadQaLab = () => import('@/components/QaLab');
+const loadDesignStudio = () => import('@/components/DesignStudio');
+const loadLanguages = () => import('@/components/Languages');
+const loadQuality = () => import('@/components/Quality');
+const loadCapiAssignments = () => import('@/components/CapiAssignments');
+const loadSupervisor = () => import('@/components/Supervisor');
+const loadChoiceResults = () => import('@/components/ChoiceResults');
+const loadEyeTrackingResults = () => import('@/components/EyeTrackingResults');
+const loadResearchAssistant = () => import('@/components/ResearchAssistant');
+const loadEmailInvitations = () => import('@/components/EmailInvitations');
+const loadSampleon = () => import('@/components/Sampleon');
+const loadExportJobs = () => import('@/components/ExportJobs');
+const loadAnalysis = () => import('@/components/Analysis');
+const loadSurveySecurity = () => import('@/components/SurveySecurity');
+const loadSurveyVendors = () => import('@/components/SurveyVendors');
+const loadProjectAccess = () => import('@/components/ProjectAccess');
+const loadReportalLink = () => import('@/components/ReportalLink');
+const loadSurveyInvoice = () => import('@/components/SurveyInvoice');
+const loadCatiCalls = () => import('@/components/CatiCalls');
+/** The lazily loaded parts of each tab, fetched ahead when a tab is pointed at and once the page is idle. */
+const TAB_LOADERS: Partial<Record<string, Array<() => Promise<unknown>>>> = {
+  share: [loadReportalLink],
+  vendors: [loadSurveyVendors],
+  json: [loadJsonEditor],
+  code: [loadProgrammer],
+  assist: [loadAssist],
+  design: [loadDesignStudio],
+  languages: [loadLanguages],
+  qa: [loadQaLab, loadProjectAccess],
+  distribute: [loadEmailInvitations, loadSampleon],
+  capi: [loadCapiAssignments, loadSupervisor, loadCatiCalls],
+  quality: [loadQuality],
+  results: [loadExportJobs],
+  analysis: [loadAnalysis, loadChoiceResults, loadEyeTrackingResults, loadResearchAssistant],
+  security: [loadSurveySecurity],
+  invoice: [loadSurveyInvoice],
+};
+const prefetchTab = (tab: string) => {
+  for (const load of TAB_LOADERS[tab] ?? []) void load().catch(() => undefined);
+};
+const Programmer = lazyTab(() => loadProgrammer().then((m) => m.Programmer));
+const JsonEditor = lazyTab(() => loadJsonEditor().then((m) => m.JsonEditor));
+const Assist = lazyTab(() => loadAssist().then((m) => m.Assist));
+const QaLab = lazyTab(() => loadQaLab().then((m) => m.QaLab));
+const DesignStudio = lazyTab(() => loadDesignStudio().then((m) => m.DesignStudio));
+const Languages = lazyTab(() => loadLanguages().then((m) => m.Languages));
+const Quality = lazyTab(() => loadQuality().then((m) => m.Quality));
+const CapiAssignments = lazyTab(() => loadCapiAssignments().then((m) => m.CapiAssignments));
+const Supervisor = lazyTab(() => loadSupervisor().then((m) => m.Supervisor));
+const ChoiceResults = lazyTab(() => loadChoiceResults().then((m) => m.ChoiceResults));
+const EyeTrackingResults = lazyTab(() => loadEyeTrackingResults().then((m) => m.EyeTrackingResults));
+const ResearchAssistant = lazyTab(() => loadResearchAssistant().then((m) => m.ResearchAssistant));
+const EmailInvitations = lazyTab(() => loadEmailInvitations().then((m) => m.EmailInvitations));
+const Sampleon = lazyTab(() => loadSampleon().then((m) => m.Sampleon));
+const ExportJobs = lazyTab(() => loadExportJobs().then((m) => m.ExportJobs));
+const Analysis = lazyTab(() => loadAnalysis().then((m) => m.Analysis));
+const SurveySecurity = lazyTab(() => loadSurveySecurity().then((m) => m.SurveySecurity));
+const SurveyVendors = lazyTab(() => loadSurveyVendors().then((m) => m.SurveyVendors));
+const ProjectAccess = lazyTab(() => loadProjectAccess().then((m) => m.ProjectAccess));
+const ReportalLink = lazyTab(() => loadReportalLink().then((m) => m.ReportalLink));
+const SurveyInvoice = lazyTab(() => loadSurveyInvoice().then((m) => m.SurveyInvoice));
+const CatiCalls = lazyTab(() => loadCatiCalls().then((m) => m.CatiCalls));
+const DoNotCallList = lazyTab(() => loadCatiCalls().then((m) => m.DoNotCallList));
 
 const TAB_ICONS: Record<string, LucideIcon> = {
   share: Share2,
@@ -252,6 +312,10 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   // Read from the router, not window.location: after a client-side link the address bar changes only once this page has rendered.
   const searchParams = useSearchParams();
   const [linkParams] = useState(() => new URLSearchParams(searchParams?.toString() ?? ''));
+  // A link to a tab (?tab=json) starts fetching that tab's code at once, alongside the survey's data.
+  useEffect(() => {
+    prefetchTab(tabFrom(linkParams.get('tab')) ?? 'build');
+  }, [linkParams]);
   useEffect(() => {
     const t = tabFrom(linkParams.get('tab'));
     if (t) setTab(t);
@@ -612,6 +676,17 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   const shownTabs = TAB_NAMES.filter(
     ([k]) => (isLive || !AFTER_PUBLISH.includes(k)) && !hiddenTab(k) && (k !== 'invoice' || (!!survey && invoiceable(survey.status))),
   );
+  // Once the page has settled, the other tabs' code is fetched in the background, so switching tabs stays instant
+  // although each tab's code is no longer part of the first download (2026-12-31 performance work).
+  const shownKeys = shownTabs.map(([k]) => k).join(',');
+  useEffect(() => {
+    if (!survey) return;
+    const keys = shownKeys.split(',');
+    const idle = (cb: () => void) =>
+      typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(cb, { timeout: 5000 }) : window.setTimeout(cb, 2000);
+    const t = window.setTimeout(() => idle(() => keys.forEach(prefetchTab)), 1500);
+    return () => window.clearTimeout(t);
+  }, [survey, shownKeys]);
   // A hidden tab can't stay open (default tab, deep link, voice command, or the lock coming back after publishing).
   useEffect(() => {
     if (hiddenTab(tab)) setTab(isLive ? 'share' : 'build');
@@ -939,7 +1014,14 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         {shownTabs.map(([k, label]) => {
           const Icon = TAB_ICONS[k] ?? ClipboardCheck;
           return (
-            <button key={k} role="tab" aria-selected={tab === k} onClick={() => void goTab(k)}>
+            <button
+              key={k}
+              role="tab"
+              aria-selected={tab === k}
+              onClick={() => void goTab(k)}
+              onPointerEnter={() => prefetchTab(k)}
+              onFocus={() => prefetchTab(k)}
+            >
               <Icon size={15} aria-hidden="true" />
               {label}
             </button>

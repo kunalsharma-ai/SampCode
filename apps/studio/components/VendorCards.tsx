@@ -86,7 +86,8 @@ export function useVendorStats(surveyId: string) {
   }, [surveyId]);
   useEffect(() => {
     void reload();
-    const t = setInterval(() => void reload(), 60_000);
+    // Not while the browser tab is hidden (2026-12-31 performance work).
+    const t = setInterval(() => document.visibilityState !== 'hidden' && void reload(), 60_000);
     return () => clearInterval(t);
   }, [reload]);
   return { stats, reload };
