@@ -104,7 +104,7 @@ export default function SettingsPage() {
 
   if (me && me.role === 'PROGRAMMER') {
     return (
-      <Shell crumbs={<Link href="/">Dashboard</Link>}>
+      <Shell>
         <PageHeader icon={KeyRound} title="API keys" help="page.apiKeys" actions={<ThemeMenu />} />
         <SettingsNav />
         {/* ADR 0072: the API keys option on Users & permissions. */}
@@ -118,7 +118,7 @@ export default function SettingsPage() {
   }
   if (me && me.role !== 'ADMIN') {
     return (
-      <Shell crumbs={<Link href="/">Dashboard</Link>}>
+      <Shell>
         <PageHeader icon={Settings} title="Settings" help="page.settings" actions={<ThemeMenu />} />
         <SettingsNav />
         <p className="muted">
@@ -144,7 +144,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <Shell crumbs={<Link href="/">Dashboard</Link>}>
+    <Shell>
       <PageHeader
         icon={Settings}
         tone={0}

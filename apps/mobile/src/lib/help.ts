@@ -161,6 +161,21 @@ const entries = {
     how: ['Pick the outcome and save it; callbacks come back at the time you set.'],
     where: 'Save it after every call.',
   },
+  'h.mySurveys': {
+    title: 'My surveys',
+    what: 'The surveys your administrator or programmer assigned to you.',
+    how: ['Tap a live survey, choose whether to record the voice of the interview, then start.', 'Pull down to refresh the list.'],
+    where: 'Use it for every interview you take on this phone.',
+  },
+  'h.recordVoice': {
+    title: 'Record the interview',
+    what: 'The phone’s microphone records the voice of the interview while you go through the survey on screen.',
+    how: [
+      'Read the consent text to the respondent first. Record only if they agree.',
+      'Press Finish when the survey ends: the recording is uploaded and kept with the response.',
+    ],
+    where: 'Reviewers listen to it next to the response in the studio.',
+  },
   'h.phoneSurveys': {
     title: 'Phone surveys',
     what: 'Surveys your team added to the phone app (Fieldwork calls in the studio) that you are assigned to.',

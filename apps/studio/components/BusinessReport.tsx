@@ -467,13 +467,7 @@ export function BusinessReport({ kind }: { kind: ReportKind }) {
   const syncedBy = kindFilters.filter((f) => picked[f].length && (rules[f] || (f === 'vendors' && rules['vendors:direct'])));
 
   return (
-    <Shell
-      crumbs={
-        <span>
-          Reports <span aria-hidden="true">›</span> {TITLES[kind]}
-        </span>
-      }
-    >
+    <Shell>
       <PageHeader icon={FileBarChart} tone={3} title={TITLES[kind]} help="page.reports">
         {BLURBS[kind]}
       </PageHeader>

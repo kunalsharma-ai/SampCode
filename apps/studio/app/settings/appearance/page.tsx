@@ -1,5 +1,4 @@
 'use client';
-import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Accessibility,
@@ -130,15 +129,7 @@ export default function AppearancePage() {
   };
 
   return (
-    <Shell
-      forViewers
-      crumbs={
-        <>
-          <Link href="/">Dashboard</Link> / <Link href={isAdmin ? '/settings' : '/settings/appearance'}>Settings</Link>
-        </>
-      }
-      forInterviewers
-    >
+    <Shell forViewers forInterviewers>
       <PageHeader icon={Palette} tone={4} title="Application view settings" help="page.appearance" actions={<SaveState />}>
         Theme, colours and how the application looks. Changes apply at once and follow you to every device you sign in on.
       </PageHeader>
