@@ -231,3 +231,22 @@ export function emailProvider(): EmailProvider | null {
   if (!s.enabled) return null;
   return new SendGridProvider(s.values.apiKey!, config().SENDGRID_API_BASE, { email: s.values.fromEmail!, name: s.values.fromName! });
 }
+
+// The support mailbox (support@sampledge.com, ADR 0087): its own pooled SMTP provider.
+let supportCache: { fingerprint: string; provider: SmtpProvider } | undefined;
+
+/** The support mailbox's provider when it is set up and switched on in Settings > Integrations, else null. */
+export function supportMailboxProvider(): { provider: EmailProvider; address: string } | null {
+  const s = integration('support_mailbox');
+  if (!s.enabled) {
+    supportCache?.provider.close();
+    supportCache = undefined;
+    return null;
+  }
+  const fingerprint = `${s.fingerprint}|${config().SMTP_TEST_ENDPOINT ?? ''}`;
+  if (supportCache?.fingerprint !== fingerprint) {
+    supportCache?.provider.close();
+    supportCache = { fingerprint, provider: new SmtpProvider(smtpSettings(s.values)) };
+  }
+  return { provider: supportCache.provider, address: s.values.user! };
+}

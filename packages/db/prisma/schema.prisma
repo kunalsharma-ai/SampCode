@@ -1792,28 +1792,34 @@ model SupportMessage {
 
 /// A support ticket (ADR 0077): saved first, then emailed to support@sampledge.com with its attachments.
 model SupportTicket {
-  id          String    @id @default(cuid()) @map("_id")
+  id               String    @id @default(cuid()) @map("_id")
   /// SC-<year>-<6 digits>, unique on the installation.
-  number      String    @unique
-  tenantId    String
-  userId      String
-  subject     String
-  details     String
+  number           String    @unique
+  tenantId         String
+  userId           String
+  subject          String
+  details          String
   /// Where the support team replies (the email's reply-to).
-  email       String
-  phone       String?
+  email            String
+  phone            String?
   /// LOW, MEDIUM, HIGH or URGENT.
-  priority    String    @default("MEDIUM")
+  priority         String    @default("MEDIUM")
   /// OPEN, IN_PROGRESS, RESOLVED or CLOSED.
-  status      String    @default("OPEN")
+  status           String    @default("OPEN")
   /// [{id, name, contentType, size, storageKey}]: files kept in the file store.
-  attachments Json      @default("[]")
+  attachments      Json      @default("[]")
   /// SENT, FAILED or NOT_CONFIGURED (no mail server in Settings > Integrations).
-  emailState  String    @default("NOT_CONFIGURED")
-  emailError  String?
-  emailedAt   DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  emailState       String    @default("NOT_CONFIGURED")
+  emailError       String?
+  emailedAt        DateTime?
+  /// The last email to the member (ADR 0087): RECEIVED (confirmation) or STATUS (status change).
+  memberEmailKind  String?
+  /// SENT, FAILED or NOT_CONFIGURED; null before any email to the member.
+  memberEmailState String?
+  memberEmailError String?
+  memberEmailedAt  DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   @@index([userId, createdAt])
   @@index([createdAt])

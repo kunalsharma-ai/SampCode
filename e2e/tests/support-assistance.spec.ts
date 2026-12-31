@@ -134,6 +134,7 @@ test('FAQ search, chat with the support team, and a support ticket with the 24 t
   await mine.getByRole('button', { name: `Show details of ${number}` }).click();
   await expect(mine).toContainText('screen.png');
   await expect(mine).toContainText('Email not sent (no mail server)');
+  await expect(mine.getByTestId('member-email-state')).toContainText('Confirmation not emailed to member (no mail server)');
   await shot(customer, 'support-07-my-tickets');
 
   // The support team sees the ticket and moves it on.
@@ -146,7 +147,16 @@ test('FAQ search, chat with the support team, and a support ticket with the 24 t
   await inbox.getByLabel(`Status of ${number}`).selectOption('IN_PROGRESS');
   await inbox.getByRole('button', { name: `Show details of ${number}` }).click();
   await expect(inbox).toContainText('+91 98765 43210');
+  // A message to the member goes with a status (ADR 0087); without a mail server it is saved but not emailed.
+  const message = inbox.getByTestId('message-member');
+  await expect(message).toContainText('emailed to');
+  await expect(message.getByRole('button', { name: 'Send to member' })).toBeDisabled();
+  await message.getByLabel(/Message to the member/).fill('We found the cause and fixed the vendor link.');
+  await expect(message.getByLabel(`New status of ${number}`)).toHaveValue('IN_PROGRESS');
   await shot(page, 'support-08-inbox-tickets');
+  await message.getByRole('button', { name: 'Send to member' }).click();
+  await expect(inbox.getByTestId('member-email-state')).toContainText('Status update not emailed to member');
+  await expect(message.getByLabel(/Message to the member/)).toHaveValue('');
 
   await customer.reload();
   await expect(customer.getByTestId('my-tickets')).toContainText('In progress');

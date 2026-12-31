@@ -22,7 +22,7 @@ import { isPrivateAddress } from '../common/net-guard';
 import { config } from '../config';
 import type { AuthUser } from '../auth/auth.types';
 import { type SecretBox } from '../platform/secret-box';
-import { integration, secretHint, smtpHostProblem } from '../platform/integrations';
+import { integration, secretHint, smtpHostProblem, SUPPORT_MAILBOX } from '../platform/integrations';
 import { type IntegrationSettingsService } from '../platform/integration-settings.service';
 import { allQuestions, type SurveyDefinition } from '@zapx/survey-schema';
 import {
@@ -95,7 +95,7 @@ export type EmailStatus = 'connected' | 'untested' | 'failed' | 'incomplete' | '
  * characters; the shared accounts' server details only to whoever manages Integrations.
  */
 export interface MailAccount {
-  id: 'own' | 'shared_smtp' | 'sendgrid';
+  id: 'own' | 'shared_smtp' | 'sendgrid' | 'support_mailbox';
   name: string;
   setUpIn: 'Email (SMTP)' | 'Integrations';
   state: EmailStatus | 'standby';
@@ -273,6 +273,35 @@ export class EmailSettingsService {
     };
     shared('smtp');
     shared('sendgrid');
+
+    // The support mailbox (ADR 0087): SampCode's own support address, the same for every organization.
+    const box = integration('support_mailbox');
+    const bv = box.values;
+    const boxDetails: MailAccount['details'] = [{ label: 'Address', value: bv.user || SUPPORT_MAILBOX }];
+    if (manages && (box.switchedOn || box.enabled)) {
+      boxDetails.unshift({ label: 'Server', value: `${bv.host}:${bv.port} (${bv.security === 'ssl' ? 'SSL/TLS' : 'STARTTLS'})` });
+      boxDetails.push({
+        label: 'Password',
+        value: bv.password ? (secretHint(bv.password) ? `saved, ends in ${secretHint(bv.password)!.slice(1)}` : 'saved') : 'not set',
+      });
+    }
+    out.push({
+      id: 'support_mailbox',
+      name: `SampCode support mailbox (${bv.user || SUPPORT_MAILBOX})`,
+      setUpIn: 'Integrations',
+      state: box.enabled ? 'connected' : box.switchedOn ? 'incomplete' : 'off',
+      stateText: box.enabled
+        ? 'On'
+        : box.switchedOn
+          ? `Incomplete${box.missing.length ? ` (missing ${box.missing.join(', ')})` : ''}`
+          : 'Not set up',
+      details: boxDetails,
+      usedFor: box.enabled
+        ? 'Support tickets to the support address, and support emails to members: ticket received, status updates and chat replies.'
+        : 'Nothing yet: support emails use the platform mail server until it is set up.',
+      inUse: false,
+      editHref: manages ? '/settings/integrations' : null,
+    });
     return out;
   }
 

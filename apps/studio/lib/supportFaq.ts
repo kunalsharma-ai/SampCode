@@ -553,6 +553,7 @@ export const FAQS: FaqItem[] = [
       'Chat with support: write your question; replies appear in the chat and in the bell.',
       'Raise a ticket: add a subject, full details, screenshots or files, your email, phone and priority.',
       'The team will connect with you within 24 to 48 hours with a resolution. Track your tickets under My tickets.',
+      'You get emails from support@sampledge.com: a confirmation with your ticket number, every status change, and replies to your support chat. Reply to those emails to add details.',
     ],
     keywords: 'contact support help ticket chat email phone',
   },

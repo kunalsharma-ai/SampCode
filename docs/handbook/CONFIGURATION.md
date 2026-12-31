@@ -35,6 +35,7 @@ are ignored, and the API logs a warning naming any that are still set.
 | Twilio (`twilio`)                    | account SID, auth token, caller ID (phone dialer), SMS sender, callback address                                                |
 | SMTP email (`smtp`)                  | server (default `smtppro.zoho.in`), port (465/587), encryption (ssl/starttls), sender, password, from name; wins over SendGrid |
 | SendGrid (`sendgrid`)                | API key, from address, from name                                                                                               |
+| Support mailbox (`support_mailbox`)  | SMTP server, port, encryption, mailbox (default support@sampledge.com), password, from name; support tickets and member emails |
 | Stripe (`stripe`)                    | secret key, webhook signing secret, plan prices, API version, plan after a subscription ends                                   |
 | Amazon S3 (`s3`)                     | bucket, region, folder, KMS key, access key ID and secret (outside AWS)                                                        |
 | SampAudience (`sampleon`)            | address, client ID, client secret, outcome secret                                                                              |

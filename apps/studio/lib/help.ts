@@ -130,7 +130,7 @@ const entries = {
     how: [
       'FAQ & setup guides: type what you want to do (for example "vendor link" or "SMTP") and open an answer for its steps.',
       'Chat with support: write your question; replies show here, in the bell and as a number next to Support Assistance in the menu.',
-      'Raise a ticket: give a subject, full details, screenshots or files, your email, phone and priority. It is emailed to support@sampledge.com and the team connects within 24 to 48 hours.',
+      'Raise a ticket: give a subject, full details, screenshots or files, your email, phone and priority. It is emailed to support@sampledge.com, you get a confirmation email with the ticket number from support@sampledge.com, and the team connects within 24 to 48 hours.',
       'My tickets: follow the status of your tickets.',
     ],
     where:

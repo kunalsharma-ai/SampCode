@@ -116,6 +116,14 @@ const CHECKS: Record<IntegrationKey, Checker> = {
     }
   },
 
+  async support_mailbox(v) {
+    // The same sign-in check as the shared SMTP server; nothing is sent.
+    const r = await CHECKS.smtp(v);
+    return r.ok
+      ? { ok: true, message: `${r.message.replace(/ Emails will come from that address\.$/, '')} Support emails will come from ${v.user}.` }
+      : r;
+  },
+
   async sendgrid(v) {
     // Lists the key's permissions; nothing is sent.
     const r = await call(`${base(config().SENDGRID_API_BASE)}/v3/scopes`, { headers: { Authorization: `Bearer ${v.apiKey}` } });

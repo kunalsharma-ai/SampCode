@@ -79,9 +79,15 @@ export function SupportInbox({ initialChat, initialTicket }: { initialChat?: str
     loadChat();
     loadLists();
   };
-  const setTicketStatus = async (t: InboxTicket, status: TicketView['status']) => {
-    await api(`/support/inbox/tickets/${t.id}`, { method: 'PATCH', body: { status } }).catch(setError);
+  /** Changes the status (and emails the member from support@sampledge.com, with the message when one is written). */
+  const setTicketStatus = async (t: InboxTicket, status: TicketView['status'], note?: string) => {
+    let ok = true;
+    await api(`/support/inbox/tickets/${t.id}`, { method: 'PATCH', body: { status, ...(note ? { note } : {}) } }).catch((e) => {
+      ok = false;
+      setError(e);
+    });
     loadLists();
+    return ok;
   };
   const resend = async (t: InboxTicket) => {
     await api(`/support/inbox/tickets/${t.id}/resend`, { method: 'POST' }).catch(setError);
@@ -199,7 +205,7 @@ export function SupportInbox({ initialChat, initialTicket }: { initialChat?: str
               tickets={shownTickets}
               inbox
               openId={initialTicket}
-              onStatus={(t, s) => void setTicketStatus(t, s)}
+              onStatus={(t, s, note) => setTicketStatus(t, s, note)}
               onResend={(t) => void resend(t)}
             />
           ) : null}

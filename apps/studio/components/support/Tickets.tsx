@@ -3,8 +3,8 @@
  * Support tickets as a list: the member's own (My tickets) or every organization's (Support inbox, where the
  * support team changes the status and sends a ticket's email again).
  */
-import { Fragment, useState } from 'react';
-import { ChevronDown, Paperclip, RotateCcw } from 'lucide-react';
+import { Fragment, useEffect, useState } from 'react';
+import { ChevronDown, Mail, Paperclip, RotateCcw, Send } from 'lucide-react';
 import { PRIORITY_LABEL, type TicketView } from './TicketForm';
 
 export const TICKET_STATUS: Record<TicketView['status'], { label: string; cls: string }> = {
@@ -19,6 +19,74 @@ const EMAIL_STATE: Record<TicketView['emailState'], { label: string; cls: string
   FAILED: { label: 'Email failed', cls: 'bad' },
   NOT_CONFIGURED: { label: 'Email not sent (no mail server)', cls: 'warn' },
 };
+
+const MEMBER_EMAIL: Record<NonNullable<TicketView['memberEmail']>['state'], { label: string; cls: string }> = {
+  SENT: { label: 'emailed to member', cls: 'good' },
+  FAILED: { label: 'email to member failed', cls: 'bad' },
+  NOT_CONFIGURED: { label: 'not emailed to member (no mail server)', cls: 'warn' },
+};
+
+function MemberEmailBadge({ t }: { t: TicketView }) {
+  if (!t.memberEmail) return null;
+  const m = MEMBER_EMAIL[t.memberEmail.state];
+  const what = t.memberEmail.kind === 'RECEIVED' ? 'Confirmation' : 'Status update';
+  return (
+    <span className={`badge ${m.cls}`} title={t.memberEmail.error ?? undefined} data-testid="member-email-state">
+      <Mail size={12} aria-hidden="true" /> {what} {m.label}
+    </span>
+  );
+}
+
+/** Support inbox: a message to the member, emailed from support@sampledge.com with the status. */
+function MessageMember({
+  t,
+  onStatus,
+}: {
+  t: InboxTicket;
+  onStatus: (t: InboxTicket, s: TicketView['status'], note?: string) => Promise<boolean>;
+}) {
+  const [note, setNote] = useState('');
+  const [status, setStatus] = useState<TicketView['status']>(t.status);
+  const [busy, setBusy] = useState(false);
+  // Follow the ticket when its status changes elsewhere (row select, another agent, the 15 s refresh).
+  useEffect(() => setStatus(t.status), [t.status]);
+  return (
+    <div className="stack" style={{ gap: 6 }} data-testid="message-member">
+      <label className="field small" htmlFor={`note-${t.id}`} style={{ margin: 0 }}>
+        Message to the member (emailed to {t.email} from support@sampledge.com)
+        <textarea
+          id={`note-${t.id}`}
+          rows={3}
+          maxLength={2000}
+          value={note}
+          placeholder="For example: we found the cause and fixed the vendor link. Please try again."
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </label>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <select aria-label={`New status of ${t.number}`} value={status} onChange={(e) => setStatus(e.target.value as TicketView['status'])}>
+          {(Object.keys(TICKET_STATUS) as TicketView['status'][]).map((s) => (
+            <option key={s} value={s}>
+              {TICKET_STATUS[s].label}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="primary"
+          disabled={busy || !note.trim()}
+          onClick={async () => {
+            setBusy(true);
+            if (await onStatus(t, status, note.trim())) setNote('');
+            setBusy(false);
+          }}
+        >
+          <Send size={14} aria-hidden="true" /> {busy ? 'Sending…' : 'Send to member'}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export type InboxTicket = TicketView & { member?: string; organization?: string };
 
@@ -35,7 +103,8 @@ export function TicketList({
   tickets: InboxTicket[];
   inbox?: boolean;
   openId?: string | null;
-  onStatus?: (t: InboxTicket, status: TicketView['status']) => void;
+  /** Changes the status; the member is emailed from support@sampledge.com (with the message, when given). */
+  onStatus?: (t: InboxTicket, status: TicketView['status'], note?: string) => Promise<boolean>;
   onResend?: (t: InboxTicket) => void;
 }) {
   const [open, setOpen] = useState<string | null>(openId ?? null);
@@ -76,7 +145,8 @@ export function TicketList({
                       <select
                         aria-label={`Status of ${t.number}`}
                         value={t.status}
-                        onChange={(e) => onStatus(t, e.target.value as TicketView['status'])}
+                        title="Changing the status emails the member"
+                        onChange={(e) => void onStatus(t, e.target.value as TicketView['status'])}
                       >
                         {(Object.keys(TICKET_STATUS) as TicketView['status'][]).map((s) => (
                           <option key={s} value={s}>
@@ -114,8 +184,12 @@ export function TicketList({
                           <span className={`badge ${EMAIL_STATE[t.emailState].cls}`} title={t.emailError ?? undefined}>
                             {EMAIL_STATE[t.emailState].label}
                           </span>
+                          <MemberEmailBadge t={t} />
                         </div>
                         {t.emailState !== 'SENT' && t.emailError ? <div className="muted small">{t.emailError}</div> : null}
+                        {t.memberEmail && t.memberEmail.state !== 'SENT' && t.memberEmail.error && t.memberEmail.error !== t.emailError ? (
+                          <div className="muted small">{t.memberEmail.error}</div>
+                        ) : null}
                         {t.attachments.length ? (
                           <ul className="support-files">
                             {t.attachments.map((a) => (
@@ -131,13 +205,17 @@ export function TicketList({
                         ) : (
                           <span className="muted small">No attachments.</span>
                         )}
-                        {inbox && onResend && t.emailState !== 'SENT' ? (
+                        {inbox &&
+                        onResend &&
+                        (t.emailState !== 'SENT' || (t.memberEmail?.kind === 'RECEIVED' && t.memberEmail.state !== 'SENT')) ? (
                           <div>
                             <button type="button" onClick={() => onResend(t)}>
-                              <RotateCcw size={14} aria-hidden="true" /> Send email to support again
+                              <RotateCcw size={14} aria-hidden="true" />{' '}
+                              {t.emailState !== 'SENT' ? 'Send email to support again' : 'Send the confirmation to the member again'}
                             </button>
                           </div>
                         ) : null}
+                        {inbox && onStatus ? <MessageMember t={t} onStatus={onStatus} /> : null}
                       </div>
                     </td>
                   </tr>
