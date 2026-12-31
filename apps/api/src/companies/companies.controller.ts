@@ -9,7 +9,7 @@ import { parseBody } from '../common/validation';
 import type { AuthUser } from '../auth/auth.types';
 import { CAN_EDIT } from '../auth/decorators';
 import { URL_TEMPLATE, statusMap } from '../integrations/integration-config';
-import { API_REQUIRED_FIELDS, CONTACT_LIMITS, checkCompanyContact, checkPhone, findCountry } from '@zapx/survey-schema';
+import { API_REQUIRED_FIELDS, CONTACT_LIMITS, checkCompanyContact, checkPhone, findCountry, logoDataUrl } from '@zapx/survey-schema';
 
 const READERS = ['ADMIN', 'PROGRAMMER', 'VIEWER'] as const;
 const KINDS = ['CLIENT', 'VENDOR', 'BOTH'] as const;
@@ -62,6 +62,11 @@ export const companySchema = z
     address: optionalText(CONTACT_LIMITS.addressMax),
     country: optionalText(80),
     notes: optionalText(CONTACT_LIMITS.notesMax),
+    /** Company logo (Kunal 2026-12-31): PNG, JPEG or WebP data URL, 200 KB at most; empty or null removes it. */
+    logo: logoDataUrl
+      .nullish()
+      .or(z.literal('').transform(() => null))
+      .transform((v) => v ?? null),
     /** Vendors: redirect end link per outcome status. */
     staticUrls: statusMap(URL_TEMPLATE).prefault({}),
     statusWords: statusMap(z.string().min(1).max(60)).prefault({}),

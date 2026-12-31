@@ -2757,3 +2757,48 @@ button.au-help-tile:hover:not(:disabled) {
     display: none;
   }
 }
+
+/* Company logo (Kunal 2026-12-31). */
+.au-company-logo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px dashed var(--q-border);
+}
+.au-company-logo-box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--q-text) 6%, var(--q-surface));
+  color: var(--q-text-muted);
+}
+.au-company-logo-box img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.au-company-logo-pick {
+  position: relative;
+  cursor: pointer;
+}
+.au-company-logo-pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.au-company-logo-sm {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  border-radius: 7px;
+  vertical-align: middle;
+  margin-right: 8px;
+  background: #fff;
+}

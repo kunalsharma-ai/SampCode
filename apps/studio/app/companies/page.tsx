@@ -23,6 +23,7 @@ import {
   COMPANY_FORM_REQUIRED_FIELDS,
   CONTACT_LIMITS,
   checkCompanyContact,
+  LOGO_MAX_BYTES,
   checkPhone,
   checkRedirectUrl,
   checkUidParam,
@@ -50,6 +51,7 @@ const empty = (kind: CompanyKind): Draft => ({
   address: '',
   country: '',
   notes: '',
+  logo: null,
   staticUrls: {},
   statusWords: {},
   uidParam: 'uid',
@@ -230,6 +232,7 @@ export default function CompaniesPage() {
                 {shown.map((c) => (
                   <tr key={c.id} data-testid={`company-${c.name}`}>
                     <td>
+                      {c.logo ? <img className="au-company-logo-sm" src={c.logo} alt="" /> : null}
                       <strong>{c.name}</strong>
                     </td>
                     <td>{c.contactName ?? '—'}</td>
@@ -461,8 +464,10 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
             {fieldError('kind')}
           </fieldset>
           <FormStep n={2} title="Name and who to talk to">
-            The company&apos;s name and the person you deal with there. Pick the country first, then the phone code fills in by itself.
+            The company&apos;s name and logo, and the person you deal with there. Pick the country first, then the phone code fills in by
+            itself.
           </FormStep>
+          <CompanyLogo logo={d.logo ?? null} name={d.name} onChange={(logo) => set({ logo })} />
           <div className="sc-company-grid">
             {/* ids on the inputs let a failed save focus the first wrong field */}
             <label className="field">
@@ -723,6 +728,56 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
         />
       </div>
     </section>
+  );
+}
+
+/** Company logo (Kunal 2026-12-31): PNG, JPEG or WebP up to 200 KB, the same rule as survey logos. */
+function CompanyLogo({ logo, name, onChange }: { logo: string | null; name: string; onChange: (logo: string | null) => void }) {
+  const [problem, setProblem] = useState<string | null>(null);
+  const pick = (file: File | undefined) => {
+    setProblem(null);
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) return setProblem('Use a PNG, JPEG or WebP picture.');
+    if (file.size > LOGO_MAX_BYTES) return setProblem(`The logo must be ${Math.round(LOGO_MAX_BYTES / 1000)} KB or smaller.`);
+    const reader = new FileReader();
+    reader.onload = () => onChange(String(reader.result));
+    reader.onerror = () => setProblem('That file could not be read. Try another picture.');
+    reader.readAsDataURL(file);
+  };
+  return (
+    <div className="au-company-logo" data-testid="company-logo">
+      <span className="au-company-logo-box">
+        {logo ? <img src={logo} alt={`${name || 'Company'} logo`} /> : <Building2 size={26} aria-hidden="true" />}
+      </span>
+      <div className="stack" style={{ gap: 6 }}>
+        <strong>Company logo</strong>
+        <span className="muted small">Optional. PNG, JPEG or WebP, up to 200 KB. It shows next to the name in the list.</span>
+        <span className="row" style={{ gap: 8 }}>
+          <label className="btn au-company-logo-pick">
+            {logo ? 'Change logo' : 'Upload logo'}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              aria-label="Company logo"
+              onChange={(e) => {
+                pick(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+          </label>
+          {logo ? (
+            <button type="button" className="link" onClick={() => onChange(null)}>
+              Remove logo
+            </button>
+          ) : null}
+        </span>
+        {problem ? (
+          <span className="error-text small" role="alert">
+            {problem}
+          </span>
+        ) : null}
+      </div>
+    </div>
   );
 }
 

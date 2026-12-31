@@ -362,6 +362,9 @@ model Company {
   address     String?
   country     String?
   notes       String?
+  /// Company logo (Kunal 2026-12-31) as a small data URL: PNG, JPEG or WebP, 200 KB at most (same rule as survey
+  /// logos; SVG can carry script). Shown on the Companies list and form.
+  logo        String?
   /// Vendors: redirect end link per outcome status, e.g. {"complete": "https://…&uid=[UID]"}.
   staticUrls  Json        @default("{}")
   /// Vendors: words sent for [STATUS] per outcome.

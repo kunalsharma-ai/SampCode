@@ -23,6 +23,8 @@ export interface Company {
   address: string | null;
   country: string | null;
   notes: string | null;
+  /** Company logo (Kunal 2026-12-31): a PNG, JPEG or WebP data URL, 200 KB at most. */
+  logo?: string | null;
   staticUrls: StatusMap;
   statusWords: StatusMap;
   uidParam: string | null;
