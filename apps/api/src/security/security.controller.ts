@@ -8,6 +8,7 @@ import {
   SECURITY_KEYS,
   SECURITY_LEVEL_LABEL,
   SECURITY_SETUP_LINK,
+  securitySetupLink,
   readSecurityLayer,
   resolveSecurity,
   type SecurityLayer,
@@ -44,6 +45,8 @@ function catalog(setup: SecuritySetup) {
     ipinfo: setup.ipinfo && !setup.externalBlocked,
     unavailable: unavailableSecurity(setup),
     setupLink: SECURITY_SETUP_LINK,
+    /** Where each check's missing setup is done (camera checks: the plan, ADR 0088). */
+    setupLinks: Object.fromEntries(SECURITY_KEYS.map((k) => [k, securitySetupLink(k)])),
   };
 }
 
@@ -103,7 +106,7 @@ export class SecurityController {
   private tenant(user: AuthUser) {
     return this.prisma.tenant.findUniqueOrThrow({
       where: { id: user.tenantId },
-      select: { securityDefaults: true, blockExternalProcessors: true },
+      select: { securityDefaults: true, blockExternalProcessors: true, plan: true, featureOverrides: true },
     });
   }
 

@@ -2087,6 +2087,10 @@ input.nx-rule-message {
   color: var(--warn, #b45309);
   border: 1px solid currentColor;
 }
+/* Camera checks (ADR 0088): a calm tag, not a warning. */
+.sec-badge.sec-badge-camera {
+  color: var(--accent, #6366f1);
+}
 @media (max-width: 560px) {
   .sec-grid {
     grid-template-columns: 1fr;

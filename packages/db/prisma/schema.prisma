@@ -629,6 +629,9 @@ model Response {
   networkFlags String[]  @default([])
   /// Browser time zone (IANA name), recorded when the Timezone tracking security check is on (ADR 0075).
   timeZone     String?
+  /// Camera checks (ADR 0088), only after the respondent agreed: {consent, consentAt, checks, entry, pages:
+  /// {pageId: summary}}. Frame counts and expression averages worked out on the device; never a picture.
+  camera       Json?
   /// Device telemetry at entry (ADR 0082): {os, osVersion, browser, browserVersion, model?, screen, viewport,
   /// pixelRatio, languages, timeZone, touchPoints, cores?, memoryGb?, connection?, app?}. Readable, coarse values
   /// every site can read; no network address, no hardware id.

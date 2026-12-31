@@ -3,7 +3,7 @@ import type { OnModuleDestroy, OnModuleInit } from '../http/lifecycle';
 import type { Prisma, SubscriptionPlan } from '@zapx/db';
 import { type PrismaService } from '../common/prisma.service';
 import { PLANS, PLAN_CODES, isPlanCode, planOf, type PlanLimits } from '../plans/plans';
-import { allFeatures } from './features';
+import { LATER_FEATURES, allFeatures } from './features';
 import { createManySkipDuplicates } from '../common/mongo-compat';
 
 export interface CatalogPlan {
@@ -60,7 +60,7 @@ export class PlanCatalogService implements OnModuleInit, OnModuleDestroy {
 
   async ensureDefaults() {
     try {
-      if (await this.prisma.subscriptionPlan.count()) return;
+      if (await this.prisma.subscriptionPlan.count()) return await this.addLaterFeatures();
       await createManySkipDuplicates(
         this.prisma.subscriptionPlan,
         'SubscriptionPlan',
@@ -75,6 +75,27 @@ export class PlanCatalogService implements OnModuleInit, OnModuleDestroy {
       );
     } catch (e) {
       this.log.warn(`Could not write the built-in plans: ${(e as Error).message}`);
+    }
+  }
+
+  /** Features added after the plans were saved (LATER_FEATURES) join plans not changed since. */
+  private async addLaterFeatures() {
+    for (const f of LATER_FEATURES) {
+      const added = new Date(f.added);
+      const plans = await this.prisma.subscriptionPlan.findMany({ where: { updatedAt: { lt: added } } });
+      for (const p of plans) {
+        const web = allFeatures('web').includes(f.key) && !p.webFeatures.includes(f.key);
+        const mobile = allFeatures('mobile').includes(f.key) && !p.mobileFeatures.includes(f.key);
+        if (!web && !mobile) continue;
+        await this.prisma.subscriptionPlan.update({
+          where: { code: p.code },
+          data: {
+            ...(web ? { webFeatures: [...p.webFeatures, f.key] } : {}),
+            ...(mobile ? { mobileFeatures: [...p.mobileFeatures, f.key] } : {}),
+          },
+        });
+        this.log.log(`Plan ${p.code}: added the new feature ${f.key}`);
+      }
     }
   }
 

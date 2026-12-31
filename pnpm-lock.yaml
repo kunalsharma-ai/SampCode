@@ -195,6 +195,9 @@ importers:
       '@mediapipe/tasks-vision':
         specifier: 1.5.0
         version: 1.5.0
+      '@zapx/quality-core':
+        specifier: workspace:*
+        version: link:../../packages/quality-core
       '@zapx/survey-renderer':
         specifier: workspace:*
         version: link:../../packages/survey-renderer

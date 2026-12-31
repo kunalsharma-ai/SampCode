@@ -507,9 +507,10 @@ const entries = {
   },
   'tab.security': {
     title: 'Security checks',
-    what: 'The entry security checks of this survey (gate, captcha, duplicates, TOR, geolocation and more): set once for the whole survey, with optional overrides per vendor.',
+    what: 'The entry security checks of this survey (gate, captcha, duplicates, TOR, geolocation, eye tracking, face coding and more): set once for the whole survey, with optional overrides per vendor.',
     how: [
       'Set the checks for the whole survey; they apply to every respondent.',
+      'Eye tracking and face coding use the webcam: respondents are asked first, and the picture never leaves their device. Only numbers are kept (attention share, one person in view, expression averages) and they appear as camera columns in exports.',
       'Override single checks for a vendor in Vendor overrides if that vendor needs something different.',
       "Defaults for new surveys are in Settings > Security checks; a vendor company's own choices are on the Companies page.",
     ],

@@ -242,7 +242,7 @@ export const PROVIDERS: Array<[Token, Factory]> = [
       ),
   ],
   [NetworkReputationService, (get) => new NetworkReputationService(get(PrismaService))],
-  [EntrySecurity, (get) => new EntrySecurity(get(PrismaService), get(NetworkReputationService))],
+  [EntrySecurity, (get) => new EntrySecurity(get(PrismaService), get(NetworkReputationService), get(PlanCatalogService))],
   [TranscriptionService, (get) => new TranscriptionService(get(PrismaService), get(FileStore))],
   [
     PhoneService,

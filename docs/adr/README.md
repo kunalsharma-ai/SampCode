@@ -91,6 +91,7 @@ they are accepted; a later record supersedes an earlier one.
 | [0084](0084-team-members-and-guests-added-separately.md)       | Team members and viewers or interviewers are added in separate forms                     | Accepted                                               |
 | [0085](0085-viewer-surveys-per-survey.md)                      | Viewers see only ticked surveys, and only Live, On hold or Closed                        | Accepted                                               |
 | [0086](0086-vendor-cards-and-offers.md)                        | Vendor cards and per-vendor offers (CPI, completes, LOI, IR per country)                 | Accepted                                               |
+| [0088](0088-camera-security-checks.md)                         | Eye tracking and face coding as camera security checks, with consent and plan            | Accepted                                               |
 | [0089](0089-project-manager-and-sales-person.md)               | Project manager and sales person on client companies, in Reports                         | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.
