@@ -288,8 +288,14 @@ th.num,
 /* ---------------------------------------------------------------- 5. Motion */
 /* Each page fades and rises in when it opens (the wrapper is keyed by address in the shell). */
 .au-page {
-  animation: au-page-in var(--q-dur-slow) var(--q-ease-out) both;
+  /* Fade only: a transform here would make pop-ups opened during the entrance sit off-centre. */
+  animation: au-fade-in var(--q-dur-slow) var(--q-ease-out) both;
   min-width: 0;
+}
+@keyframes au-fade-in {
+  from {
+    opacity: 0;
+  }
 }
 @keyframes au-page-in {
   from {
@@ -302,10 +308,13 @@ th.num,
   }
 }
 /* Dashboard cards and KPI tiles arrive one after another. */
-.au-page .nx-dash-cards > *,
-.au-page .nx-kpis > *,
-.au-page .nx-rail > * {
+.au-page .nx-kpis > * {
   animation: au-page-in var(--q-dur-slow) var(--q-ease-out) both;
+}
+/* Cards that can open pop-ups fade without moving. */
+.au-page .nx-dash-cards > *,
+.au-page .nx-rail > * {
+  animation: au-fade-in var(--q-dur-slow) var(--q-ease-out) both;
 }
 .au-page .nx-dash-cards > :nth-child(2),
 .au-page .nx-kpis > :nth-child(2),
