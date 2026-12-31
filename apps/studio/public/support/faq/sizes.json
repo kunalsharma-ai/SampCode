@@ -1,0 +1,194 @@
+{
+  "add-company": {
+    "w": 1192,
+    "h": 320
+  },
+  "add-company-2": {
+    "w": 1192,
+    "h": 1342
+  },
+  "add-question": {
+    "w": 1192,
+    "h": 1101
+  },
+  "add-question-2": {
+    "w": 1036,
+    "h": 956
+  },
+  "analysis": {
+    "w": 1192,
+    "h": 377
+  },
+  "api-keys-integrations": {
+    "w": 1192,
+    "h": 785
+  },
+  "appearance": {
+    "w": 1440,
+    "h": 320
+  },
+  "automation": {
+    "w": 1192,
+    "h": 512
+  },
+  "contact-support": {
+    "w": 1192,
+    "h": 469
+  },
+  "contact-support-2": {
+    "w": 1192,
+    "h": 745
+  },
+  "copy-survey": {
+    "w": 1192,
+    "h": 326
+  },
+  "copy-survey-2": {
+    "w": 736,
+    "h": 362
+  },
+  "design": {
+    "w": 1192,
+    "h": 320
+  },
+  "emails-not-sent": {
+    "w": 1192,
+    "h": 594
+  },
+  "emails-not-sent-2": {
+    "w": 1192,
+    "h": 320
+  },
+  "export": {
+    "w": 1192,
+    "h": 379
+  },
+  "first-survey": {
+    "w": 736,
+    "h": 840
+  },
+  "interviewer-access": {
+    "w": 1192,
+    "h": 320
+  },
+  "invite": {
+    "w": 1192,
+    "h": 320
+  },
+  "invoice": {
+    "w": 1192,
+    "h": 926
+  },
+  "languages": {
+    "w": 1192,
+    "h": 427
+  },
+  "links": {
+    "w": 1192,
+    "h": 720
+  },
+  "multi-country": {
+    "w": 1192,
+    "h": 495
+  },
+  "not-available": {
+    "w": 1192,
+    "h": 981
+  },
+  "old-screen": {
+    "w": 1192,
+    "h": 320
+  },
+  "password": {
+    "w": 1192,
+    "h": 453
+  },
+  "password-2": {
+    "w": 1440,
+    "h": 441
+  },
+  "permissions": {
+    "w": 1192,
+    "h": 430
+  },
+  "phone-survey": {
+    "w": 736,
+    "h": 899
+  },
+  "plan": {
+    "w": 1192,
+    "h": 339
+  },
+  "publish": {
+    "w": 949,
+    "h": 820
+  },
+  "quality": {
+    "w": 1192,
+    "h": 569
+  },
+  "question-bank": {
+    "w": 1192,
+    "h": 463
+  },
+  "quotas": {
+    "w": 1192,
+    "h": 1120
+  },
+  "quotas-2": {
+    "w": 1192,
+    "h": 320
+  },
+  "redirects": {
+    "w": 1192,
+    "h": 504
+  },
+  "reports": {
+    "w": 1440,
+    "h": 640
+  },
+  "roles": {
+    "w": 1192,
+    "h": 549
+  },
+  "security-checks": {
+    "w": 1192,
+    "h": 725
+  },
+  "setup-order": {
+    "w": 1440,
+    "h": 405
+  },
+  "skip-logic": {
+    "w": 1192,
+    "h": 320
+  },
+  "smtp": {
+    "w": 1192,
+    "h": 885
+  },
+  "status": {
+    "w": 1192,
+    "h": 320
+  },
+  "test-survey": {
+    "w": 1192,
+    "h": 720
+  },
+  "vendor-links": {
+    "w": 1192,
+    "h": 462
+  },
+  "welcome-end": {
+    "w": 1192,
+    "h": 606
+  },
+  "welcome-end-2": {
+    "w": 1192,
+    "h": 320
+  },
+  "welcome-end-3": {
+    "w": 1192,
+    "h": 320
+  }
+}

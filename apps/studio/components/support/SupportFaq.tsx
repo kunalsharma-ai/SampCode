@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { ChevronDown, MessageCircle, Search, Ticket } from 'lucide-react';
 import { FAQ_AREAS, allFaqs, searchFaqs, type FaqItem } from '@/lib/supportFaq';
+import { FaqPictures } from './FaqPictures';
 
 export function SupportFaq({
   superAdmin,
@@ -146,6 +147,7 @@ function FaqEntry({
               ))}
             </ol>
           ) : null}
+          {item.images?.length ? <FaqPictures images={item.images} /> : null}
           {item.tip ? (
             <p className="muted small" style={{ margin: 0 }}>
               Tip: {item.tip}

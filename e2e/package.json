@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "faq:images": "playwright test -c faq-shots.config.ts faq-images"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
