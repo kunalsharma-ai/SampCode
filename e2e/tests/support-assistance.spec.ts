@@ -142,6 +142,8 @@ test('FAQ search, chat with the support team, and a support ticket with the 24 t
     .getByTestId('support-inbox')
     .getByRole('button', { name: /Tickets/ })
     .click();
+  // The inbox loaded before the ticket was raised: refresh instead of waiting for the 15 s poll.
+  await page.getByTestId('support-inbox').getByRole('button', { name: 'Refresh' }).click();
   const inbox = page.getByTestId('inbox-tickets');
   await expect(inbox).toContainText(number);
   await inbox.getByLabel(`Status of ${number}`).selectOption('IN_PROGRESS');
