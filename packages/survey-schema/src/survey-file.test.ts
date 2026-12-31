@@ -5,6 +5,7 @@ import {
   THEME_PRESETS,
   applyThemePreset,
   defaultPresentation,
+  fromJsonString,
   readSurveyFile,
   themeSchema,
 } from './index.js';
@@ -23,6 +24,21 @@ describe('SampCode survey files', () => {
     expect(readSurveyFile('nope')).toMatchObject({ ok: false });
     expect(readSurveyFile('{"hello":1}')).toMatchObject({ ok: false });
     expect(readSurveyFile(JSON.stringify({ format: SURVEY_FILE_FORMAT, definition: { pages: 'x' } }))).toMatchObject({ ok: false });
+  });
+
+  it('reads a survey sent as a JSON string (Kunal 2026-12-31)', () => {
+    // The whole file as a string, and twice encoded.
+    const once = readSurveyFile(JSON.stringify(JSON.stringify(definition)));
+    expect(once.ok && once.definition.pages.length).toBe(definition.pages.length);
+    const twice = readSurveyFile(JSON.stringify(JSON.stringify(JSON.stringify(definition))));
+    expect(twice.ok).toBe(true);
+    // A survey file whose definition is a JSON string.
+    const wrapped = readSurveyFile(JSON.stringify({ format: SURVEY_FILE_FORMAT, definition: JSON.stringify(definition) }));
+    expect(wrapped.ok).toBe(true);
+    // Text that is not JSON inside stays an error, and plain strings are left alone.
+    expect(readSurveyFile(JSON.stringify('{not json'))).toMatchObject({ ok: false });
+    expect(fromJsonString('hello')).toBe('hello');
+    expect(fromJsonString(42)).toBe(42);
   });
 });
 

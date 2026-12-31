@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { config } from '../config';
 import type { Prisma } from '@zapx/db';
-import { SURVEY_FOOTER_MAX } from '@zapx/survey-schema';
+import { SURVEY_FOOTER_MAX, fromJsonString } from '@zapx/survey-schema';
 import { type PrismaService } from '../common/prisma.service';
 import { type AuditService } from '../common/audit.service';
 import { type AccessService, isScoped } from '../common/access.service';
@@ -55,8 +55,14 @@ const createSchema = z.object({
   template: z.string().max(60).optional(),
   libraryItemId: z.string().max(60).optional(),
   /** Start from an imported survey file (a SampCode survey export: definition and optional design). */
-  definition: z.unknown().optional(),
-  presentation: z.unknown().optional(),
+  definition: z
+    .unknown()
+    .optional()
+    .transform((v) => (v === undefined ? undefined : fromJsonString(v))),
+  presentation: z
+    .unknown()
+    .optional()
+    .transform((v) => (v === undefined ? undefined : fromJsonString(v))),
   /** Title shown to respondents (issue #135); the client's default or the survey name when left out. */
   title: z.string().trim().min(1, 'Enter the survey title').max(200).optional(),
   /** Footer under the survey; '' for none; the client's default when left out. */
@@ -87,7 +93,15 @@ function designOnly(definition: unknown): unknown {
 
 const duplicateSchema = z.object({ name: z.string().trim().min(1).max(200).optional(), projectId: z.string().max(60).optional() });
 const SURVEY_SORTS = ['edited', 'created', 'name', 'responses'] as const;
-const draftSchema = z.object({ definition: z.unknown(), presentation: z.unknown().optional(), expectedUpdatedAt: z.string().optional() });
+// The definition and design may be sent as JSON objects or as JSON strings (Kunal 2026-12-31).
+const draftSchema = z.object({
+  definition: z.unknown().transform(fromJsonString),
+  presentation: z
+    .unknown()
+    .optional()
+    .transform((v) => (v === undefined ? undefined : fromJsonString(v))),
+  expectedUpdatedAt: z.string().optional(),
+});
 const presentationBody = z.object({ presentation: z.unknown(), expectedUpdatedAt: z.string().optional() });
 const quotaTargetSchema = z.object({ target: z.number().int().min(0).max(10_000_000).nullable() });
 const statusSchema = z.object({ status: z.enum(['LIVE', 'PAUSED', 'CLOSED', 'INVOICING']) });

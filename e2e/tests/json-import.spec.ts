@@ -157,4 +157,20 @@ test('JSON tab: line numbers, problems by line, save opens Build with the new qu
   await expect(page.getByRole('tab', { name: 'Build' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('import-done')).toContainText('Programmer import complete');
   await expect.poll(async () => (await getDraft()).definition.pages[2].questions[0].text).toBe('Fourth edited in XML?');
+
+  // Kunal 2026-12-31: the survey can also be pasted as a JSON string ("{\"schemaVersion\":1,…}"), as APIs and
+  // databases hand it over. It is read as the JSON inside it.
+  await page.getByRole('tab', { name: 'JSON' }).click();
+  const asString = {
+    ...good,
+    pages: [...good.pages, { id: 'P3', questions: [{ id: 'Q5', type: 'open', text: 'Fifth from a JSON string?' }] }],
+  };
+  await box.fill(JSON.stringify(JSON.stringify(asString)));
+  await page.getByRole('button', { name: 'Save JSON' }).click();
+  await expect(page.getByRole('tab', { name: 'Build' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('import-new-questions')).toHaveText('New: Q5 (page 3).');
+  // The API takes a JSON string for the definition too.
+  const last = (await getDraft()).updatedAt;
+  await call(`/surveys/${survey.id}/draft`, { definition: JSON.stringify(definition), expectedUpdatedAt: last }, 'put');
+  expect((await getDraft()).definition.pages).toHaveLength(definition.pages.length);
 });
