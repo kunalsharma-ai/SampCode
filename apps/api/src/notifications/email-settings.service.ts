@@ -22,7 +22,8 @@ import { isPrivateAddress } from '../common/net-guard';
 import { config } from '../config';
 import type { AuthUser } from '../auth/auth.types';
 import { type SecretBox } from '../platform/secret-box';
-import { integration, smtpHostProblem } from '../platform/integrations';
+import { integration, secretHint, smtpHostProblem } from '../platform/integrations';
+import { type IntegrationSettingsService } from '../platform/integration-settings.service';
 import { allQuestions, type SurveyDefinition } from '@zapx/survey-schema';
 import {
   EmailError,
@@ -88,6 +89,25 @@ const testSchema = z.object({ to: z.string().trim().toLowerCase().max(254).email
 
 export type EmailStatus = 'connected' | 'untested' | 'failed' | 'incomplete' | 'off';
 
+/**
+ * One mail account the organization can send with, wherever it was set up: its own SMTP server (this page)
+ * or the shared SMTP / SendGrid accounts (Settings > Integrations). Secrets appear only as their last four
+ * characters; the shared accounts' server details only to whoever manages Integrations.
+ */
+export interface MailAccount {
+  id: 'own' | 'shared_smtp' | 'sendgrid';
+  name: string;
+  setUpIn: 'Email (SMTP)' | 'Integrations';
+  state: EmailStatus | 'standby';
+  stateText: string;
+  details: Array<{ label: string; value: string }>;
+  usedFor: string;
+  /** Sends this organization's notification emails now. */
+  inUse: boolean;
+  /** Where it is changed, when the signed-in member may change it there. */
+  editHref: string | null;
+}
+
 interface Sender {
   provider: EmailProvider;
   fromName: string | null;
@@ -119,6 +139,7 @@ export class EmailSettingsService {
     private readonly prisma: PrismaService,
     private readonly box: SecretBox,
     private readonly audit: AuditService,
+    private readonly integrations?: IntegrationSettingsService,
   ) {}
 
   // ---- Settings -------------------------------------------------------------------------------------
@@ -154,6 +175,109 @@ export class EmailSettingsService {
     if (tested && s!.lastTestOk) return { state: 'connected', message: s!.lastTestMessage ?? 'Connected.' };
     if (tested && s!.lastTestOk === false) return { state: 'failed', message: s!.lastTestMessage ?? 'The last test failed.' };
     return { state: 'untested', message: 'Saved. Press "Test connection" or "Send test email" to check it.' };
+  }
+
+  /** Whether the member manages Settings > Integrations (and so may see the shared accounts' details). */
+  private async managesIntegrations(user: AuthUser): Promise<boolean> {
+    if (user.superAdmin) return true;
+    if (user.role !== 'ADMIN' || !this.integrations) return false;
+    return this.integrations.isOperator(user.tenantId).catch(() => false);
+  }
+
+  /** Every mail account, own and shared, with its status and what it sends (Kunal 2026-12-30: one list). */
+  accounts(s: EmailSettings | null, manages: boolean): MailAccount[] {
+    const mode = s?.mode === 'own' ? 'own' : 'platform';
+    const service = emailService();
+    const out: MailAccount[] = [];
+
+    const own = this.status(s?.mode === 'own' ? s : s ? { ...s, mode: 'own' } : null);
+    const ownSet = !!s?.smtpHost;
+    out.push({
+      id: 'own',
+      name: 'Your own SMTP server',
+      setUpIn: 'Email (SMTP)',
+      state: !ownSet ? 'off' : own.state,
+      stateText: !ownSet
+        ? 'Not set up'
+        : own.state === 'connected'
+          ? 'Connected'
+          : own.state === 'failed'
+            ? 'Not working'
+            : own.state === 'incomplete'
+              ? 'Incomplete'
+              : 'Not tested yet',
+      details: ownSet
+        ? [
+            { label: 'Server', value: `${s!.smtpHost}:${s!.smtpPort ?? ''} (${s!.smtpSecurity === 'ssl' ? 'SSL/TLS' : 'STARTTLS'})` },
+            { label: 'User', value: s!.smtpUser ?? '' },
+            { label: 'From', value: s!.fromEmail || s!.smtpUser || '' },
+            {
+              label: 'Password',
+              value: s!.smtpPasswordEnc ? (s!.smtpPasswordHint ? `saved, ends in ${s!.smtpPasswordHint}` : 'saved') : 'not set',
+            },
+          ]
+        : [],
+      usedFor:
+        mode === 'own' ? "This organization's notification and automation emails." : 'Not used: the shared mail server is selected below.',
+      inUse: mode === 'own',
+      editHref: '/settings/email',
+    });
+
+    const shared = (key: 'smtp' | 'sendgrid') => {
+      const eff = integration(key);
+      const v = eff.values;
+      const on = eff.enabled;
+      const standby = key === 'sendgrid' && on && service === 'smtp';
+      const details: MailAccount['details'] = [];
+      if (eff.switchedOn || on) {
+        if (key === 'smtp') {
+          if (manages) details.push({ label: 'Server', value: `${v.host}:${v.port} (${v.security === 'ssl' ? 'SSL/TLS' : 'STARTTLS'})` });
+          details.push({ label: 'From', value: v.user || 'not set' });
+          if (manages)
+            details.push({
+              label: 'Password',
+              value: v.password ? (secretHint(v.password) ? `saved, ends in ${secretHint(v.password)!.slice(1)}` : 'saved') : 'not set',
+            });
+        } else {
+          details.push({ label: 'From', value: v.fromEmail || 'not set' });
+          if (manages)
+            details.push({
+              label: 'API key',
+              value: v.apiKey ? (secretHint(v.apiKey) ? `saved, ends in ${secretHint(v.apiKey)!.slice(1)}` : 'saved') : 'not set',
+            });
+        }
+        if (v.fromName) details.push({ label: 'From name', value: v.fromName });
+      }
+      const inUse = mode === 'platform' && service === key;
+      out.push({
+        id: key === 'smtp' ? 'shared_smtp' : 'sendgrid',
+        name: key === 'smtp' ? "SampCode's shared SMTP server" : "SampCode's shared SendGrid account",
+        setUpIn: 'Integrations',
+        state: standby ? 'standby' : on ? 'connected' : eff.switchedOn ? 'incomplete' : 'off',
+        stateText: standby
+          ? 'Standby'
+          : on
+            ? 'On'
+            : eff.switchedOn
+              ? `Incomplete${eff.missing.length ? ` (missing ${eff.missing.join(', ')})` : ''}`
+              : 'Not set up',
+        details,
+        usedFor: standby
+          ? 'Standby: the shared SMTP server is used while both are on.'
+          : on
+            ? `Invitations, reminders and "forgot password" emails${inUse ? ", and this organization's notification emails" : ''}.`
+            : 'Nothing until it is set up and switched on.',
+        inUse,
+        editHref: manages ? '/settings/integrations' : null,
+      });
+    };
+    shared('smtp');
+    shared('sendgrid');
+    return out;
+  }
+
+  private async present(user: AuthUser, s: EmailSettings | null) {
+    return { ...this.view(s), accounts: this.accounts(s, await this.managesIntegrations(user)) };
   }
 
   private view(s: EmailSettings | null) {
@@ -199,7 +323,8 @@ export class EmailSettingsService {
   }
 
   async get(user: AuthUser) {
-    return this.view(await this.row(user.tenantId));
+    await this.integrations?.refresh();
+    return this.present(user, await this.row(user.tenantId));
   }
 
   async save(user: AuthUser, body: unknown) {
@@ -258,13 +383,13 @@ export class EmailSettingsService {
       passwordChanged: !!input.smtp?.password,
       events: EMAIL_EVENT_KEYS.filter((k) => readEventSettings(saved.notifications)[k].enabled),
     });
-    return this.view(saved);
+    return this.present(user, saved);
   }
 
   /** Forgets the organization's own server (password included) and goes back to the shared one. */
   async resetServer(user: AuthUser) {
     const before = await this.row(user.tenantId);
-    if (!before) return this.view(null);
+    if (!before) return this.present(user, null);
     const saved = await this.prisma.emailSettings.update({
       where: { tenantId: user.tenantId },
       data: {
@@ -285,7 +410,7 @@ export class EmailSettingsService {
     });
     this.closeOwn(user.tenantId);
     await this.audit.record(user, 'email_settings.reset_server', 'email_settings', saved.id);
-    return this.view(saved);
+    return this.present(user, saved);
   }
 
   private async recordTest(tenantId: string, ok: boolean, message: string) {

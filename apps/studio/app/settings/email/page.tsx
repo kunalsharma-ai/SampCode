@@ -42,7 +42,20 @@ interface EventView {
   setting: EventSetting;
 }
 
+interface MailAccount {
+  id: 'own' | 'shared_smtp' | 'sendgrid';
+  name: string;
+  setUpIn: string;
+  state: Status | 'standby';
+  stateText: string;
+  details: Array<{ label: string; value: string }>;
+  usedFor: string;
+  inUse: boolean;
+  editHref: string | null;
+}
+
 interface Settings {
+  accounts: MailAccount[];
   mode: 'platform' | 'own';
   smtp: {
     host: string;
@@ -82,6 +95,43 @@ interface TestResult {
   status: Settings['status'];
 }
 
+/** A result shown right under the button that was pressed (the page is long, so a note at the top is missed). */
+interface Notice {
+  tone: 'ok' | 'warn' | 'error';
+  text: string;
+  items?: string[];
+}
+type NoticeAt = 'server' | 'events';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const HOST_RE = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
+const FIELD: Record<string, string> = {
+  mode: 'Mail server',
+  'smtp.host': 'SMTP server',
+  'smtp.port': 'Port',
+  'smtp.security': 'Security',
+  'smtp.user': 'User name',
+  'smtp.password': 'Password',
+  'smtp.fromEmail': 'From address',
+  fromName: 'From name',
+  replyTo: 'Reply-to address',
+};
+const EVENT_FIELD: Record<string, string> = {
+  extra: 'other addresses',
+  subject: 'subject',
+  body: 'email text',
+  every: 'every how many completes',
+};
+
+const ACCOUNT_BADGE: Record<MailAccount['state'], string> = {
+  connected: 'badge good',
+  untested: 'badge warn',
+  failed: 'badge bad',
+  incomplete: 'badge warn',
+  off: 'badge',
+  standby: 'badge',
+};
+
 const STATUS: Record<Status, { text: string; cls: string }> = {
   connected: { text: 'Connected', cls: 'badge good' },
   untested: { text: 'Not tested yet', cls: 'badge warn' },
@@ -92,6 +142,27 @@ const STATUS: Record<Status, { text: string; cls: string }> = {
 
 const PLACEHOLDER = /\{\{\s*([a-z]+(?:\.[a-z]+)?)\s*\}\}/gi;
 const fill = (t: string, v: Record<string, string>) => t.replace(PLACEHOLDER, (m, k: string) => v[k] ?? m);
+
+function NoticeBox({ notice, testId }: { notice: Notice | null; testId: string }) {
+  if (!notice) return null;
+  return (
+    <div
+      className={`email-notice ${notice.tone === 'ok' ? 'ok-text' : notice.tone === 'warn' ? 'warn-text' : 'error-text'} small`}
+      role={notice.tone === 'error' ? 'alert' : 'status'}
+      data-testid={testId}
+      data-tone={notice.tone}
+    >
+      {notice.text}
+      {notice.items?.length ? (
+        <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+          {notice.items.map((i) => (
+            <li key={i}>{i}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
 
 function EventCard({
   ev,
@@ -231,10 +302,9 @@ export default function EmailSettingsPage() {
   const [replyTo, setReplyTo] = useState('');
   const [events, setEvents] = useState<Record<string, EventSetting>>({});
   const [testTo, setTestTo] = useState('');
-  const [result, setResult] = useState<TestResult | null>(null);
+  const [notice, setNotice] = useState<{ at: NoticeAt; notice: Notice } | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
   const apply = useCallback((next: Settings) => {
@@ -261,17 +331,82 @@ export default function EmailSettingsPage() {
     void loadMessages();
   }, [me, apply, loadMessages]);
 
-  const run = async (fn: () => Promise<void>) => {
+  const eventLabel = useCallback((key: string) => s?.events.find((x) => x.key === key)?.label ?? key, [s]);
+
+  /** An API error as a plain-language note: "Not saved" with one line per wrong field. */
+  const errorNotice = useCallback(
+    (e: unknown, verb: string): Notice => {
+      const err = e as { message?: string; body?: { issues?: Array<{ path: string; message: string }> } };
+      const issues = err.body?.issues ?? [];
+      if (!issues.length) return { tone: 'error', text: `${verb}: ${err.message ?? String(e)}` };
+      const items = issues.slice(0, 10).map((i) => {
+        const [first, key, field] = i.path.split('.');
+        if (first === 'events' && key) return `${eventLabel(key)}, ${EVENT_FIELD[field ?? ''] ?? field ?? ''}: ${i.message}`;
+        return `${FIELD[i.path] ?? i.path}: ${i.message}`;
+      });
+      return { tone: 'error', text: `${verb}. Fix these and try again:`, items };
+    },
+    [eventLabel],
+  );
+
+  /** Checks on screen before anything is sent, so a wrong field is named at once. */
+  const problems = (): string[] => {
+    const out: string[] = [];
+    if (mode === 'own') {
+      const host = smtp.host.trim().toLowerCase();
+      if (!host) out.push('SMTP server: enter the server name, such as smtppro.zoho.in.');
+      else if (!HOST_RE.test(host))
+        out.push(`SMTP server: "${smtp.host.trim()}" is not a server name. Use a name such as smtppro.zoho.in (no http://, no port).`);
+      if (!smtp.user.trim()) out.push('User name: enter the SMTP user name (usually the mailbox address).');
+      if (!smtp.password && !s?.smtp.passwordSet) out.push('Password: enter the SMTP password.');
+      const from = smtp.fromEmail.trim();
+      if (from && !EMAIL_RE.test(from)) out.push(`From address: "${from}" is not an email address.`);
+      if (!from && smtp.user.trim() && !EMAIL_RE.test(smtp.user.trim()))
+        out.push('From address: enter it, because the user name is not an email address.');
+    }
+    if (replyTo.trim() && !EMAIL_RE.test(replyTo.trim())) out.push(`Reply-to address: "${replyTo.trim()}" is not an email address.`);
+    for (const [key, v] of Object.entries(events)) {
+      if (!v.enabled) continue;
+      const bad = v.extra.filter((x) => !EMAIL_RE.test(x));
+      if (bad.length)
+        out.push(
+          `${eventLabel(key)}: ${bad.map((b) => `"${b}"`).join(', ')} ${bad.length > 1 ? 'are not email addresses' : 'is not an email address'}.`,
+        );
+      if (v.extra.length > 10) out.push(`${eventLabel(key)}: at most 10 other addresses.`);
+    }
+    return out;
+  };
+
+  const run = async (at: NoticeAt, verb: string, fn: () => Promise<Notice | null>) => {
     setBusy(true);
     setError(null);
-    setSaved(false);
+    setNotice(null);
     try {
-      await fn();
+      const n = await fn();
+      if (n) setNotice({ at, notice: n });
     } catch (e) {
-      setError(e);
+      setNotice({ at, notice: errorNotice(e, verb) });
     } finally {
       setBusy(false);
     }
+  };
+
+  /** After a test: the status, last test and account list again, without touching what is typed. */
+  const refreshStatus = async () => {
+    const fresh = await api<Settings>('/email-settings');
+    setS((prev) => (prev ? { ...prev, status: fresh.status, lastTest: fresh.lastTest, accounts: fresh.accounts } : fresh));
+  };
+
+  /** What the status means for the emails, after a save. */
+  const afterSave = (next: Settings): Notice => {
+    const st = next.status;
+    if (st.state === 'connected') return { tone: 'ok', text: 'Saved.' };
+    if (st.state === 'untested') return { tone: 'ok', text: 'Saved.' };
+    const anyOn = next.events.some((e) => e.setting.enabled);
+    return {
+      tone: 'warn',
+      text: `Saved, but ${anyOn ? 'no email can be sent yet' : 'the mail server is not working yet'}: ${st.message}`,
+    };
   };
 
   const body = useMemo(
@@ -296,28 +431,43 @@ export default function EmailSettingsPage() {
     [mode, smtp, fromName, replyTo, events],
   );
 
-  const save = () =>
-    run(async () => {
-      apply(await api<Settings>('/email-settings', { method: 'PUT', body }));
-      setSaved(true);
-      setResult(null);
+  const save = (at: NoticeAt) =>
+    run(at, 'Not saved', async () => {
+      const bad = problems();
+      if (bad.length) return { tone: 'error', text: 'Not saved. Fix these and try again:', items: bad };
+      const next = await api<Settings>('/email-settings', { method: 'PUT', body });
+      apply(next);
+      // A new or changed own server is checked at once, so a wrong host or password shows up now,
+      // not when the first notification fails.
+      if (next.mode === 'own' && next.status.state === 'untested') {
+        const r = await api<TestResult>('/email-settings/test', { method: 'POST', body: {} });
+        await refreshStatus();
+        return r.ok
+          ? { tone: 'ok', text: `Saved. ${r.message}` }
+          : { tone: 'error', text: `Saved, but the mail server does not work with these settings: ${r.message}` };
+      }
+      return afterSave(next);
     });
 
   const test = (kind: 'test' | 'send-test') =>
-    run(async () => {
+    run('server', kind === 'test' ? 'Connection not tested' : 'Test email not sent', async () => {
+      const bad = problems();
+      if (bad.length) return { tone: 'error', text: 'Not tested. Fix these first:', items: bad };
+      if (kind === 'send-test' && testTo.trim() && !EMAIL_RE.test(testTo.trim()))
+        return { tone: 'error', text: `"${testTo.trim()}" is not an email address.` };
       // Unsaved changes are saved first, so the test checks what is on screen.
       apply(await api<Settings>('/email-settings', { method: 'PUT', body }));
       const r = await api<TestResult>(`/email-settings/${kind}`, {
         method: 'POST',
-        body: kind === 'send-test' && testTo ? { to: testTo } : {},
+        body: kind === 'send-test' && testTo.trim() ? { to: testTo.trim() } : {},
       });
-      setResult(r);
-      setS((prev) => (prev ? { ...prev, status: r.status } : prev));
+      await refreshStatus();
       if (kind === 'send-test') void loadMessages();
+      return { tone: r.ok ? 'ok' : 'error', text: r.message };
     });
 
   const resetServer = () =>
-    run(async () => {
+    run('server', 'Not changed', async () => {
       if (
         !(await confirm({
           title: 'Forget your own SMTP server?',
@@ -326,15 +476,17 @@ export default function EmailSettingsPage() {
           tone: 'danger',
         }))
       )
-        return;
-      apply(await api<Settings>('/email-settings/server', { method: 'DELETE' }));
-      setResult(null);
+        return null;
+      const next = await api<Settings>('/email-settings/server', { method: 'DELETE' });
+      apply(next);
+      return afterSave(next);
     });
 
   const resend = (id: string) =>
-    run(async () => {
+    run('events', 'Not sent again', async () => {
       await api(`/email-settings/messages/${id}/resend`, { method: 'POST' });
       await loadMessages();
+      return null;
     });
 
   const crumbs = (
@@ -363,7 +515,79 @@ export default function EmailSettingsPage() {
         <p className="muted">Loading…</p>
       ) : (
         <div className="stack" style={{ gap: 16 }}>
-          <section className="panel stack" data-testid="email-server">
+          <section className="panel stack" data-testid="email-accounts">
+            <div>
+              <h2 style={{ margin: 0 }}>All mail accounts</h2>
+              <p className="muted small" style={{ margin: '4px 0 0' }}>
+                Every account SampCode can send email with, whether it was set up here or in Settings &gt; Integrations. Passwords and keys
+                are never shown, only their last characters.
+              </p>
+            </div>
+            <table className="data small">
+              <thead>
+                <tr>
+                  <th>Account</th>
+                  <th>Status</th>
+                  <th>Details</th>
+                  <th>Sends</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {s.accounts.map((a) => (
+                  <tr key={a.id} data-testid={`mail-account-${a.id}`}>
+                    <td>
+                      <strong>{a.name}</strong>
+                      {a.inUse ? (
+                        <>
+                          {' '}
+                          <span className="badge good">In use</span>
+                        </>
+                      ) : null}
+                      <div className="muted">Set up in {a.setUpIn}</div>
+                    </td>
+                    <td>
+                      <span className={ACCOUNT_BADGE[a.state]}>{a.stateText}</span>
+                    </td>
+                    <td>
+                      {a.details.length ? (
+                        a.details.map((d) => (
+                          <div key={d.label}>
+                            <span className="muted">{d.label}:</span> <span className="mono">{d.value}</span>
+                          </div>
+                        ))
+                      ) : (
+                        <span className="muted">None</span>
+                      )}
+                    </td>
+                    <td>{a.usedFor}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {a.id === 'own' ? (
+                        <button
+                          type="button"
+                          className="link small"
+                          onClick={() => {
+                            setMode('own');
+                            document.getElementById('email-server')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                          }}
+                        >
+                          {a.state === 'off' ? 'Set up' : 'Change'}
+                        </button>
+                      ) : a.editHref ? (
+                        <Link className="link small" href={a.editHref}>
+                          {a.state === 'off' ? 'Set up' : 'Change'} in Integrations
+                        </Link>
+                      ) : (
+                        <span className="muted">Managed by your platform administrator</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+
+          <section className="panel stack" id="email-server" data-testid="email-server">
             <div className="row" style={{ alignItems: 'baseline', flexWrap: 'wrap' }}>
               <h2 style={{ margin: 0 }}>Mail server</h2>
               <span className={st!.cls} data-testid="email-status">
@@ -491,8 +715,8 @@ export default function EmailSettingsPage() {
               </label>
             </div>
             <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
-              <button className="primary" disabled={busy} onClick={() => void save()}>
-                Save
+              <button className="primary" disabled={busy} onClick={() => void save('server')}>
+                {busy ? 'Working…' : 'Save'}
               </button>
               <button disabled={busy} onClick={() => void test('test')}>
                 <Plug size={14} aria-hidden="true" /> Test connection
@@ -512,13 +736,8 @@ export default function EmailSettingsPage() {
                   Forget our server
                 </button>
               ) : null}
-              {saved ? <span className="ok-text small">Saved.</span> : null}
             </div>
-            {result ? (
-              <p className={result.ok ? 'ok-text small' : 'error-text small'} role="status" data-testid="email-test-result">
-                {result.message}
-              </p>
-            ) : null}
+            <NoticeBox notice={notice?.at === 'server' ? notice.notice : null} testId="email-test-result" />
           </section>
 
           <section className="stack" data-testid="email-events">
@@ -528,6 +747,12 @@ export default function EmailSettingsPage() {
                 Choose which events send an email, who gets it and what it says. The preview uses sample values. Thank-you emails are capped
                 at {s.respondentEmailsPerHour} an hour. Test responses never send email.
               </p>
+              {(s.status.state === 'off' || s.status.state === 'failed' || s.status.state === 'incomplete') &&
+              Object.values(events).some((e) => e.enabled) ? (
+                <p className="warn-text small" style={{ margin: '6px 0 0' }} role="status" data-testid="email-events-warning">
+                  Some emails are switched on, but none can be sent until the mail server above works: {s.status.message}
+                </p>
+              ) : null}
             </div>
             <div className="grid2">
               {s.events.map((ev) =>
@@ -543,11 +768,11 @@ export default function EmailSettingsPage() {
               )}
             </div>
             <div className="row">
-              <button className="primary" disabled={busy} onClick={() => void save()}>
+              <button className="primary" disabled={busy} onClick={() => void save('events')}>
                 Save notification settings
               </button>
-              {saved ? <span className="ok-text small">Saved.</span> : null}
             </div>
+            <NoticeBox notice={notice?.at === 'events' ? notice.notice : null} testId="email-events-result" />
           </section>
 
           <section className="panel stack" data-testid="email-log">

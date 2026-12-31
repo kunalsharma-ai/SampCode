@@ -190,11 +190,15 @@ describe('project-level access', () => {
     const m = await member('PROGRAMMER');
     await http.post('/api/projects').set(m.headers).send({ name: 'Before' }).expect(201);
     // Made a viewer (ADR 0080), they only reach the survey status dashboard, with no surveys yet.
-    await http.patch(`/api/users/${m.id}`).set(auth).send({ role: 'VIEWER' }).expect(200);
+    await http.patch(`/api/users/${m.id}`).set(auth).send({ role: 'VIEWER', currentPassword: 'correct-horse-battery' }).expect(200);
     await http.post('/api/projects').set(m.headers).send({ name: 'After' }).expect(403);
     await http.get('/api/projects').set(m.headers).expect(403);
     expect((await http.get('/api/viewer/surveys').set(m.headers).expect(200)).body.surveys).toEqual([]);
-    await http.patch(`/api/users/${m.id}`).set(auth).send({ role: 'PROGRAMMER', projectScope: 'ALL' }).expect(200);
+    await http
+      .patch(`/api/users/${m.id}`)
+      .set(auth)
+      .send({ role: 'PROGRAMMER', projectScope: 'ALL', currentPassword: 'correct-horse-battery' })
+      .expect(200);
     await http.patch(`/api/users/${m.id}`).set(auth).send({ projectScope: 'ASSIGNED' }).expect(200);
     expect((await http.get('/api/projects').set(m.headers).expect(200)).body).toEqual([]);
     const audit = await prisma.auditEvent.findFirstOrThrow({
@@ -209,7 +213,7 @@ describe('project-level access', () => {
     expect((await http.get('/api/users').set(auth).expect(200)).body.find((u: { id: string }) => u.id === other.id).projectScope).toBe(
       'ALL',
     );
-    await http.patch(`/api/users/${adminId}`).set(auth).send({ role: 'VIEWER' }).expect(400);
+    await http.patch(`/api/users/${adminId}`).set(auth).send({ role: 'VIEWER', currentPassword: 'correct-horse-battery' }).expect(400);
   });
 });
 
@@ -263,7 +267,7 @@ describe('organization API keys', () => {
     const m = await member('PROGRAMMER');
     const key = (await http.post('/api/api-keys').set(m.headers).send({ name: 'Mine', role: 'PROGRAMMER' }).expect(201)).body.key;
     await http.post('/api/projects').set(bearer(key)).send({ name: 'Ok' }).expect(201);
-    await http.patch(`/api/users/${m.id}`).set(auth).send({ role: 'VIEWER' }).expect(200);
+    await http.patch(`/api/users/${m.id}`).set(auth).send({ role: 'VIEWER', currentPassword: 'correct-horse-battery' }).expect(200);
     await http.post('/api/projects').set(bearer(key)).send({ name: 'Not now' }).expect(403);
   });
 

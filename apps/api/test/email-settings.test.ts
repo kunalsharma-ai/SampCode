@@ -24,7 +24,7 @@ import { PrismaService } from '../src/common/prisma.service';
 import { resetConfig } from '../src/config';
 import { EmailSettingsService } from '../src/notifications/email-settings.service';
 import { renderEmail, unknownPlaceholders, eventFor, readEventSettings } from '../src/notifications/email-events';
-import { clearIntegrations } from './support/integrations';
+import { clearIntegrations, saveIntegration } from './support/integrations';
 import { ensureLaunchCountry } from './support/launch-country';
 
 const run = `em${Date.now().toString(36)}`;
@@ -201,6 +201,12 @@ describe('Settings > Email (SMTP)', () => {
       'completes_milestone',
     ]);
     expect(s.events.every((e: { setting: { enabled: boolean } }) => !e.setting.enabled)).toBe(true);
+    // Every mail account is listed, wherever it is set up; none is yet.
+    expect(s.accounts.map((a: { id: string; state: string }) => [a.id, a.state])).toEqual([
+      ['own', 'off'],
+      ['shared_smtp', 'off'],
+      ['sendgrid', 'off'],
+    ]);
   });
 
   it('only admins can open it; API keys (never admin) cannot', async () => {
@@ -436,5 +442,43 @@ describe('Settings > Email (SMTP)', () => {
     const t = (await http.post('/api/email-settings/send-test').set(auth).send({}).expect(200)).body;
     expect(t.ok).toBe(false);
     expect(t.message).toMatch(/shared mail server is not set up/);
+  });
+
+  it('lists every mail account (own server, shared SMTP and SendGrid from Integrations) without secrets', async () => {
+    const SHARED_PASS = 'shared-zoho-app-password-9876';
+    const SG_KEY = 'SG.test-sendgrid-api-key-abcdefgh-5555';
+    try {
+      await saveIntegration(prisma, 'smtp', {
+        host: 'smtppro.zoho.in',
+        port: '465',
+        security: 'ssl',
+        user: 'noreply@sampledge.example',
+        password: SHARED_PASS,
+      });
+      await saveIntegration(prisma, 'sendgrid', { apiKey: SG_KEY, fromEmail: 'surveys@sampledge.example' });
+      await http.put('/api/email-settings').set(auth).send(ownServer()).expect(200);
+      const s = (await http.get('/api/email-settings').set(auth).expect(200)).body;
+      const text = JSON.stringify(s);
+      for (const secret of [SHARED_PASS, SG_KEY, PASSWORD]) expect(text).not.toContain(secret);
+      const byId = Object.fromEntries(s.accounts.map((a: { id: string }) => [a.id, a]));
+      expect(byId.own).toMatchObject({ setUpIn: 'Email (SMTP)', inUse: true, state: 'untested', editHref: '/settings/email' });
+      expect(byId.own.details).toContainEqual({ label: 'Password', value: 'saved, ends in 0123' });
+      // SMTP wins over SendGrid, so SendGrid waits on standby.
+      expect(byId.shared_smtp).toMatchObject({ setUpIn: 'Integrations', state: 'connected', inUse: false });
+      expect(byId.sendgrid).toMatchObject({ state: 'standby', inUse: false });
+      // This organization does not run the installation: it sees the shared From addresses, not the server or key details.
+      expect(byId.shared_smtp.editHref).toBeNull();
+      const labels = (a: { details: Array<{ label: string }> }) => a.details.map((d) => d.label);
+      expect(labels(byId.shared_smtp)).toEqual(['From', 'From name']);
+      expect(byId.shared_smtp.details[0]).toEqual({ label: 'From', value: 'noreply@sampledge.example' });
+      expect(labels(byId.sendgrid)).toEqual(['From', 'From name']);
+
+      // Back on the shared server: the shared SMTP account sends this organization's notifications.
+      const back = (await http.delete('/api/email-settings/server').set(auth).expect(200)).body;
+      expect(back.accounts.find((a: { id: string }) => a.id === 'shared_smtp').inUse).toBe(true);
+      expect(back.accounts.find((a: { id: string }) => a.id === 'own').state).toBe('off');
+    } finally {
+      await clearIntegrations(prisma, 'smtp', 'sendgrid');
+    }
   });
 });

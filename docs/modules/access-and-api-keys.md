@@ -20,9 +20,13 @@
 - A scoped member who creates a project is added to it automatically.
 - Role and access changes apply to the member's next request (no need to sign out).
 - Admins cannot remove their own admin role.
+- Changing a role is confirmed twice (ADR 0076): a pop-up names the member, the old and the new role, and asks
+  for the admin's own current password. The API refuses a role change without it (400
+  `PASSWORD_CONFIRM_REQUIRED` / `PASSWORD_CONFIRM_WRONG`) and never accepts one through an API key. The same
+  applies to role and super admin changes in the super admin console.
 
 API: `GET/POST /api/projects/:id/members`, `DELETE /api/projects/:id/members/:userId`,
-`PATCH /api/users/:id` with `{ role?, projectScope? }`.
+`PATCH /api/users/:id` with `{ role?, projectScope?, currentPassword? }` (`currentPassword` is needed when `role` changes).
 
 ## API keys
 
