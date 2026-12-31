@@ -70,6 +70,7 @@ test('security checks: defaults, survey and vendor overrides', async ({ page }) 
   await expect(page.getByTestId('survey-vendors')).toBeVisible();
   await expect(page.getByTestId('survey-security')).toHaveCount(0);
   await page.getByRole('tab', { name: 'Security checks' }).click();
+  await expect(page.getByTestId('breadcrumb')).toContainText('Security checks');
   const box = page.getByTestId('survey-security');
   await expect(box.getByTestId('security-captcha-now')).toHaveText(/On · from organization default/);
   await expect(box.getByTestId('vendor-security-AL-diff')).toHaveText('Same as whole survey');
