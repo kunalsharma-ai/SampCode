@@ -58,7 +58,7 @@ const ROLE_HELP: Record<Role, string> = {
   ADMIN: 'everything, including settings and team',
   PROGRAMMER: 'builds, publishes and reviews surveys',
   VIEWER: 'an outside person who only sees the live status of the surveys you tick',
-  INTERVIEWER: 'only the offline CAPI app, for surveys assigned to them',
+  INTERVIEWER: 'the SampCode mobile app (My surveys, with voice recording) and the offline CAPI app, for surveys assigned to them',
 };
 
 /** Programmers choose all or assigned surveys; viewers (ADR 0080) get a list of surveys instead. */
@@ -252,11 +252,14 @@ export function SurveyPicker({
   value,
   onChange,
   who,
+  interviewer = false,
 }: {
   surveys: SurveyOption[] | null;
   value: string[];
   onChange: (next: string[]) => void;
   who: string;
+  /** ADR 0082: interviewers get these surveys in their mobile app (interviewer assignments). */
+  interviewer?: boolean;
 }) {
   const [q, setQ] = useState('');
   if (!surveys) return <p className="muted small">Loading surveys…</p>;
@@ -264,9 +267,13 @@ export function SurveyPicker({
   const shown = term ? surveys.filter((s) => s.name.toLowerCase().includes(term)) : surveys;
   const picked = new Set(value);
   return (
-    <fieldset className="sc-survey-picker stack" data-testid="viewer-surveys" aria-label={`Surveys ${who} can see`}>
+    <fieldset
+      className="sc-survey-picker stack"
+      data-testid={interviewer ? 'interviewer-surveys' : 'viewer-surveys'}
+      aria-label={interviewer ? `Surveys assigned to ${who}` : `Surveys ${who} can see`}
+    >
       <legend className="small">
-        <strong>Surveys {who} can see</strong>{' '}
+        <strong>{interviewer ? `Surveys assigned to ${who}` : `Surveys ${who} can see`}</strong>{' '}
         <span className="muted">
           ({value.length} of {surveys.length} ticked)
         </span>
@@ -301,10 +308,17 @@ export function SurveyPicker({
           ))}
         </ul>
       )}
-      <p className="muted small" style={{ margin: 0 }}>
-        They see only status and totals (clicks, completes, terminates, over quota, drop-outs) of these surveys: no vendor or client names,
-        links, respondents, reports or money.
-      </p>
+      {interviewer ? (
+        <p className="muted small" style={{ margin: 0 }}>
+          These surveys are listed in their SampCode mobile app (and the CAPI app) when they sign in. Only live surveys can be started.
+          Programmers can also assign interviewers in each survey&apos;s Interviewers tab.
+        </p>
+      ) : (
+        <p className="muted small" style={{ margin: 0 }}>
+          They see only status and totals (clicks, completes, terminates, over quota, drop-outs) of these surveys: no vendor or client
+          names, links, respondents, reports or money.
+        </p>
+      )}
     </fieldset>
   );
 }
@@ -331,7 +345,8 @@ export function Team() {
   });
   // ADR 0080: every survey with its status, to tick the ones a viewer may see.
   const [surveyOptions, setSurveyOptions] = useState<SurveyOption[] | null>(null);
-  const needSurveys = form.role === 'VIEWER' || members.some((m) => m.role === 'VIEWER');
+  const listed = (r: string) => r === 'VIEWER' || r === 'INTERVIEWER';
+  const needSurveys = listed(form.role) || members.some((m) => listed(m.role));
   useEffect(() => {
     if (!needSurveys || surveyOptions) return;
     void api<SurveyOption[]>('/users/survey-options').then(setSurveyOptions, setError);
@@ -389,7 +404,7 @@ export function Team() {
     setNote(`Changed ${m.name}'s role from ${m.role.toLowerCase()} to ${role.toLowerCase()}. It applies to their next action.`);
     await load();
     // ADR 0080: a new viewer needs the surveys they may see, so their list opens at once.
-    if (role === 'VIEWER') setEditing({ id: m.id, kind: 'surveys', surveyIds: m.surveyIds ?? [] });
+    if (role === 'VIEWER' || role === 'INTERVIEWER') setEditing({ id: m.id, kind: 'surveys', surveyIds: m.surveyIds ?? [] });
   };
 
   const reset = async (m: Member) => {
@@ -473,7 +488,7 @@ export function Team() {
                       )}
                     </td>
                     <td>
-                      {m.role === 'VIEWER' ? (
+                      {m.role === 'VIEWER' || m.role === 'INTERVIEWER' ? (
                         <span data-testid="member-surveys">
                           <span className="small">
                             {m.surveyIds?.length ?? 0} {m.surveyIds?.length === 1 ? 'survey' : 'surveys'}
@@ -504,7 +519,7 @@ export function Team() {
                           <option value="ASSIGNED">Assigned surveys ({m._count?.projects ?? 0})</option>
                         </select>
                       ) : (
-                        <span className="muted small">{m.role === 'INTERVIEWER' ? 'Assigned surveys only' : 'All surveys'}</span>
+                        <span className="muted small">All surveys</span>
                       )}
                     </td>
                     <td data-testid="member-permissions">
@@ -573,6 +588,7 @@ export function Team() {
                           <div className="stack" style={{ gap: 8 }}>
                             <SurveyPicker
                               who={m.name}
+                              interviewer={m.role === 'INTERVIEWER'}
                               surveys={surveyOptions}
                               value={open.surveyIds}
                               onChange={(surveyIds) => setEditing({ ...open, surveyIds })}
@@ -687,8 +703,9 @@ export function Team() {
       ) : null}
       <p className="muted small" style={{ margin: 0 }}>
         Members with assigned survey access only see the surveys an administrator adds them to, in the survey&apos;s Vendors &amp; redirects
-        tab under Survey access. Viewers sign in with their email and only see the live status of the surveys ticked for them.
-        Administrators always have full access; to limit one, make them a programmer.
+        tab under Survey access. Viewers sign in with their email and only see the live status of the surveys ticked for them. Interviewers
+        sign in to the SampCode mobile app and see only the surveys assigned to them (Choose surveys). Administrators always have full
+        access; to limit one, make them a programmer.
       </p>
       {note ? (
         <p className="ok-text small" role="status" style={{ margin: 0 }}>
@@ -712,6 +729,7 @@ export function Team() {
               body: {
                 ...rest,
                 ...(rest.role === 'VIEWER' ? { surveyIds, projectScope: 'ASSIGNED' } : {}),
+                ...(rest.role === 'INTERVIEWER' && surveyIds.length ? { surveyIds } : {}),
                 ...(gridRole(rest.role) ? { access: toBody(forRole(grid, rest.role), rest.role) } : {}),
                 ...(periodRole(rest.role) ? { accessStartsAt: fromDay(from), accessExpiresAt: fromDay(until, true) } : {}),
               },
@@ -778,9 +796,10 @@ export function Team() {
         {periodRole(form.role) ? (
           <PeriodFields from={form.from} until={form.until} onChange={(p) => setForm({ ...form, from: p.from, until: p.until })} />
         ) : null}
-        {form.role === 'VIEWER' ? (
+        {form.role === 'VIEWER' || form.role === 'INTERVIEWER' ? (
           <SurveyPicker
-            who="this viewer"
+            who={form.role === 'INTERVIEWER' ? 'this interviewer' : 'this viewer'}
+            interviewer={form.role === 'INTERVIEWER'}
             surveys={surveyOptions}
             value={form.surveyIds}
             onChange={(surveyIds) => {
