@@ -42,7 +42,7 @@ export function readSurveyFile(text: string): SurveyFileResult {
   if (!data || typeof data !== 'object') return { ok: false, error: 'This file does not contain a survey.' };
   const raw = data as Record<string, unknown>;
   // The definition and design may also come as JSON strings inside the file.
-  const o = { ...raw, definition: fromJsonString(raw.definition), presentation: fromJsonString(raw.presentation) };
+  const o: Record<string, unknown> = { ...raw, definition: fromJsonString(raw.definition), presentation: fromJsonString(raw.presentation) };
   const wrapped = o.format === SURVEY_FILE_FORMAT;
   if (!wrapped && !Array.isArray(o.pages)) return { ok: false, error: 'This file does not contain a SampCode survey.' };
   const def = parseSurveyDefinition(wrapped ? o.definition : o);
