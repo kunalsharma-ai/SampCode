@@ -169,7 +169,10 @@ export const PROVIDERS: Array<[Token, Factory]> = [
     WebhookService,
     (get) => new WebhookService(get(PrismaService), get(HttpDelivery), get(SecretBox), get(AutomationQueue), get(EmailSettingsService)),
   ],
-  [EmailSettingsService, (get) => new EmailSettingsService(get(PrismaService), get(SecretBox), get(AuditService))],
+  [
+    EmailSettingsService,
+    (get) => new EmailSettingsService(get(PrismaService), get(SecretBox), get(AuditService), get(IntegrationSettingsService)),
+  ],
   [AutomationQueue, (get) => new AutomationQueue(get(PrismaService))],
   [SecretBox, () => new LocalSecretBox()],
   [RedirectService, (get) => new LocalRedirectService(get(RedirectRepository), get(SecretBox), get(WebhookService))],
