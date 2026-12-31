@@ -12,6 +12,7 @@ import { parseCsv } from '../imports/template-import';
 import { emailProvider, type EmailProvider } from './mailer';
 import { MAX_SMS_BODY, normalizePhone, smsProvider, type SmsProvider } from './sms';
 import { createManySkipDuplicates } from '../common/mongo-compat';
+import { assertNotArchived } from '../surveys/archived';
 
 export const MAX_CONTACTS = 100_000;
 /** Code of the project source that invitation links enter through. */
@@ -50,6 +51,7 @@ export class DistributionService {
   private async survey(user: AuthUser, surveyId: string) {
     const s = await this.prisma.survey.findFirst({ where: { id: surveyId, ...this.access.surveys(user) } });
     if (!s) throw new NotFoundException('Survey not found');
+    assertNotArchived(s);
     return s;
   }
 

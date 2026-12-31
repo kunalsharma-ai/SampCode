@@ -12,6 +12,7 @@ import { phoneHash } from '../cati/calling-rules';
 import { integration } from '../platform/integrations';
 import type { AuthUser } from '../auth/auth.types';
 import { type PlanService } from '../plans/plan.service';
+import { assertNotArchived } from '../surveys/archived';
 
 /** Statuses of a phone-app call, in the words the studio and the app show. */
 export type PhoneCallState = 'in_call' | 'interviewed' | 'callback' | 'retry' | 'closed';
@@ -45,6 +46,7 @@ export class PhoneService {
   private async survey(user: AuthUser, surveyId: string): Promise<Survey> {
     const s = await this.prisma.survey.findFirst({ where: { id: surveyId, deletedAt: null, ...this.access.surveys(user) } });
     if (!s || s.tenantId !== user.tenantId) throw new NotFoundException('Survey not found');
+    assertNotArchived(s);
     return s;
   }
 
@@ -200,7 +202,7 @@ export class PhoneService {
   /** Fieldwork > Calls: every phone-app survey with its status, calls, interviews and recordings. */
   async overview(user: AuthUser) {
     const surveys = await this.prisma.survey.findMany({
-      where: { ...this.access.surveys(user), tenantId: user.tenantId, deletedAt: null, phoneAppAt: { not: null } },
+      where: { ...this.access.surveys(user), tenantId: user.tenantId, deletedAt: null, archivedAt: null, phoneAppAt: { not: null } },
       orderBy: { phoneAppAt: 'desc' },
       take: 200,
     });
@@ -302,11 +304,13 @@ export class PhoneService {
       user.role === 'INTERVIEWER'
         ? (
             await this.prisma.capiAssignment.findMany({
-              where: { interviewerId: user.id, active: true, survey: { deletedAt: null, phoneAppAt: { not: null } } },
+              where: { interviewerId: user.id, active: true, survey: { deletedAt: null, archivedAt: null, phoneAppAt: { not: null } } },
               include: { survey: true },
             })
           ).map((a) => a.survey)
-        : await this.prisma.survey.findMany({ where: { ...this.access.surveys(user), deletedAt: null, phoneAppAt: { not: null } } });
+        : await this.prisma.survey.findMany({
+            where: { ...this.access.surveys(user), deletedAt: null, archivedAt: null, phoneAppAt: { not: null } },
+          });
     const dayStart = new Date(Date.now() - 24 * 3_600_000);
     return Promise.all(
       surveys

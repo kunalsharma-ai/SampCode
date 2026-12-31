@@ -10,6 +10,7 @@ import { integration } from '../platform/integrations';
 import type { AuthUser } from '../auth/auth.types';
 import { hhmm, isTimeZone, phoneHash, withinHours, type CallingHours } from './calling-rules';
 import { createManySkipDuplicates } from '../common/mongo-compat';
+import { assertNotArchived } from '../surveys/archived';
 
 /** How long an interviewer holds a case before it goes back to the queue. */
 export const CASE_LEASE_MS = 30 * 60_000;
@@ -86,6 +87,7 @@ export class CatiService {
   private async survey(user: AuthUser, surveyId: string) {
     const s = await this.prisma.survey.findFirst({ where: { id: surveyId, ...this.access.surveys(user) } });
     if (!s) throw new NotFoundException('Survey not found');
+    assertNotArchived(s);
     return s;
   }
 
