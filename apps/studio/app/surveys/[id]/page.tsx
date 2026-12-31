@@ -605,13 +605,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
 
   if (isArchivedError(error)) {
     return (
-      <Shell
-        crumbs={
-          <>
-            <Link href="/">Dashboard</Link> / <Link href="/surveys">All surveys</Link> / <span>Archived survey</span>
-          </>
-        }
-      >
+      <Shell crumbs={[{ label: 'Dashboard', href: '/' }, { label: 'All surveys', href: '/surveys' }, { label: 'Archived survey' }]}>
         <section className="panel sc-empty" role="alert" data-testid="survey-archived">
           <h2>This survey is archived</h2>
           <p className="muted">
