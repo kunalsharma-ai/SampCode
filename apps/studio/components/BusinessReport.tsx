@@ -45,7 +45,16 @@ interface Option {
   used?: boolean;
 }
 interface Options {
-  kinds: Array<{ value: ReportKind; label: string; columns: Column[]; defaults: string[]; filters: string[]; perRespondent: boolean }>;
+  kinds: Array<{
+    value: ReportKind;
+    label: string;
+    columns: Column[];
+    defaults: string[];
+    filters: string[];
+    /** Columns each picked filter adds or drops (API FILTER_COLUMNS). */
+    filterColumns?: Partial<Record<string, ColumnRule>>;
+    perRespondent: boolean;
+  }>;
   columns: Column[];
   filters: Partial<Record<FilterKey, Option[]>>;
   unavailable: Array<{ key: string; label: string; reason: string }>;
@@ -110,6 +119,49 @@ const filterText = (kind: ReportKind, key: FilterKey) =>
 const isFilterKey = (k: string): k is FilterKey => (FILTER_KEYS as string[]).includes(k);
 type Picked = Record<FilterKey, string[]>;
 const noFilters = (): Picked => Object.fromEntries(FILTER_KEYS.map((k) => [k, []])) as unknown as Picked;
+
+// ---- Columns follow the filters (Kunal 2026-12-31) -------------------------------------------------------------
+interface ColumnRule {
+  add?: string[];
+  drop?: string[];
+}
+/** Value of the vendor filter's "Survey link (no vendor)" choice (API DIRECT_VENDOR). */
+const DIRECT_VENDOR = '__direct__';
+/**
+ * The Columns row for the picked filters: `base` with the rules of every picked filter applied (an added column wins
+ * over a dropped one). Copy of the API's syncColumns in business-reports.service.ts: keep the two alike.
+ */
+function syncColumns(
+  base: string[],
+  filters: FilterKey[],
+  picked: Picked,
+  rules: Partial<Record<string, ColumnRule>>,
+  offered: Column[],
+): string[] {
+  const add = new Set<string>();
+  const drop = new Set<string>();
+  for (const f of filters) {
+    const v = picked[f];
+    if (!v.length) continue;
+    const rule = rules[f === 'vendors' && v.every((x) => x === DIRECT_VENDOR) ? 'vendors:direct' : f];
+    for (const c of rule?.add ?? []) add.add(c);
+    for (const c of rule?.drop ?? []) drop.add(c);
+  }
+  if (!add.size && !drop.size) return base;
+  const type = new Map(offered.map((c) => [c.key, c.type]));
+  const isText = (c: string) => type.get(c) === 'text';
+  const out = base.filter((c) => add.has(c) || !drop.has(c));
+  for (const c of offered.map((x) => x.key).filter((x) => add.has(x) && !out.includes(x))) {
+    if (isText(c)) {
+      let at = -1;
+      out.forEach((x, i) => {
+        if (isText(x)) at = i;
+      });
+      out.splice(at + 1, 0, c);
+    } else out.push(c);
+  }
+  return out.length ? out : base;
+}
 
 // ---- Dates ---------------------------------------------------------------------------------------------------
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -282,7 +334,10 @@ export function BusinessReport({ kind }: { kind: ReportKind }) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [picked, setPicked] = useState<Picked>(noFilters);
+  /** The member's usual columns (last pick with no filter on, else the defaults); filters change the row from these. */
+  const [base, setBase] = useState<string[]>([]);
   const [columns, setColumns] = useState<string[]>([]);
+  const [lastRun, setLastRun] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [running, setRunning] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -311,10 +366,21 @@ export function BusinessReport({ kind }: { kind: ReportKind }) {
     const valid = Array.isArray(saved)
       ? (saved as unknown[]).filter((c): c is string => typeof c === 'string' && kindInfo.columns.some((x) => x.key === c))
       : [];
-    setColumns(valid.length ? valid : kindInfo.defaults);
+    setBase(valid.length ? valid : [...kindInfo.defaults]);
     setResult(null);
     setSort(null);
   }, [kind, kindInfo]);
+
+  // Columns follow the filters: whenever a filter pick changes, the row is rebuilt from the usual columns.
+  const pickedKey = kindFilters.map((f) => `${f}=${picked[f].join(',')}`).join('&');
+  const anyFilter = kindFilters.some((f) => picked[f].length);
+  useEffect(() => {
+    if (!kindInfo || !base.length) return;
+    setColumns(syncColumns(base, kindFilters, picked, kindInfo.filterColumns ?? {}, kindInfo.columns));
+    setAdding(false);
+    // picked is read through pickedKey so a re-render with the same picks keeps manual column changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kindInfo, base, pickedKey]);
 
   const params = useCallback(
     (cols: string[]) => {
@@ -335,7 +401,9 @@ export function BusinessReport({ kind }: { kind: ReportKind }) {
       setRunning(true);
       setError(null);
       try {
-        setResult(await api<Result>(`/business-reports/${kind}?${params(cols)}`));
+        const query = params(cols);
+        setResult(await api<Result>(`/business-reports/${kind}?${query}`));
+        setLastRun(query);
         setSort(null);
       } catch (e) {
         setError(e instanceof ApiError || e instanceof Error ? e.message : 'The report could not be run');
@@ -355,8 +423,13 @@ export function BusinessReport({ kind }: { kind: ReportKind }) {
     }
   }, [columns, options, kind, run]);
 
+  /** A manual change. With no filter on it becomes the member's usual columns; with filters on it lasts until they change. */
   const saveColumns = (next: string[]) => {
     setColumns(next);
+    if (!anyFilter) keepBase(next);
+  };
+  const keepBase = (next: string[]) => {
+    setBase(next);
     try {
       localStorage.setItem(storeKey(kind), JSON.stringify(next));
     } catch {
@@ -389,8 +462,9 @@ export function BusinessReport({ kind }: { kind: ReportKind }) {
   const filterCount = kindFilters.reduce((n, f) => n + (picked[f].length ? 1 : 0), 0);
   const unpicked = (kindInfo?.columns ?? []).map((c) => c.key).filter((c) => !columns.includes(c));
   const dateText = from || to ? `${from ? showDay(from) : 'First survey'} – ${to ? showDay(to) : 'Today'}` : 'All time';
-  const stale =
-    result && (result.columns.map((c) => c.key).join() !== columns.join() || result.from !== (from || null) || result.to !== (to || null));
+  const stale = !!result && lastRun !== null && lastRun !== params(columns);
+  const rules = kindInfo?.filterColumns ?? {};
+  const syncedBy = kindFilters.filter((f) => picked[f].length && (rules[f] || (f === 'vendors' && rules['vendors:direct'])));
 
   return (
     <Shell>
@@ -551,10 +625,17 @@ export function BusinessReport({ kind }: { kind: ReportKind }) {
                 </div>
               ) : null}
             </div>
-            <button type="button" className="link small" onClick={() => kindInfo && saveColumns(kindInfo.defaults)}>
+            <button type="button" className="link small" onClick={() => kindInfo && keepBase([...kindInfo.defaults])}>
               <RotateCcw size={12} aria-hidden="true" /> Default columns
             </button>
           </div>
+          {syncedBy.length ? (
+            <p className="muted small br-synced" data-testid="columns-synced">
+              Columns follow your {syncedBy.length === 1 ? 'filter' : 'filters'}:{' '}
+              {syncedBy.map((f) => filterText(kind, f).label).join(', ')}. Add or remove any column; clearing the filters brings back your
+              usual columns.
+            </p>
+          ) : null}
         </div>
 
         <div className="br-actions">

@@ -87,6 +87,8 @@ they are accepted; a later record supersedes an earlier one.
 | [0080](0080-viewer-survey-status-dashboard.md)                 | Viewers only see a live survey status dashboard                                          | Accepted                                               |
 | [0081](0081-change-question-type.md)                           | Change a question's type after it was created                                            | Accepted                                               |
 | [0082](0082-interviewer-mobile-surveys-recording-telemetry.md) | Interviewers take assigned surveys on their phone with voice recording; device telemetry | Accepted                                               |
+| [0083](0083-report-columns-follow-filters.md)                  | Report columns follow the filters                                                        | Accepted                                               |
 | [0084](0084-team-members-and-guests-added-separately.md)       | Team members and viewers or interviewers are added in separate forms                     | Accepted                                               |
+| [0085](0085-viewer-surveys-per-survey.md)                      | Viewers see only ticked surveys, and only Live, On hold or Closed                        | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.
