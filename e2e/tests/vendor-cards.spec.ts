@@ -130,14 +130,14 @@ test('vendor cards: offer at addition, live status, order and the vendor report'
   await edit.getByRole('button', { name: 'Save offer' }).click();
   await expect(vendors.getByTestId('vendor-progress-BE')).toContainText('0 / 18 completes');
 
-  // The shield opens Gamma's security checks.
-  await vendors.getByRole('button', { name: 'Security checks for Gamma' }).click();
-  await expect(page.getByTestId('security-scope')).not.toHaveValue('survey');
-  await expect(page.getByTestId('security-scope').locator('option:checked')).toHaveText(/Vendor: Gamma \(GM\)/);
-
   // Hold from the toolbar.
   await vendors.getByRole('button', { name: 'Hold Beta' }).click();
   await page.getByRole('button', { name: 'Set to Hold' }).click();
   await expect(vendors.getByTestId('vendor-status-BE')).toHaveText('Hold');
   await shot(page, 'vendor-cards-tab');
+
+  // The shield opens the Security checks tab with Gamma's override open.
+  await vendors.getByRole('button', { name: 'Security checks for Gamma' }).click();
+  await expect(page.getByRole('tab', { name: /Security checks/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('vendor-security-editor')).toContainText('Gamma (GM) on this survey');
 });

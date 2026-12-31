@@ -165,7 +165,7 @@ const entries = {
     what: 'Checks at survey entry that turn away bots, duplicates and respondents from the wrong place: gate survey, prescreening, URL protection, geolocation, browser fingerprinting, captcha, duplicate detection, browser language, time zone, TOR and cookies.',
     how: [
       'Set each check On or Off as the default for every survey.',
-      'Override a check for a vendor company on the Companies page, for a survey or for one vendor on a survey in its Vendors & redirects tab.',
+      'Override a check for a vendor company on the Companies page, for a survey or for one vendor on a survey in its Security checks tab (after Analysis).',
       'Save. The most specific saved choice wins: vendor on a survey, then survey, then vendor company, then these defaults.',
     ],
     where: 'Only real respondents of a published survey are checked. Test links, previews and the QA lab are never turned away.',
@@ -294,14 +294,24 @@ const entries = {
     tip: "The report button shows only that vendor's respondents, with a CSV you can send to the vendor.",
   },
   'section.securityChecks': {
-    title: 'Security checks',
-    what: "This survey's security checks at entry, for all respondents or for one vendor. Each check can follow the level below (Inherit) or be turned On or Off here.",
+    title: 'Security checks for the whole survey',
+    what: 'The security checks every real respondent of this survey goes through at entry, from the open link and from every vendor. Each check can follow the organization defaults (Inherit) or be turned On or Off for the whole survey.',
     how: [
-      'Pick "Whole survey" or a vendor in the list.',
       'Choose Inherit, On or Off for each check. Next to Inherit you see what applies and where it comes from.',
-      'Save. Your choice is kept and wins over the vendor company and organization defaults.',
+      'Save. Your choice is kept and applies to all respondents, unless a vendor has its own override below.',
+      'Checks that need IPinfo are greyed out with "Setup needed" until it is set up in Settings > Integrations.',
     ],
     where: 'Applies once the survey is published, to real respondents only. Test links are never checked.',
+  },
+  'section.vendorSecurity': {
+    title: 'Vendor overrides',
+    what: 'A vendor on this survey can get its own choice for single checks, for example Captcha off for a trusted panel while it stays on for everyone else.',
+    how: [
+      'Click Override on the vendor row, change only the checks that should be different, and save.',
+      'The row then shows which checks are overridden and where its respondents differ from the whole survey.',
+      "Inherit all removes the vendor's overrides, so it follows the whole survey again.",
+    ],
+    where: 'Order: vendor on this survey, then the whole survey, then the vendor company (Companies page), then the organization defaults.',
   },
   'section.countries': {
     title: 'Countries',
@@ -492,6 +502,16 @@ const entries = {
       'Save the report to come back to it.',
     ],
     where: 'Use it during fieldwork for top-lines and at the end for the full report.',
+  },
+  'tab.security': {
+    title: 'Security checks',
+    what: 'The entry security checks of this survey (gate, captcha, duplicates, TOR, geolocation and more): set once for the whole survey, with optional overrides per vendor.',
+    how: [
+      'Set the checks for the whole survey; they apply to every respondent.',
+      'Override single checks for a vendor in Vendor overrides if that vendor needs something different.',
+      "Defaults for new surveys are in Settings > Security checks; a vendor company's own choices are on the Companies page.",
+    ],
+    where: 'Shown once the survey is published. Only real respondents are checked, never test links or previews.',
   },
 
   // ---------------------------------------------------------------- build tab

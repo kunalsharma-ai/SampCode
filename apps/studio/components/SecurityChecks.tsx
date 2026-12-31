@@ -3,7 +3,7 @@
  * Security checks at survey entry (ADR 0075). One list, used at every level:
  *  - Settings > Security checks: the organization's defaults (On / Off).
  *  - Companies: a vendor company, for that vendor on every survey (Inherit / On / Off).
- *  - A survey's Vendors & redirects tab: the whole survey, or one vendor on it (Inherit / On / Off).
+ *  - A survey's own Security checks tab: the whole survey, and overrides per vendor on it (Inherit / On / Off).
  * The most specific saved choice wins: vendor on this survey > survey > vendor company > organization.
  * The checks run only for real respondents of a published survey, never for test links or previews.
  * A check whose setup is missing (IPinfo for TOR detection and Geolocation) is greyed out and cannot be

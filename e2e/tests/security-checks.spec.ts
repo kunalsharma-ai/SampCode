@@ -1,10 +1,11 @@
 /**
  * Security checks (Kunal, 2026-12-30, ADR 0075): organization defaults in Settings › Security checks, a
- * survey override and a vendor-on-survey override in the survey's Vendors & redirects tab. Saved choices
+ * whole-survey choice and a vendor override in the survey's own Security checks tab (after Analysis, Kunal
+ * 2026-12-31; no longer in Vendors & redirects). Saved choices
  * persist and win over the defaults. Set SHOTS=<folder> to also save screenshots.
  */
 import { expect, test, type Locator } from '@playwright/test';
-import { createSurvey, openVendors } from './survey-helper';
+import { createSurvey } from './survey-helper';
 import { ensureLaunchCountry } from './confirm-helper';
 
 const run = `sc${Date.now().toString(36)}`;
@@ -60,25 +61,37 @@ test('security checks: defaults, survey and vendor overrides', async ({ page }) 
   expect((await page.request.post(`/api/surveys/${id}/publish`, { headers })).ok()).toBe(true);
 
   await page.reload();
-  await openVendors(page);
+  // Its own tab, right after Analysis; Vendors & redirects no longer has the card.
+  const tabs = page.getByRole('tablist', { name: 'Survey sections' }).getByRole('tab');
+  await expect(page.getByRole('tab', { name: 'Security checks' })).toBeVisible();
+  const names = await tabs.allInnerTexts();
+  expect(names.map((n) => n.trim()).indexOf('Security checks')).toBe(names.map((n) => n.trim()).indexOf('Analysis') + 1);
+  await page.getByRole('tab', { name: 'Vendors & redirects' }).click();
+  await expect(page.getByTestId('survey-vendors')).toBeVisible();
+  await expect(page.getByTestId('survey-security')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Security checks' }).click();
   const box = page.getByTestId('survey-security');
   await expect(box.getByTestId('security-captcha-now')).toHaveText(/On · from organization default/);
+  await expect(box.getByTestId('vendor-security-AL-diff')).toHaveText('Same as whole survey');
 
-  // Whole survey: Captcha off.
+  // Whole survey: Captcha off for every respondent.
   const surveyChecks = box.getByTestId('survey-security-checks');
   await choose(surveyChecks, 'captcha', 'Off');
   await surveyChecks.getByTestId('survey-security-checks-save').click();
   await expect(surveyChecks.getByRole('status')).toHaveText('Saved');
 
-  // Vendor Alpha on this survey: Captcha back on, Duplicate detection on.
-  await box.getByTestId('security-scope').selectOption({ label: 'Vendor: Alpha (AL)' });
+  // Vendor Alpha overrides it: Captcha back on, Duplicate detection on.
+  await box.getByTestId('vendor-security-AL-edit').click();
   const vendorChecks = box.getByTestId('vendor-security-checks');
   await expect(vendorChecks.getByTestId('security-captcha-now')).toHaveText(/Off · from this survey/);
   await choose(vendorChecks, 'captcha', 'On');
   await choose(vendorChecks, 'duplicates', 'On');
   await vendorChecks.getByTestId('vendor-security-checks-save').click();
   await expect(vendorChecks.getByRole('status')).toHaveText('Saved');
+  await expect(box.getByTestId('vendor-security-AL-set')).toHaveText('Captcha On · Duplicate detection On');
+  await expect(box.getByTestId('vendor-security-AL-diff')).toContainText('Captcha On');
   await shot(box, 'security-vendor-override');
+  await shot(page.getByRole('tablist', { name: 'Survey sections' }), 'security-tab-bar');
 
   // The saved choices persist and apply: Alpha's respondents get the captcha, the open link does not.
   const saved = await (await page.request.get(`/api/surveys/${id}/security`)).json();
