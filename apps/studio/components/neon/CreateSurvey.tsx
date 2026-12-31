@@ -1,9 +1,17 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { FileJson, FileUp, LayoutTemplate, PenLine, Sparkles, X } from 'lucide-react';
-import { SURVEY_FOOTER_MAX, THEME_PRESETS, readSurveyFile, type Presentation, type SurveyDefinition } from '@zapx/survey-schema';
+import {
+  SURVEY_FILE_MAX_BYTES,
+  SURVEY_FOOTER_MAX,
+  THEME_PRESETS,
+  readSurveyFile,
+  type Presentation,
+  type SurveyDefinition,
+} from '@zapx/survey-schema';
 import { api } from '@/lib/api';
 import { ErrorNote } from '@/components/Shell';
+import { checkSurveyJson } from '@/components/JsonEditor';
 
 export type StartMode = 'blank' | 'template' | 'ai' | 'import' | 'file';
 
@@ -149,8 +157,20 @@ export function CreateSurveyDialog({
     setFile(null);
     setFileError(null);
     if (!f) return;
-    const r = readSurveyFile(await f.text());
-    if (!r.ok) return setFileError(r.error);
+    const text = await f.text();
+    const r = readSurveyFile(text);
+    if (!r.ok) {
+      // Say where the problem is, by line, as the JSON tab does (Kunal, 2026-12-31).
+      const c = text.length <= SURVEY_FILE_MAX_BYTES ? checkSurveyJson(text) : null;
+      const lines =
+        c && !c.ok
+          ? c.problems
+              .slice(0, 5)
+              .map((p) => `${p.line ? `Line ${p.line}: ` : ''}${p.message}${p.where ? ` (${p.where})` : ''}`)
+              .join('\n')
+          : '';
+      return setFileError(lines ? `This file can't be used yet. Fix it and choose it again:\n${lines}` : r.error);
+    }
     setFile(r);
     setTitle((t) => t || r.name);
   };
@@ -356,7 +376,11 @@ export function CreateSurveyDialog({
               SampCode survey file
               <input type="file" accept=".json,application/json" onChange={(e) => void onFile(e.target.files?.[0])} />
             </label>
-            {fileError ? <p className="error-text small">{fileError}</p> : null}
+            {fileError ? (
+              <p className="error-text small" role="alert" data-testid="survey-file-error" style={{ whiteSpace: 'pre-line' }}>
+                {fileError}
+              </p>
+            ) : null}
             {file ? (
               <p className="ok-text small" role="status">
                 {file.name}: {file.definition.pages.length} page{file.definition.pages.length === 1 ? '' : 's'},{' '}

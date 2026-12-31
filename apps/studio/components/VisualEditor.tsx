@@ -91,6 +91,8 @@ export function VisualEditor({
   readOnly,
   surveyId,
   typeLock,
+  openAll,
+  startAt,
 }: {
   def: SurveyDefinition;
   onChange: (d: SurveyDefinition) => void;
@@ -99,13 +101,19 @@ export function VisualEditor({
   surveyId?: string;
   /** Published question types and responses: a question with collected answers keeps its type. */
   typeLock?: TypeLock;
+  /** After a JSON / XML import: every outline page opens, so all the questions are listed at once. */
+  openAll?: boolean;
+  /** After an import: the question (by ID) to select first, normally the first new one. */
+  startAt?: string;
 }) {
   useEffect(() => {
     if (!surveyId) return;
     const t = setTimeout(() => syncPreviewTab(surveyId, def), 250);
     return () => clearTimeout(t);
   }, [surveyId, def]);
-  const editor = <Editor def={def} onChange={onChange} readOnly={readOnly} surveyId={surveyId} typeLock={typeLock} />;
+  const editor = (
+    <Editor def={def} onChange={onChange} readOnly={readOnly} surveyId={surveyId} typeLock={typeLock} openAll={openAll} startAt={startAt} />
+  );
   return surveyId ? (
     <MediaLibraryProvider surveyId={surveyId} readOnly={!!readOnly}>
       {editor}
@@ -138,16 +146,29 @@ function Editor({
   readOnly,
   surveyId,
   typeLock,
+  openAll,
+  startAt,
 }: {
   def: SurveyDefinition;
   onChange: (d: SurveyDefinition) => void;
   readOnly?: boolean;
   surveyId?: string;
   typeLock?: TypeLock;
+  openAll?: boolean;
+  startAt?: string;
 }) {
   // Opens on the question the user worked on last in this survey (remembered per browser), else the first
   // question, so opening a draft from the dashboard lands in the question list (Kunal, 2026-12-16).
-  const [sel, setSel] = useState<Selection>(() => initialSelection(def, surveyId));
+  // After an import it opens on the first imported question instead (Kunal, 2026-12-31).
+  const [sel, setSel] = useState<Selection>(() => {
+    if (startAt) {
+      for (let pi = 0; pi < def.pages.length; pi++) {
+        const qi = def.pages[pi]!.questions.findIndex((q) => q.id === startAt);
+        if (qi >= 0) return { kind: 'question', page: pi, q: qi };
+      }
+    }
+    return openAll && def.pages[0]?.questions.length ? { kind: 'question', page: 0, q: 0 } : initialSelection(def, surveyId);
+  });
   useEffect(() => {
     if (!surveyId) return;
     try {
@@ -160,7 +181,9 @@ function Editor({
   // A new question goes right after the question chosen under "Next to" (`at`, an index into `slots`).
   const [picker, setPicker] = useState<{ mode: 'question'; at: number } | { mode: 'page' } | null>(null);
   // Outline pages are compact (page name + question labels) until "+" opens one to show IDs, types and its links.
-  const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set(sel.kind === 'survey' ? [] : [sel.page]));
+  const [open, setOpen] = useState<ReadonlySet<number>>(() =>
+    openAll ? new Set(def.pages.map((_, i) => i)) : new Set(sel.kind === 'survey' ? [] : [sel.page]),
+  );
   const toggleOpen = (pi: number) =>
     setOpen((cur) => {
       const next = new Set(cur);

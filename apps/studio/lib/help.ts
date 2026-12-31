@@ -392,7 +392,10 @@ const entries = {
   'tab.json': {
     title: 'JSON',
     what: 'The whole survey as one JSON document, exactly what the builder edits.',
-    how: ['Edit the text and click "Apply JSON".', 'Copy it to share or back up a survey.'],
+    how: [
+      'Edit the text (line numbers on the left) and click "Save JSON": it saves and opens Build with the questions.',
+      'Copy it to share or back up a survey.',
+    ],
     where: 'For programmers who prefer text, or for bulk edits such as renaming many options at once.',
   },
   'tab.code': {

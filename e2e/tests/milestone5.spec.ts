@@ -66,7 +66,7 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
 
   await page.getByRole('tab', { name: 'JSON' }).click();
   await page.getByLabel('Survey definition JSON').fill(demo);
-  await page.getByRole('button', { name: 'Apply JSON' }).click();
+  await page.getByRole('button', { name: 'Save JSON' }).click();
   await publishForFieldworkTabs(page);
   // Vendors & redirects opens once the survey is published (Kunal, 2026-12-30).
   await openVendors(page);
