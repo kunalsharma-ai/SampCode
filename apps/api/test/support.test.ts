@@ -37,6 +37,7 @@ let agent: Record<string, string>; // admin of the operator organization = suppo
 let member: Record<string, string>; // admin of a customer organization
 let interviewer: Record<string, string>;
 let other: Record<string, string>; // another customer member
+let viewer: Record<string, string>; // outside viewer (ADR 0080)
 let agentTenant: string;
 const mails: Array<{ to: string[]; raw: string }> = [];
 
@@ -118,7 +119,8 @@ beforeAll(async () => {
   const customer = await register('Acme');
   member = customer.auth;
   interviewer = await addMember(member, `iv-${run}@test.zapx`, 'INTERVIEWER');
-  other = await addMember(member, `viewer-${run}@test.zapx`, 'VIEWER');
+  other = await addMember(member, `prog-${run}@test.zapx`, 'PROGRAMMER');
+  viewer = await addMember(member, `viewer-${run}@test.zapx`, 'VIEWER');
 });
 
 afterAll(async () => {
@@ -156,7 +158,9 @@ describe('input checks (pure)', () => {
 });
 
 describe('Support chat', () => {
-  it('every role can chat (interviewers too), but never with an API key', async () => {
+  it('team members can chat (interviewers too); outside viewers and API keys cannot', async () => {
+    await http.get('/api/support/chat').set(viewer).expect(403);
+    await ticket(viewer).expect(403);
     expect((await http.get('/api/support/chat').set(interviewer).expect(200)).body).toEqual({ conversation: null, messages: [] });
     await http.post('/api/support/chat/messages').set(interviewer).send({ body: 'My call list is empty.' }).expect(201);
     const key = (await http.post('/api/api-keys').set(member).send({ name: 'Script', role: 'PROGRAMMER' }).expect(201)).body.key;

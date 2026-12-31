@@ -20,6 +20,7 @@ import { PrismaService } from '../src/common/prisma.service';
 import { DistributionService } from '../src/distribution/distribution.service';
 import type { EmailProvider, OutgoingEmail } from '../src/distribution/mailer';
 import { ensureLaunchCountry } from './support/launch-country';
+import { readOnlyKey } from './support/read-only-key';
 
 const run = `bp3${Date.now().toString(36)}`;
 let app: ApiApp;
@@ -55,7 +56,8 @@ beforeAll(async () => {
     .send({ organization: `Org ${run}`, name: 'Admin', email: `admin-${run}@test.zapx`, password: 'correct-horse-battery' })
     .expect(201);
   admin = { Authorization: `Bearer ${reg.body.token}` };
-  viewer = (await member('VIEWER', 'Vee')).headers;
+  // Read-only access (ADR 0080: viewer members only see the survey status dashboard).
+  viewer = await readOnlyKey(http, admin);
   projectId = (await http.post('/api/projects').set(admin).send({ name: 'Field study' }).expect(201)).body.id;
 });
 

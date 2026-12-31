@@ -18,6 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
 import { PrismaService } from '../src/common/prisma.service';
 import { ensureLaunchCountry } from './support/launch-country';
+import { readOnlyKey } from './support/read-only-key';
 
 const demo = JSON.parse(readFileSync(join(__dirname, '../../../docs/examples/demo-screener.json'), 'utf8'));
 const run = `m5${Date.now().toString(36)}`;
@@ -184,8 +185,9 @@ describe('quality review queue', () => {
     expect(q.counts).toMatchObject({ pending: 2, none: 1 });
   });
 
-  it('lets viewers look but not decide', async () => {
-    const viewer = await member('VIEWER');
+  it('lets read-only access look but not decide', async () => {
+    // ADR 0080: viewer members only see the survey status dashboard; a read-only key can look.
+    const viewer = { headers: await readOnlyKey(http, auth) };
     await http.get(`/api/surveys/${surveyId}/quality`).set(viewer.headers).expect(200);
     await http
       .post(`/api/surveys/${surveyId}/quality/decisions`)

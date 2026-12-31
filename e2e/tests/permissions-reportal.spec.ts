@@ -65,23 +65,6 @@ test('users with a permissions grid, an access period and the survey reportal li
   const patRow = team.getByRole('row', { name: /Pat Programmer/ });
   await expect(patRow.getByTestId('member-permissions')).toContainText('30 of 35');
 
-  // --- A viewer with an access period ending in 7 days ---
-  await team.getByLabel('Member name').fill('Vic Viewer');
-  await team.getByLabel('Member email').fill(vicEmail);
-  await team.getByLabel('Initial password').fill('member-password-1');
-  await team.getByLabel('Role', { exact: true }).selectOption('VIEWER');
-  const inAWeek = new Date(Date.now() + 7 * 86_400_000);
-  const untilDay = `${inAWeek.getFullYear()}-${String(inAWeek.getMonth() + 1).padStart(2, '0')}-${String(inAWeek.getDate()).padStart(2, '0')}`;
-  // Only the two date pickers and "No end date": the 7/30/90 day shortcuts are gone.
-  await expect(team.getByTestId('access-period').getByRole('button', { name: '7 days' })).toHaveCount(0);
-  await team.getByTestId('access-period').getByLabel('Access until').fill(untilDay);
-  const vgrid = team.getByRole('group', { name: 'Permissions of the new member' });
-  await expect(vgrid.getByLabel('Edit Surveys')).toBeDisabled();
-  await team.getByRole('button', { name: 'Add member' }).click();
-  const vicRow = team.getByRole('row', { name: /Vic Viewer/ });
-  await expect(vicRow.getByTestId('member-period')).toContainText('until');
-  await expect(vicRow.getByTestId('member-permissions')).toContainText('View everything');
-
   // --- A published survey with a target ---
   const headers = { 'x-zapx-csrf': '1' };
   const call = async (path: string, data: unknown, method: 'post' | 'put' = 'post') => {
@@ -94,6 +77,27 @@ test('users with a permissions grid, an access period and the survey reportal li
   await ensureLaunchCountry(page, survey.id);
   await call(`/surveys/${survey.id}/publish`, {});
   await call(`/surveys/${survey.id}/target`, { targetCompletes: 50 }, 'put');
+
+  // --- A viewer (ADR 0080): email, the surveys they may see and an access period ending in 7 days; no grid ---
+  await team.getByLabel('Member name').fill('Vic Viewer');
+  await team.getByLabel('Initial password').fill('member-password-1');
+  await team.getByLabel('Role', { exact: true }).selectOption('VIEWER');
+  await team.getByLabel('Viewer email (they sign in with it)').fill(vicEmail);
+  const inAWeek = new Date(Date.now() + 7 * 86_400_000);
+  const untilDay = `${inAWeek.getFullYear()}-${String(inAWeek.getMonth() + 1).padStart(2, '0')}-${String(inAWeek.getDate()).padStart(2, '0')}`;
+  // Only the two date pickers and "No end date": the 7/30/90 day shortcuts are gone.
+  await expect(team.getByTestId('access-period').getByRole('button', { name: '7 days' })).toHaveCount(0);
+  await team.getByTestId('access-period').getByLabel('Access until').fill(untilDay);
+  await expect(team.getByRole('group', { name: 'Permissions of the new member' })).toHaveCount(0);
+  await team
+    .getByTestId('viewer-surveys')
+    .getByRole('checkbox', { name: /Reportal wave/ })
+    .check();
+  await team.getByRole('button', { name: 'Add member' }).click();
+  const vicRow = team.getByRole('row', { name: /Vic Viewer/ });
+  await expect(vicRow.getByTestId('member-period')).toContainText('until');
+  await expect(vicRow.getByTestId('member-permissions')).toContainText('Survey status only');
+  await expect(vicRow.getByTestId('member-surveys')).toContainText('1 survey');
 
   // --- Pat: no "New survey", no archive; the survey opens ---
   const patCtx = await browser.newContext();

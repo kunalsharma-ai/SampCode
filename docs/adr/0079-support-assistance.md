@@ -19,7 +19,8 @@ environment files (ADR 0043).
 
 ## Decision
 
-- **Who.** Every member (administrator, programmer, viewer, interviewer) can use Support Assistance. The routes
+- **Who.** Every team member (administrator, programmer, interviewer) can use Support Assistance. Viewers are
+  outside people who only see the survey status dashboard (ADR 0080), so they have none. The routes
   are outside the super admin feature gate and the per-option permissions grid (ADR 0072), so nobody can be
   locked out of help. API keys are refused: support is for people signed in to the studio.
 - **The support team** is the administrators of the organization that runs the installation

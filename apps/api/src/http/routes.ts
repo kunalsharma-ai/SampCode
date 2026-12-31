@@ -45,6 +45,8 @@ export interface RouteOptions {
   public?: boolean;
   /** Only these roles. Interviewers reach only routes that list them. */
   roles?: RoleName[];
+  /** Viewer members may use it (ADR 0080: the survey status dashboard). Without it they reach only their own account routes. */
+  viewers?: boolean;
   /** This route's own rate limit, or false for none. Default: DEFAULT_THROTTLE. */
   throttle?: ThrottleLimit | false;
   /** Accept one multipart file in this field (kept in memory, see multer limits). */
@@ -64,7 +66,7 @@ export type Handler = (req: ApiRequest, res: Response) => unknown;
 
 /** The sign-in check the kit runs for routes that are not public (AuthGuard). */
 export interface Authenticator {
-  check(req: ApiRequest, route: { public?: boolean; roles?: RoleName[]; controller: string }): Promise<void>;
+  check(req: ApiRequest, route: { public?: boolean; roles?: RoleName[]; controller: string; viewers?: boolean }): Promise<void>;
 }
 
 export interface RouteKit {
@@ -123,7 +125,7 @@ export function createRouteKit(deps: { auth: Authenticator; throttleStore: Throt
         };
       if (o.throttle !== false)
         chain.push(step((req, res) => throttle(deps.throttleStore, name, o.throttle || DEFAULT_THROTTLE, req, res)));
-      chain.push(step((req) => deps.auth.check(req, { public: o.public, roles: o.roles, controller: o.controller })));
+      chain.push(step((req) => deps.auth.check(req, { public: o.public, roles: o.roles, controller: o.controller, viewers: o.viewers })));
       for (const g of o.guards ?? []) chain.push(step(async (req) => void (await g.canActivate(req))));
       if (o.upload) {
         const upload = multer({ storage: multer.memoryStorage(), limits: o.upload.limits }).single(o.upload.field);

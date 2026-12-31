@@ -87,9 +87,10 @@ describe('route to option and action', () => {
     expect(storedGrid('ADMIN', { surveys: [] })).toBeNull();
     expect(storedGrid('INTERVIEWER', { surveys: [] })).toBeNull();
     expect(storedGrid('PROGRAMMER', { surveys: ['edit', 'delete'] })?.surveys).toEqual([]);
-    expect(storedGrid('VIEWER', { companies: [] })?.companies).toEqual([]);
+    // ADR 0080: viewers have no grid; they only see the survey status dashboard.
+    expect(storedGrid('VIEWER', { companies: [] })).toBeNull();
     expect(legacyToGrid(['survey.delete', 'data.export'])).toMatchObject({ surveys: ['view', 'delete'], launch: [], exports: ['view'] });
-    expect(effectiveAccess('VIEWER', null).surveys).toEqual({ view: true, edit: false, delete: false });
+    expect(effectiveAccess('VIEWER', null).surveys).toEqual({ view: false, edit: false, delete: false });
     expect(effectiveAccess('ADMIN', { surveys: [] }).surveys).toEqual({ view: true, edit: true, delete: true });
     expect(effectiveAccess('INTERVIEWER', null).surveys.view).toBe(false);
   });
@@ -146,16 +147,23 @@ describe('per-option permissions (ADR 0072)', () => {
     expect(row).toBeTruthy();
   });
 
-  it('lets an administrator switch options off for a viewer, who stays read only', async () => {
+  it('gives viewers no grid (ADR 0080), and keeps the grid of a programmer on their read-only API key', async () => {
     const v = await member('VIEWER', { access: { analysis: [], surveys: ['view', 'edit', 'delete'] } });
-    // Viewers never get edit or delete from the grid, whatever it holds.
+    expect(v.access).toBeNull();
     const h = await login(v.email);
     const me = (await http.get('/api/auth/me').set(h).expect(200)).body;
-    expect(me.access.surveys).toEqual({ view: true, edit: false, delete: false });
-    expect(me.access.analysis.view).toBe(false);
+    expect(me.access.surveys).toEqual({ view: false, edit: false, delete: false });
     const s = (await http.post('/api/surveys').set(admin).send({ name: 'Viewer survey' }).expect(201)).body;
-    await http.get(`/api/surveys/${s.id}`).set(h).expect(200);
-    await http.post(`/api/surveys/${s.id}/analysis/frequencies`).set(h).send({}).expect(403);
+    expect((await http.get(`/api/surveys/${s.id}`).set(h).expect(403)).body.code).toBe('VIEWER_STATUS_ONLY');
+
+    // A programmer without Analysis makes a read-only key: it reads surveys but not analysis.
+    const p = await member('PROGRAMMER', { access: { analysis: [] } });
+    const ph = await login(p.email);
+    const key = (await http.post('/api/api-keys').set(ph).send({ name: 'Read only', role: 'VIEWER' }).expect(201)).body.key;
+    const kh = { Authorization: `Bearer ${key}` };
+    await http.get(`/api/surveys/${s.id}`).set(kh).expect(200);
+    expect((await http.post(`/api/surveys/${s.id}/analysis/frequencies`).set(kh).send({}).expect(403)).body.code).toBe('PERMISSION_DENIED');
+    await http.patch(`/api/surveys/${s.id}`).set(kh).send({ name: 'Renamed' }).expect(403);
   });
 
   it('refuses changes to your own permissions and keeps administrators at full access', async () => {

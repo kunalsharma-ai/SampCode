@@ -1,14 +1,15 @@
 import type { Request, Response, Router } from 'express';
 import type { RouteKit } from '../http/routes';
-import type { AuthUser } from '../auth/auth.types';
-import { ALL_ROLES } from '../auth/decorators';
+import type { AuthUser, RoleName } from '../auth/auth.types';
 import { sendBytes } from '../common/send-bytes';
 import { type SupportService } from './support.service';
 import { MAX_FILE_MB, MAX_FILES } from './support-files';
 
 /**
- * Support Assistance (ADR 0079). Every role (interviewers too) can chat with support and raise tickets, so
- * nobody is ever locked out of help: these routes are outside the feature gate and the permissions grid.
+ * Support Assistance (ADR 0079). Every team member (administrators, programmers, interviewers) can chat with
+ * support and raise tickets, so nobody is ever locked out of help: these routes are outside the feature gate
+ * and the permissions grid. Viewers are outside people who only see the survey status dashboard (ADR 0080),
+ * so they have no Support Assistance.
  * The /api/support/inbox routes are for the SampCode support team only (checked in SupportService).
  */
 export class SupportController {
@@ -25,6 +26,8 @@ export class SupportController {
   }
 }
 
+const SUPPORT_ROLES: RoleName[] = ['ADMIN', 'PROGRAMMER', 'INTERVIEWER'];
+
 // Chat messages: a person types, so 30 a minute is plenty. Tickets: 20 every 10 minutes per address
 // (offices share one address); each member can also raise at most 10 an hour (SupportService).
 const CHAT_THROTTLE = { limit: 30, ttl: 60_000 };
@@ -37,7 +40,7 @@ export function supportControllerRoutes(r: Router, c: SupportController, kit: Ro
     controller: 'SupportController',
     handler,
     method,
-    roles: [...ALL_ROLES],
+    roles: [...SUPPORT_ROLES],
     ...extra,
   });
   const me = (req: { user?: unknown }) => req.user as AuthUser;

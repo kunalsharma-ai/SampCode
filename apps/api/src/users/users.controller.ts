@@ -16,6 +16,7 @@ const LEGACY_KEYS = ['survey.create', 'survey.edit', 'survey.publish', 'survey.d
 /** ADR 0072: the per-option grid, e.g. {surveys: ['view', 'edit'], companies: []}; null = full access. */
 const accessSchema = z.partialRecord(z.enum(OPTION_KEYS), z.array(z.enum(ACTIONS)).max(3)).nullable();
 const dateSchema = z.coerce.date().nullable();
+const surveyIdsSchema = z.array(z.string().min(1).max(64)).max(500);
 
 import { type PlanService } from '../plans/plan.service';
 import { type PasswordResetService } from '../auth/password-reset.service';
@@ -37,6 +38,8 @@ const createSchema = z.object({
   /** ADR 0072: a viewer's or interviewer's access period; null = no limit. */
   accessStartsAt: dateSchema.optional(),
   accessExpiresAt: dateSchema.optional(),
+  /** ADR 0080: the surveys a viewer may watch on the survey status dashboard (the studio asks for at least one). */
+  surveyIds: surveyIdsSchema.optional(),
 });
 
 const updateSchema = z
@@ -52,6 +55,8 @@ const updateSchema = z
     /** ADR 0072: a viewer's or interviewer's access period; null = no limit. */
     accessStartsAt: dateSchema.optional(),
     accessExpiresAt: dateSchema.optional(),
+    /** ADR 0080: replace the surveys a viewer may watch. */
+    surveyIds: surveyIdsSchema.optional(),
     /** ADR 0076: the admin's own current password, needed when `role` changes. Never stored or logged. */
     currentPassword: currentPasswordField,
   })
@@ -63,7 +68,8 @@ const updateSchema = z
       v.access !== undefined ||
       v.permissions !== undefined ||
       v.accessStartsAt !== undefined ||
-      v.accessExpiresAt !== undefined,
+      v.accessExpiresAt !== undefined ||
+      v.surveyIds !== undefined,
     'Nothing to change',
   );
 
@@ -103,8 +109,12 @@ export const USER_SELECT = {
 } as const;
 const SELECT = USER_SELECT;
 
-/** Admins always see every project; "assigned projects" only applies to programmers and viewers. */
-export const scopeFor = (role: string, scope: 'ALL' | 'ASSIGNED') => (role === 'PROGRAMMER' || role === 'VIEWER' ? scope : 'ALL');
+/**
+ * Admins always see every project; programmers choose all or assigned projects; viewers (ADR 0080) only ever see
+ * the surveys picked for them.
+ */
+export const scopeFor = (role: string, scope: 'ALL' | 'ASSIGNED') =>
+  role === 'VIEWER' ? 'ASSIGNED' : role === 'PROGRAMMER' ? scope : 'ALL';
 
 /** Team members within the caller's tenant. Admins only. */
 export class UsersController {
@@ -135,10 +145,58 @@ export class UsersController {
   async list(user: AuthUser) {
     const rows = await this.prisma.user.findMany({
       where: { tenantId: user.tenantId },
-      select: { ...SELECT, _count: { select: { projects: true } } },
+      select: { ...SELECT, _count: { select: { projects: true } }, projects: { select: { projectId: true } } },
       orderBy: { createdAt: 'asc' },
     });
-    return rows.map(present);
+    // Viewers (ADR 0080): the surveys picked for them, for the survey list on Users & permissions.
+    const viewerProjects = [...new Set(rows.filter((r) => r.role === 'VIEWER').flatMap((r) => r.projects.map((p) => p.projectId)))];
+    const surveys = viewerProjects.length
+      ? await this.prisma.survey.findMany({
+          where: { tenantId: user.tenantId, projectId: { in: viewerProjects }, deletedAt: null },
+          select: { id: true, projectId: true },
+        })
+      : [];
+    return rows.map(({ projects, ...r }) => {
+      const mine = new Set(projects.map((p) => p.projectId));
+      return {
+        ...present(r),
+        ...(r.role === 'VIEWER' ? { surveyIds: surveys.filter((s) => mine.has(s.projectId)).map((s) => s.id) } : {}),
+      };
+    });
+  }
+
+  /**
+   * Every survey of the organization with its status, for picking the surveys a viewer may watch (ADR 0080).
+   * Archived and deleted surveys are left out.
+   */
+  async surveyOptions(user: AuthUser) {
+    return this.prisma.survey.findMany({
+      where: { tenantId: user.tenantId, deletedAt: null, archivedAt: null },
+      select: { id: true, name: true, status: true, liveVersionId: true, createdAt: true },
+      orderBy: { createdAt: 'desc' },
+      take: 2000,
+    });
+  }
+
+  /**
+   * Give a viewer exactly these surveys (ADR 0080). Every survey has its own project, so the member is added to the
+   * survey's project, which is what limits what they see. Returns the survey ids kept.
+   */
+  private async setViewerSurveys(user: AuthUser, memberId: string, surveyIds: readonly string[]) {
+    const surveys = await this.prisma.survey.findMany({
+      where: { tenantId: user.tenantId, deletedAt: null, id: { in: [...new Set(surveyIds)] } },
+      select: { id: true, projectId: true },
+    });
+    if (surveys.length !== new Set(surveyIds).size) throw new BadRequestException('One of the chosen surveys does not exist');
+    const keep = new Set(surveys.map((s) => s.projectId));
+    await this.prisma.projectMember.deleteMany({ where: { userId: memberId, tenantId: user.tenantId, projectId: { notIn: [...keep] } } });
+    for (const projectId of keep)
+      await this.prisma.projectMember.upsert({
+        where: { projectId_userId: { projectId, userId: memberId } },
+        update: {},
+        create: { projectId, userId: memberId, tenantId: user.tenantId, addedById: user.id },
+      });
+    return surveys.map((s) => s.id);
   }
 
   async create(user: AuthUser, body: unknown) {
@@ -159,6 +217,7 @@ export class UsersController {
       },
       select: SELECT,
     });
+    const surveyIds = created.role === 'VIEWER' ? await this.setViewerSurveys(user, created.id, input.surveyIds ?? []) : undefined;
     await this.audit.record(user, 'user.create', 'user', created.id, {
       email: created.email,
       role: created.role,
@@ -166,8 +225,9 @@ export class UsersController {
       access: gridOf(created.role, created.permissions),
       accessStartsAt: created.accessStartsAt,
       accessExpiresAt: created.accessExpiresAt,
+      ...(surveyIds ? { surveyIds } : {}),
     });
-    return present(created);
+    return { ...present(created), ...(surveyIds ? { surveyIds } : {}) };
   }
 
   /** Change a member's role or project access. Applies to their next request (the guard reads it fresh). */
@@ -191,7 +251,11 @@ export class UsersController {
       input.accessStartsAt !== undefined ? input.accessStartsAt : before.accessStartsAt,
       input.accessExpiresAt !== undefined ? input.accessExpiresAt : before.accessExpiresAt,
     );
-    if (id === user.id && (picked !== undefined || input.accessStartsAt !== undefined || input.accessExpiresAt !== undefined))
+    if (input.surveyIds !== undefined && role !== 'VIEWER') throw new BadRequestException('Only viewers get a list of surveys here');
+    if (
+      id === user.id &&
+      (picked !== undefined || input.accessStartsAt !== undefined || input.accessExpiresAt !== undefined || input.surveyIds !== undefined)
+    )
       throw new BadRequestException('You cannot change your own permissions or access period');
     // Re-enabling, or moving between interviewer and studio seats, takes a seat of the new kind.
     const kind = (r: string) => (r === 'INTERVIEWER' ? 'i' : 's');
@@ -201,17 +265,21 @@ export class UsersController {
       data: { role, projectScope, disabledAt, permissions: permissions ?? null, ...period },
       select: SELECT,
     });
+    // ADR 0080: the surveys a viewer may watch, replaced as a whole.
+    const surveyIds = input.surveyIds !== undefined ? await this.setViewerSurveys(user, id, input.surveyIds) : undefined;
     await this.audit.record(
       user,
-      input.disabled !== undefined
-        ? input.disabled
-          ? 'user.disable'
-          : 'user.enable'
-        : picked !== undefined
-          ? 'user.permissions_update'
-          : input.accessStartsAt !== undefined || input.accessExpiresAt !== undefined
-            ? 'user.access_period_update'
-            : 'user.update',
+      surveyIds !== undefined && input.role === undefined && picked === undefined && input.disabled === undefined
+        ? 'user.surveys_update'
+        : input.disabled !== undefined
+          ? input.disabled
+            ? 'user.disable'
+            : 'user.enable'
+          : picked !== undefined
+            ? 'user.permissions_update'
+            : input.accessStartsAt !== undefined || input.accessExpiresAt !== undefined
+              ? 'user.access_period_update'
+              : 'user.update',
       'user',
       id,
       {
@@ -223,10 +291,10 @@ export class UsersController {
           accessStartsAt: before.accessStartsAt,
           accessExpiresAt: before.accessExpiresAt,
         },
-        after: { role, projectScope, disabled: !!disabledAt, access: permissions, ...period },
+        after: { role, projectScope, disabled: !!disabledAt, access: permissions, ...period, ...(surveyIds ? { surveyIds } : {}) },
       },
     );
-    return present(updated);
+    return { ...present(updated), ...(surveyIds ? { surveyIds } : {}) };
   }
 }
 
@@ -236,6 +304,12 @@ export function usersControllerRoutes(r: Router, c: UsersController, kit: RouteK
     '/api/users/:id/password-reset',
     ...kit.route({ controller: 'UsersController', handler: 'resetLink', method: 'post', status: 201, roles: ['ADMIN'] }, (req) =>
       c.resetLink(req.user as AuthUser, req.params.id),
+    ),
+  );
+  r.get(
+    '/api/users/survey-options',
+    ...kit.route({ controller: 'UsersController', handler: 'surveyOptions', method: 'get', roles: ['ADMIN'] }, (req) =>
+      c.surveyOptions(req.user as AuthUser),
     ),
   );
   r.get(

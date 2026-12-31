@@ -22,12 +22,19 @@ test('a role change is confirmed with the admin password', async ({ page }) => {
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
+  const made = await page.request.post('/api/surveys', { data: { name: 'Role wave' }, headers: { 'x-zapx-csrf': '1' } });
+  expect(made.ok(), await made.text()).toBe(true);
   await page.getByRole('complementary', { name: 'Main' }).getByRole('link', { name: 'Users & permissions' }).click();
   const team = page.getByTestId('team');
   await team.getByLabel('Member name').fill('Rita Role');
   await team.getByLabel('Member email').fill(`rita-${run}@test.zapx`);
   await team.getByLabel('Initial password').fill('member-password-1');
   await team.getByLabel('Role', { exact: true }).selectOption('VIEWER');
+  // ADR 0080: a viewer is given the surveys they may see.
+  await team
+    .getByTestId('viewer-surveys')
+    .getByRole('checkbox', { name: /Role wave/ })
+    .check();
   await team.getByRole('button', { name: 'Add member' }).click();
   const role = team.getByLabel('Role of Rita Role');
   await expect(role).toHaveValue('VIEWER');

@@ -33,12 +33,16 @@ export class ProjectMembersController {
       where: {
         tenantId: user.tenantId,
         role: { not: 'INTERVIEWER' },
-        OR: [{ role: 'ADMIN' }, { projectScope: 'ALL' }, { projects: { some: { projectId: id } } }],
+        // Viewers (ADR 0080) only see the surveys picked for them, whatever their stored scope.
+        OR: [{ role: 'ADMIN' }, { projectScope: 'ALL', role: { not: 'VIEWER' } }, { projects: { some: { projectId: id } } }],
       },
       select: { id: true, name: true, email: true, role: true, projectScope: true },
       orderBy: { createdAt: 'asc' },
     });
-    return users.map((u) => ({ ...u, access: u.role === 'ADMIN' || u.projectScope === 'ALL' ? 'organization' : 'member' }));
+    return users.map((u) => ({
+      ...u,
+      access: u.role === 'ADMIN' || (u.projectScope === 'ALL' && u.role !== 'VIEWER') ? 'organization' : 'member',
+    }));
   }
 
   async add(user: AuthUser, id: string, body: unknown) {
@@ -47,7 +51,7 @@ export class ProjectMembersController {
     const member = await this.prisma.user.findFirst({ where: { id: userId, tenantId: user.tenantId } });
     if (!member) throw new NotFoundException('Member not found');
     if (member.role === 'INTERVIEWER') throw new BadRequestException('Interviewers get surveys through interviewer assignments');
-    if (member.role === 'ADMIN' || member.projectScope === 'ALL')
+    if (member.role === 'ADMIN' || (member.projectScope === 'ALL' && member.role !== 'VIEWER'))
       throw new BadRequestException(`${member.name} already sees every project. Set their access to assigned projects first.`);
     await this.prisma.projectMember.upsert({
       where: { projectId_userId: { projectId: id, userId } },

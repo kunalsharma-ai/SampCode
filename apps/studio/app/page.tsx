@@ -156,7 +156,8 @@ export default function DashboardPage() {
   const load = useCallback(() => api<Summary>('/dashboard').then(setData, setError), []);
   // ADR 0072: a member whose Dashboard access is switched off starts on All surveys instead.
   const router = useRouter();
-  const noDashboard = !!me && me.role !== 'INTERVIEWER' && !canDo(me, 'dashboard');
+  // Viewers (ADR 0080) get the survey status dashboard here from the Shell instead.
+  const noDashboard = !!me && me.role !== 'INTERVIEWER' && me.role !== 'VIEWER' && !canDo(me, 'dashboard');
   useEffect(() => {
     if (noDashboard) router.replace(canDo(me, 'surveys') ? '/surveys' : '/settings/appearance');
   }, [noDashboard, me, router]);

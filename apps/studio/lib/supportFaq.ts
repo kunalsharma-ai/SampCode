@@ -85,7 +85,7 @@ export const FAQS: FaqItem[] = [
     steps: [
       'Administrator: everything, including users, settings and billing.',
       'Programmer: builds, tests and launches surveys (an administrator can switch options off).',
-      'Viewer: read-only access to surveys, data and reports, optionally for a limited period.',
+      'Viewer: an outside person (for example a client) who only sees the live status of the surveys picked for them, optionally for a limited period.',
       'Interviewer: only the phone or face-to-face interviewing screens, optionally for a limited period.',
     ],
     link: { href: '/settings/users', label: 'Open Users & permissions' },
@@ -428,7 +428,7 @@ export const FAQS: FaqItem[] = [
       'Switch options off, or allow only Access (read) or Edit.',
       'Use Full access to give everything back in one click.',
     ],
-    tip: 'Changing a role asks for your own password to confirm. Support Assistance is always open to every member.',
+    tip: 'Changing a role asks for your own password to confirm. Support Assistance is always open to every team member.',
     link: { href: '/settings/users', label: 'Open Users & permissions' },
     keywords: 'permission access edit delete grid restrict role change',
   },

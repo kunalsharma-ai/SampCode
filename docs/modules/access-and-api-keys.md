@@ -6,10 +6,15 @@
 | ----------- | --------------------------------------------------------- | --------------------------------------- |
 | Admin       | Everything, including team, settings, webhooks, audit log | All                                     |
 | Programmer  | Build, publish, review quality, manage own API keys       | All, or only assigned (Settings → Team) |
-| Viewer      | Read only                                                 | All, or only assigned                   |
+| Viewer      | Only the survey status dashboard (ADR 0080)               | Only the surveys ticked for them        |
 | Interviewer | Only the CAPI app, for surveys assigned to them           | None in the studio                      |
 
-- **Assigned projects.** Set a programmer or viewer to "Assigned projects" in Settings → Team, then
+- **Viewers (ADR 0080).** Outside people, such as a client, who only check survey status. Users & permissions
+  asks for their email (the sign-in), the surveys they may see (every survey listed with its status) and an access
+  period; there is no permissions grid for them. They reach only `GET /api/viewer/surveys` (status and counts per
+  survey) and their own account routes; every other route answers 403 `VIEWER_STATUS_ONLY`. Read-only API keys of
+  programmers and administrators are not affected.
+- **Assigned projects.** Set a programmer to "Assigned projects" in Settings → Team, then
   add them on each project page under Project access. They see nothing else: other projects,
   their surveys, vendors, logs, data and exports answer 404.
 - A scoped member who creates a project is added to it automatically.

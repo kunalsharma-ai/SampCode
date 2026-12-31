@@ -331,7 +331,7 @@ export default function AccountPage() {
   }, []);
 
   return (
-    <Shell>
+    <Shell forViewers>
       <PageHeader icon={UserRound} tone={4} title="My account" help="page.account">
         {me ? (
           <>

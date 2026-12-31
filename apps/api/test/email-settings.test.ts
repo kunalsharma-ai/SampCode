@@ -37,6 +37,7 @@ let prisma: PrismaService;
 let email: EmailSettingsService;
 let auth: Record<string, string>;
 let viewer: Record<string, string>;
+let viewerId: string;
 let tenantId: string;
 let projectId: string;
 let surveyId: string;
@@ -101,11 +102,13 @@ beforeAll(async () => {
     .expect(201);
   auth = { Authorization: `Bearer ${reg.body.token}` };
   tenantId = (await http.get('/api/auth/me').set(auth).expect(200)).body.tenant.id;
-  await http
-    .post('/api/users')
-    .set(auth)
-    .send({ name: 'Viewer', email: `viewer-${run}@test.zapx`, password: 'member-password-1', role: 'VIEWER', projectScope: 'ALL' })
-    .expect(201);
+  viewerId = (
+    await http
+      .post('/api/users')
+      .set(auth)
+      .send({ name: 'Viewer', email: `viewer-${run}@test.zapx`, password: 'member-password-1', role: 'VIEWER', projectScope: 'ALL' })
+      .expect(201)
+  ).body.id;
   const login = await http
     .post('/api/auth/login')
     .send({ email: `viewer-${run}@test.zapx`, password: 'member-password-1' })
@@ -120,6 +123,12 @@ beforeAll(async () => {
       .expect(201)
   ).body.id;
   surveyId = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name: 'Customer care' }).expect(201)).body.id;
+  // ADR 0080: a viewer is on the survey team only for the surveys picked for them.
+  await http
+    .patch(`/api/users/${viewerId}`)
+    .set(auth)
+    .send({ surveyIds: [surveyId] })
+    .expect(200);
   await http.put(`/api/surveys/${surveyId}/draft`).set(auth).send({ definition }).expect(200);
   await ensureLaunchCountry(http, surveyId, auth, ['IN']);
 });
@@ -326,7 +335,7 @@ describe('Settings > Email (SMTP)', () => {
       .expect(200);
     await http.post(`/api/surveys/${surveyId}/publish`).set(auth).expect(201);
     const live = await prisma.emailMessage.findMany({ where: { tenantId, event: 'survey_live' } });
-    // The survey team: admins and members who can open the project (the viewer sees all projects).
+    // The survey team: admins and members who can open the project (the viewer was given this survey).
     expect(live.map((m) => m.toEmail).sort()).toEqual([`admin-${run}@test.zapx`, 'client@acme-client.example', `viewer-${run}@test.zapx`]);
     expect(live[0]!.subject).toBe(`LIVE Customer care / CSAT ${run}`);
     expect(live[0]!.text).toContain(`/surveys/${surveyId}`);

@@ -133,7 +133,8 @@ const entries = {
       'Raise a ticket: give a subject, full details, screenshots or files, your email, phone and priority. It is emailed to support@sampledge.com and the team connects within 24 to 48 hours.',
       'My tickets: follow the status of your tickets.',
     ],
-    where: 'Every member can use it, whatever their role. Never send passwords or API keys in a chat or ticket.',
+    where:
+      'Every team member can use it (administrators, programmers and interviewers). Never send passwords or API keys in a chat or ticket.',
     tip: 'Administrators of the organization that runs SampCode also see the Support inbox, where they answer chats and tickets of every organization.',
   },
   'page.settings': {
@@ -1014,12 +1015,23 @@ const entries = {
     what: 'Everyone in your organization, their role (admin, programmer, viewer or interviewer), which surveys they see, what they may do in each option of SampCode and, for viewers and interviewers, how long their access lasts.',
     how: [
       'Under "Add a team member", enter the name, email and a first password and choose a role.',
-      'For a programmer or viewer, set what they may do per option: Access (switches the option on or off for them), Edit and Delete. "Full" on a row gives the whole option; "Full access" at the top gives everything in one click.',
+      'For a programmer, set what they may do per option: Access (switches the option on or off for them), Edit and Delete. "Full" on a row gives the whole option; "Full access" at the top gives everything in one click.',
+      'A viewer is an outside person, such as a client, who only checks survey status. Tick the surveys they may see: they get a live dashboard with clicks, completes, terminates, over quota and drop-outs for those surveys, and nothing else (no vendor or client names, links, respondents, reports or money).',
       'For a viewer or interviewer, set an access period with the from and until dates (No end date clears them). When it ends they are signed out and cannot sign in until you extend it.',
       'Click "Permissions" or "Access period" on a member\'s row to change them later, and Disable or Enable to stop or restore their account.',
     ],
     where: 'Use it when someone joins or leaves, or needs different rights. Changes apply to their next action.',
     tip: 'Administrators always have full access. To limit an administrator, make them a programmer first.',
+  },
+  'page.viewerStatus': {
+    title: 'Survey status',
+    what: 'The live status of the surveys shared with you: how many people clicked the link, completed, were screened out (terminates), hit a full quota, were stopped by quality checks, are still answering or dropped out.',
+    how: [
+      'Read the totals at the top for all your surveys together.',
+      'Use the status tabs or the search box to find one survey; its row shows progress against the target and the same counts.',
+      'The numbers refresh by themselves every 30 seconds; press Refresh to update them now.',
+    ],
+    where: 'Incidence = completes ÷ (completes + terminates). Conversion = completes ÷ clicks. Test interviews are never counted.',
   },
   'page.users': {
     title: 'Users & permissions',
