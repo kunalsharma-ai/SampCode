@@ -112,6 +112,7 @@ function navFor(me: Me | null): NavItem[] {
     '/settings/plan',
     '/settings/appearance',
     '/settings/email',
+    '/settings/greetings',
     '/settings/security',
     '/settings/integrations',
     '/settings/archived',

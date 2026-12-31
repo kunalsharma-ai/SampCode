@@ -148,6 +148,7 @@ import { ReportalController, reportalControllerRoutes } from './surveys/reportal
 import { ViewerStatusController, viewerStatusControllerRoutes } from './viewer/viewer-status.controller';
 import { PreferencesController, preferencesControllerRoutes } from './users/preferences.controller';
 import { AccountController, accountControllerRoutes } from './users/account.controller';
+import { GreetingsController, greetingsControllerRoutes } from './users/greetings.controller';
 import { UsersController, usersControllerRoutes } from './users/users.controller';
 import { VendorsController, vendorsControllerRoutes } from './vendors/vendors.controller';
 import { VendorStatsController, vendorStatsControllerRoutes } from './vendors/vendor-stats.controller';
@@ -369,6 +370,7 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
   ],
   [UsersController, (get) => new UsersController(get(PrismaService), get(AuditService), get(PlanService), get(PasswordResetService))],
   [PreferencesController, (get) => new PreferencesController(get(PrismaService), get(AuditService))],
+  [GreetingsController, (get) => new GreetingsController(get(PrismaService), get(AuditService), get(AccessService))],
   [AccountController, (get) => new AccountController(get(PrismaService), get(PlanService), get(PlanCatalogService), get(BillingService))],
   [CatiController, (get) => new CatiController(get(CatiService))],
   [PhoneController, (get) => new PhoneController(get(PhoneService))],
@@ -455,6 +457,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => authControllerRoutes(r, get(AuthController), kit),
   (r, get, kit) => usersControllerRoutes(r, get(UsersController), kit),
   (r, get, kit) => preferencesControllerRoutes(r, get(PreferencesController), kit),
+  (r, get, kit) => greetingsControllerRoutes(r, get(GreetingsController), kit),
   (r, get, kit) => accountControllerRoutes(r, get(AccountController), kit),
   (r, get, kit) => catiControllerRoutes(r, get(CatiController), kit),
   (r, get, kit) => phoneControllerRoutes(r, get(PhoneController), kit),

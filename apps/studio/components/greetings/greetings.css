@@ -1,0 +1,1080 @@
+/*
+ * Greetings (ADR 0094). Loaded only with the greeting components (next/dynamic), never on ordinary page loads.
+ * Every greeting sits on a dark, layered scene so white text keeps strong contrast in every theme (light, dark,
+ * all presets); the theme's own accents (--q-accent…) colour the light. Only transform and opacity animate
+ * (GPU friendly). Reduced motion and Animation "off" (data-q-motion) freeze everything: the words simply appear.
+ */
+
+/* ------------------------------------------------------------------ shared scene */
+.gv {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 0%, #10142b, #05060f 70%);
+  contain: strict;
+}
+.gv > * {
+  position: absolute;
+}
+.gv-vignette {
+  inset: 0;
+  background: radial-gradient(70% 65% at 50% 50%, transparent, rgb(3 4 12 / 0.72));
+}
+.gv-spark {
+  left: calc(4% + (var(--i) * 6.7%));
+  bottom: -8px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 10px 2px color-mix(in srgb, var(--q-accent-3, #22d3ee) 75%, #fff);
+  opacity: 0;
+  animation: gv-rise 5s calc(var(--i) * 0.23s) var(--q-ease-out, ease-out) infinite;
+}
+@keyframes gv-rise {
+  10% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(calc(-70cqh - var(--i) * 1.4cqh));
+    opacity: 0;
+  }
+}
+.gv {
+  container-type: size;
+}
+.gv-code {
+  inset: 0;
+}
+.gv-code span {
+  position: absolute;
+  left: calc(4% + var(--x) * 0.7%);
+  top: calc(8% + var(--i) * 15%);
+  font: 500 clamp(10px, 1.6cqw, 15px) / 1 var(--q-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  color: color-mix(in srgb, var(--q-accent-3, #22d3ee) 55%, #fff);
+  white-space: nowrap;
+  opacity: 0;
+  animation: gv-code 9s calc(var(--i) * 0.9s) ease-in-out infinite;
+}
+@keyframes gv-code {
+  15%,
+  70% {
+    opacity: 0.22;
+  }
+  100% {
+    transform: translate3d(2cqw, -5cqh, 0);
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ aurora (sign-in) */
+.gv-aurora {
+  width: 80cqmax;
+  height: 80cqmax;
+  border-radius: 50%;
+  filter: blur(min(90px, 9cqmax));
+  opacity: 0.5;
+  mix-blend-mode: screen;
+  animation: gv-aurora 7s var(--q-ease-in-out, ease-in-out) infinite alternate;
+}
+.gv-aurora.a1 {
+  background: var(--q-accent, #6366f1);
+  left: -25cqmax;
+  top: -30cqmax;
+}
+.gv-aurora.a2 {
+  background: var(--q-accent-2, #a855f7);
+  right: -30cqmax;
+  top: -12cqmax;
+  animation-delay: -2s;
+}
+.gv-aurora.a3 {
+  background: var(--q-accent-4, var(--q-accent-3, #22d3ee));
+  left: 12cqmax;
+  bottom: -48cqmax;
+  animation-delay: -4s;
+}
+@keyframes gv-aurora {
+  from {
+    transform: scale(0.75) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.1) translate3d(4cqmax, 3cqmax, 0);
+  }
+}
+.gv-grid {
+  inset: -50% -10% 0;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.07) 1px, transparent 1px);
+  background-size: 56px 56px;
+  transform: perspective(600px) rotateX(62deg) translateY(30%);
+  mask-image: linear-gradient(to top, #000 10%, transparent 70%);
+  animation: gv-grid 6s linear infinite;
+}
+@keyframes gv-grid {
+  to {
+    background-position: 0 112px;
+  }
+}
+
+/* ------------------------------------------------------------------ sky (daily, changes with the hour) */
+.gv-sky {
+  --sky-a: #1e3a8a;
+  --sky-b: #f59e0b;
+  --orb: #fde68a;
+  background: linear-gradient(180deg, var(--sky-a) 0%, color-mix(in srgb, var(--sky-a) 55%, var(--sky-b)) 62%, var(--sky-b) 100%);
+}
+.gv-sky.gv-part-morning {
+  --sky-a: #1d3b8b;
+  --sky-b: #f8a65a;
+  --orb: #fff1b8;
+}
+.gv-sky.gv-part-afternoon {
+  --sky-a: #0b4aa8;
+  --sky-b: #38bdf8;
+  --orb: #fffbe6;
+}
+.gv-sky.gv-part-evening {
+  --sky-a: #1e1b4b;
+  --sky-b: #db2777;
+  --orb: #fdba74;
+}
+.gv-sky.gv-part-night {
+  --sky-a: #030712;
+  --sky-b: #1e1b4b;
+  --orb: #e0e7ff;
+}
+.gv-sky-glow {
+  inset: 0;
+  background: radial-gradient(60% 50% at 70% 85%, color-mix(in srgb, var(--q-accent, #6366f1) 35%, transparent), transparent 70%);
+}
+.gv-orb {
+  width: 22cqmin;
+  height: 22cqmin;
+  right: 12%;
+  top: 18%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 35% 35%,
+    #fff,
+    var(--orb) 55%,
+    color-mix(in srgb, var(--orb) 40%, transparent) 72%,
+    transparent 73%
+  );
+  box-shadow: 0 0 9cqmin 2cqmin color-mix(in srgb, var(--orb) 45%, transparent);
+  animation: gv-orb 12s ease-in-out infinite alternate;
+}
+.gv-orb.moon {
+  background: radial-gradient(
+    circle at 62% 38%,
+    transparent 30%,
+    var(--orb) 31%,
+    color-mix(in srgb, var(--orb) 70%, #94a3b8) 70%,
+    transparent 71%
+  );
+  box-shadow: 0 0 6cqmin color-mix(in srgb, var(--orb) 35%, transparent);
+}
+@keyframes gv-orb {
+  to {
+    transform: translate3d(-4cqw, 3cqh, 0);
+  }
+}
+.gv-stars {
+  inset: 0;
+}
+.gv-stars span {
+  position: absolute;
+  left: calc(var(--x) * 1%);
+  top: calc(var(--y) * 1%);
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: #fff;
+  animation: gv-twinkle 3s calc(var(--i) * -0.37s) ease-in-out infinite;
+}
+@keyframes gv-twinkle {
+  50% {
+    opacity: 0.25;
+    transform: scale(0.6);
+  }
+}
+.gv-cloud {
+  height: 10cqmin;
+  width: 34cqmin;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.16);
+  filter: blur(6px);
+  animation: gv-cloud 20s linear infinite;
+}
+.gv-cloud.c1 {
+  top: 22%;
+  left: -20%;
+}
+.gv-cloud.c2 {
+  top: 48%;
+  left: -40%;
+  animation-delay: -9s;
+  opacity: 0.7;
+}
+@keyframes gv-cloud {
+  to {
+    transform: translateX(160cqw);
+  }
+}
+.gv-glyphs {
+  inset: 0;
+}
+.gv-glyphs span {
+  position: absolute;
+  left: calc(6% + var(--i) * 11.5%);
+  bottom: -12%;
+  font: 700 clamp(12px, 3cqmin, 26px) / 1 var(--q-font-mono, ui-monospace, monospace);
+  color: rgb(255 255 255 / 0.5);
+  animation: gv-float 11s calc(var(--i) * -1.3s) linear infinite;
+}
+@keyframes gv-float {
+  0% {
+    transform: translateY(0) rotate(0);
+    opacity: 0;
+  }
+  15%,
+  80% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateY(-120cqh) rotate(25deg);
+    opacity: 0;
+  }
+}
+.gv-horizon {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 24%;
+  background: linear-gradient(180deg, transparent, rgb(3 4 12 / 0.55));
+}
+
+/* ------------------------------------------------------------------ terminal (welcome back) */
+.gv-terminal {
+  background: radial-gradient(110% 80% at 20% 0%, #0b2a24, #030807 70%);
+}
+.gv-term-glow {
+  inset: 0;
+  background: radial-gradient(50% 40% at 80% 90%, color-mix(in srgb, #22c55e 25%, transparent), transparent 70%);
+}
+.gv-terminal .gv-code span {
+  color: #86efac;
+}
+.gv-scan {
+  inset: 0;
+  background: repeating-linear-gradient(180deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 4px);
+  animation: gv-scan 8s linear infinite;
+}
+@keyframes gv-scan {
+  to {
+    transform: translateY(16px);
+  }
+}
+.gv-prompt {
+  right: 6%;
+  bottom: 4%;
+  font: 800 clamp(40px, 22cqmin, 220px) / 1 var(--q-font-mono, ui-monospace, monospace);
+  color: rgb(134 239 172 / 0.09);
+}
+
+/* ------------------------------------------------------------------ blueprint (first visit, new survey) */
+.gv-blueprint {
+  background: radial-gradient(120% 90% at 30% 0%, #0c2a5b, #050b1d 70%);
+}
+.gv-bp-grid {
+  inset: 0;
+  background-image:
+    linear-gradient(rgb(147 197 253 / 0.12) 1px, transparent 1px), linear-gradient(90deg, rgb(147 197 253 / 0.12) 1px, transparent 1px),
+    linear-gradient(rgb(147 197 253 / 0.05) 1px, transparent 1px), linear-gradient(90deg, rgb(147 197 253 / 0.05) 1px, transparent 1px);
+  background-size:
+    80px 80px,
+    80px 80px,
+    16px 16px,
+    16px 16px;
+}
+.gv-bp-draw {
+  right: 4%;
+  top: 50%;
+  width: min(46cqw, 420px);
+  transform: translateY(-50%);
+  fill: none;
+  stroke: #93c5fd;
+  stroke-width: 1.4;
+  opacity: 0.55;
+}
+.gv-bp-draw > * {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: gv-draw 2.4s var(--q-ease-out, ease-out) forwards;
+}
+.gv-bp-draw > :nth-child(2) {
+  animation-delay: 0.35s;
+}
+.gv-bp-draw > :nth-child(3) {
+  animation-delay: 0.7s;
+}
+.gv-bp-draw > :nth-child(n + 4) {
+  animation-delay: 1.1s;
+}
+@keyframes gv-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.gv-blueprint .gv-code span {
+  color: #bfdbfe;
+}
+
+/* ------------------------------------------------------------------ trophy (milestones) */
+.gv-trophy {
+  background: radial-gradient(90% 80% at 50% 40%, #3b2506, #0b0703 75%);
+}
+.gv-rays {
+  left: 50%;
+  top: 42%;
+  width: 180cqmax;
+  height: 180cqmax;
+  margin: -90cqmax 0 0 -90cqmax;
+  background: repeating-conic-gradient(from 0deg, rgb(251 191 36 / 0.16) 0deg 6deg, transparent 6deg 18deg);
+  mask-image: radial-gradient(circle, #000 5%, transparent 45%);
+  animation: gv-spin 30s linear infinite;
+}
+@keyframes gv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.gv-halo {
+  left: 50%;
+  top: 40%;
+  width: 60cqmin;
+  height: 60cqmin;
+  margin: -30cqmin 0 0 -30cqmin;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(253 230 138 / 0.45), transparent 65%);
+  animation: gv-breathe 3s ease-in-out infinite;
+}
+@keyframes gv-breathe {
+  50% {
+    transform: scale(1.12);
+    opacity: 0.7;
+  }
+}
+.gv-trophy .gv-spark {
+  box-shadow: 0 0 10px 2px #fcd34d;
+}
+.gv-confetti {
+  inset: 0;
+}
+.gv-confetti span {
+  position: absolute;
+  top: -6%;
+  left: calc(var(--x) * 1%);
+  width: 7px;
+  height: 12px;
+  border-radius: 2px;
+  background: hsl(calc(var(--i) * 47) 85% 62%);
+  animation: gv-fall calc(4s + var(--m4) * 0.7s) calc(var(--i) * -0.33s) linear infinite;
+}
+.gv-confetti.soft span {
+  opacity: 0.55;
+  width: 5px;
+  height: 9px;
+}
+@keyframes gv-fall {
+  to {
+    transform: translate3d(calc((var(--m5) - 2) * 3cqw), 115cqh, 0) rotate(calc(var(--i) * 70deg + 540deg));
+  }
+}
+
+/* ------------------------------------------------------------------ festival (occasions) */
+.gv-night {
+  inset: 0;
+  background: radial-gradient(120% 90% at 50% 100%, #1e1b4b, #04040c 70%);
+}
+.gv-dusk {
+  inset: 0;
+  background: linear-gradient(180deg, #170a2e, #4a1d3f 65%, #7c2d12);
+}
+.gv-fireworks {
+  inset: 0;
+}
+.gv-burst {
+  position: absolute;
+  left: calc(14% + var(--x) * 0.74%);
+  top: calc(12% + var(--y) * 0.6%);
+  width: 0;
+  height: 0;
+  --hue: calc(var(--i) * 67 + 20);
+}
+.gv-burst i {
+  position: absolute;
+  width: 3px;
+  height: clamp(6px, 2.2cqmin, 16px);
+  border-radius: 3px;
+  background: hsl(var(--hue) 95% 72%);
+  box-shadow: 0 0 10px 2px hsl(var(--hue) 95% 60%);
+  transform: rotate(calc(var(--i) * 30deg)) translateY(0);
+  opacity: 0;
+  animation: gv-burst 2.6s calc(var(--i, 0) * 0s) var(--q-ease-out, ease-out) infinite;
+}
+.gv-burst:nth-child(1) i {
+  animation-delay: 0.2s;
+}
+.gv-burst:nth-child(2) i {
+  animation-delay: 0.9s;
+}
+.gv-burst:nth-child(3) i {
+  animation-delay: 1.5s;
+}
+.gv-burst:nth-child(4) i {
+  animation-delay: 2s;
+}
+.gv-burst:nth-child(5) i {
+  animation-delay: 1.2s;
+}
+.gv-burst:nth-child(6) i {
+  animation-delay: 0.5s;
+}
+.gv-burst:nth-child(7) i {
+  animation-delay: 1.8s;
+}
+@keyframes gv-burst {
+  0% {
+    opacity: 0;
+    transform: rotate(calc(var(--i) * 30deg)) translateY(0) scale(1);
+  }
+  8% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(calc(var(--i) * 30deg)) translateY(-24cqmin) scale(0.5);
+  }
+}
+.gv-lanterns {
+  inset: 0;
+}
+.gv-lanterns span {
+  position: absolute;
+  left: calc(5% + var(--x) * 0.9%);
+  bottom: -14%;
+  width: clamp(14px, 4cqmin, 34px);
+  aspect-ratio: 3 / 4;
+  border-radius: 40% 40% 30% 30%;
+  background: radial-gradient(circle at 50% 60%, #fff7cc, #fbbf24 45%, #c2410c);
+  box-shadow: 0 0 22px 6px rgb(251 191 36 / 0.45);
+  animation: gv-lantern calc(9s + var(--m3) * 2s) calc(var(--i) * -1.1s) linear infinite;
+}
+@keyframes gv-lantern {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  10%,
+  85% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(4cqw, -125cqh, 0);
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ launch (survey published) */
+.gv-orbit {
+  left: 50%;
+  top: 55%;
+  width: 90cqmin;
+  height: 32cqmin;
+  margin: -16cqmin 0 0 -45cqmin;
+  border-radius: 50%;
+  border: 1px dashed rgb(255 255 255 / 0.22);
+  transform: rotate(-12deg);
+}
+.gv-rocket {
+  left: 18%;
+  bottom: -30%;
+  width: clamp(18px, 7cqmin, 60px);
+  animation: gv-rocket 4.5s var(--q-ease-in-out, ease-in-out) infinite;
+}
+.gv-rocket-flame {
+  transform-origin: 20px 54px;
+  animation: gv-flame 0.18s ease-in-out infinite alternate;
+}
+@keyframes gv-flame {
+  to {
+    transform: scaleY(0.7);
+  }
+}
+@keyframes gv-rocket {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(18deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(55cqw, -150cqh, 0) rotate(18deg);
+    opacity: 0;
+  }
+}
+.gv-trail {
+  left: 12%;
+  bottom: 0;
+  width: 2px;
+  height: 70%;
+  transform-origin: bottom;
+  transform: rotate(18deg);
+  background: linear-gradient(to top, transparent, rgb(253 230 138 / 0.45), transparent);
+  opacity: 0.5;
+}
+
+/* ------------------------------------------------------------------ constellation (plan) */
+.gv-constellation {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.gv-constellation line {
+  stroke: color-mix(in srgb, var(--q-accent-3, #22d3ee) 70%, #fff);
+  stroke-width: 0.12;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  opacity: 0.6;
+  animation: gv-draw 1.6s calc(var(--i) * 0.18s) var(--q-ease-out, ease-out) forwards;
+}
+.gv-constellation circle {
+  fill: #fff;
+  animation: gv-twinkle 2.4s calc(var(--i) * -0.3s) ease-in-out infinite;
+}
+
+/* ------------------------------------------------------------------ logo motions (AnimatedMark modes) */
+.au-mark-orbit .au-mark-ring {
+  animation: au-spin 6s linear infinite;
+}
+.au-mark-orbit .au-mark-l,
+.au-mark-orbit .au-mark-r {
+  animation: au-mark-l 900ms var(--q-ease-out, ease-out) both;
+}
+.au-mark-orbit .au-mark-r {
+  animation-name: au-mark-r;
+}
+.au-mark-orbit .au-mark-core {
+  animation: au-mark-pulse 2.4s ease-in-out infinite;
+}
+.au-mark-pulse .au-mark-glow,
+.au-mark-pulse .au-mark-core {
+  transform-box: view-box;
+  transform-origin: 32px 32px;
+  animation: gs-heartbeat 1.6s ease-in-out infinite;
+}
+@keyframes gs-heartbeat {
+  14% {
+    transform: scale(1.18);
+  }
+  28% {
+    transform: scale(1);
+  }
+  42% {
+    transform: scale(1.12);
+  }
+  70% {
+    transform: scale(1);
+  }
+}
+.au-mark-burst .au-mark-l {
+  animation: gs-burst-l 1.4s var(--q-ease-spring, ease-out) both;
+}
+.au-mark-burst .au-mark-r {
+  animation: gs-burst-r 1.4s var(--q-ease-spring, ease-out) both;
+}
+.au-mark-burst .au-mark-core {
+  animation: au-mark-core 700ms 800ms var(--q-ease-spring, ease-out) both;
+}
+.au-mark-burst .au-mark-ring {
+  animation: au-mark-ring-in 1000ms 500ms var(--q-ease-out, ease-out) both;
+}
+@keyframes gs-burst-l {
+  0% {
+    transform: translate(0, 0) scale(0.6);
+    opacity: 0;
+  }
+  45% {
+    transform: translate(-14px, -10px) rotate(-10deg);
+    opacity: 1;
+  }
+}
+@keyframes gs-burst-r {
+  0% {
+    transform: translate(0, 0) scale(0.6);
+    opacity: 0;
+  }
+  45% {
+    transform: translate(14px, 10px) rotate(10deg);
+    opacity: 1;
+  }
+}
+.au-mark-trace .au-mark-l polygon,
+.au-mark-trace .au-mark-r polygon {
+  stroke: #fff;
+  stroke-width: 1.2;
+  stroke-dasharray: 160;
+  stroke-dashoffset: 160;
+  fill-opacity: 0;
+  animation: gs-trace 1.6s var(--q-ease-out, ease-out) forwards;
+}
+.au-mark-trace .au-mark-r polygon {
+  animation-delay: 0.3s;
+}
+.au-mark-trace .au-mark-core {
+  animation: au-mark-core 600ms 1.3s var(--q-ease-spring, ease-out) both;
+}
+@keyframes gs-trace {
+  70% {
+    stroke-dashoffset: 0;
+    fill-opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    fill-opacity: 1;
+    stroke-width: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ full-screen stage */
+.gs-stage {
+  /* au-intro (aurora.css) gives the frame, the timing of the words and the Skip button. */
+  background: #05060f;
+}
+.gs-stage .gv-code {
+  mask-image: radial-gradient(46% 42% at 50% 52%, transparent 60%, #000 100%);
+}
+/* Lanterns, fireworks, confetti and star lines fade where the words are. */
+.gs-stage .gv-constellation,
+.gs-stage .gv-lanterns,
+.gs-stage .gv-fireworks,
+.gs-stage .gv-confetti {
+  mask-image: radial-gradient(40% 30% at 50% 58%, rgb(0 0 0 / 0.18) 55%, #000 100%);
+}
+.gs-stage .gs-title {
+  max-width: 18em;
+  text-wrap: balance;
+}
+.gs-stage .gs-sub {
+  max-width: 38em;
+  text-wrap: pretty;
+}
+.gs-stage .gs-mark .gs-badge {
+  width: clamp(110px, 16vmin, 150px);
+}
+.gs-progress {
+  animation-duration: var(--gs-ms, 5200ms);
+}
+.gs-stage-action {
+  margin-top: 14px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-weight: 700;
+  color: #0b1020;
+  background: linear-gradient(100deg, #fff, color-mix(in srgb, var(--q-accent-3, #22d3ee) 35%, #fff));
+  border: 0;
+  text-decoration: none;
+  box-shadow: 0 10px 30px -10px color-mix(in srgb, var(--q-accent, #6366f1) 80%, transparent);
+  animation: au-rise 700ms 2.4s var(--q-ease-out, ease-out) both;
+}
+.gs-stage-action:hover {
+  transform: translateY(-1px);
+}
+.gs-stage-action:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+.gs-lines {
+  margin-top: 10px;
+  padding: 12px 16px;
+  min-width: min(420px, 86vw);
+  text-align: left;
+  border-radius: 14px;
+  background: rgb(0 0 0 / 0.45);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  backdrop-filter: blur(8px);
+  font: 500 14px / 1.6 var(--q-font-mono, ui-monospace, monospace);
+}
+.gs-lines p {
+  margin: 0;
+  color: rgb(255 255 255 / 0.9);
+  animation: au-rise 500ms calc(2s + var(--i) * 0.45s) var(--q-ease-out, ease-out) both;
+}
+.gs-lines b {
+  color: #86efac;
+  margin-right: 6px;
+}
+.gs-lines.compact {
+  margin-top: 8px;
+  padding: 8px 10px;
+  min-width: 0;
+  font-size: 12px;
+}
+.gs-lines.compact p {
+  animation-delay: calc(0.5s + var(--i) * 0.3s);
+}
+.gs-badge {
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 8px 24px rgb(245 158 11 / 0.5));
+  animation: gs-badge-in 900ms var(--q-ease-spring, ease-out) both;
+}
+.gs-badge svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: gv-spin 24s linear infinite;
+}
+.gs-badge-value {
+  position: relative;
+  font-weight: 900;
+  font-size: 30cqw;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+  margin-top: -10%;
+}
+.gs-badge-label {
+  position: absolute;
+  bottom: 22%;
+  font-size: max(7px, 8cqw);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fff7ed;
+}
+@keyframes gs-badge-in {
+  from {
+    transform: scale(0.3) rotate(-30deg);
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ corner card */
+.gs-card {
+  position: fixed;
+  z-index: 45;
+  right: clamp(12px, 2vw, 24px);
+  bottom: clamp(12px, 2vw, 24px);
+  width: min(400px, calc(100vw - 24px));
+  min-height: 132px;
+  border-radius: 20px;
+  overflow: hidden;
+  color: #fff;
+  isolation: isolate;
+  box-shadow:
+    0 24px 60px -18px rgb(2 6 23 / 0.55),
+    0 0 0 1px rgb(255 255 255 / 0.14) inset;
+  animation: gs-card-in 620ms var(--q-ease-spring, cubic-bezier(0.2, 0.9, 0.3, 1.2)) both;
+  transition:
+    opacity 380ms var(--q-ease, ease),
+    transform 420ms var(--q-ease, ease);
+}
+.gs-card.leaving {
+  opacity: 0;
+  transform: translateY(16px) scale(0.97);
+}
+@keyframes gs-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.94) rotateX(12deg);
+  }
+}
+.gs-card .gv::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, rgb(4 6 16 / 0.8) 0%, rgb(4 6 16 / 0.5) 55%, rgb(4 6 16 / 0.05) 100%);
+}
+.gs-card-body {
+  position: relative;
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 12px;
+  padding: 16px 40px 18px 16px;
+}
+.gs-card-mark {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.1);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  backdrop-filter: blur(10px);
+}
+.gs-card-mark .gs-badge {
+  width: 48px;
+}
+.gs-card-mark .gs-badge-label {
+  display: none;
+}
+.gs-card-mark .gs-badge-value {
+  margin-top: 0;
+  font-size: 34cqw;
+}
+.gs-card-text {
+  min-width: 0;
+}
+.gs-card-eyebrow {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.7);
+}
+.gs-card-title {
+  margin: 3px 0 0;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  color: #fff;
+  overflow-wrap: break-word;
+  animation: au-rise-blur 700ms 120ms var(--q-ease-out, ease-out) both;
+}
+.gs-card-sub {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: rgb(255 255 255 / 0.84);
+  animation: au-rise 600ms 300ms var(--q-ease-out, ease-out) both;
+}
+.gs-card-action {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 10px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0b1020;
+  background: #fff;
+  border: 0;
+  text-decoration: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gs-card-action:focus-visible,
+.gs-close:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+button.gs-close {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(255 255 255 / 0.22);
+}
+button.gs-close:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.24);
+}
+.gs-card-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: var(--q-aurora, linear-gradient(90deg, #22d3ee, #6366f1, #a855f7));
+  transform-origin: left;
+  animation: gs-shrink var(--gs-ms, 8000ms) linear both;
+}
+.gs-card.paused .gs-card-progress,
+.gs-card.paused .gv * {
+  animation-play-state: paused;
+}
+@keyframes gs-shrink {
+  to {
+    transform: scaleX(0);
+  }
+}
+@media (max-width: 560px) {
+  .gs-card {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    bottom: 12px;
+  }
+}
+
+/* ------------------------------------------------------------------ inline strip */
+.gs-ribbon {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 14px;
+  color: #fff;
+  margin: 0 0 12px;
+  max-height: 160px;
+  animation: gs-ribbon-in 520ms var(--q-ease-out, ease-out) both;
+  transition:
+    max-height 380ms var(--q-ease, ease),
+    opacity 300ms var(--q-ease, ease),
+    margin 380ms var(--q-ease, ease);
+}
+.gs-ribbon.leaving {
+  max-height: 0;
+  opacity: 0;
+  margin: 0;
+}
+@keyframes gs-ribbon-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+.gs-ribbon .gv::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(4 6 16 / 0.78), rgb(4 6 16 / 0.35));
+}
+.gs-ribbon-body {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 10px 52px 10px 14px;
+}
+.gs-ribbon-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  min-width: 0;
+}
+.gs-ribbon-text strong {
+  font-weight: 800;
+}
+.gs-ribbon-text span {
+  color: rgb(255 255 255 / 0.85);
+}
+.gs-ribbon .gs-close {
+  top: 50%;
+  margin-top: -15px;
+}
+
+/* ------------------------------------------------------------------ calm: reduced motion, Animation off */
+.gs-card.calm,
+.gs-card.calm *,
+.gs-ribbon.calm,
+.gs-ribbon.calm *,
+.gs-stage.calm .gv *,
+[data-q-motion='off'] .gv *,
+[data-q-motion='subtle'] .gv * {
+  animation: none !important;
+}
+.gs-card.calm .gv-bp-draw > *,
+.gs-ribbon.calm .gv-bp-draw > *,
+.gs-stage.calm .gv-bp-draw > *,
+[data-q-motion] .gs-stage.calm .gv-constellation line {
+  stroke-dashoffset: 0;
+}
+.gs-card.calm .gv-constellation line,
+.gs-ribbon.calm .gv-constellation line,
+.gs-stage.calm .gv-constellation line,
+[data-q-motion='off'] .gv-constellation line,
+[data-q-motion='subtle'] .gv-constellation line,
+[data-q-motion='off'] .gv-bp-draw > *,
+[data-q-motion='subtle'] .gv-bp-draw > * {
+  stroke-dashoffset: 0;
+}
+.gs-card.calm .gv-spark,
+.gs-card.calm .gv-code span,
+.gs-card.calm .gv-confetti,
+.gs-card.calm .gv-fireworks,
+.gs-card.calm .gv-rocket,
+.gs-ribbon.calm .gv-spark,
+.gs-ribbon.calm .gv-code span,
+.gs-ribbon.calm .gv-rocket,
+.gs-stage.calm .gv-spark,
+.gs-stage.calm .gv-code span,
+.gs-stage.calm .gv-confetti,
+.gs-stage.calm .gv-fireworks,
+.gs-stage.calm .gv-rocket {
+  display: none;
+}
+.gs-stage.calm .gs-lines p {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gv *,
+  .gs-card,
+  .gs-card *,
+  .gs-ribbon,
+  .gs-ribbon *,
+  .gs-badge,
+  .gs-badge * {
+    animation: none !important;
+  }
+  .gv-spark,
+  .gv-code span,
+  .gv-confetti,
+  .gv-fireworks,
+  .gv-rocket {
+    display: none;
+  }
+  .gv-bp-draw > *,
+  .gv-constellation line {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Greetings other than the sign-in welcome get to their words sooner. */
+.gs-stage:not(.gs-cat-login) .au-intro-msg {
+  animation-delay: 1.9s;
+}
+.gs-stage:not(.gs-cat-login) .au-intro-words span:nth-child(1) {
+  animation-delay: 1.9s;
+}
+.gs-stage:not(.gs-cat-login) .au-intro-words span:nth-child(2) {
+  animation-delay: 2.15s;
+}
+.gs-stage:not(.gs-cat-login) .au-intro-words span:nth-child(3) {
+  animation-delay: 2.4s;
+}
+a.gs-card-action,
+a.gs-stage-action {
+  text-decoration: none;
+}

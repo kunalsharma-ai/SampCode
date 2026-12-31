@@ -1,0 +1,206 @@
+/* Settings > Greetings (ADR 0094). Uses the theme's tokens only, so it follows every theme, light and dark. */
+.ga-page {
+  margin-top: 16px;
+  gap: 16px;
+}
+.ga-head {
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ga-head h2 {
+  margin: 0;
+}
+.ga-sub {
+  margin: 6px 0 0;
+  font-size: 15px;
+}
+.ga-cats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+}
+.ga-cat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius-lg, 14px);
+  border: 1px solid var(--q-border, var(--border));
+  background: var(--q-surface-2, var(--panel));
+  min-width: 0;
+}
+.ga-cat.off {
+  opacity: 0.7;
+}
+.ga-cat-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: flex-start;
+}
+.ga-cat-top h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.ga-cat-top p {
+  margin: 2px 0 0;
+}
+.ga-cat-top .q-switch-row > :not(.q-switch) {
+  /* The switch's own label repeats the title: keep it for screen readers only. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.ga-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.ga-roles legend {
+  width: 100%;
+  margin-bottom: 4px;
+  font-weight: 650;
+}
+.ga-cat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ga-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 160px;
+}
+.ga-field.inline {
+  flex-direction: row;
+  align-items: center;
+  flex: 0 0 auto;
+}
+.ga-field > span {
+  font-weight: 650;
+}
+.ga-field select,
+.ga-field input {
+  width: 100%;
+  min-width: 0;
+}
+.ga-cat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+.ga-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--radius-lg, 14px);
+  border: 1px dashed var(--q-accent, var(--accent));
+  background: color-mix(in srgb, var(--q-accent, #6366f1) 6%, transparent);
+}
+.ga-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 10px 12px;
+  align-items: end;
+}
+.ga-form-grid .wide {
+  grid-column: 1 / -1;
+}
+.ga-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ga-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--q-border, var(--border));
+  min-width: 0;
+}
+.ga-item.archived {
+  opacity: 0.6;
+}
+.ga-item.editing {
+  align-items: stretch;
+}
+.ga-item-text {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.ga-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+}
+.ga-chip {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--q-accent, var(--accent));
+  background: color-mix(in srgb, var(--q-accent, #6366f1) 12%, transparent);
+}
+.ga-chip.muted {
+  color: var(--q-text-2, inherit);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.ga-builtins summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 4px 0;
+}
+.ga-builtins .ga-list {
+  margin-top: 8px;
+}
+.ga-savebar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--q-border, var(--border));
+  background: var(--q-surface, var(--panel));
+  box-shadow: 0 12px 30px -12px rgb(0 0 0 / 0.35);
+}
+.ga-savebar span {
+  margin-right: auto;
+  font-weight: 650;
+}
+@media (max-width: 640px) {
+  .ga-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ga-item-actions {
+    justify-content: flex-start;
+  }
+}

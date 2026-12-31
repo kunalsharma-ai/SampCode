@@ -38,6 +38,7 @@ import { useTheme } from '@/lib/theme/ThemeProvider';
 import { useMe } from '@/lib/useMe';
 import { api } from '@/lib/api';
 import { ComponentPreview } from './ComponentPreview';
+import { GreetingPrefsPanel } from '@/components/greetings/GreetingPrefsPanel';
 import { PageHeader } from '@/components/neon/PageHeader';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { SettingsNav } from '@/components/SettingsNav';
@@ -299,7 +300,7 @@ export default function AppearancePage() {
 
           <Surface>
             <h2 className="q-section-title">
-              <Clapperboard size={18} aria-hidden /> Welcome animation
+              <Clapperboard size={18} aria-hidden /> Greetings
             </h2>
             <Switch
               checked={appearance.intro !== false}
@@ -308,6 +309,9 @@ export default function AppearancePage() {
               description="A short animated welcome (about 5 seconds, with a Skip button) right after you sign in. Never shown while you move between pages."
               data-testid="intro-switch"
             />
+            <div style={{ marginTop: 14 }}>
+              <GreetingPrefsPanel />
+            </div>
           </Surface>
 
           <Surface>
