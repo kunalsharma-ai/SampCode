@@ -73,8 +73,17 @@ beforeAll(async () => {
   other = await register('b');
   tenantId = (await http.get('/api/auth/me').set(admin).expect(200)).body.tenant.id;
 
-  const acme = await prisma.company.create({ data: { tenantId, kind: 'CLIENT', name: 'Acme Corp', contactName: 'Riya Sen' } });
-  const globex = await prisma.company.create({ data: { tenantId, kind: 'CLIENT', name: 'Globex', contactName: 'Hank Scorpio' } });
+  // ADR 0085: a member marked as sales person looks after Acme; Acme and Globex have project managers.
+  const seller = await prisma.user.create({
+    data: { tenantId, email: `seller-${run}@test.zapx`, name: 'Sam Seller', passwordHash: 'x', salesPerson: true },
+  });
+  ids.seller = seller.id;
+  const acme = await prisma.company.create({
+    data: { tenantId, kind: 'CLIENT', name: 'Acme Corp', contactName: 'Riya Sen', projectManager: 'Priya Nair', salesPersonId: seller.id },
+  });
+  const globex = await prisma.company.create({
+    data: { tenantId, kind: 'CLIENT', name: 'Globex', contactName: 'Hank Scorpio', projectManager: 'Omar Ali' },
+  });
   const panelCo = await prisma.company.create({ data: { tenantId, kind: 'VENDOR', name: 'PanelCo', code: 'PC1' } });
   const p1 = await prisma.project.create({
     data: { tenantId, name: 'Brand tracker', client: 'Acme Corp', clientId: acme.id, category: 'B2C' },
@@ -155,16 +164,54 @@ afterAll(async () => {
 const q = (o: Record<string, string>) => new URLSearchParams(o).toString();
 
 describe('business reports', () => {
-  it('lists filter choices the member can see and the filters SampCode has no data for', async () => {
+  it('lists filter choices the member can see, project managers and sales people included', async () => {
     const o = (await http.get('/api/business-reports/options').set(admin).expect(200)).body;
     expect(o.kinds.map((k: { value: string }) => k.value)).toEqual(['overall', 'conversion', 'client', 'vendor', 'clicks']);
     expect(o.filters.clients.map((c: { label: string }) => c.label)).toEqual(['Acme Corp', 'Globex']);
     expect(o.filters.contacts.map((c: { label: string }) => c.label)).toEqual(['Hank Scorpio', 'Riya Sen']);
     expect(o.filters.vendors.map((c: { label: string }) => c.label)).toEqual(['Survey link (no vendor)', 'PanelCo', 'Quick Panel']);
-    expect(o.unavailable.map((u: { key: string }) => u.key)).toEqual(['projectManager', 'salesPerson']);
+    expect(o.filters.projectManagers.map((c: { label: string }) => c.label)).toEqual(['Omar Ali', 'Priya Nair']);
+    expect(o.filters.salesPeople).toEqual([{ value: ids.seller, label: 'Sam Seller' }]);
+    expect(o.unavailable).toEqual([]);
     const theirs = (await http.get('/api/business-reports/options').set(other).expect(200)).body;
     expect(theirs.filters.clients).toEqual([]);
     expect(theirs.filters.projects).toEqual([]);
+    expect(theirs.filters.salesPeople).toEqual([]);
+  });
+
+  it('filters and shows project manager and sales person from the client company (ADR 0085)', async () => {
+    const cols = 'clientName,projectManager,salesPerson,complete';
+    const byPm = (
+      await http
+        .get(`/api/business-reports/overall?${q({ projectManagers: 'omar ali', columns: cols })}`)
+        .set(admin)
+        .expect(200)
+    ).body;
+    expect(byPm.totals.complete).toBe(2);
+    expect(byPm.rows[0]).toMatchObject({ clientName: 'Globex', projectManager: 'Omar Ali', salesPerson: null });
+    const bySales = (
+      await http
+        .get(`/api/business-reports/client?${q({ salesPeople: ids.seller!, columns: cols })}`)
+        .set(admin)
+        .expect(200)
+    ).body;
+    expect(bySales.rows).toHaveLength(1);
+    expect(bySales.rows[0]).toMatchObject({
+      clientName: 'Acme Corp',
+      projectManager: 'Priya Nair',
+      salesPerson: 'Sam Seller',
+      complete: 6,
+    });
+    const conv = (
+      await http
+        .get(`/api/business-reports/conversion?${q({ columns: 'projectName,projectManager,salesPerson' })}`)
+        .set(admin)
+        .expect(200)
+    ).body;
+    expect(conv.rows.find((r: Record<string, unknown>) => r.projectName === 'Brand tracker')).toMatchObject({
+      projectManager: 'Priya Nair',
+      salesPerson: 'Sam Seller',
+    });
   });
 
   it('overall report: one row per survey and source with funnel, ratios and invoice money', async () => {
@@ -413,9 +460,9 @@ describe('business reports', () => {
     const o = (await http.get('/api/business-reports/options').set(admin).expect(200)).body;
     const f = Object.fromEntries(o.kinds.map((k: { value: string; filters: string[] }) => [k.value, k.filters]));
     expect(f).toEqual({
-      overall: ['clients', 'contacts', 'vendors', 'categories', 'projectManager', 'salesPerson', 'projects'],
+      overall: ['clients', 'contacts', 'vendors', 'categories', 'projectManagers', 'salesPeople', 'projects'],
       conversion: ['projects', 'vendors', 'responseStatuses', 'conversionStatuses', 'countries'],
-      client: ['clients', 'contacts', 'projectManager', 'salesPerson', 'projects', 'categories'],
+      client: ['clients', 'contacts', 'projectManagers', 'salesPeople', 'projects', 'categories'],
       vendor: ['vendors', 'projects'],
       clicks: ['vendors', 'responseStatuses', 'projects', 'countries'],
     });

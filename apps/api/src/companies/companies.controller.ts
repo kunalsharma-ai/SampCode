@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '../http/errors';
+import { BadRequestException, ConflictException, NotFoundException } from '../http/errors';
 import type { Router } from 'express';
 import type { RouteKit } from '../http/routes';
 import { z } from 'zod';
@@ -41,6 +41,15 @@ export const companySchema = z
       .nullish()
       .or(z.literal('').transform(() => null)),
     contactName: optionalText(120),
+    /** Clients (ADR 0085): who runs this client's projects; shown and filtered in Reports. */
+    projectManager: optionalText(120),
+    /** Clients (ADR 0085): a team member marked as a sales person on Users & permissions. */
+    salesPersonId: z
+      .string()
+      .trim()
+      .max(64)
+      .nullish()
+      .transform((v) => (v ? v : null)),
     email: z
       .string()
       .trim()
@@ -124,10 +133,40 @@ export class CompaniesController {
       throw new ConflictException('Another vendor already uses that vendor ID');
   }
 
+  /** ADR 0085: the sales person must be a member of this organization marked as a sales person. */
+  private async assertSalesPerson(user: AuthUser, input: z.infer<typeof companySchema>, before?: Company) {
+    if (!input.salesPersonId || !isClient(input.kind) || input.salesPersonId === before?.salesPersonId) return;
+    const member = await this.prisma.user.findFirst({
+      where: { id: input.salesPersonId, tenantId: user.tenantId, salesPerson: true, disabledAt: null },
+      select: { id: true },
+    });
+    if (!member)
+      throw new BadRequestException('Choose a sales person from the list (members marked as sales person on Users & permissions)');
+  }
+
+  /**
+   * ADR 0085: names for the client form. `salesPeople` = members marked as sales person (the Sales person list);
+   * `members` = every enabled studio member's name, suggested for Project manager.
+   */
+  async people(user: AuthUser) {
+    const rows = await this.prisma.user.findMany({
+      where: { tenantId: user.tenantId, disabledAt: null, role: { in: ['ADMIN', 'PROGRAMMER'] } },
+      select: { id: true, name: true, salesPerson: true },
+      orderBy: { name: 'asc' },
+    });
+    return {
+      salesPeople: rows.filter((r) => r.salesPerson).map((r) => ({ id: r.id, name: r.name })),
+      members: rows.map((r) => r.name),
+    };
+  }
+
   private static data(input: z.infer<typeof companySchema>) {
     const vendor = isVendor(input.kind);
+    const client = isClient(input.kind);
     return {
       ...input,
+      projectManager: client ? (input.projectManager ?? null) : null,
+      salesPersonId: client ? (input.salesPersonId ?? null) : null,
       code: vendor ? (input.code ?? null) : null,
       uidParam: vendor ? (input.uidParam ?? null) : null,
       staticUrls: (vendor ? input.staticUrls : {}) as Prisma.InputJsonValue,
@@ -138,6 +177,7 @@ export class CompaniesController {
   async create(user: AuthUser, body: unknown) {
     const input = parseBody(companySchema, body);
     await this.assertFree(user, input);
+    await this.assertSalesPerson(user, input);
     const c = await this.prisma.company.create({ data: { ...CompaniesController.data(input), tenantId: user.tenantId } });
     await this.audit.record(user, 'company.create', 'company', c.id, { kind: c.kind, name: c.name });
     return CompaniesController.present(c);
@@ -153,6 +193,7 @@ export class CompaniesController {
     const sent = body && typeof body === 'object' ? (body as { kind?: unknown }) : {};
     const input = parseBody(companySchema, { ...(body as object), kind: sent.kind ?? before.kind });
     await this.assertFree(user, input, id);
+    await this.assertSalesPerson(user, input, before);
     const c = await this.prisma.company.update({ where: { id }, data: CompaniesController.data(input) });
     // Projects show the client's name: keep them in step when it is renamed.
     if (isClient(c.kind) && c.name !== before.name)
@@ -182,6 +223,12 @@ export function companiesControllerRoutes(r: Router, c: CompaniesController, kit
     ...kit.route(
       { controller: 'CompaniesController', handler: 'create', method: 'post', roles: [...CAN_EDIT], throttle: { limit: 60, ttl: 60_000 } },
       (req) => c.create(req.user as AuthUser, req.body),
+    ),
+  );
+  r.get(
+    '/api/companies/people',
+    ...kit.route({ controller: 'CompaniesController', handler: 'people', method: 'get', roles: [...CAN_EDIT] }, (req) =>
+      c.people(req.user as AuthUser),
     ),
   );
   r.get(

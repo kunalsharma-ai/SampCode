@@ -70,6 +70,20 @@ export type Access = Record<OptionKey, Record<Action, boolean>>;
 export const fullGrid = (): Grid => Object.fromEntries(OPTION_DEFS.map((o) => [o.key, [...o.actions]])) as Grid;
 /** No access to anything. */
 export const emptyGrid = (): Grid => Object.fromEntries(OPTION_DEFS.map((o) => [o.key, []])) as unknown as Grid;
+/**
+ * ADR 0085: the pages a sales person usually needs, offered as one click on Users & permissions: dashboard, surveys
+ * and analysis to look at, clients on Companies to keep up to date, invoices and the Reports section. The admin can
+ * change any cell after.
+ */
+export const salesGrid = (): Grid => ({
+  ...emptyGrid(),
+  dashboard: ['view'],
+  surveys: ['view'],
+  analysis: ['view'],
+  companies: ['view', 'edit'],
+  invoices: ['view'],
+  reports: ['view'],
+});
 export const isFullGrid = (g: Grid) => OPTION_DEFS.every((o) => o.actions.every((a) => g[o.key]?.includes(a)));
 
 /** A grid from the API (null = full access), filled in for options it leaves out. */

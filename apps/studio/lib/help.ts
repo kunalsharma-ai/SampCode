@@ -103,7 +103,7 @@ const entries = {
       'Add or remove columns, then click "Run report". Download the result as Excel or CSV.',
     ],
     where:
-      'Test responses are never counted. Revenue and payout come from survey invoices (Invoice tab); a survey without an invoice shows "—", not 0. Project manager and sales person are not tracked in SampCode yet, and IP addresses are never stored.',
+      'Test responses are never counted. Revenue and payout come from survey invoices (Invoice tab); a survey without an invoice shows "—", not 0. Project manager and sales person come from the client company on the Companies page (sales people are marked on Users & permissions), and IP addresses are never stored.',
   },
   'page.appearance': {
     title: 'Application view settings',
@@ -1016,6 +1016,7 @@ const entries = {
     how: [
       'Under "Add a team member", enter the name, email and a first password and choose a role.',
       'For a programmer, set what they may do per option: Access (switches the option on or off for them), Edit and Delete. "Full" on a row gives the whole option; "Full access" at the top gives everything in one click.',
+      'Tick "Sales person" for an admin or programmer who sells: they can then be picked as the sales person of a client on the Companies page and in the Reports filters. "Sales person pages" fills the permissions with what a sales person usually needs (dashboard, surveys and analysis to look at, clients, invoices and Reports); change any cell after.',
       'A viewer is an outside person, such as a client, who only checks survey status. Tick the surveys they may see: they get a live dashboard with clicks, completes, terminates, over quota and drop-outs for those surveys, and nothing else (no vendor or client names, links, respondents, reports or money).',
       'For a viewer or interviewer, set an access period with the from and until dates (No end date clears them). When it ends they are signed out and cannot sign in until you extend it.',
       'Click "Permissions" or "Access period" on a member\'s row to change them later, and Disable or Enable to stop or restore their account.',

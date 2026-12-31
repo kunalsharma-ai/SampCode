@@ -20,6 +20,7 @@ import {
   fullGrid,
   gridCount,
   gridFrom,
+  salesGrid,
   toggleCell,
   type Grid,
   type OptionKey,
@@ -33,6 +34,8 @@ interface Member {
   name: string;
   email: string;
   role: Role;
+  /** ADR 0085: marked as a sales person (admins and programmers only). */
+  salesPerson?: boolean;
   projectScope: Scope;
   disabledAt: string | null;
   ssoSubject: string | null;
@@ -65,6 +68,8 @@ const ROLE_HELP: Record<Role, string> = {
 const scoped = (role: Role) => role === 'PROGRAMMER';
 /** Roles with a permissions grid (ADR 0072). Viewers have none (ADR 0080): they only see survey status. */
 const gridRole = (role: Role) => role === 'PROGRAMMER';
+/** ADR 0085: only studio members (admins and programmers) can be sales people. */
+const salesRole = (role: Role) => role === 'ADMIN' || role === 'PROGRAMMER';
 /** Roles with an access period (ADR 0072). */
 const periodRole = (role: Role) => role === 'VIEWER' || role === 'INTERVIEWER';
 
@@ -101,6 +106,16 @@ export function PermissionGrid({ value, onChange, role, who }: { value: Grid; on
         <button type="button" onClick={() => onChange(emptyGrid())} data-testid="grid-no-access">
           No access
         </button>
+        {viewer ? null : (
+          <button
+            type="button"
+            onClick={() => onChange(salesGrid())}
+            data-testid="grid-sales-pages"
+            title="Dashboard, surveys and analysis to look at, clients on Companies, invoices and Reports"
+          >
+            Sales person pages
+          </button>
+        )}
         <span className="muted small">
           {viewer
             ? 'Viewers are read only: switch options on or off with Access.'
@@ -328,6 +343,7 @@ export function Team() {
     from: '',
     until: '',
     surveyIds: [] as string[],
+    salesPerson: false,
   });
   // ADR 0080: every survey with its status, to tick the ones a viewer may see.
   const [surveyOptions, setSurveyOptions] = useState<SurveyOption[] | null>(null);
@@ -359,6 +375,7 @@ export function Team() {
     m: Member,
     body: Partial<Pick<Member, 'role' | 'projectScope' | 'accessStartsAt' | 'accessExpiresAt'>> & {
       disabled?: boolean;
+      salesPerson?: boolean;
       access?: Grid | null;
       surveyIds?: string[];
     },
@@ -471,6 +488,17 @@ export function Team() {
                           ))}
                         </select>
                       )}
+                      {salesRole(m.role) ? (
+                        <label className="check small sc-sales-flag" data-testid="member-sales-person">
+                          <input
+                            type="checkbox"
+                            checked={!!m.salesPerson}
+                            aria-label={`${m.name} is a sales person`}
+                            onChange={(e) => void change(m, { salesPerson: e.target.checked })}
+                          />
+                          Sales person
+                        </label>
+                      ) : null}
                     </td>
                     <td>
                       {m.role === 'VIEWER' ? (
@@ -703,7 +731,7 @@ export function Team() {
           setError(null);
           setNote(null);
           try {
-            const { grid, from, until, surveyIds, ...rest } = form;
+            const { grid, from, until, surveyIds, salesPerson, ...rest } = form;
             if (rest.role === 'VIEWER' && surveyIds.length === 0) {
               setError(new Error('Tick at least one survey this viewer may see.'));
               return;
@@ -711,13 +739,24 @@ export function Team() {
             const m = await api<Member>('/users', {
               body: {
                 ...rest,
+                ...(salesRole(rest.role) && salesPerson ? { salesPerson: true } : {}),
                 ...(rest.role === 'VIEWER' ? { surveyIds, projectScope: 'ASSIGNED' } : {}),
                 ...(gridRole(rest.role) ? { access: toBody(forRole(grid, rest.role), rest.role) } : {}),
                 ...(periodRole(rest.role) ? { accessStartsAt: fromDay(from), accessExpiresAt: fromDay(until, true) } : {}),
               },
             });
             setNote(`Added ${m.email}`);
-            setForm({ ...form, name: '', email: '', password: '', grid: fullFor(form.role), from: '', until: '', surveyIds: [] });
+            setForm({
+              ...form,
+              name: '',
+              email: '',
+              password: '',
+              grid: fullFor(form.role),
+              from: '',
+              until: '',
+              surveyIds: [],
+              salesPerson: false,
+            });
             await load();
           } catch (err) {
             setError(err);
@@ -751,7 +790,12 @@ export function Team() {
               value={form.role}
               onChange={(e) => {
                 const role = e.target.value as Role;
-                setForm({ ...form, role, grid: fullFor(role) });
+                setForm({
+                  ...form,
+                  role,
+                  grid: role === 'PROGRAMMER' && form.salesPerson ? salesGrid() : fullFor(role),
+                  salesPerson: salesRole(role) && form.salesPerson,
+                });
               }}
             >
               {(Object.keys(ROLE_HELP) as Role[]).map((r) => (
@@ -775,6 +819,27 @@ export function Team() {
             </label>
           ) : null}
         </div>
+        {salesRole(form.role) ? (
+          <label className="check small" data-testid="new-member-sales-person">
+            <input
+              type="checkbox"
+              checked={form.salesPerson}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  salesPerson: e.target.checked,
+                  // A new programmer who sells starts with the sales person pages; every cell can still change.
+                  ...(form.role === 'PROGRAMMER' ? { grid: e.target.checked ? salesGrid() : fullFor(form.role) } : {}),
+                })
+              }
+            />
+            Sales person{' '}
+            <span className="muted">
+              (picked on client companies and in the Reports filters
+              {form.role === 'PROGRAMMER' ? '; the page permissions below start with the sales person pages' : ''})
+            </span>
+          </label>
+        ) : null}
         {periodRole(form.role) ? (
           <PeriodFields from={form.from} until={form.until} onChange={(p) => setForm({ ...form, from: p.from, until: p.until })} />
         ) : null}

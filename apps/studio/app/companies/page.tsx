@@ -17,7 +17,7 @@ import { PageHeader } from '@/components/neon/PageHeader';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { STATUSES, StatusTable, cleanMap } from '@/components/RedirectRules';
-import { isClientKind, isVendorKind, type Company, type CompanyKind } from '@/lib/companies';
+import { isClientKind, isVendorKind, type Company, type CompanyKind, type CompanyPeople } from '@/lib/companies';
 import { CompanySecurity } from '@/components/CompanySecurity';
 import {
   COMPANY_FORM_REQUIRED_FIELDS,
@@ -42,6 +42,8 @@ const empty = (kind: CompanyKind): Draft => ({
   name: '',
   code: '',
   contactName: '',
+  projectManager: '',
+  salesPersonId: null,
   email: '',
   phone: '',
   website: '',
@@ -291,6 +293,12 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
   // Errors show for a field once it was left, and for every field after a save attempt.
   const [touched, setTouched] = useState<Partial<Record<ContactField | ExtraField, boolean>>>({});
   const [tried, setTried] = useState(false);
+  // ADR 0085: sales people (members marked on Users & permissions) and team names suggested for Project manager.
+  const [people, setPeople] = useState<CompanyPeople | null>(null);
+  useEffect(() => {
+    if (!client || people) return;
+    api<CompanyPeople>('/companies/people').then(setPeople, () => setPeople({ salesPeople: [], members: [] }));
+  }, [client, people]);
   const required = COMPANY_FORM_REQUIRED_FIELDS;
   const kind = kindOf(client, vendor);
   const errors = useMemo(() => {
@@ -371,6 +379,8 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
         kind,
         phone: phone?.ok ? phone.value : d.phone,
         code: vendor ? d.code : null,
+        projectManager: client ? d.projectManager : null,
+        salesPersonId: client ? d.salesPersonId || null : null,
         uidParam: vendor ? d.uidParam : null,
         staticUrls: vendor ? cleanMap(d.staticUrls) : {},
         statusWords: vendor ? cleanMap(d.statusWords) : {},
@@ -506,6 +516,65 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
           {fieldError('website')}
         </label>
       </div>
+      {client ? (
+        <section className="stack" aria-label="Project manager and sales person" data-testid="company-client-team">
+          <h3>
+            Project manager and sales person
+            <InfoTip
+              size={13}
+              entry={{
+                title: 'Project manager and sales person',
+                what: 'Who runs this client’s projects and which sales person looks after the client.',
+                how: [
+                  'Type the project manager’s name (team members are suggested).',
+                  'Pick the sales person from the members marked as sales person on Users & permissions.',
+                ],
+                where: 'Both become filters and columns in the Overall, Client, Conversion and Clicks reports.',
+              }}
+            />
+          </h3>
+          <div className="sc-company-grid">
+            <label className="field">
+              Project manager
+              <input
+                value={d.projectManager ?? ''}
+                maxLength={120}
+                autoComplete="off"
+                list="company-pm-names"
+                placeholder="First and last name"
+                onChange={(e) => set({ projectManager: e.target.value })}
+                data-testid="company-project-manager"
+              />
+              <datalist id="company-pm-names">
+                {(people?.members ?? []).map((n) => (
+                  <option key={n} value={n} />
+                ))}
+              </datalist>
+            </label>
+            <label className="field">
+              Sales person
+              <select
+                value={d.salesPersonId ?? ''}
+                onChange={(e) => set({ salesPersonId: e.target.value || null })}
+                data-testid="company-sales-person"
+              >
+                <option value="">No sales person</option>
+                {d.salesPersonId && people && !people.salesPeople.some((p) => p.id === d.salesPersonId) ? (
+                  <option value={d.salesPersonId}>Current sales person (no longer marked)</option>
+                ) : null}
+                {(people?.salesPeople ?? []).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              {people && people.salesPeople.length === 0 ? (
+                <span className="muted small">No sales people yet. An admin marks members as sales person on Users &amp; permissions.</span>
+              ) : null}
+            </label>
+          </div>
+        </section>
+      ) : null}
       <label className="field">
         Address
         <textarea

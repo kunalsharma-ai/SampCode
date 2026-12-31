@@ -69,6 +69,8 @@ interface Result {
 type FilterKey =
   | 'clients'
   | 'contacts'
+  | 'projectManagers'
+  | 'salesPeople'
   | 'vendors'
   | 'categories'
   | 'projects'
@@ -81,6 +83,8 @@ type FilterKey =
 const FILTER_KEYS: FilterKey[] = [
   'clients',
   'contacts',
+  'projectManagers',
+  'salesPeople',
   'vendors',
   'categories',
   'projects',
@@ -95,6 +99,8 @@ const FILTER_KEYS: FilterKey[] = [
 const FILTER_TEXT: Record<FilterKey, { label: string; all: string }> = {
   clients: { label: 'Client', all: 'All clients' },
   contacts: { label: "Client's contact person", all: 'All contact people' },
+  projectManagers: { label: 'Project manager', all: 'All project managers' },
+  salesPeople: { label: 'Sales person', all: 'All sales people' },
   vendors: { label: 'Vendor', all: 'All vendors' },
   categories: { label: 'Sample options', all: 'B2B, B2C and Healthcare' },
   projects: { label: 'Project', all: 'All projects' },
