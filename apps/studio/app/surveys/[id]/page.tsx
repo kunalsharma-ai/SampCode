@@ -823,7 +823,10 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                   <button
                     type="button"
                     className="icon nx-tip-end"
-                    onClick={() => void (tab === 'json' && jsonDirty && jsonSaveRef.current ? jsonSaveRef.current() : save())}
+                    onClick={() =>
+                      // While a JSON import is saving, Save waits for it instead of importing the same text twice.
+                      void (tab === 'json' && jsonDirty && jsonSaveRef.current && !importResult.current ? jsonSaveRef.current() : save())
+                    }
                     disabled={busy}
                     aria-label="Save draft"
                     data-tip={unsaved ? 'Save draft now (it also saves automatically)' : 'Everything is saved'}

@@ -117,6 +117,8 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await page.getByRole('tab', { name: 'JSON' }).click();
   await page.getByLabel('Survey definition JSON').fill(demo);
   await page.getByRole('button', { name: 'Save JSON' }).click();
+  // Save JSON saves, reloads and opens Build (ADR 0090); wait for that before saving again.
+  await expect(page.getByTestId('import-done')).toContainText('JSON import complete');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.getByText(/Saved draft v1/)).toBeVisible();
   // The German respondent below needs Germany as the survey's market (ADR 0064).
