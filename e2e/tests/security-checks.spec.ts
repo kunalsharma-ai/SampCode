@@ -42,6 +42,14 @@ test('security checks: defaults, survey and vendor overrides', async ({ page }) 
   await page.reload();
   await expect(page.getByTestId('security-gate').getByRole('radio', { name: 'On', exact: true })).toHaveAttribute('aria-checked', 'true');
 
+  // IPinfo is not set up here: TOR detection is greyed out, cannot be turned on, and links to the setup.
+  const tor = org.getByTestId('security-tor');
+  await expect(tor).toHaveAttribute('data-unavailable', 'true');
+  await expect(tor.getByTestId('security-tor-setup-needed')).toHaveText('Setup needed');
+  await expect(tor.getByRole('radio', { name: 'On', exact: true })).toBeDisabled();
+  await expect(tor.getByRole('link', { name: /Settings > Integrations/ })).toHaveAttribute('href', '/settings/integrations');
+  await shot(tor, 'security-tor-setup-needed');
+
   const headers = { 'x-zapx-csrf': '1' };
   const id = await createSurvey(page, `Secure ${run}`);
   const survey = await (await page.request.get(`/api/surveys/${id}`)).json();

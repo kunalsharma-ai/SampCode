@@ -135,12 +135,12 @@ describe('Security settings', () => {
     const s = (await http.get(`/api/surveys/${surveyId}/security`).set(auth).expect(200)).body;
     expect(s.organization).toEqual({ gate: true, captcha: false });
     expect(s.layer).toEqual({ gate: false });
-    expect(s.effective.gate).toEqual({ on: false, from: 'survey' });
+    expect(s.effective.gate).toMatchObject({ on: false, from: 'survey' });
     const byCode = Object.fromEntries(s.vendors.map((v: { code: string }) => [v.code, v]));
     expect(byCode.ALPHA.layer).toEqual({ gate: true });
-    expect(byCode.ALPHA.effective.gate).toEqual({ on: true, from: 'vendor' });
-    expect(byCode.BETA.effective.gate).toEqual({ on: false, from: 'survey' });
-    expect(byCode.BETA.effective.captcha).toEqual({ on: false, from: 'organization' });
+    expect(byCode.ALPHA.effective.gate).toMatchObject({ on: true, from: 'vendor' });
+    expect(byCode.BETA.effective.gate).toMatchObject({ on: false, from: 'survey' });
+    expect(byCode.BETA.effective.captcha).toMatchObject({ on: false, from: 'organization' });
     await http.put('/api/organization/security').set(auth).send({ nonsense: true }).expect(400);
     await clearAll();
   });
@@ -329,6 +329,65 @@ describe('The checks', () => {
       expect(await sec.check({ ...base, ip: '192.0.2.44' })).toMatchObject({ ok: true });
       // The edge network's country wins over a lookup.
       expect(await sec.check({ ...base, ip: '198.51.100.7', geoCountry: 'DE' })).toMatchObject({ ok: true });
+    } finally {
+      rep.useProvider(null);
+      await clearAll();
+    }
+  });
+
+  it('checks that need IPinfo are off until it is set up: cannot be turned on, and an old On does not run', async () => {
+    const rep = app.get(NetworkReputationService);
+    const prisma = app.get(PrismaService);
+    rep.useProvider(null);
+    try {
+      // Without IPinfo: the catalog says why, and turning TOR or Geolocation on is refused at every level.
+      const s = (await http.get(`/api/surveys/${surveyId}/security`).set(auth).expect(200)).body;
+      expect(s.unavailable).toEqual({ tor: expect.stringMatching(/IPinfo/), geolocation: expect.stringMatching(/IPinfo/) });
+      expect(s.setupLink).toEqual({ href: '/settings/integrations', label: 'Settings > Integrations' });
+      expect(s.effective.tor).toMatchObject({ on: false, unavailable: expect.any(String) });
+      const no = await http.put('/api/organization/security').set(auth).send({ tor: true }).expect(422);
+      expect(no.body.message).toMatch(/TOR detection cannot be turned on yet/);
+      await http.put(`/api/surveys/${surveyId}/security`).set(auth).send({ geolocation: true }).expect(422);
+      await http.put(`/api/vendors/${alpha.id}/security`).set(auth).send({ tor: true }).expect(422);
+      // Off and inherit still save, and so do checks that need nothing.
+      await setSurvey({ tor: false, captcha: false });
+
+      // With IPinfo it can be turned on; when IPinfo goes away it is kept but shown and treated as off.
+      rep.useProvider({ name: 'stand-in', lookup: async () => ['tor'], country: async () => 'FR' });
+      await setSurvey({ tor: true });
+      rep.useProvider(null);
+      const after = (await http.get(`/api/surveys/${surveyId}/security`).set(auth).expect(200)).body;
+      expect(after.layer).toEqual({ tor: true });
+      expect(after.effective.tor).toEqual({ on: false, from: 'survey', wanted: true, unavailable: expect.stringMatching(/IPinfo/) });
+      // Saving something else keeps the old On (no 422), so the rest of the screen still works.
+      await setSurvey({ tor: true, gate: false });
+      const { tenantId } = await prisma.survey.findUniqueOrThrow({ where: { id: surveyId }, select: { tenantId: true } });
+      const sec = new EntrySecurity(prisma, rep);
+      const verdict = await sec.check({
+        survey: { id: surveyId, tenantId, security: { tor: true } },
+        vendor: null,
+        captchaSubject: '',
+        signedParams: {},
+        linkCountry: null,
+        surveyCountries: ['DE'],
+        geoCountry: null,
+        surveyLanguages: ['en'],
+        deviceHash: null,
+        ipHash: null,
+        ip: '203.0.113.9',
+      });
+      expect(verdict).toMatchObject({ ok: true, security: { tor: { on: false, wanted: true } } });
+
+      // An organization that blocks outside processors cannot use IPinfo either.
+      rep.useProvider({ name: 'stand-in', lookup: async () => ['tor'], country: async () => 'FR' });
+      await prisma.tenant.update({ where: { id: tenantId }, data: { blockExternalProcessors: true } });
+      try {
+        const blocked = (await http.get('/api/organization/security').set(auth).expect(200)).body;
+        expect(blocked.unavailable.tor).toMatch(/outside data processors/);
+        await http.put('/api/organization/security').set(auth).send({ tor: true }).expect(422);
+      } finally {
+        await prisma.tenant.update({ where: { id: tenantId }, data: { blockExternalProcessors: false } });
+      }
     } finally {
       rep.useProvider(null);
       await clearAll();

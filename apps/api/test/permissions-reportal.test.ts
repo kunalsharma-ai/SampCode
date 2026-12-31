@@ -94,7 +94,15 @@ describe('permissions (issue #145 checkboxes, read as the ADR 0072 grid)', () =>
       .send({ permissions: ['survey.create'] })
       .expect(200);
     await http.put(`/api/surveys/${s.id}/draft`).set(pat).send({ definition }).expect(403);
-    expect((await http.patch(`/api/users/${made.id}`).set(admin).send({ role: 'INTERVIEWER' }).expect(200)).body.access).toBeNull();
+    expect(
+      (
+        await http
+          .patch(`/api/users/${made.id}`)
+          .set(admin)
+          .send({ role: 'INTERVIEWER', currentPassword: 'correct-horse-battery' })
+          .expect(200)
+      ).body.access,
+    ).toBeNull();
     await http
       .post('/api/users')
       .set(admin)

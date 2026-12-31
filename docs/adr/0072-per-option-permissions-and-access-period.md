@@ -48,7 +48,7 @@ a member's access except disabling them.
   API keys, surveys), and a member without Dashboard access starts on All surveys. The old `can(me, key)` helper
   maps the issue #145 keys onto the grid.
 - **Access period.** `User.accessStartsAt` and `User.accessExpiresAt` (both optional) can be set for viewers and
-  interviewers, as from/until dates or 7, 30 or 90 days; the until day counts in full (end of that local day). The
+  interviewers, as from/until dates (the 7/30/90-day shortcut buttons were removed 2026-12-30 as confusing); the until day counts in full (end of that local day). The
   end must come after the start. Outside the period, password and SSO sign-in are refused, and every request of an
   open session (and every API key the member created) answers 401 `ACCESS_NOT_STARTED` or `ACCESS_EXPIRED`, so it
   ends at once with no scheduled job. Changing the role to administrator or programmer drops the period. The users
