@@ -44,3 +44,14 @@ company dashboard and a "Survey dashboard" heading on the Overview banner instea
   grid, square-cut cards, segmented meters, survey pipeline).
 - Motion only animates pseudo-elements, colours and background positions on containers (never transform/filter on
   anything that can hold a pop-up) and stops under reduced motion or the theme's motion "off".
+
+## Addendum: research command centre (dashboard master prompt)
+
+The default dashboard is now a command centre (`components/neon/DashCommand.tsx`, `app/command.css`): slim header
+(greeting, date, live and attention signals, New survey, Customize), a compact quick-action bar (AI action only when
+AI is configured), a performance band (6 real numbers with count-up, status mix bar), survey activity with a
+7/14/30-day switch (client-side slice of the existing 30-day trend), needs attention, recent surveys and a timeline.
+Every older card stays in `DASHBOARD_CARDS` with `hidden: true` and comes back under Customize; `clean()` now keeps
+`hidden: false` for a default-off card. Shell: calmer menu (no tinted icon tiles, glowing active bar), floating top bar
+(survey sticky tabs moved to 84 px). App-wide motion: press scale on buttons, focus glow, row hover, pop-up arrival,
+per-section panel edges and a light line under section headers.

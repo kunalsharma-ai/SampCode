@@ -741,3 +741,80 @@
 [data-q-motion='off'] :is(.cc-head::before, .cc-pulse, .cc-signal.is-alert svg) {
   animation: none !important;
 }
+
+/* =====================================================================
+   4. Every section: its own ambient light, a living header line, panels that answer the pointer
+   ===================================================================== */
+/* Section headers: a line of light in the section's colours glides along the bottom edge. */
+[data-section] .nx-head.pm-section-head::after {
+  display: block;
+  content: '';
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  top: auto;
+  bottom: 0;
+  width: auto;
+  height: 2px;
+  border-radius: 2px;
+  opacity: 1;
+  z-index: 1;
+  background: linear-gradient(90deg, transparent, var(--sec-a), var(--sec-b), transparent) 0 0 / 40% 100% no-repeat;
+  animation: cc-sweep 6s ease-in-out infinite;
+  pointer-events: none;
+}
+[data-section] .nx-head.pm-section-head .nx-head-icon {
+  animation: cc-glow 4s ease-in-out infinite;
+}
+@keyframes cc-glow {
+  50% {
+    box-shadow:
+      0 0 0 4px color-mix(in srgb, var(--sec-a) 16%, transparent),
+      0 10px 26px -8px var(--sec-a);
+  }
+}
+/* Panels: a soft glow in the section's colour on hover. */
+[data-section] .nx-main .panel {
+  transition: box-shadow 260ms var(--q-ease, ease);
+}
+[data-section] .nx-main .panel:hover {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--sec-a) 18%, transparent),
+    0 22px 44px -32px var(--sec-a);
+}
+/* Each section's panels get their own edge so areas feel different at a glance. */
+[data-section='companies'] .nx-main .panel {
+  border-radius: 22px 22px 22px 6px;
+}
+[data-section='library'] .nx-main .panel {
+  background-image: radial-gradient(color-mix(in srgb, var(--sec-a) 10%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+[data-section='calls'] .nx-main .panel {
+  border-radius: 28px;
+}
+[data-section='automation'] .nx-main .panel {
+  border-radius: 8px 24px 8px 24px;
+}
+[data-section='reports'] .nx-main .panel {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--sec-a) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--sec-a) 5%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+[data-section='users'] .nx-main .panel {
+  border-radius: 26px;
+}
+[data-section='support'] .nx-main .panel {
+  border-radius: 24px 24px 24px 24px;
+  background-image: linear-gradient(160deg, color-mix(in srgb, var(--sec-a) 6%, transparent), transparent 40%);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-section] .nx-head.pm-section-head::after,
+  [data-section] .nx-head.pm-section-head .nx-head-icon {
+    animation: none !important;
+  }
+}
+[data-q-motion='off'] :is([data-section] .nx-head.pm-section-head::after, [data-section] .nx-head.pm-section-head .nx-head-icon) {
+  animation: none !important;
+}
