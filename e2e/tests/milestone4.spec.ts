@@ -147,8 +147,19 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await expect(details).toContainText('ravi@panel.test');
   await expect(details).toContainText('https://panel.test/s?u=[UID]');
   await expect(page.getByRole('button', { name: '+ Add vendor' })).toHaveCount(0);
+  // ADR 0086: the offer per survey country is asked at addition; Add stays off until CPI and completes are in.
+  const offer = details.getByTestId('vendor-offer-form');
+  await expect(offer.getByLabel('Contact person at Panel')).toHaveValue('Ravi Kumar');
+  await expect(details.getByRole('button', { name: '+ Add Panel to this survey' })).toBeDisabled();
+  await offer.getByLabel('Target group for Germany').fill('Adults 18+');
+  await offer.getByLabel('LOI for Germany').fill('12');
+  await offer.getByLabel('IR for Germany').fill('40');
+  await offer.getByLabel('CPI for Germany').fill('3.5');
+  await offer.getByLabel('Completes for Germany').fill('200');
   await shot(page, 'm4-vendor-details-before-add');
   await details.getByRole('button', { name: '+ Add Panel to this survey' }).click();
+  await expect(page.getByTestId('vendor-card-PN')).toContainText('0 / 200 completes');
+  await expect(page.getByTestId('vendor-country-PN-DE')).toContainText('Adults 18+');
   const unique = page.getByTestId('vendor-survey-link');
   await expect(unique).toContainText('Unique survey link for Panel');
   await expect(unique.getByLabel('Live link for Panel')).toHaveValue(/\/s\/[^?]+\?vid=PN&uid=$/);
@@ -156,10 +167,7 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   // Panel is on the survey now, so it is no longer offered.
   await expect(page.getByLabel('Vendor to add', { exact: true }).locator('option', { hasText: 'Panel (vid=PN)' })).toHaveCount(0);
   // Exact: added after launch, the vendor joins the survey's country (Germany), whose row has "Edit vendor".
-  await page
-    .getByRole('row', { name: /Panel vid=PN/ })
-    .getByRole('button', { name: 'Edit', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Link settings for Panel' }).click();
   const editor = page.getByTestId('vendor-editor');
   // Name, vendor ID and end links come from the Companies page.
   await expect(editor.getByLabel('Vendor ID on links (vid)')).toHaveValue('PN');
@@ -175,10 +183,7 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await expect(page.getByRole('cell', { name: /Panel vid=PN/ }).first()).toBeVisible();
 
   // Redirect QA by country shows which rule wins. Exact: the survey's country (Germany) lists the vendor too.
-  await page
-    .getByRole('row', { name: /Panel vid=PN/ })
-    .getByRole('button', { name: 'Edit', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Link settings for Panel' }).click();
   await editor.getByLabel('Preview country').fill('DE');
   await editor.getByRole('button', { name: 'Preview every status for UID TEST123' }).click();
   const preview = editor.getByTestId('redirect-preview');
@@ -206,10 +211,7 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   // --- Vendor logs: the redirect, and the queued callback ---
   await page.goto(`/surveys/${surveyId}?tab=vendors`);
   // Exact: the survey's country (Germany) lists the vendor too, with an "Edit vendor" button.
-  await page
-    .getByRole('row', { name: /Panel vid=PN/ })
-    .getByRole('button', { name: 'Edit', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Link settings for Panel' }).click();
   const logs = page.getByTestId('vendor-logs');
   await expect(logs.getByRole('row', { name: /complete/ }).first()).toContainText('https://panel.test/postback?uid=E2E-DE&s=complete');
   await logs.getByRole('tab', { name: 'Redirect log' }).click();
@@ -229,10 +231,7 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await page.getByRole('button', { name: 'Save vendor' }).click();
   // Added after launch, it also joined the survey's country (Germany), so it shows twice.
   await expect(page.getByTestId('country-DE').getByRole('cell', { name: /SampTrek vid=PX/ })).toBeVisible();
-  await page
-    .getByRole('row', { name: /SampTrek vid=PX/ })
-    .getByRole('button', { name: 'Edit', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Link settings for SampTrek' }).click();
   await expect(page.getByTestId('projexa-settings').getByText('(saved; leave empty to keep)')).toBeVisible();
   await expect(page.getByTestId('projexa-settings').getByLabel(/SampTrek client secret/)).toHaveValue('');
 });

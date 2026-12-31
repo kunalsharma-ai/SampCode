@@ -33,10 +33,13 @@ export function SurveySecurity({
   surveyId,
   published,
   readOnly: lockedOut = false,
+  vendorScope,
 }: {
   surveyId: string;
   published: boolean;
   readOnly?: boolean;
+  /** Opened from a vendor card's security button (ADR 0086): show that vendor's checks on this survey. */
+  vendorScope?: { vendorId: string; at: number } | null;
 }) {
   const me = useMe();
   const readOnly = lockedOut || me?.role === 'VIEWER';
@@ -55,6 +58,10 @@ export function SurveySecurity({
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (vendorScope) setScope(vendorScope.vendorId);
+  }, [vendorScope]);
+
   const vendor = data?.vendors.find((v) => v.id === scope) ?? null;
   const inheritFrom = useMemo(() => {
     if (!data) return undefined;
@@ -69,7 +76,7 @@ export function SurveySecurity({
   const overrides = (l: SecurityLayer) => Object.keys(l).length;
 
   return (
-    <section className="panel stack" data-testid="survey-security" style={{ marginTop: 16 }}>
+    <section className="panel stack" id="survey-security" data-testid="survey-security" style={{ marginTop: 16 }}>
       <h2 style={{ margin: 0 }}>
         <ShieldCheck size={18} aria-hidden="true" /> Security checks
         <InfoTip k="section.securityChecks" />

@@ -49,12 +49,13 @@ test('vendor status: hold a vendor and see its link', async ({ page }) => {
   await page.reload();
   await openVendors(page);
   const vendors = page.getByTestId('survey-vendors');
-  const status = vendors.getByLabel('Status of Alpha');
-  await expect(status).toHaveValue('ACTIVE');
-  await status.selectOption('HOLD');
+  // ADR 0086: the vendor card's toolbar holds and resumes the vendor.
+  const status = vendors.getByTestId('vendor-status-AL');
+  await expect(status).toHaveText('Active');
+  await vendors.getByRole('button', { name: 'Hold Alpha' }).click();
   await page.getByRole('button', { name: 'Set to Hold' }).click();
-  await expect(status).toHaveValue('HOLD');
-  await shot(vendors.locator('section.panel').nth(1), 'vendor-status-hold');
+  await expect(status).toHaveText('Hold');
+  await shot(vendors.getByTestId('vendor-card-AL'), 'vendor-status-hold');
 
   // A new Alpha respondent is turned away to Alpha's over quota link.
   const start = await page.request.post(`/api/public/s/${id}/start`, { data: { query: { vid: 'AL', uid: 'R1' } } });
@@ -64,6 +65,6 @@ test('vendor status: hold a vendor and see its link', async ({ page }) => {
   const links = await (await page.request.get(`/api/surveys/${id}/links`)).json();
   expect(links.live.find((l: { code: string }) => l.code === 'BE').template).toMatch(/&uid=\[%RID%\]$/);
 
-  await status.selectOption('ACTIVE');
-  await expect(status).toHaveValue('ACTIVE');
+  await vendors.getByRole('button', { name: 'Resume Alpha' }).click();
+  await expect(status).toHaveText('Active');
 });

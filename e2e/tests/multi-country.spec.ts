@@ -93,7 +93,7 @@ test('multi-country survey: countries, link per country, vendors per country', a
   await fr.getByRole('button', { name: 'Add to France' }).click();
   await expect(fr.getByRole('cell', { name: /Gamma vid=GM/ })).toBeVisible();
   // Gamma joined the survey's vendors too, and can now be added to Germany from them.
-  await expect(page.getByRole('cell', { name: /Gamma vid=GM/ })).toHaveCount(2);
+  await expect(page.getByTestId('vendor-card-GM')).toBeVisible();
   await de.getByLabel('Vendor to add to Germany').selectOption({ label: 'Gamma (vid=GM)' });
   await de.getByRole('button', { name: 'Add to Germany' }).click();
   await expect(de.getByRole('cell', { name: /Gamma vid=GM/ })).toBeVisible();

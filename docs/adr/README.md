@@ -86,5 +86,6 @@ they are accepted; a later record supersedes an earlier one.
 | [0079](0079-support-assistance.md)                       | Support Assistance: FAQ, chat with the support team and support tickets       | Accepted                                               |
 | [0080](0080-viewer-survey-status-dashboard.md)           | Viewers only see a live survey status dashboard                               | Accepted                                               |
 | [0081](0081-change-question-type.md)                     | Change a question's type after it was created                                 | Accepted                                               |
+| [0086](0086-vendor-cards-and-offers.md)                  | Vendor cards and per-vendor offers (CPI, completes, LOI, IR per country)      | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.
