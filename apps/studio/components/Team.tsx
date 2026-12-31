@@ -162,11 +162,6 @@ const inputDay = (iso: string | null | undefined) => {
 };
 /** Start of a local day, or the end of it (access lasts the whole "until" day). */
 const fromDay = (v: string, end = false) => (v ? new Date(`${v}T${end ? '23:59:59.999' : '00:00:00'}`).toISOString() : null);
-const inDays = (n: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  return inputDay(d.toISOString());
-};
 
 type PeriodState = 'none' | 'active' | 'soon' | 'expired' | 'future';
 function periodState(m: Pick<Member, 'accessStartsAt' | 'accessExpiresAt'>, now = Date.now()): PeriodState {
@@ -198,7 +193,7 @@ function PeriodSummary({ m }: { m: Member }) {
   );
 }
 
-/** From and until dates of an access period, with 7 / 30 / 90 day shortcuts. */
+/** From and until dates of an access period, plus "No end date" to clear them. */
 function PeriodFields({
   from,
   until,
@@ -218,11 +213,6 @@ function PeriodFields({
         Access until
         <input type="date" value={until} min={from || undefined} onChange={(e) => onChange({ from, until: e.target.value })} />
       </label>
-      {[7, 30, 90].map((n) => (
-        <button key={n} type="button" onClick={() => onChange({ from: '', until: inDays(n) })}>
-          {n} days
-        </button>
-      ))}
       <button type="button" className="link" onClick={() => onChange({ from: '', until: '' })}>
         No end date
       </button>
