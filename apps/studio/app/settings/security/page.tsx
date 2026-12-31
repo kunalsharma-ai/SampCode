@@ -1,7 +1,7 @@
 'use client';
 /**
  * Settings > Security checks (ADR 0075): the organization's default for each security check at survey entry.
- * Vendor companies (Companies page), surveys and vendors on a survey (survey > Vendors & redirects) can
+ * Vendor companies (Companies page), surveys and vendors on a survey (survey > Security checks tab) can
  * override each check; the most specific saved choice wins. Every change is in the audit log.
  */
 import Link from 'next/link';
@@ -37,7 +37,7 @@ export default function SecuritySettingsPage() {
     <Shell>
       <PageHeader icon={ShieldCheck} tone={3} title="Security checks" help="page.securityChecks">
         Defaults for every survey of the organization. A vendor company (on the <Link href="/companies">Companies</Link> page), a survey or
-        one vendor on a survey (survey › Vendors &amp; redirects) can turn each check on or off for itself; the most specific saved choice
+        one vendor on a survey (the survey's Security checks tab) can turn each check on or off for itself; the most specific saved choice
         wins. The checks apply only to real respondents once a survey is published, never to test links or previews. Every change is
         recorded in the <Link href="/settings/audit">audit log</Link>.
       </PageHeader>

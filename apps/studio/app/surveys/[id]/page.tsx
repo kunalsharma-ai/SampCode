@@ -66,6 +66,7 @@ import {
   Languages as LanguagesIcon,
   ListChecks,
   Lock,
+  LockKeyhole,
   Maximize2,
   Minimize2,
   Paintbrush,
@@ -107,6 +108,7 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   quality: ShieldCheck,
   results: Table2,
   analysis: BarChart3,
+  security: LockKeyhole,
   invoice: ReceiptText,
 };
 
@@ -149,6 +151,7 @@ const TABS = [
   'quality',
   'results',
   'analysis',
+  'security',
   'invoice',
 ] as const;
 type Tab = (typeof TABS)[number];
@@ -164,8 +167,10 @@ const tabFrom = (t: string | null): Tab | null =>
  * Share & manage and Vendors & redirects also wait for the first publish (Kunal, 2026-12-30): a draft's
  * test link, template, copy and delete are in the Draft tools card at the top of QA lab, and the market,
  * vendors and link type are chosen in the launch pop-up.
+ * Security checks (own tab since Kunal 2026-12-31, ADR 0075) run only for real respondents of a published
+ * survey and are overridden per vendor, and vendors are only added after launch, so the tab waits too.
  */
-const AFTER_PUBLISH: readonly Tab[] = ['share', 'vendors', 'distribute', 'capi', 'quality', 'results', 'analysis'];
+const AFTER_PUBLISH: readonly Tab[] = ['share', 'vendors', 'distribute', 'capi', 'quality', 'results', 'analysis', 'security'];
 /** ADR 0072: the option of Users & permissions a tab belongs to; without Access to it the tab is hidden. */
 const TAB_OPTION: Partial<Record<Tab, OptionKey>> = {
   vendors: 'vendors',
@@ -173,6 +178,8 @@ const TAB_OPTION: Partial<Record<Tab, OptionKey>> = {
   capi: 'phone',
   quality: 'fieldwork',
   analysis: 'analysis',
+  // Same option as the API route surveys/:id/security (and vendors' own overrides live with the vendors).
+  security: 'vendors',
   invoice: 'invoices',
 };
 const TAB_LABEL: Partial<Record<Tab, string>> = {
@@ -183,6 +190,7 @@ const TAB_LABEL: Partial<Record<Tab, string>> = {
   quality: 'Quality & fieldwork',
   results: 'Quotas & data',
   analysis: 'Analysis',
+  security: 'Security checks',
 };
 /** Survey tabs in order, with their names (also the last part of the breadcrumb). */
 const TAB_NAMES: Array<[Tab, string]> = [
@@ -200,6 +208,7 @@ const TAB_NAMES: Array<[Tab, string]> = [
   ['quality', 'Quality & fieldwork'],
   ['results', 'Quotas & data'],
   ['analysis', 'Analysis'],
+  ['security', 'Security checks'],
   ['invoice', 'Invoice'],
 ];
 /** The Invoice tab (Kunal 2026-12-30, ADR 0070) is there once fieldwork is over: Closed or Invoicing. */
@@ -859,9 +868,6 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       {tab === 'vendors' && isLive && tabAllowed('vendors') ? (
         <SurveyVendors projectId={survey.projectId} surveyId={id} published={isLive} readOnly={readOnlyFor('vendors')} />
       ) : null}
-      {tab === 'vendors' && isLive && tabAllowed('vendors') ? (
-        <SurveySecurity surveyId={id} published={isLive} readOnly={readOnlyFor('vendors')} />
-      ) : null}
       {tab === 'build' || tab === 'json' ? (
         // Kunal 2026-12-26: no Logic check pane beside the editor, so the question card runs to the right edge.
         // The full check lives under QA lab; here only a one-line notice shows while errors stop publishing.
@@ -1000,6 +1006,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           <EyeTrackingResults surveyId={id} def={def} />
           <ResearchAssistant surveyId={id} aiConfigured={aiConfigured} />
         </div>
+      ) : null}
+      {tab === 'security' && isLive && tabAllowed('security') ? (
+        <SurveySecurity surveyId={id} published={isLive} readOnly={readOnlyFor('vendors')} />
       ) : null}
     </Shell>
   );
