@@ -316,6 +316,14 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       .filter((t) => t.enabled && !t.complete)
       .map((t) => `${t.name} is offered to respondents but ${t.total - t.reviewed} text(s) are missing, outdated or not reviewed.`);
   }, [def, pres, report.schemaIssues.length]);
+  // Change type (2026-12-31): a question in the published version that already has answers keeps its type.
+  const typeLock = useMemo(
+    () => ({
+      publishedTypes: Object.fromEntries((liveDef?.pages ?? []).flatMap((p) => p.questions.map((q) => [q.id, q.type]))),
+      responses: Object.values(survey?.responseCounts ?? {}).reduce((a, b) => a + b, 0),
+    }),
+    [liveDef, survey?.responseCounts],
+  );
   const publishable = report.schemaIssues.length === 0 && !!report.analysis?.ok && languageBlockers.length === 0;
   const unsaved = dirty || presDirty;
 
@@ -854,7 +862,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
             locked ? (
               <LiveQuestionList def={def} />
             ) : (
-              <VisualEditor def={def} onChange={edit} readOnly={readOnly} surveyId={id} />
+              <VisualEditor def={def} onChange={edit} readOnly={readOnly} surveyId={id} typeLock={typeLock} />
             )
           ) : (
             <JsonEditor def={def} onApply={edit} readOnly={questionsReadOnly} />
