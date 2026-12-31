@@ -2315,6 +2315,7 @@ button.au-help-tile:hover:not(:disabled) {
   margin: 0;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 .au-next-row {
@@ -2334,7 +2335,8 @@ button.au-help-tile:hover:not(:disabled) {
   gap: 2px;
 }
 .au-next-stages {
-  flex: 2 1 320px;
+  flex: 2 1 240px;
+  min-width: 0;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -2349,6 +2351,7 @@ button.au-help-tile:hover:not(:disabled) {
   align-items: center;
   gap: 5px;
   font-size: 11.5px;
+  overflow-wrap: break-word;
   color: var(--q-text-muted);
 }
 .au-next-stages .bar {
@@ -2542,4 +2545,20 @@ button.au-help-tile:hover:not(:disabled) {
 }
 .au-int-card.is-warn {
   border-top-color: #f59e0b !important;
+}
+.au-steps-label {
+  display: grid;
+  text-align: left;
+  line-height: 1.2;
+}
+.au-steps-label small {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.75;
+}
+.au-steps li.later button {
+  cursor: default;
+  opacity: 0.6;
+  background: transparent;
+  border: 1px dashed var(--q-border);
 }

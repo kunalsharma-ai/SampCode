@@ -30,19 +30,23 @@ const STEPS = [
 ] as const;
 
 export function SurveySteps({ tab, shown, onGo }: { tab: string; shown: readonly string[]; onGo: (tab: string) => void }) {
-  const steps = STEPS.map((s) => ({ ...s, first: s.tabs.find((t) => shown.includes(t)) })).filter((s) => s.first);
+  // Every stage is listed; one with no tab shown right now waits (drafts: until publish; live: Build until Edit questions).
+  const steps = STEPS.map((s) => ({ ...s, first: s.tabs.find((t) => shown.includes(t)) }));
   const at = steps.findIndex((s) => (s.tabs as readonly string[]).includes(tab));
   const current = at >= 0 ? steps[at] : undefined;
   return (
     <nav className="au-steps" aria-label="Survey steps" data-testid="survey-steps">
       <ol>
         {steps.map((s, i) => (
-          <li key={s.id} className={i === at ? 'now' : at >= 0 && i < at ? 'done' : ''}>
-            <button type="button" aria-current={i === at ? 'step' : undefined} onClick={() => onGo(s.first as string)}>
+          <li key={s.id} className={i === at ? 'now' : at >= 0 && i < at ? 'done' : s.first ? '' : 'later'}>
+            <button type="button" aria-current={i === at ? 'step' : undefined} disabled={!s.first} onClick={() => s.first && onGo(s.first)}>
               <span className="au-steps-dot" aria-hidden="true">
                 {at >= 0 && i < at ? <Check size={14} /> : i + 1}
               </span>
-              {s.label}
+              <span className="au-steps-label">
+                {s.label}
+                {!s.first ? <small>{s.id === 'build' ? 'Press Edit questions' : 'Opens after Publish'}</small> : null}
+              </span>
             </button>
           </li>
         ))}
