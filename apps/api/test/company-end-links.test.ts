@@ -105,4 +105,55 @@ describe('End links from the Companies page vendor details', () => {
     await http.delete(`/api/companies/${company.id}`).set(auth).expect(204);
     expect(await preview('terminate')).toMatchObject({ url: 'https://survey.test/t', level: 'project' });
   });
+
+  it('a vendor removed from a survey can be added again from the Companies list (Kunal 2026-12-31)', async () => {
+    const company = (
+      await http
+        .post('/api/companies')
+        .set(auth)
+        .send({
+          kind: 'VENDOR',
+          name: `Supply ${run}`,
+          code: 'SP',
+          contactName: 'Supply team',
+          email: 'team@supply.test',
+          country: 'India',
+          phone: '9876543210',
+          staticUrls: {
+            complete: 'https://supply.test/c?uid=[UID]',
+            terminate: 'https://supply.test/t?uid=[UID]',
+            quota_full: 'https://supply.test/q?uid=[UID]',
+            security_reject: 'https://supply.test/s?uid=[UID]',
+          },
+        })
+        .expect(201)
+    ).body;
+    const p = (
+      await http
+        .post('/api/projects')
+        .set(auth)
+        .send({ name: `Readd ${run}` })
+        .expect(201)
+    ).body;
+    const add = (extra: Record<string, unknown> = {}) =>
+      http
+        .post(`/api/projects/${p.id}/vendors`)
+        .set(auth)
+        .send({ name: company.name, code: 'SP', companyId: company.id, ...extra });
+    const first = (await add().expect(201)).body;
+    await http.delete(`/api/vendors/${first.id}`).set(auth).expect(204);
+    expect((await http.get(`/api/projects/${p.id}/vendors`).set(auth).expect(200)).body).toHaveLength(0);
+
+    // Added again: the same record comes back (same vendor ID and links), with the new offer.
+    const again = (await add({ offerNotes: 'second round' }).expect(201)).body;
+    expect(again.id).toBe(first.id);
+    expect(again.offerNotes).toBe('second round');
+    const list = (await http.get(`/api/projects/${p.id}/vendors`).set(auth).expect(200)).body;
+    expect(list.map((v: { id: string }) => v.id)).toEqual([first.id]);
+
+    // While it is on the survey, adding it twice is still refused; a different vendor can't take a removed ID.
+    await add().expect(409);
+    await http.delete(`/api/vendors/${first.id}`).set(auth).expect(204);
+    await http.post(`/api/projects/${p.id}/vendors`).set(auth).send({ name: 'Other', code: 'SP' }).expect(409);
+  });
 });

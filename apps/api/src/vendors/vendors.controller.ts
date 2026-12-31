@@ -226,10 +226,26 @@ export class VendorsController {
       if (!data.contactPerson) data.contactPerson = company.contactName ?? null;
     }
     const taken = await this.prisma.vendor.findUnique({ where: { projectId_code: { projectId, code: data.code } } });
+    // Kunal 2026-12-31: a vendor removed from a survey can be added again. The same Companies vendor gets its old
+    // record back (same vendor ID, links and history) with the new offer; another vendor still can't take the ID.
+    if (taken?.deletedAt && data.companyId && taken.companyId === data.companyId) {
+      const vendor = await this.prisma.vendor.update({
+        where: { id: taken.id },
+        data: { ...data, deletedAt: null, status: null, statusChangedAt: new Date() },
+      });
+      await addVendorToSurveyCountries(this.prisma, user.tenantId, projectId, vendor.id);
+      await this.audit.record(user, 'vendor.restore', 'vendor', vendor.id, {
+        code: vendor.code,
+        ...VendorsController.summary(vendor),
+        contactPerson: vendor.contactPerson,
+        offers: vendor.offers,
+      });
+      return presentVendor(vendor, user);
+    }
     if (taken) {
       throw new ConflictException(
         taken.deletedAt
-          ? 'That vendor ID belonged to a deleted vendor and cannot be reused'
+          ? 'That vendor ID belonged to another vendor that was removed from this survey; pick a different vendor ID'
           : 'That vendor ID is already used in this project',
       );
     }
