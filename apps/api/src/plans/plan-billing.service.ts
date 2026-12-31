@@ -13,10 +13,10 @@ import { isPlanCode, monthStart, type PlanLimits } from './plans';
 const PAID_STATUSES = new Set(['active', 'trialing', 'past_due']);
 
 /** Limits that a smaller plan cannot hold: changing to it is refused until usage is below them. */
-const BLOCKING: Array<{ key: 'seats' | 'interviewers' | 'liveSurveys'; label: string }> = [
-  { key: 'seats', label: 'team members' },
-  { key: 'interviewers', label: 'interviewers' },
-  { key: 'liveSurveys', label: 'live surveys' },
+const BLOCKING: Array<{ key: 'seats' | 'interviewers' | 'liveSurveys'; label: string; fix: string }> = [
+  { key: 'seats', label: 'team members', fix: 'Disable' },
+  { key: 'interviewers', label: 'interviewers', fix: 'Disable' },
+  { key: 'liveSurveys', label: 'live surveys', fix: 'Pause or close' },
 ];
 
 export interface Usage {
@@ -46,18 +46,23 @@ export interface UsageIssue {
 export function usageIssues(limits: PlanLimits, usage: Usage) {
   const blockers: UsageIssue[] = [];
   const warnings: UsageIssue[] = [];
-  for (const { key, label } of BLOCKING) {
+  for (const { key, label, fix } of BLOCKING) {
     const allowed = limits[key];
     const used = usage[key];
     if (allowed !== null && used > allowed)
-      blockers.push({ limit: key, used, allowed, message: `${used} active ${label}; this plan allows ${allowed}.` });
+      blockers.push({
+        limit: key,
+        used,
+        allowed,
+        message: `You have ${used} ${label}; this plan allows ${allowed}. ${fix} ${used - allowed} to switch.`,
+      });
   }
   if (limits.completesPerMonth !== null && usage.completesThisMonth >= limits.completesPerMonth)
     warnings.push({
       limit: 'completesPerMonth',
       used: usage.completesThisMonth,
       allowed: limits.completesPerMonth,
-      message: `${usage.completesThisMonth} completes this month; this plan allows ${limits.completesPerMonth}, so new respondents would see surveys as closed until next month.`,
+      message: `You have ${usage.completesThisMonth} completes this month; this plan allows ${limits.completesPerMonth}, so new respondents would see surveys as closed until next month.`,
     });
   if (!limits.sso && usage.ssoConfigured)
     warnings.push({ limit: 'sso', used: 1, allowed: 0, message: 'Single sign-on is set up but is not included in this plan.' });
@@ -242,7 +247,7 @@ export class PlanBillingService {
       throw new ConflictException({
         statusCode: 409,
         code: 'PLAN_USAGE_OVER',
-        message: `Your current usage is over the ${target.name} plan's limits: ${target.blockers.map((b) => b.message).join(' ')}`,
+        message: `Your current usage does not fit the ${target.name} plan yet. ${target.blockers.map((b) => b.message).join(' ')}`,
         blockers: target.blockers,
       });
 

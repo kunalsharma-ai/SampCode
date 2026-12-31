@@ -10,7 +10,19 @@
  */
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowDownCircle, ArrowUpCircle, Check, CreditCard, Download, FileText, Gauge, Minus, Sparkles } from 'lucide-react';
+import {
+  ArrowDownCircle,
+  ArrowRight,
+  ArrowUpCircle,
+  Check,
+  CreditCard,
+  Download,
+  FileText,
+  Gauge,
+  Info,
+  Minus,
+  Sparkles,
+} from 'lucide-react';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { ErrorNote, Shell } from '@/components/Shell';
@@ -151,16 +163,53 @@ function Meter({ label, used, limit, testid, note }: { label: string; used: numb
         </strong>
       </div>
       {limit !== null ? (
-        <div
-          className={`bar${pct >= 100 ? ' full' : pct >= 80 ? ' near' : ''}`}
-          role="progressbar"
-          aria-label={label}
-          aria-valuenow={Math.round(pct)}
-        >
+        <div className={`bar${pct >= 80 ? ' near' : ''}`} role="progressbar" aria-label={label} aria-valuenow={Math.round(pct)}>
           <div style={{ width: `${pct}%` }} />
         </div>
       ) : null}
+      {limit !== null && used > limit ? (
+        <span className="plan-chip" data-testid={`${testid}-over`}>
+          {(used - limit).toLocaleString()} over your plan's limit
+        </span>
+      ) : null}
       {note ? <span className="muted small">{note}</span> : null}
+    </div>
+  );
+}
+
+/** Where to go to bring a limit down, so a blocked downgrade says what to do next. */
+const FIX_LINK: Partial<Record<keyof Limits, { href: string; label: string }>> = {
+  seats: { href: '/settings/users', label: 'Manage team members' },
+  interviewers: { href: '/settings/users', label: 'Manage interviewers' },
+  liveSurveys: { href: '/surveys?status=LIVE', label: 'See live surveys' },
+};
+
+/**
+ * Kunal 2026-12-31: a downgrade the usage does not fit used to show plain red text, which read like a coding
+ * error. It is a normal situation, so it is a calm notice card: what is over, by how much, and a link to fix it.
+ * Red stays for real errors only.
+ */
+function PlanBlockers({ plan }: { plan: PlanRow }) {
+  return (
+    <div className="plan-notice" role="note" data-testid={`plan-blocked-${plan.code}`}>
+      <div className="plan-notice-head">
+        <Info size={15} aria-hidden="true" /> Not available yet
+      </div>
+      <ul>
+        {plan.blockers.map((b) => {
+          const fix = FIX_LINK[b.limit];
+          return (
+            <li key={b.limit}>
+              <span>{b.message}</span>
+              {fix ? (
+                <Link href={fix.href} className="plan-notice-link">
+                  {fix.label} <ArrowRight size={13} aria-hidden="true" />
+                </Link>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -445,9 +494,9 @@ export default function PlanBillingPage() {
                       <th scope="row">{r.label}</th>
                       {o.plans.map((p) => {
                         const v = p.limits[r.key];
-                        const over = p.blockers.some((b) => b.limit === r.key) || p.warnings.some((w) => w.limit === r.key);
+                        const issue = p.blockers.find((b) => b.limit === r.key) ?? p.warnings.find((w) => w.limit === r.key);
                         return (
-                          <td key={p.code} className={`${p.current ? 'is-current' : ''}${over ? ' is-over' : ''}`}>
+                          <td key={p.code} className={`${p.current ? 'is-current' : ''}${issue ? ' is-over' : ''}`}>
                             {typeof v === 'boolean' ? (
                               v ? (
                                 <Check size={16} aria-label="Included" />
@@ -457,8 +506,12 @@ export default function PlanBillingPage() {
                             ) : (
                               num(v)
                             )}
-                            {over && r.usage ? (
-                              <div className="small plan-over-note">you use {o.usage[r.usage].toLocaleString()}</div>
+                            {issue ? (
+                              <div>
+                                <span className="plan-chip" title={issue.message}>
+                                  {r.usage ? `You have ${o.usage[r.usage].toLocaleString()}` : 'You use it now'}
+                                </span>
+                              </div>
                             ) : null}
                           </td>
                         );
@@ -498,11 +551,7 @@ export default function PlanBillingPage() {
                                   ? 'Requested'
                                   : `${p.direction === 'upgrade' ? 'Upgrade' : 'Downgrade'}${p.changeBy === 'request' ? ' (request)' : ''}`}
                             </button>
-                            {p.blockers.length ? (
-                              <span className="small plan-over-note" data-testid={`plan-blocked-${p.code}`}>
-                                Not possible yet: {p.blockers.map((b) => b.message).join(' ')}
-                              </span>
-                            ) : null}
+                            {p.blockers.length ? <PlanBlockers plan={p} /> : null}
                           </div>
                         )}
                       </td>
