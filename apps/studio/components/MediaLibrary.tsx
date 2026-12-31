@@ -339,7 +339,7 @@ export function WelcomeImageEditor({
   onChange,
   heading = 'Logo or image with the welcome text',
   name = 'Welcome image',
-  hint = "Shown above the welcome text on the first page, e.g. your client's logo or a study banner.",
+  hint = "Shown above the welcome text on the first page, e.g. your client's logo or a study banner. Once the survey is published, this picture, the welcome heading and the welcome text also show as a preview card when the survey link is shared in WhatsApp, email or a panel app.",
   testId = 'welcome-image',
 }: {
   image: { kind: 'image'; id: string; alt: string; caption?: string } | undefined;

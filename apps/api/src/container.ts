@@ -91,6 +91,7 @@ import { SupportService } from './support/support.service';
 import { SupportController, supportControllerRoutes } from './support/support.controller';
 import { WebhooksController, webhooksControllerRoutes } from './integrations/webhooks.controller';
 import { InterviewController, interviewControllerRoutes } from './interview/interview.controller';
+import { serveLinkPreview } from './interview/link-preview';
 import { InterviewService } from './interview/interview.service';
 import { FileStore, SwitchingFileStore } from './jobs/file-store';
 import { FilesService } from './jobs/files.service';
@@ -472,6 +473,15 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => securityControllerRoutes(r, get(SecurityController), kit),
   (r, get, kit) => libraryControllerRoutes(r, get(LibraryController), kit),
   (r, get, kit) => interviewControllerRoutes(r, get(InterviewController), kit),
+  // Survey link previews for WhatsApp, email and app link readers (Kunal 2026-12-31).
+  (r, get, kit) =>
+    r.get(
+      '/api/public/s/:surveyId/preview',
+      ...kit.route(
+        { controller: 'LinkPreview', handler: 'serve', method: 'get', public: true, throttle: { limit: 120, ttl: 60_000 }, raw: true },
+        (req, res) => serveLinkPreview(get(PrismaService), req, res),
+      ),
+    ),
   (r, get, kit) => qaControllerRoutes(r, get(QaController), kit),
   (r, get, kit) => testCasesControllerRoutes(r, get(TestCasesController), kit),
   (r, get, kit) => changeSetsControllerRoutes(r, get(ChangeSetsController), kit),
