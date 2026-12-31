@@ -217,10 +217,37 @@ test('top bar phone icon and the online or phone launch choice', async ({ page }
   // Online: published as before, not in the phone app.
   await page.goto(`/surveys/${online}`);
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
-  await page.getByTestId('launch-mode-dialog').getByTestId('launch-country-select').selectOption('US');
-  await page.getByTestId('launch-mode-dialog').getByTestId('launch-confirm').click();
+  // Kunal 2026-12-31: a multi-country survey picks all its countries in the launch pop-up.
+  const onlineLaunch = page.getByTestId('launch-mode-dialog');
+  await onlineLaunch.getByTestId('launch-country-select').selectOption('US');
+  await onlineLaunch.getByTestId('launch-country-add').click();
+  await expect(onlineLaunch.getByTestId('launch-country-add')).toBeDisabled();
+  // A country already picked is not offered again.
+  await expect(onlineLaunch.getByTestId('launch-country-select-2').locator('option[value="US"]')).toHaveCount(0);
+  await onlineLaunch.getByTestId('launch-country-select-2').selectOption('GB');
+  await onlineLaunch.getByLabel('Completes wanted in country 2').fill('150');
+  await onlineLaunch.getByTestId('launch-country-add').click();
+  await onlineLaunch.getByTestId('launch-country-select-3').selectOption('DE');
+  await onlineLaunch.getByLabel('Remove country 3').click();
+  await expect(onlineLaunch.getByTestId('launch-country-row')).toHaveCount(2);
+  await shot(page, 'launch-multi-country');
+  await onlineLaunch.getByTestId('launch-confirm').click();
   await expect(page.getByTestId('published-dialog')).toBeVisible();
   await expect(page.getByTestId('launch-mode')).toHaveText('online survey');
+  const onlineCountries = await (await page.request.get(`/api/surveys/${online}/countries`)).json();
+  expect(onlineCountries.list).toEqual([
+    expect.objectContaining({ code: 'US', target: null }),
+    expect.objectContaining({ code: 'GB', target: 150 }),
+  ]);
+  // After publishing, every launch country shows in Vendors & redirects › Countries, which can still add more.
+  await page.goto(`/surveys/${online}?tab=vendors`);
+  const countriesPanel = page.getByTestId('survey-countries');
+  await expect(countriesPanel).toContainText('2 countries');
+  await expect(countriesPanel.getByTestId('country-US')).toBeVisible();
+  await expect(countriesPanel.getByTestId('country-GB')).toBeVisible();
+  await expect(countriesPanel.getByTestId('add-country')).toBeVisible();
+  if (process.env.SHOTS) await countriesPanel.screenshot({ path: `${process.env.SHOTS}/published-countries.png` });
+  await page.goto(`/surveys/${online}`);
   const state = await (await page.request.get(`/api/surveys/${online}/phone`)).json();
   expect(state.inPhoneApp).toBe(false);
   // Published and unchanged: phone and Publish are off.
