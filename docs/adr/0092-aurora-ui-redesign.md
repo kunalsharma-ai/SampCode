@@ -42,10 +42,12 @@ behaviour or data structure changes. It ships as stacked pull requests, one per 
   fields, calls and redirects. Fields show red (icon + reason) or green (tick); wrong credentials turn both red
   with a shake; sign-up shows a strength bar and a "Type it again" repeat check (checked in the browser only;
   the server keeps its rules); success turns the button green before the page changes. `AnimatedMark`
-  (inline brand mark with moving parts) and `BrandLoader` (full-screen, only as the root `loading.tsx`).
+  (inline brand mark with moving parts) and `BrandLoader` (full-screen, for a page that is genuinely waiting).
+  It is not mounted as a root `loading.tsx`: that boundary made Next stream each page separately, and a click
+  during load could leave a hidden second copy of the page behind. The sign-in form is likewise sent without a Suspense boundary (its `?next=` and `?sso_error=` are read in the browser).
   `WelcomeIntro`: about 5 s after a sign-in (flag in sessionStorage set by the sign-in form), Skip intro /
   Escape / Enter, switch in Application view settings, calm 1.6 s version for reduced motion, never in
-  automated browsers (`navigator.webdriver`) so e2e tests are not covered. e2e sign-up steps fill "Type it again".
+  automated browsers (`navigator.webdriver` or headless) so e2e tests are not covered. e2e sign-up steps fill "Type it again".
 
 ## Consequences
 
