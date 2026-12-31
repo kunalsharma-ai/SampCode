@@ -8,6 +8,7 @@
  * sent to the super admin as a request. A downgrade that the current usage does not fit is refused until the
  * usage is below the smaller plan's limits. Card details and Stripe keys never reach this page.
  */
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowDownCircle,
