@@ -119,14 +119,9 @@ const SHOTS: Record<string, Shot> = {
   roles: async (page) => {
     await go(page, '/settings/users');
     const team = page.getByTestId('team');
-    const role = team.getByRole('combobox', { name: 'Role', exact: true });
-    await role.selectOption('INTERVIEWER').catch(() => role.selectOption({ label: 'interviewer' }));
     return {
-      marks: [
-        { at: team.getByRole('columnheader', { name: 'Role' }), n: '1–4' },
-        { at: role, n: '1–4' },
-      ],
-      include: [team.getByRole('table').first(), team.getByTestId('access-period')],
+      marks: [{ at: team.getByRole('columnheader', { name: 'Role' }), n: '1–4' }],
+      include: [team.getByRole('table').first()],
     };
   },
   // ---------------------------------------------------------------- build
@@ -459,17 +454,16 @@ const SHOTS: Record<string, Shot> = {
   },
   'interviewer-access': async (page) => {
     await go(page, '/settings/users');
-    const team = page.getByTestId('team');
-    const role = team.getByRole('combobox', { name: 'Role', exact: true });
-    await role.selectOption('INTERVIEWER').catch(() => role.selectOption({ label: 'interviewer' }));
-    const period = team.getByTestId('access-period').last();
-    await expect(period).toBeVisible();
+    const guest = page.getByTestId('add-viewer-interviewer');
+    const role = guest.getByRole('combobox', { name: 'Viewer or interviewer' });
+    await role.selectOption('INTERVIEWER');
+    await guest.scrollIntoViewIfNeeded();
     return {
       marks: [
         { at: role, n: 1 },
-        { at: period, n: 2 },
+        { at: guest.getByTestId('access-period'), n: 2 },
       ],
-      include: [team.getByText('Add a team member', { exact: true })],
+      include: [guest],
     };
   },
   // ---------------------------------------------------------------- data

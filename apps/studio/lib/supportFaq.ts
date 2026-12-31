@@ -123,8 +123,8 @@ export const FAQS: FaqItem[] = [
     images: [
       {
         file: 'roles',
-        alt: 'Users & permissions page with the Role column of the team table and the Role list of the add form marked',
-        caption: 'Each member has one role; viewers and interviewers can also get an access period.',
+        alt: 'Users & permissions team list with the Role column marked, showing an administrator, an interviewer and a programmer',
+        caption: 'Each member has one role. Viewers and interviewers are added with their own form further down.',
       },
     ],
   },
@@ -530,7 +530,7 @@ export const FAQS: FaqItem[] = [
     question: 'How do I give an interviewer temporary access?',
     answer: 'Viewers and interviewers can have an access period that ends on its own.',
     steps: [
-      'Open Users & permissions and add the person with the role Interviewer.',
+      'Open Users & permissions and use Add a viewer or interviewer, choosing interviewer.',
       'Set "Access from" and "until" (or No end date).',
       'After the end date the person can no longer sign in.',
     ],
@@ -539,7 +539,7 @@ export const FAQS: FaqItem[] = [
     images: [
       {
         file: 'interviewer-access',
-        alt: 'The Add a team member form with the role set to interviewer and the access period fields marked',
+        alt: 'The Add a viewer or interviewer form with interviewer chosen and the access period fields marked',
         caption: 'The access period: Access from, until, or No end date.',
       },
     ],
