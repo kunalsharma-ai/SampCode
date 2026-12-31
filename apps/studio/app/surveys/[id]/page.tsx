@@ -1,7 +1,7 @@
 'use client';
+import { SurveySteps } from '@/components/neon/SurveySteps';
 import { SurveyOverview } from '@/components/SurveyOverview';
 import { AnimatedMark } from '@/components/neon/AnimatedLogo';
-import { SurveySteps } from '@/components/neon/SurveySteps';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -39,8 +39,24 @@ import {
   liveQuestionChanges,
   UNLOCK_CONFIRM,
 } from '@/components/LiveLock';
+import { Programmer } from '@/components/Programmer';
+import { JsonEditor } from '@/components/JsonEditor';
+import { Assist } from '@/components/Assist';
+import { QaLab } from '@/components/QaLab';
+import { DesignStudio } from '@/components/DesignStudio';
+import { Languages } from '@/components/Languages';
 import { FieldworkStrip } from '@/components/FieldworkStrip';
+import { Quality } from '@/components/Quality';
+import { CapiAssignments } from '@/components/CapiAssignments';
+import { Supervisor } from '@/components/Supervisor';
+import { ChoiceResults } from '@/components/ChoiceResults';
+import { EyeTrackingResults } from '@/components/EyeTrackingResults';
+import { ResearchAssistant } from '@/components/ResearchAssistant';
+import { EmailInvitations } from '@/components/EmailInvitations';
+import { Sampleon } from '@/components/Sampleon';
 import { CatiCalls, DoNotCallList } from '@/components/CatiCalls';
+import { ExportJobs } from '@/components/ExportJobs';
+import { Analysis } from '@/components/Analysis';
 import { PageHeader } from '@/components/neon/PageHeader';
 import {
   BarChart3,
@@ -76,37 +92,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { InfoTip } from '@/components/neon/InfoTip';
+import { SurveySecurity } from '@/components/SurveySecurity';
 import { SurveyVendors } from '@/components/SurveyVendors';
 import { ProjectAccess } from '@/components/ProjectAccess';
 import { ReportalLink } from '@/components/ReportalLink';
 import { SurveyDetails } from '@/components/SurveyDetails';
-import dynamic from 'next/dynamic';
-
-function TabLoading() {
-  return <div className="au-skel" style={{ height: 240, marginTop: 12 }} aria-hidden="true" />;
-}
-
-/** Round 2 performance: tab-only screens load when their tab first opens, so a survey opens faster. */
-const Programmer = dynamic(() => import('@/components/Programmer').then((m) => m.Programmer), { loading: TabLoading });
-const Languages = dynamic(() => import('@/components/Languages').then((m) => m.Languages), { loading: TabLoading });
-const Quality = dynamic(() => import('@/components/Quality').then((m) => m.Quality), { loading: TabLoading });
-const Analysis = dynamic(() => import('@/components/Analysis').then((m) => m.Analysis), { loading: TabLoading });
-const JsonEditor = dynamic(() => import('@/components/JsonEditor').then((m) => m.JsonEditor), { loading: TabLoading });
-const Assist = dynamic(() => import('@/components/Assist').then((m) => m.Assist), { loading: TabLoading });
-const QaLab = dynamic(() => import('@/components/QaLab').then((m) => m.QaLab), { loading: TabLoading });
-const DesignStudio = dynamic(() => import('@/components/DesignStudio').then((m) => m.DesignStudio), { loading: TabLoading });
-const CapiAssignments = dynamic(() => import('@/components/CapiAssignments').then((m) => m.CapiAssignments), { loading: TabLoading });
-const Supervisor = dynamic(() => import('@/components/Supervisor').then((m) => m.Supervisor), { loading: TabLoading });
-const ChoiceResults = dynamic(() => import('@/components/ChoiceResults').then((m) => m.ChoiceResults), { loading: TabLoading });
-const EyeTrackingResults = dynamic(() => import('@/components/EyeTrackingResults').then((m) => m.EyeTrackingResults), {
-  loading: TabLoading,
-});
-const ResearchAssistant = dynamic(() => import('@/components/ResearchAssistant').then((m) => m.ResearchAssistant), { loading: TabLoading });
-const EmailInvitations = dynamic(() => import('@/components/EmailInvitations').then((m) => m.EmailInvitations), { loading: TabLoading });
-const Sampleon = dynamic(() => import('@/components/Sampleon').then((m) => m.Sampleon), { loading: TabLoading });
-const ExportJobs = dynamic(() => import('@/components/ExportJobs').then((m) => m.ExportJobs), { loading: TabLoading });
-const SurveySecurity = dynamic(() => import('@/components/SurveySecurity').then((m) => m.SurveySecurity), { loading: TabLoading });
-const SurveyInvoice = dynamic(() => import('@/components/SurveyInvoice').then((m) => m.SurveyInvoice), { loading: TabLoading });
+import { SurveyInvoice } from '@/components/SurveyInvoice';
 
 const TAB_ICONS: Record<string, LucideIcon> = {
   overview: LayoutDashboard,

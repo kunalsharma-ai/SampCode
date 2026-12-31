@@ -300,6 +300,21 @@ export class DashboardController {
     };
   }
 
+  /**
+   * Counts real responses grouped by the given fields with a plain $match, so MongoDB serves it from an index
+   * (Prisma groupBy emits $expr, which reads every response document of the organization).
+   */
+  private async countBy<K extends string>(
+    match: Record<string, unknown>,
+    by: Record<K, string>,
+  ): Promise<Array<Record<K, string | null> & { n: number }>> {
+    const id = Object.fromEntries(Object.entries(by).map(([k, f]) => [k, '$' + String(f)]));
+    const rows = (await this.prisma.response.aggregateRaw({
+      pipeline: [{ $match: match }, { $group: { _id: id, n: { $sum: 1 } } }] as never,
+    })) as unknown as Array<{ _id: Record<K, string | null>; n: number }>;
+    return rows.map((r) => ({ ...r._id, n: Number(r.n) }));
+  }
+
   /** The "at a glance" overview: live progress, what needs attention, companies, automation, calls, activity. */
   private async glance(
     user: AuthUser,
@@ -315,7 +330,6 @@ export class DashboardController {
     trend: Map<string, { date: string; starts: number; completes: number }>,
     pendingReview: number,
   ): Promise<DashboardGlance> {
-    const db = this.prisma.forTenant(user.tenantId);
     const t = user.tenantId;
     const org = user.role !== 'VIEWER';
     // Each organization-wide part only for members whose permissions open that page (ADR 0072).
@@ -329,18 +343,16 @@ export class DashboardController {
     const active = surveys.filter((s) => !s.archivedAt);
     const ids = active.map((s) => s.id);
     const weekAgo = new Date(Date.now() - 7 * 86_400_000);
-    const [perSurvey, reviewRows, monthCompletes, companyRows, rules, cases, calls, events] = await Promise.all([
-      ids.length
-        ? db.response.groupBy({ by: ['surveyId', 'status'], where: { ...real, surveyId: { in: ids } }, _count: { _all: true } })
-        : Promise.resolve([]),
+    // Plain $match aggregations (index-served), see countBy.
+    const base = { tenantId: t, surveyId: { $in: ids }, isTest: false };
+    const [perSurvey, reviewRows, monthRows, companyRows, rules, cases, calls, events] = await Promise.all([
+      ids.length ? this.countBy(base, { surveyId: 'surveyId', status: 'status' }) : Promise.resolve([]),
       pendingReview && ids.length
-        ? db.response.groupBy({
-            by: ['surveyId'],
-            where: { ...real, surveyId: { in: ids }, status: 'COMPLETE', reviewState: 'PENDING' },
-            _count: { _all: true },
-          })
+        ? this.countBy({ ...base, status: 'COMPLETE', reviewState: 'PENDING' }, { surveyId: 'surveyId' })
         : Promise.resolve([]),
-      db.response.count({ where: { ...real, status: 'COMPLETE', completedAt: { gte: monthStart } } }),
+      ids.length
+        ? this.countBy({ ...base, status: 'COMPLETE', completedAt: { $gte: { $date: monthStart.toISOString() } } }, {})
+        : Promise.resolve([]),
       seeCompanies
         ? this.prisma.company.groupBy({ by: ['kind'], where: { tenantId: t, deletedAt: null }, _count: { _all: true } })
         : Promise.resolve(null),
@@ -363,12 +375,13 @@ export class DashboardController {
       }),
     ]);
 
+    const monthCompletes = monthRows.reduce((n, r) => n + r.n, 0);
     const counts = new Map<string, { responses: number; completes: number }>();
     for (const r of perSurvey) {
-      const c = counts.get(r.surveyId) ?? { responses: 0, completes: 0 };
-      c.responses += r._count._all;
-      if (r.status === 'COMPLETE') c.completes += r._count._all;
-      counts.set(r.surveyId, c);
+      const c = counts.get(r.surveyId ?? '') ?? { responses: 0, completes: 0 };
+      c.responses += r.n;
+      if (r.status === 'COMPLETE') c.completes += r.n;
+      counts.set(r.surveyId ?? '', c);
     }
     const of = (id: string) => counts.get(id) ?? { responses: 0, completes: 0 };
     const name = (s: { id: string; name: string }) => ({ id: s.id, name: s.name });
@@ -388,10 +401,10 @@ export class DashboardController {
     const push = (kind: DashboardGlance['attention'][number]['kind'], list: Array<{ id: string; name: string }>, count = list.length) => {
       if (count) attention.push({ kind, count, surveys: list.slice(0, 5).map(name) });
     };
-    const review = reviewRows.filter((r) => byId.has(r.surveyId)).sort((a, b) => b._count._all - a._count._all);
+    const review = reviewRows.filter((r) => byId.has(r.surveyId ?? '')).sort((a, b) => b.n - a.n);
     push(
       'review',
-      review.map((r) => byId.get(r.surveyId)!),
+      review.map((r) => byId.get(r.surveyId ?? '')!),
       pendingReview,
     );
     push(
@@ -503,8 +516,8 @@ export class DashboardController {
           { $group: { _id: '$k', n: { $sum: 1 } } },
         ],
       }) as unknown as Promise<Array<{ _id: string; n: number }>>,
-      this.prisma.response.groupBy({ by: ['vendorId', 'status'], where: real, _count: { _all: true } }),
-      this.prisma.response.groupBy({ by: ['country'], where: { ...real, country: { not: null } }, _count: { _all: true } }),
+      this.countBy(real, { vendorId: 'vendorId', status: 'status' }),
+      this.countBy({ ...real, country: { $ne: null } }, { country: 'country' }),
       this.prisma.vendor.findMany({
         where: { tenantId: t, projectId: survey.projectId, deletedAt: null },
         select: { id: true, name: true, code: true, companyId: true, status: true },
@@ -540,8 +553,8 @@ export class DashboardController {
     for (const r of vendorRows) {
       const k = r.vendorId ?? '';
       const v = perVendor.get(k) ?? { starts: 0, completes: 0 };
-      v.starts += r._count._all;
-      if (r.status === 'COMPLETE') v.completes += r._count._all;
+      v.starts += r.n;
+      if (r.status === 'COMPLETE') v.completes += r.n;
       perVendor.set(k, v);
     }
     const inv = { queued: 0, sent: 0, failed: 0, skipped: 0 };
@@ -565,9 +578,7 @@ export class DashboardController {
         })),
         ...(perVendor.get('') ? [{ id: null, name: null, code: null, companyId: null, status: null, ...perVendor.get('')! }] : []),
       ],
-      countries: countryRows
-        .map((r) => ({ code: (r.country ?? '').toUpperCase(), count: r._count._all }))
-        .sort((a, b) => b.count - a.count),
+      countries: countryRows.map((r) => ({ code: (r.country ?? '').toUpperCase(), count: r.n })).sort((a, b) => b.count - a.count),
       invitations: distributions.length ? inv : null,
       activity: events.map((e) => ({
         at: e.createdAt.toISOString(),
@@ -658,28 +669,26 @@ export class DashboardController {
     const surveyIds = [...new Set([...asClient.map((s) => s.id), ...asVendor.map((s) => s.id)])];
     const [clientCounts, vendorCounts] = await Promise.all([
       asClient.length
-        ? this.prisma.response.groupBy({
-            by: ['surveyId', 'status'],
-            where: { tenantId: t, isTest: false, surveyId: { in: asClient.map((s) => s.id) } },
-            _count: { _all: true },
-          })
+        ? this.countBy(
+            { tenantId: t, surveyId: { $in: asClient.map((s) => s.id) }, isTest: false },
+            { surveyId: 'surveyId', status: 'status' },
+          )
         : Promise.resolve([]),
       vendorIds.length
-        ? this.prisma.response.groupBy({
-            by: ['surveyId', 'status'],
-            where: { tenantId: t, isTest: false, vendorId: { in: vendorIds }, surveyId: { in: surveyIds } },
-            _count: { _all: true },
-          })
+        ? this.countBy(
+            { tenantId: t, surveyId: { $in: surveyIds }, isTest: false, vendorId: { $in: vendorIds } },
+            { surveyId: 'surveyId', status: 'status' },
+          )
         : Promise.resolve([]),
     ]);
-    const tally = (rows: Array<{ surveyId: string; status: string; _count: { _all: number } }>) => {
+    const tally = (rows: Array<{ surveyId: string | null; status: string | null; n: number }>) => {
       const m = new Map<string, { responses: number; completes: number; terminates: number }>();
       for (const r of rows) {
-        const c = m.get(r.surveyId) ?? { responses: 0, completes: 0, terminates: 0 };
-        c.responses += r._count._all;
-        if (r.status === 'COMPLETE') c.completes += r._count._all;
-        if (r.status === 'TERMINATE') c.terminates += r._count._all;
-        m.set(r.surveyId, c);
+        const c = m.get(r.surveyId ?? '') ?? { responses: 0, completes: 0, terminates: 0 };
+        c.responses += r.n;
+        if (r.status === 'COMPLETE') c.completes += r.n;
+        if (r.status === 'TERMINATE') c.terminates += r.n;
+        m.set(r.surveyId ?? '', c);
       }
       return m;
     };

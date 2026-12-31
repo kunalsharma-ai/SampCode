@@ -1,6 +1,3 @@
-'use client';
-import { usePathname } from 'next/navigation';
-import { SECTION_TAGLINE, sectionFor } from '@/lib/sections';
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { HelpKey } from '@/lib/help';
@@ -38,25 +35,22 @@ export function PageHeader({
   /** One slim row (default): smaller icon and title, no eyebrow; the description moves into the help card. */
   compact?: boolean;
 }) {
-  // Round 2: the section's own plain line under the title (only on a section's top-level pages).
-  const path = usePathname() ?? '';
-  const section = sectionFor(path);
-  const tagline = path.split('/').filter(Boolean).length <= (section === 'users' ? 2 : 1) ? SECTION_TAGLINE[section] : undefined;
   if (compact) {
     return (
-      <header className={`nx-head nx-head-compact pm-section-head${tagline ? ' has-tagline' : ''}`}>
+      // Round 2: the slim row (Kunal 2026-12-30) keeps its height; each section's colour, pattern and a large faded
+      // mark of its icon give it its own look.
+      <header className="nx-head nx-head-compact pm-section-head">
         <span className={`nx-head-icon tone-${tone}`} aria-hidden="true">
           <Icon size={18} />
         </span>
-        <div className="pm-head-text">
-          <h1>
-            {title}
-            {help ? <InfoTip k={help} size={15} intro={children} /> : null}
-          </h1>
-          {tagline ? <p className="pm-tagline">{tagline}</p> : null}
-        </div>
+        <h1>
+          {title}
+          {help ? <InfoTip k={help} size={15} intro={children} /> : null}
+        </h1>
         {actions ? <div className="nx-head-actions">{actions}</div> : null}
-        <Icon className="pm-head-mark" size={132} strokeWidth={1.1} aria-hidden="true" />
+        <span className="pm-head-deco" aria-hidden="true">
+          <Icon className="pm-head-mark" size={132} strokeWidth={1.1} />
+        </span>
       </header>
     );
   }

@@ -1307,55 +1307,42 @@ select.nx-status-select {
 }
 
 /* ---------- Section identity: each area's header has its own colour, pattern and mark ---------- */
+[data-section] .nx-head.pm-section-head {
+  background-size: auto;
+  background-position: 0 0;
+  background-repeat: repeat;
+}
+.pm-section-head::after {
+  /* The big faded mark replaces the small orbs. */
+  display: none;
+}
+[data-section] .nx-head.pm-section-head,
 .pm-section-head {
   position: relative;
-  overflow: hidden;
   isolation: isolate;
-  padding: 18px 22px;
-  border-radius: 24px;
+  padding: 12px 18px;
+  border-radius: 20px;
   border: 0;
   background:
     var(--pm-pattern, none), radial-gradient(80% 160% at 100% 0%, color-mix(in srgb, var(--sec-b) 26%, transparent), transparent 62%),
     radial-gradient(60% 140% at 0% 100%, color-mix(in srgb, var(--sec-a) 18%, transparent), transparent 62%), var(--q-surface);
   box-shadow: var(--au-lift);
 }
-.pm-section-head.has-tagline {
-  padding: 22px 24px;
-  min-height: 96px;
-}
-.pm-head-text {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-.pm-head-text h1 {
-  margin: 0;
-}
-.pm-section-head.has-tagline h1 {
-  font-size: clamp(22px, 2.2vw, 28px);
-}
-.pm-tagline {
-  margin: 0;
-  color: var(--q-text-muted);
-  font-size: 14px;
-  max-width: 62ch;
-}
-.pm-section-head.has-tagline .nx-head-icon {
-  width: 52px;
-  height: 52px;
-  border-radius: 16px;
-}
-.pm-section-head.has-tagline .nx-head-icon svg {
-  width: 24px;
-  height: 24px;
+.pm-head-deco {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
 }
 .pm-head-mark {
   position: absolute;
-  right: -12px;
-  bottom: -34px;
+  right: 22%;
+  top: 50%;
+  margin-top: -66px;
   z-index: -1;
-  color: color-mix(in srgb, var(--sec-a) 16%, transparent);
+  color: color-mix(in srgb, var(--sec-a) 22%, transparent);
   transform: rotate(-12deg);
   pointer-events: none;
   animation: pm-float 9s ease-in-out infinite;
@@ -1375,20 +1362,17 @@ select.nx-status-select {
     height: 96px;
     bottom: -26px;
   }
-  .pm-section-head.has-tagline {
-    padding: 16px;
-  }
 }
 
 /* Question bank: paper and shelves, warm amber. */
 [data-section='library'] {
-  --pm-pattern: repeating-linear-gradient(90deg, color-mix(in srgb, var(--sec-a) 7%, transparent) 0 10px, transparent 10px 26px);
+  --pm-pattern: repeating-linear-gradient(90deg, color-mix(in srgb, var(--sec-a) 4%, transparent) 0 10px, transparent 10px 26px);
 }
 /* Fieldwork calls: a sound wave in teal. */
 [data-section='calls'] {
   --pm-pattern: repeating-linear-gradient(90deg, transparent 0 6px, color-mix(in srgb, var(--sec-a) 12%, transparent) 6px 9px);
 }
-[data-section='calls'] .pm-section-head {
+[data-section='calls'] .nx-head.pm-section-head {
   background-size:
     100% 46%,
     auto,
@@ -1486,7 +1470,8 @@ select.nx-status-select {
 .nx-main .panel,
 .au-sd > *,
 .au-cd > * {
-  animation: pm-rise-in 420ms var(--q-ease-out, ease-out) both;
+  /* backwards, not both: a finished transform animation would still trap fixed pop-ups inside the panel. */
+  animation: pm-rise-in 420ms var(--q-ease-out, ease-out) backwards;
 }
 .nx-main .panel:nth-child(2),
 .au-sd > :nth-child(2),
