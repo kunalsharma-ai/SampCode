@@ -420,6 +420,13 @@ describe('business reports', () => {
       clicks: ['vendors', 'responseStatuses', 'projects', 'countries'],
     });
   });
+  it('sends the column rules for each filter so the Columns row can follow the filters', async () => {
+    const o = (await http.get('/api/business-reports/options').set(admin).expect(200)).body;
+    const overall = o.kinds.find((k: { value: string }) => k.value === 'overall');
+    expect(overall.filterColumns.vendors.add).toContain('vendorCode');
+    expect(overall.filterColumns['vendors:direct'].drop).toContain('payout');
+    expect(overall.filterColumns.categories.add).toContain('category');
+  });
 
   it('never shows another organization’s data', async () => {
     const r = (await http.get('/api/business-reports/overall').set(other).expect(200)).body;

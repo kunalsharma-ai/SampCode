@@ -248,6 +248,97 @@ export const KIND_FILTERS: Record<ReportKind, FilterKey[]> = {
   clicks: ['vendors', 'responseStatuses', 'projects', 'countries'],
 };
 
+/**
+ * Columns follow the filters (Kunal 2026-12-31): picking a client, vendor, project, sample option and so on swaps the
+ * Columns row to what makes sense for that pick; with nothing picked the report's defaults stay. Each rule adds and
+ * drops columns from the report's defaults. When two picked filters disagree, an added column wins over a dropped one.
+ * `vendors:direct` applies when the only vendor picked is "Survey link (no vendor)": such rows have no vendor, so
+ * vendor ID and payout columns would always be empty. No money or people the data model does not keep.
+ */
+export type ColumnRuleKey = FilterKey | 'vendors:direct';
+export interface ColumnRule {
+  add?: string[];
+  drop?: string[];
+}
+const VENDOR_FUNNEL = ['complete', 'terminate', 'quotaFull', 'rejected', 'dropOff'];
+const PROJECT_FUNNEL = ['surveyName', 'surveyStatus', 'complete', 'terminate', 'quotaFull', 'dropOff', 'incidence', 'avgLoi'];
+export const FILTER_COLUMNS: Record<ReportKind, Partial<Record<ColumnRuleKey, ColumnRule>>> = {
+  overall: {
+    clients: { add: ['contactPerson', 'surveyName', 'surveyStatus', 'profit', 'incidence'], drop: ['costPerClick'] },
+    contacts: { add: ['contactPerson', 'surveyName'] },
+    vendors: { add: ['vendorCode', 'surveyName', ...VENDOR_FUNNEL, 'incidence'], drop: ['revenue', 'revenuePerClick', 'profitPerClick'] },
+    'vendors:direct': {
+      add: ['surveyName', ...VENDOR_FUNNEL, 'incidence'],
+      drop: ['vendorCode', 'payout', 'costPerClick', 'profitPerClick'],
+    },
+    categories: { add: ['category', 'surveyName', 'incidence'] },
+    projects: { add: PROJECT_FUNNEL },
+  },
+  client: {
+    clients: { add: ['contactPerson', 'surveys', 'complete', 'rejectionRatio'] },
+    contacts: { add: ['contactPerson', 'surveys'] },
+    projects: { add: ['surveys', 'complete', 'terminate', 'quotaFull', 'incidence', 'avgLoi'] },
+    categories: { add: ['surveys', 'complete', 'incidence'] },
+  },
+  vendor: {
+    vendors: { add: ['surveys', ...VENDOR_FUNNEL, 'rejectionRatio', 'incidence'], drop: ['revenue', 'revenuePerClick'] },
+    'vendors:direct': {
+      add: ['surveys', ...VENDOR_FUNNEL, 'rejectionRatio', 'incidence'],
+      drop: ['vendorCode', 'payout', 'profit', 'costPerClick', 'profitPerClick'],
+    },
+    projects: { add: ['surveys', 'complete', 'terminate', 'quotaFull', 'incidence', 'avgLoi'] },
+  },
+  conversion: {
+    projects: { add: ['surveyName', 'finishedAt'] },
+    vendors: { drop: ['revenue'] },
+    'vendors:direct': { drop: ['vid', 'vendorCode', 'payout'] },
+    responseStatuses: { add: ['conversionStatus', 'finishedAt', 'qualityScore'] },
+    conversionStatuses: { add: ['conversionStatus', 'finishedAt'] },
+    countries: { add: ['country'] },
+  },
+  clicks: {
+    projects: { add: ['surveyName', 'startedAt'] },
+    vendors: { drop: ['revenue'] },
+    'vendors:direct': { drop: ['vid', 'vendorCode', 'payout'] },
+    responseStatuses: { add: ['startedAt', 'finishedAt', 'qualityScore'] },
+    countries: { add: ['country'] },
+  },
+};
+
+/** Value of the vendor filter's "Survey link (no vendor)" choice. */
+export const DIRECT_VENDOR = '__direct__';
+
+/**
+ * The Columns row for the picked filters: `base` (the defaults, or the member's own pick) with the rules of every
+ * picked filter applied. Text columns that get added go after the last text column; numbers go at the end, in the
+ * report's own column order. The studio has a copy of this (BusinessReport.tsx syncColumns); keep the two alike.
+ */
+export function syncColumns(kind: ReportKind, base: string[], picked: Partial<Record<FilterKey, string[]>>): string[] {
+  const rules = FILTER_COLUMNS[kind];
+  const add = new Set<string>();
+  const drop = new Set<string>();
+  for (const f of KIND_FILTERS[kind]) {
+    const v = picked[f] ?? [];
+    if (!v.length) continue;
+    const key: ColumnRuleKey = f === 'vendors' && v.every((x) => x === DIRECT_VENDOR) ? 'vendors:direct' : f;
+    const rule = rules[key];
+    for (const c of rule?.add ?? []) add.add(c);
+    for (const c of rule?.drop ?? []) drop.add(c);
+  }
+  if (!add.size && !drop.size) return base;
+  const offered = KIND_COLUMNS[kind].all;
+  const isText = (c: string) => COLUMN.get(c)?.type === 'text';
+  const out = base.filter((c) => add.has(c) || !drop.has(c));
+  for (const c of offered.filter((x) => add.has(x) && !out.includes(x))) {
+    if (isText(c)) {
+      let at = -1;
+      out.forEach((x, i) => isText(x) && (at = i));
+      out.splice(at + 1, 0, c);
+    } else out.push(c);
+  }
+  return out.length ? out : base;
+}
+
 export const KIND_TITLE: Record<ReportKind, string> = {
   overall: 'Overall report',
   conversion: 'Conversion report',
@@ -417,7 +508,7 @@ const money = (n: number | null) => (n === null ? null : Math.round(n * 100) / 1
 const perClick = (n: number | null, clicks: number) => (n === null || clicks <= 0 ? null : Math.round((n / clicks) * 10000) / 10000);
 const CATEGORY_LABEL: Record<string, string> = { B2B: 'B2B', B2C: 'B2C', HEALTHCARE: 'Healthcare' };
 const STATUS_LABEL: Record<string, string> = { DRAFT: 'Draft', LIVE: 'Live', PAUSED: 'Hold', CLOSED: 'Closed', INVOICING: 'Invoicing' };
-const DIRECT = '__direct__';
+const DIRECT = DIRECT_VENDOR;
 
 interface SurveyInfo {
   id: string;
@@ -506,6 +597,7 @@ export class BusinessReportsService {
         columns: KIND_COLUMNS[k].all.map((c) => columnFor(k, c)),
         defaults: KIND_COLUMNS[k].defaults,
         filters: KIND_FILTERS[k],
+        filterColumns: FILTER_COLUMNS[k],
         perRespondent: isRowKind(k),
       })),
       columns: COLUMNS,
