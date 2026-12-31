@@ -302,6 +302,7 @@ export default function SettingsPage() {
           {layer ? (
             <LayerEditor
               scope="organization"
+              countries={false}
               initial={layer}
               onSave={async (l) => {
                 setLayer(await api<Layer>('/organization/redirect-defaults', { method: 'PUT', body: l }));
