@@ -1,6 +1,6 @@
 # ADR 0089: Project manager and sales person on client companies, used in Reports
 
-- Status: Accepted (how a sales person is set: amended by ADR 0090, sales person is a choice in the role list)
+- Status: Accepted (how a sales person is set: amended by ADR 0091, sales person is a choice in the role list)
 - Date: 2026-12-31
 
 ## Context

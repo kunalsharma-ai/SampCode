@@ -16,7 +16,7 @@ interface Member {
   salesPerson?: boolean;
   disabledAt: string | null;
 }
-/** ADR 0090: the role as picked here; SALES = a programmer marked as sales person (as on the studio's Users & permissions). */
+/** ADR 0091: the role as picked here; SALES = a programmer marked as sales person (as on the studio's Users & permissions). */
 type Pick = Role | 'SALES';
 const ROLES: Array<{ key: Pick; label: string }> = [
   { key: 'ADMIN', label: 'Admin' },

@@ -29,7 +29,7 @@ test('team members and viewers or interviewers are added in separate forms', asy
   const member = team.getByTestId('add-team-member');
   const guest = team.getByTestId('add-viewer-interviewer');
 
-  // --- Add a team member: administrator, programmer or sales person (ADR 0090), with the grid ---
+  // --- Add a team member: administrator, programmer or sales person (ADR 0091), with the grid ---
   const role = member.getByLabel('Role', { exact: true });
   await expect(role.locator('option')).toHaveText(['admin', 'programmer', 'sales person']);
   await expect(member.getByTestId('permission-grid')).toBeVisible();

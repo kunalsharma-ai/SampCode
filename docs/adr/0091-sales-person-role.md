@@ -1,4 +1,4 @@
-# ADR 0090: "Sales person" as a role on Users & permissions
+# ADR 0091: "Sales person" as a role on Users & permissions
 
 - Status: Accepted
 - Date: 2026-12-31

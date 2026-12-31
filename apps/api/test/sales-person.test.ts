@@ -66,7 +66,7 @@ describe('sales person on Users & permissions', () => {
 
     const other = await member('PROGRAMMER');
     expect(other.salesPerson).toBe(false);
-    // ADR 0090: sales person is shown as a role, so marking or unmarking needs the admin's password like a role change.
+    // ADR 0091: sales person is shown as a role, so marking or unmarking needs the admin's password like a role change.
     await http.patch(`/api/users/${other.id}`).set(admin).send({ salesPerson: true }).expect(400);
     await http.patch(`/api/users/${other.id}`).set(admin).send({ salesPerson: true, currentPassword: 'wrong-password-1' }).expect(400);
     // Sending the flag it already has is no change and needs no password.

@@ -1,5 +1,5 @@
 /**
- * ADR 0089 (Kunal 2026-12-31): a member is made a sales person on Users & permissions (ADR 0090: a choice in the role
+ * ADR 0089 (Kunal 2026-12-31): a member is made a sales person on Users & permissions (ADR 0091: a choice in the role
  * list, with the sales person pages preselected), a client company gets a project manager and that sales person, and both are filters and
  * columns in Reports. Set SHOTS=<folder> to also save screenshots.
  */
@@ -34,7 +34,7 @@ test('sales person on Users & permissions, project manager and sales person on a
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
-  // ADR 0090: "sales person" is a role in the dropdown; picking it ticks the sales person pages below, still editable.
+  // ADR 0091: "sales person" is a role in the dropdown; picking it ticks the sales person pages below, still editable.
   await page.goto('/settings/users');
   const team = page.getByTestId('team');
   const add = team.getByTestId('add-team-member');

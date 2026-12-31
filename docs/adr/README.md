@@ -94,6 +94,6 @@ they are accepted; a later record supersedes an earlier one.
 | [0087](0087-support-mailbox.md)                                | Support mailbox: support@sampledge.com sends and receives support email                  | Accepted                                               |
 | [0088](0088-camera-security-checks.md)                         | Eye tracking and face coding as camera security checks, with consent and plan            | Accepted                                               |
 | [0089](0089-project-manager-and-sales-person.md)               | Project manager and sales person on client companies, in Reports                         | Accepted                                               |
-| [0090](0090-sales-person-role.md)                              | "Sales person" as a role on Users & permissions                                          | Accepted                                               |
+| [0091](0091-sales-person-role.md)                              | "Sales person" as a role on Users & permissions                                          | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.

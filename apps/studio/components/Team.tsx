@@ -5,7 +5,7 @@
  * viewers and interviewers an access period that ends on its own. Changes apply to the member's next request.
  * ADR 0084: team members (administrators and programmers, with the grid) and viewers or interviewers (surveys and an
  * access period, no grid) are added in two separate forms.
- * ADR 0090: "sales person" is a choice in the role lists. It is stored as a programmer marked as sales person
+ * ADR 0091: "sales person" is a choice in the role lists. It is stored as a programmer marked as sales person
  * (User.salesPerson, ADR 0089), and a new sales person starts with the sales person pages in the grid.
  */
 import { Fragment, useCallback, useEffect, useState } from 'react';
@@ -62,8 +62,8 @@ interface SurveyOption {
 }
 
 /**
- * ADR 0090: the role as picked on this page. "Sales person" (SALES) is a programmer marked as sales person; an
- * administrator marked as sales person before ADR 0090 shows as ADMIN_SALES ("admin (sales person)").
+ * ADR 0091: the role as picked on this page. "Sales person" (SALES) is a programmer marked as sales person; an
+ * administrator marked as sales person before ADR 0091 shows as ADMIN_SALES ("admin (sales person)").
  */
 type RolePick = Role | 'SALES' | 'ADMIN_SALES';
 
@@ -85,7 +85,7 @@ const PICK_LABEL: Record<RolePick, string> = {
   VIEWER: 'viewer',
   INTERVIEWER: 'interviewer',
 };
-/** ADR 0090: the choices of a member's role list; "admin (sales person)" only for a member who already is one. */
+/** ADR 0091: the choices of a member's role list; "admin (sales person)" only for a member who already is one. */
 const MEMBER_PICKS = ['ADMIN', 'PROGRAMMER', 'SALES', 'VIEWER', 'INTERVIEWER'] as const satisfies readonly RolePick[];
 /** A member's role as this page shows it. */
 const pickOf = (m: { role: Role; salesPerson?: boolean }): RolePick =>
@@ -115,7 +115,7 @@ const forRole = (g: Grid, role: Role): Grid =>
   role === 'VIEWER' ? (Object.fromEntries(OPTION_DEFS.map((o) => [o.key, g[o.key].filter((a) => a === 'view')])) as Grid) : g;
 /** Full access for the role: everything for a programmer, Access to every option for a viewer. */
 const fullFor = (role: Role) => forRole(fullGrid(), role);
-/** ADR 0090: where the grid of a new team member starts: the sales person pages for a sales person, else full access. */
+/** ADR 0091: where the grid of a new team member starts: the sales person pages for a sales person, else full access. */
 const startGrid = (pick: RolePick) => (pick === 'SALES' ? salesGrid() : fullFor(roleOf(pick)));
 
 /** The grid as the API stores it: null when it is the role's full access. */
@@ -140,7 +140,7 @@ export function PermissionGrid({
   onChange: (next: Grid) => void;
   role: Role;
   who: string;
-  /** ADR 0090: a sales person's grid offers "Sales person pages" to go back to where a new sales person starts. */
+  /** ADR 0091: a sales person's grid offers "Sales person pages" to go back to where a new sales person starts. */
   sales?: boolean;
 }) {
   const viewer = role === 'VIEWER';
@@ -475,7 +475,7 @@ export function Team() {
 
   /**
    * ADR 0076: saves a role change with the admin's own password; throws so the dialog can show a wrong password.
-   * ADR 0090: "sales person" is a programmer marked as sales person; becoming one starts the grid at the sales person pages.
+   * ADR 0091: "sales person" is a programmer marked as sales person; becoming one starts the grid at the sales person pages.
    */
   const saveRole = async (m: Member, pick: RolePick, currentPassword: string) => {
     const role = roleOf(pick);
@@ -824,7 +824,7 @@ export function Team() {
               body: {
                 ...rest,
                 role,
-                // ADR 0090: a sales person is a programmer marked as sales person.
+                // ADR 0091: a sales person is a programmer marked as sales person.
                 ...(pick === 'SALES' ? { salesPerson: true } : {}),
                 ...(gridRole(role) ? { access: toBody(grid, role) } : {}),
               },
@@ -867,7 +867,7 @@ export function Team() {
               value={form.role}
               onChange={(e) => {
                 const role = e.target.value as TeamRole;
-                // ADR 0090: a sales person starts with the sales person pages ticked below; every cell can still change.
+                // ADR 0091: a sales person starts with the sales person pages ticked below; every cell can still change.
                 setForm({ ...form, role, grid: startGrid(role) });
               }}
             >
