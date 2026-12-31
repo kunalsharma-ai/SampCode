@@ -549,7 +549,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       if (ok) {
         // Read the survey back from the server: Build shows what was saved, not just what was typed.
         const d = await api<{ version: DraftVersion }>(`/surveys/${id}/draft`).catch(() => null);
-        await load();
+        // Reload only when the user is still where the import started: on another tab they may be editing already.
+        if (tabRef.current === from) await load();
         const parsed = d ? parseSurveyDefinition(d.version.definition) : null;
         showImported(parsed?.ok ? parsed.definition : pendingImport.def, source, before, d?.version.version, from);
       }
@@ -560,7 +561,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   }, [pendingImport, def]);
   /** Section tabs: leaving the JSON tab with edits that were not saved asks first (they were lost silently before). */
   const goTab = async (k: Tab) => {
-    if (tab === 'json' && k !== 'json' && jsonDirty) {
+    // While an import is saving, the edits are on their way: no question.
+    if (tab === 'json' && k !== 'json' && jsonDirty && !pendingImport && !importResult.current) {
       const leave = await confirm({
         title: 'Leave without saving the JSON?',
         message:
@@ -1005,7 +1007,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
             <JsonEditor
               def={def}
               readOnly={questionsReadOnly}
-              onImport={(d, p) => importDefinition(d, 'JSON', p)}
+              onImport={(d, p) => importDefinition(d, 'JSON import', p)}
               onDirtyChange={setJsonDirty}
               saveRef={jsonSaveRef}
             />
@@ -1013,7 +1015,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         </div>
       ) : null}
       {tab === 'code' ? (
-        <Programmer surveyId={id} def={def} onApply={(d) => void importDefinition(d, 'Programmer')} readOnly={questionsReadOnly} />
+        <Programmer surveyId={id} def={def} onApply={(d) => void importDefinition(d, 'Programmer import')} readOnly={questionsReadOnly} />
       ) : null}
       {tab === 'design' ? <DesignStudio def={def} presentation={pres} readOnly={readOnly} onChange={editPres} /> : null}
       {tab === 'languages' ? (
@@ -1835,7 +1837,7 @@ function ImportedNote({ note, onClose }: { note: ImportNote; onClose: () => void
     >
       <div className="stack" style={{ gap: 4 }}>
         <strong className="ok-text">
-          {note.source} import complete{note.version ? `, saved as draft v${note.version}` : ''}.
+          {note.source} complete{note.version ? `, saved as draft v${note.version}` : ''}.
         </strong>
         <span className="small">
           The survey was reloaded: {note.pages} page{note.pages === 1 ? '' : 's'}, {note.questions} question
