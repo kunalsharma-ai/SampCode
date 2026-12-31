@@ -2,7 +2,7 @@
 /**
  * Vendor cards of a survey's Vendors & redirects tab (Kunal, 2026-12-31, ADR 0086). One card per vendor:
  * a row of icon buttons on top (move up/down, edit the offer, link settings, security checks, copy and open
- * the vendor's survey link, the vendor's own report, hold/resume, close, delete) and, below, the vendor's live
+ * the vendor's survey link, a pop-up with its live and test links per market, the vendor's own report, hold/resume, close, delete) and, below, the vendor's live
  * status against what it was offered per country (CPI, LOI, IR, completes).
  *
  * The offer (target group, LOI, IR, CPI, completes per survey country, contact person, notes) is asked when
@@ -32,6 +32,7 @@ import { api } from '@/lib/api';
 import { ErrorNote, copyText } from '@/components/Shell';
 import { VENDOR_STATUS, type Vendor, type VendorStatus } from '@/components/VendorEditor';
 import type { SurveyLinkInfo } from '@/components/SurveyShare';
+import { VendorLinksDialog, type VendorMarketLink } from '@/components/VendorLinksDialog';
 
 export type OfferVendor = Vendor & { offers?: VendorOfferRow[]; contactPerson?: string | null; offerNotes?: string | null };
 
@@ -355,6 +356,8 @@ export function VendorCard({
   vendor: v,
   stat,
   link,
+  markets = [],
+  linkMode = null,
   countries,
   others,
   languages,
@@ -373,6 +376,9 @@ export function VendorCard({
   vendor: OfferVendor;
   stat: VendorStat | null;
   link: SurveyLinkInfo['live'][number] | undefined;
+  /** The survey's countries with this vendor's per-country links (ADR 0061); empty without countries. */
+  markets?: VendorMarketLink[];
+  linkMode?: 'COMMON' | 'PER_COUNTRY' | null;
   countries: OfferCountry[];
   others: OfferVendor[];
   languages: string[];
@@ -391,6 +397,7 @@ export function VendorCard({
   const [open, setOpen] = useState(true);
   const [editing, setEditing] = useState(false);
   const [report, setReport] = useState(false);
+  const [linksOpen, setLinksOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [error, setError] = useState<unknown>(null);
@@ -504,16 +511,16 @@ export function VendorCard({
           >
             <Copy size={16} aria-hidden="true" />
           </button>
-          <a
-            className={`btn icon${link?.testTemplate ? '' : ' disabled'}`}
-            aria-label={`Open test link for ${v.name}`}
-            data-tip="Open the vendor's test link in a new tab"
-            href={link?.testTemplate ?? undefined}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            className="icon"
+            aria-label={`Survey links for ${v.name}`}
+            data-tip="Live and test links for each market"
+            aria-haspopup="dialog"
+            disabled={!link}
+            onClick={() => setLinksOpen(true)}
           >
             <ExternalLink size={16} aria-hidden="true" />
-          </a>
+          </button>
           <button
             className="icon"
             aria-label={`Report for ${v.name}`}
@@ -693,6 +700,16 @@ export function VendorCard({
       ) : null}
       {report ? <VendorReport surveyId={surveyId} vendor={v} countries={countries} onClose={() => setReport(false)} /> : null}
       <ErrorNote error={error} />
+      {linksOpen ? (
+        <VendorLinksDialog
+          vendorName={v.name}
+          vendorCode={v.code}
+          link={link}
+          markets={markets}
+          linkMode={linkMode}
+          onClose={() => setLinksOpen(false)}
+        />
+      ) : null}
     </article>
   );
 }

@@ -143,6 +143,27 @@ test('multi-country survey: countries, link per country, vendors per country', a
   await expect(page.getByTestId('country-links-FR').getByLabel('Live link for Gamma · France')).toHaveValue(/\?vid=GM&cc=FR&uid=$/);
   await shot(page.getByTestId('country-links'), 'country-links');
 
+  // The link icon on a vendor card opens a pop-up with the vendor's live + test link per market (no new tab).
+  await openVendors(page);
+  await page.getByTestId('vendor-card-AL').getByRole('button', { name: 'Survey links for Alpha' }).click();
+  const dlg = page.getByTestId('vendor-links-dialog-AL');
+  await expect(dlg.getByRole('heading', { name: /Survey links for Alpha/ })).toBeVisible();
+  await expect(dlg.getByLabel('Live link for Alpha · Germany (DE)')).toHaveValue(/\?vid=AL&cc=DE&uid=$/);
+  await expect(dlg.getByLabel('Test link for Alpha · Germany (DE)')).toHaveValue(/\?vid=AL&cc=DE&test=[0-9a-f]{32}&uid=$/);
+  await expect(dlg.getByLabel('Live link for Alpha · France (FR)')).toHaveValue(/\?vid=AL&cc=FR&uid=$/);
+  await expect(dlg.getByRole('button', { name: 'Copy', exact: true })).toHaveCount(4);
+  await expect(dlg.getByRole('button', { name: 'Copy all links' })).toBeEnabled();
+  await shot(dlg, 'vendor-links-dialog');
+  await page.keyboard.press('Escape');
+  await expect(dlg).toHaveCount(0);
+  await page.getByTestId('vendor-card-BE').getByRole('button', { name: 'Survey links for Beta' }).click();
+  const beDlg = page.getByTestId('vendor-links-dialog-BE');
+  await expect(beDlg.getByTestId('vendor-links-market-DE')).toBeVisible();
+  await expect(beDlg.getByTestId('vendor-links-market-FR')).toHaveCount(0);
+  await expect(beDlg.getByTestId('vendor-links-not-served')).toContainText('Beta does not send to France');
+  await beDlg.getByRole('button', { name: 'Done' }).click();
+  await expect(beDlg).toHaveCount(0);
+
   // Removing a country asks first.
   await openVendors(page);
   await fr.getByRole('button', { name: 'Remove country' }).click();

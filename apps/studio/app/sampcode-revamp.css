@@ -1341,3 +1341,42 @@ label.field {
   font-size: 10px;
   color: var(--q-text-muted);
 }
+
+/* Vendor survey links pop-up: live + test link per market with Copy buttons (2026-12-31). */
+.sc-vlinks {
+  width: min(760px, 100%);
+}
+.sc-vlinks-head {
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.sc-vlinks-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 18px;
+}
+.sc-vlinks-list {
+  max-height: min(60vh, 560px);
+  overflow: auto;
+}
+.sc-vlinks-market {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--q-border);
+  border-radius: 10px;
+}
+.sc-vlinks-pair {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  align-items: center;
+  gap: 6px 8px;
+}
+.sc-vlinks-label {
+  color: var(--q-text-dim, inherit);
+  font-weight: 600;
+}

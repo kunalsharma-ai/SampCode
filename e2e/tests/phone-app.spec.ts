@@ -185,12 +185,14 @@ test('top bar phone icon and the online or phone launch choice', async ({ page }
   await expect(page.getByText('No calls yet.')).toBeVisible();
   await shot(page, 'header-phone-calls');
 
-  // Already a phone survey: the icon goes straight to its calls.
+  // Kunal 2026-12-31: once published, the phone icon is off (online or phone is fixed at the first publish),
+  // and so is Publish until the draft differs from the live version.
   await page.goto(`/surveys/${byIcon}`);
   await expect(page.getByTestId('launch-mode')).toHaveText('phone survey');
-  await page.getByTestId('header-phone').click();
-  await expect(page.getByTestId('confirm-dialog')).toHaveCount(0);
-  await expect(page).toHaveURL(new RegExp(`/calls\\?survey=${byIcon}`));
+  await expect(page.getByTestId('header-phone')).toBeDisabled();
+  await expect(page.getByTestId('header-phone')).toHaveAttribute('data-tip', /Launched as a phone survey/);
+  await expect(page.getByTestId('header-publish')).toBeDisabled();
+  await expect(page.getByTestId('header-publish')).toHaveAttribute('data-tip', /Already published/);
 
   // The first Publish asks online or phone. Phone adds it to the phone app and opens its calls.
   await page.goto(`/surveys/${byPhone}`);
@@ -217,13 +219,49 @@ test('top bar phone icon and the online or phone launch choice', async ({ page }
   // Online: published as before, not in the phone app.
   await page.goto(`/surveys/${online}`);
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
-  await page.getByTestId('launch-mode-dialog').getByTestId('launch-country-select').selectOption('US');
-  await page.getByTestId('launch-mode-dialog').getByTestId('launch-confirm').click();
+  // Kunal 2026-12-31: a multi-country survey picks all its countries in the launch pop-up.
+  const onlineLaunch = page.getByTestId('launch-mode-dialog');
+  await onlineLaunch.getByTestId('launch-country-select').selectOption('US');
+  await onlineLaunch.getByTestId('launch-country-add').click();
+  await expect(onlineLaunch.getByTestId('launch-country-add')).toBeDisabled();
+  // A country already picked is not offered again.
+  await expect(onlineLaunch.getByTestId('launch-country-select-2').locator('option[value="US"]')).toHaveCount(0);
+  await onlineLaunch.getByTestId('launch-country-select-2').selectOption('GB');
+  await onlineLaunch.getByLabel('Completes wanted in country 2').fill('150');
+  await onlineLaunch.getByTestId('launch-country-add').click();
+  await onlineLaunch.getByTestId('launch-country-select-3').selectOption('DE');
+  await onlineLaunch.getByLabel('Remove country 3').click();
+  await expect(onlineLaunch.getByTestId('launch-country-row')).toHaveCount(2);
+  await shot(page, 'launch-multi-country');
+  await onlineLaunch.getByTestId('launch-confirm').click();
   await expect(page.getByTestId('published-dialog')).toBeVisible();
   await expect(page.getByTestId('launch-mode')).toHaveText('online survey');
+  const onlineCountries = await (await page.request.get(`/api/surveys/${online}/countries`)).json();
+  expect(onlineCountries.list).toEqual([
+    expect.objectContaining({ code: 'US', target: null }),
+    expect.objectContaining({ code: 'GB', target: 150 }),
+  ]);
+  // After publishing, every launch country shows in Vendors & redirects › Countries, which can still add more.
+  await page.goto(`/surveys/${online}?tab=vendors`);
+  const countriesPanel = page.getByTestId('survey-countries');
+  await expect(countriesPanel).toContainText('2 countries');
+  await expect(countriesPanel.getByTestId('country-US')).toBeVisible();
+  await expect(countriesPanel.getByTestId('country-GB')).toBeVisible();
+  await expect(countriesPanel.getByTestId('add-country')).toBeVisible();
+  if (process.env.SHOTS) await countriesPanel.screenshot({ path: `${process.env.SHOTS}/published-countries.png` });
+  await page.goto(`/surveys/${online}`);
   const state = await (await page.request.get(`/api/surveys/${online}/phone`)).json();
   expect(state.inPhoneApp).toBe(false);
-  // A second publish keeps the launch choice and does not ask again.
+  // Published and unchanged: phone and Publish are off.
+  await expect(page.getByTestId('header-phone')).toBeDisabled();
+  await expect(page.getByTestId('header-phone')).toHaveAttribute('data-tip', /Launched as an online survey/);
+  await expect(page.getByTestId('header-publish')).toBeDisabled();
+  // A change to the design makes a new version to publish; it keeps the launch choice and does not ask again.
+  const draft = (await (await page.request.get(`/api/surveys/${online}/draft`)).json()).version;
+  const presentation = { ...draft.presentation, theme: { ...draft.presentation.theme, headerText: 'Launched online, v2' } };
+  expect((await page.request.put(`/api/surveys/${online}/draft/presentation`, { data: { presentation }, headers: csrf })).ok()).toBe(true);
+  await page.reload();
+  await expect(page.getByTestId('header-publish')).toBeEnabled();
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByText(/Published version 2/)).toBeVisible();
   await expect(page.getByTestId('launch-mode-dialog')).toHaveCount(0);

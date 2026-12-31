@@ -10,7 +10,6 @@ import { api } from '@/lib/api';
 import { ErrorNote } from '@/components/Shell';
 import { VENDOR_STATUS, VendorEditor, emptyVendor, type Vendor, type VendorDraft, type VendorStatus } from '@/components/VendorEditor';
 import { LayerEditor, emptyLayer, type Layer } from '@/components/RedirectRules';
-import { ProjectAccess } from '@/components/ProjectAccess';
 import { SurveyCountries } from '@/components/SurveyCountries';
 import { useMe } from '@/lib/useMe';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
@@ -340,6 +339,12 @@ export function SurveyVendors({
               vendor={v}
               stat={stats.stats?.find((x) => x.vendorId === v.id) ?? null}
               link={surveyLinks.links?.live.find((l) => l.vendorId === v.id || l.code === v.code)}
+              markets={(surveyLinks.links?.countries?.list ?? []).map((c) => ({
+                code: c.code,
+                name: c.name,
+                link: c.live.find((l) => l.vendorId === v.id || l.code === v.code),
+              }))}
+              linkMode={surveyLinks.links?.countries?.linkMode ?? null}
               countries={countries}
               others={vendors.filter((x) => x.id !== v.id)}
               languages={languages}
@@ -410,7 +415,7 @@ export function SurveyVendors({
           ) : null}
         </section>
       )}
-      <ProjectAccess projectId={projectId} isAdmin={me?.role === 'ADMIN'} />
+      {/* Kunal 2026-12-31: no Survey access card on Vendors & redirects. Members get surveys in Users & permissions (Choose surveys). */}
       {editing ? (
         <VendorEditor
           projectId={projectId}

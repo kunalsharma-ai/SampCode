@@ -66,7 +66,8 @@ test('surveys without folders: dashboard list, own vendors tab, own copy, publis
   await page.goto(`/surveys/${id}?tab=vendors`);
   await expect(page.getByTestId('survey-vendors')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Sample vendors' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Survey access' })).toBeVisible();
+  // Kunal 2026-12-31: the Survey access card is not on Vendors & redirects.
+  await expect(page.getByRole('heading', { name: 'Survey access' })).toHaveCount(0);
   await expect(page.getByTestId('vendors-shared-note')).toHaveCount(0);
   await expect(page.getByTestId('end-links-from-companies')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Survey redirect defaults' })).toHaveCount(0);

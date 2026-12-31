@@ -283,6 +283,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   // Live lock (2026-12-16): once published, questions are view only until "Edit questions" is confirmed.
   const [unlocked, setUnlocked] = useState(false);
   const [liveDef, setLiveDef] = useState<SurveyDefinition | null>(null);
+  /** The live version's design and languages, to tell whether the draft differs from it (Publish needs a change). */
+  const [livePres, setLivePres] = useState<Presentation | null>(null);
   useEffect(() => {
     try {
       setFullPage(localStorage.getItem('sampcode-full-page') === '1');
@@ -308,10 +310,15 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       setDraft(d.version);
       const liveV = s.versions.find((v) => v.id === s.liveVersionId);
       if (liveV) {
-        const lv = await api<{ definition: unknown }>(`/surveys/${id}/versions/${liveV.version}`);
+        const lv = await api<{ definition: unknown; presentation?: unknown }>(`/surveys/${id}/versions/${liveV.version}`);
         const lp = parseSurveyDefinition(lv.definition);
         setLiveDef(lp.ok ? lp.definition : (lv.definition as SurveyDefinition));
-      } else setLiveDef(null);
+        const lpres = parsePresentation(lv.presentation ?? {});
+        setLivePres(lpres.ok ? lpres.presentation : null);
+      } else {
+        setLiveDef(null);
+        setLivePres(null);
+      }
       const parsed = parseSurveyDefinition(d.version.definition);
       setDef(parsed.ok ? parsed.definition : (d.version.definition as SurveyDefinition));
       const p = parsePresentation(d.version.presentation);
@@ -581,6 +588,12 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
 
   const liveChanges = useMemo(() => (def ? liveQuestionChanges(liveDef, def) : { changed: [], deleted: [] }), [liveDef, def]);
   const isLive = !!survey?.liveVersionId;
+  // Kunal 2026-12-31: once published, Publish is only for a new version: it is disabled while the draft
+  // (questions, design and languages) is the same as the live version.
+  const draftChanged = useMemo(
+    () => !isLive || !def || !liveDef || !livePres || !sameJson(def, liveDef) || !sameJson(pres, livePres),
+    [isLive, def, liveDef, pres, livePres],
+  );
   const locked = isLive && !unlocked;
   /** Read only for the tabs that edit questions: viewers always, everyone while a live survey is locked. */
   const questionsReadOnly = readOnly || locked;
@@ -701,11 +714,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
     }
   };
 
-  /** The phone button: open the survey's calls, or launch it as a phone survey first (with its interviewers). */
-  const phoneButton = () => {
-    if (phone?.inPhoneApp) return router.push(phoneSurveyHref(id));
-    setChoosingLaunch('phone');
-  };
+  /** The phone button (before the first publish only): launch it as a phone survey, with its interviewers. */
+  const phoneButton = () => setChoosingLaunch('phone');
 
   if (isArchivedError(error)) {
     return (
@@ -793,17 +803,20 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                       type="button"
                       className="icon"
                       onClick={phoneButton}
-                      disabled={busy || (!phone?.inPhoneApp && (!canPublish || (!isLive && !publishable)))}
+                      // Kunal 2026-12-31: online or phone is fixed at the first publish, so the icon is off once published.
+                      disabled={busy || isLive || !canPublish || !publishable}
                       data-tip={
-                        phone?.inPhoneApp
-                          ? 'Phone survey: open its calls in Fieldwork'
+                        isLive
+                          ? phone?.inPhoneApp
+                            ? 'Launched as a phone survey. Its calls are under Fieldwork calls in the left menu.'
+                            : 'Launched as an online survey. Online or phone is chosen at the first publish and cannot change.'
                           : !canPublish
                             ? 'Only members who can publish launch a phone survey'
-                            : !isLive && !publishable
+                            : !publishable
                               ? 'Fix the errors in the logic check, then launch it as a phone survey'
                               : 'Launch as a phone survey'
                       }
-                      aria-label={phone?.inPhoneApp ? 'Open phone survey calls' : 'Launch as a phone survey'}
+                      aria-label="Launch as a phone survey"
                       data-testid="header-phone"
                     >
                       <Phone size={15} aria-hidden="true" />
@@ -812,14 +825,21 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                       className="primary"
                       onClick={publish}
                       hidden={!canPublish}
-                      disabled={busy || !publishable}
-                      title={
-                        publishable
-                          ? ''
-                          : languageBlockers.length
+                      disabled={busy || !publishable || !draftChanged}
+                      data-tip={
+                        !publishable
+                          ? languageBlockers.length
                             ? languageBlockers.join(' ')
                             : 'Fix the errors in the logic check first (QA lab tab)'
+                          : !draftChanged
+                            ? 'Already published. Edit the questions or design to publish a new version.'
+                            : isLive
+                              ? 'Publish your changes as a new version'
+                              : 'Publish and launch this survey'
                       }
+                      // The hint is CSS text; without a label it would join the button's accessible name.
+                      aria-label="Publish"
+                      data-testid="header-publish"
                     >
                       Publish
                     </button>
@@ -1216,6 +1236,22 @@ function SurveyLinkCheck() {
       <div className="loc">{r.url}</div>
     </div>
   );
+}
+
+/** Same content, whatever the key order (an edited question may list its fields in another order). */
+function sameJson(a: unknown, b: unknown): boolean {
+  const canon = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.map(canon)
+      : v && typeof v === 'object'
+        ? Object.fromEntries(
+            Object.keys(v as Record<string, unknown>)
+              .filter((k) => (v as Record<string, unknown>)[k] !== undefined)
+              .sort()
+              .map((k) => [k, canon((v as Record<string, unknown>)[k])]),
+          )
+        : v;
+  return JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 }
 
 interface PublishedLinks {
