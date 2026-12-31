@@ -389,3 +389,491 @@ button.au-theme-dot.on {
     0 0 0 2px var(--q-surface),
     0 0 0 4px var(--q-accent-text);
 }
+
+/* ================================================================ Phase 3: shell */
+/* ---- Sidebar ---- */
+.nx-app {
+  background: none;
+}
+.nx-sidebar {
+  gap: 10px;
+  padding: 18px 12px 14px;
+  background:
+    radial-gradient(120% 40% at 0% 0%, color-mix(in srgb, var(--q-accent) 20%, transparent), transparent 70%),
+    radial-gradient(120% 30% at 100% 100%, color-mix(in srgb, var(--q-accent-2) 16%, transparent), transparent 70%),
+    color-mix(in srgb, var(--q-surface) 78%, transparent);
+  border-right: 1px solid var(--au-hairline);
+  box-shadow: 1px 0 40px -18px var(--nx-glow-a);
+  backdrop-filter: blur(var(--q-glass-blur));
+}
+.nx-sidebar-head {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--au-hairline);
+}
+.au-nav {
+  gap: 8px;
+  flex: 1;
+}
+.au-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+button.au-nav-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 0;
+  width: 100%;
+  padding: 6px 10px 4px;
+  border: 0;
+  background: none;
+  color: var(--q-text-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+button.au-nav-group-head:hover:not(:disabled) {
+  background: none;
+  color: var(--q-text);
+}
+button.au-nav-group-head:disabled {
+  opacity: 1;
+  cursor: default;
+}
+button.au-nav-group-head:disabled .au-nav-chevron {
+  opacity: 0.35;
+}
+.au-nav-chevron {
+  transition: transform var(--q-dur-base) var(--q-ease);
+  transform: rotate(-90deg);
+}
+.au-nav-group.open .au-nav-chevron {
+  transform: none;
+}
+.au-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.au-nav-list:not([hidden]) {
+  animation: au-page-in var(--q-dur-base) var(--q-ease-out) both;
+}
+.nx-nav-item {
+  position: relative;
+  gap: 11px;
+  padding: 6px 10px 6px 6px;
+  border-radius: 13px;
+  font-weight: 560;
+  color: var(--q-text-muted);
+  transition:
+    background-color var(--q-dur-fast) var(--q-ease),
+    color var(--q-dur-fast) var(--q-ease),
+    transform var(--q-dur-base) var(--q-ease-out);
+}
+.au-nav-icon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: color-mix(in oklab, var(--sec-a) 70%, var(--q-text));
+  background: color-mix(in srgb, var(--sec-a) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sec-a) 24%, transparent);
+  transition:
+    background var(--q-dur-base) var(--q-ease),
+    color var(--q-dur-base) var(--q-ease),
+    box-shadow var(--q-dur-base) var(--q-ease),
+    transform var(--q-dur-base) var(--q-ease-spring);
+}
+[data-q-scheme='light'] .au-nav-icon {
+  color: color-mix(in oklab, var(--sec-a) 80%, #000);
+}
+.au-nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.nx-nav-item:hover {
+  color: var(--q-text);
+  background: color-mix(in srgb, var(--sec-a) 10%, transparent);
+  transform: translateX(calc(2px * var(--q-move)));
+}
+.nx-nav-item:hover .au-nav-icon {
+  transform: scale(calc(1 + 0.06 * var(--q-move)));
+}
+/* Active page: a tinted pill in the section's colours, a glowing edge and a filled icon tile. */
+.nx-nav-item.active {
+  color: var(--q-text);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sec-a) 22%, transparent), color-mix(in srgb, var(--sec-b) 8%, transparent));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--sec-a) 36%, transparent) inset,
+    0 10px 26px -14px var(--sec-a);
+  font-weight: 650;
+}
+.nx-nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 8px;
+  bottom: 8px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: linear-gradient(180deg, var(--sec-a), var(--sec-b));
+  box-shadow: 0 0 14px var(--sec-a);
+  animation: au-bar-in var(--q-dur-slow) var(--q-ease-out) both;
+}
+@keyframes au-bar-in {
+  from {
+    transform: scaleY(0.2);
+    opacity: 0;
+  }
+}
+.nx-nav-item.active .au-nav-icon {
+  color: #fff;
+  background: linear-gradient(135deg, var(--sec-a), var(--sec-b));
+  border-color: transparent;
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.35) inset,
+    0 6px 16px -6px var(--sec-a);
+}
+[data-q-contrast='high'] .nx-nav-item.active {
+  background: var(--q-accent-soft);
+  box-shadow: 0 0 0 2px var(--q-accent-text) inset;
+}
+.au-nav-foot {
+  position: relative;
+  margin-top: 6px;
+  padding: 12px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--au-hairline);
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--q-text-muted);
+}
+.au-nav-foot-glow {
+  position: absolute;
+  inset: 0;
+  background: var(--q-aurora);
+  opacity: 0.16;
+}
+.au-nav-foot-text {
+  position: relative;
+}
+
+/* ---- Top bar: only the essentials ---- */
+.nx-topbar {
+  min-height: 64px;
+  padding: 10px 22px;
+  gap: 10px;
+  background: color-mix(in srgb, var(--q-surface) 62%, transparent);
+  backdrop-filter: blur(calc(var(--q-glass-blur) + 8px)) saturate(1.3);
+  border-bottom: 1px solid var(--au-hairline);
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+.nx-topbar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--q-aurora);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.au-topbar-brand {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--q-text);
+  font-weight: 750;
+  font-size: 17px;
+  flex: none;
+}
+.au-topbar-brand:hover {
+  text-decoration: none;
+}
+.nx-app.menu-hidden .au-topbar-brand {
+  display: inline-flex;
+}
+@media (max-width: 1023px) {
+  .au-topbar-brand {
+    display: inline-flex;
+  }
+}
+@media (max-width: 520px) {
+  .au-topbar-word {
+    display: none;
+  }
+}
+/* The colour button shows only its icon; the name is in its menu and its label. */
+.nx-mode-trigger-name {
+  display: none;
+}
+.nx-topbar .nx-icon-btn,
+.nx-topbar button.nx-mode-trigger {
+  border-radius: 12px;
+}
+
+/* ---- 3D scenes (components/neon/Scene3D.tsx) ---- */
+.au-scene {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 18px 30px color-mix(in srgb, var(--q-accent) 30%, transparent));
+}
+.au-float,
+.au-float-d1,
+.au-float-d2,
+.au-float-slow {
+  animation: au-float 6s var(--q-ease-in-out) infinite;
+  transform-box: fill-box;
+}
+.au-float-d1 {
+  animation-delay: -2s;
+  animation-duration: 7s;
+}
+.au-float-d2 {
+  animation-delay: -4s;
+  animation-duration: 8s;
+}
+.au-float-slow {
+  animation-duration: 10s;
+}
+@keyframes au-float {
+  50% {
+    transform: translateY(calc(-7px * var(--q-move)));
+  }
+}
+.au-spin-slow {
+  animation: au-spin 40s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes au-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.au-dash {
+  animation: au-dash 2.4s linear infinite;
+}
+@keyframes au-dash {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+[data-q-motion='off'] :is(.au-float, .au-float-d1, .au-float-d2, .au-float-slow, .au-spin-slow, .au-dash),
+[data-q-motion='subtle'] :is(.au-float, .au-float-d1, .au-float-d2, .au-float-slow, .au-spin-slow, .au-dash) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.au-float, .au-float-d1, .au-float-d2, .au-float-slow, .au-spin-slow, .au-dash) {
+    animation: none;
+  }
+}
+
+/* ================================================================ Phase 3: dashboard */
+.au-dash-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.au-dash-top .nx-dash-toolbar {
+  margin: 0;
+}
+.au-greet {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.au-greet-hello {
+  margin: 0;
+  font-size: clamp(22px, 1.6vw + 10px, 30px);
+  font-weight: 760;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.au-greet-sub {
+  margin: 4px 0 0;
+}
+
+/* Hero: copy gets the room it needs; the art is a 3D scene with the copilot robot in front. */
+.nx-hero {
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.9fr);
+  border-radius: var(--radius-xl);
+  padding: 30px 32px;
+  border-color: var(--au-hairline-strong);
+}
+.nx-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--q-aurora);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.6;
+  pointer-events: none;
+}
+.nx-hero-actions .nx-ghost {
+  min-height: 38px;
+  padding: 0 14px !important;
+  font-size: 13.5px;
+}
+.nx-hero-actions .nx-cta {
+  min-height: 42px !important;
+}
+.au-hero-scene {
+  position: absolute;
+  inset: auto;
+  z-index: 0;
+  opacity: 0.95;
+}
+.nx-hero-robot {
+  margin-top: -16px;
+}
+
+/* KPI tiles: glass cards lit by their own colour, with a 3D icon block and a large number. */
+.nx-kpi {
+  position: relative;
+  overflow: hidden;
+  padding: 16px 14px 14px;
+  border-radius: 20px;
+  isolation: isolate;
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--tone) 30%, transparent), transparent 60%),
+    radial-gradient(90% 90% at 0% 100%, color-mix(in srgb, var(--tone) 12%, transparent), transparent 70%), var(--q-glass);
+  transition:
+    transform var(--q-dur-base) var(--q-ease-out),
+    box-shadow var(--q-dur-base) var(--q-ease);
+}
+.nx-kpi::after {
+  content: '';
+  position: absolute;
+  right: -26px;
+  top: -26px;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  z-index: -1;
+  background: radial-gradient(
+    circle at 32% 30%,
+    rgb(255 255 255 / 0.5),
+    color-mix(in srgb, var(--tone) 70%, transparent) 30%,
+    transparent 70%
+  );
+  opacity: 0.45;
+  transition: transform var(--q-dur-slow) var(--q-ease-out);
+}
+a.nx-kpi:hover {
+  transform: translateY(calc(-3px * var(--q-move)));
+}
+a.nx-kpi:hover::after {
+  transform: scale(calc(1 + 0.18 * var(--q-move)));
+}
+.nx-kpi-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.4) inset,
+    0 -3px 0 0 rgb(0 0 0 / 0.18) inset,
+    0 10px 20px -8px var(--tone);
+}
+.nx-kpi-value {
+  font-size: clamp(24px, 1.2vw + 14px, 32px);
+  font-variant-numeric: tabular-nums;
+}
+[data-q-contrast='high'] .nx-kpi::after {
+  display: none;
+}
+
+/* Dashboard cards: their icons and card heads pick up the dashboard colours. */
+.nx-card-head h2 svg,
+.nx-card h2 svg {
+  color: var(--sec-b);
+}
+
+@media (max-width: 860px) {
+  .nx-hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 22px;
+  }
+  .au-hero-scene {
+    display: none;
+  }
+  .nx-hero-robot {
+    margin-top: 0;
+  }
+}
+/* The feature chips sit in a wrapping row under the art, so they never overlap at any width. */
+.nx-hero-art {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.nx-hero-art .nx-orbit {
+  position: relative;
+  inset: auto;
+  order: 2;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.nx-hero-art .nx-orbit-chip {
+  position: static;
+  padding: 5px 10px;
+  font-size: 12px;
+  backdrop-filter: blur(8px);
+}
+.nx-hero-art .nx-orbit-chip.c4,
+.nx-hero-art .nx-orbit-chip.c5 {
+  display: none;
+}
+.nx-hero-art .au-hero-scene {
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.nx-hero-art .nx-hero-robot {
+  margin-top: 10px;
+}
+.nx-cta {
+  background: var(--q-gradient) !important;
+}
+[data-q-scheme='light'] .nx-kpi::after {
+  opacity: 0.25;
+}
+@media (max-width: 520px) {
+  /* Phones: the search box is a round icon button until it is used; the hint text does not peek out. */
+  .nx-topbar .nx-search input:not(:focus)::placeholder {
+    color: transparent;
+  }
+  .nx-topbar {
+    padding: 8px 12px;
+    gap: 6px;
+  }
+}

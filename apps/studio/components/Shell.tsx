@@ -6,6 +6,7 @@ import {
   Activity,
   ClipboardList,
   Building2,
+  ChevronDown,
   FileBarChart,
   KeyRound,
   LayoutDashboard,
@@ -45,6 +46,22 @@ interface NavItem {
   /** Unread count shown on the right of the entry. */
   badge?: number;
 }
+
+/** 2026-12-31 redesign: the menu in labelled groups (order of entries unchanged). */
+type NavGroupId = 'workspace' | 'operations' | 'admin' | 'help';
+const NAV_GROUPS: Array<{ id: NavGroupId; label: string }> = [
+  { id: 'workspace', label: 'Workspace' },
+  { id: 'operations', label: 'Fieldwork & insight' },
+  { id: 'admin', label: 'Administration' },
+  { id: 'help', label: 'Help' },
+];
+function groupOf(item: NavItem): NavGroupId {
+  if (item.href === '/support') return 'help';
+  if (['/calls', '/automation', '/reports'].includes(item.href)) return 'operations';
+  if (item.href.startsWith('/settings') || item.href === '/super-admin') return 'admin';
+  return 'workspace';
+}
+const groupsKey = (userId?: string) => `sampcode.menu.groups${userId ? `.${userId}` : ''}`;
 
 /** Support Assistance is for every member, whatever their role or permissions (ADR 0079). */
 const SUPPORT_ITEM: NavItem = { href: '/support', label: 'Support Assistance', icon: LifeBuoy };
@@ -222,6 +239,27 @@ export function Shell({
   }, []);
   const supportUnread = useSupportUnread(me);
   const items = navFor(me).map((i) => (i === SUPPORT_ITEM ? { ...i, badge: supportUnread } : i));
+  // Folded menu groups, remembered per user in this browser (2026-12-31 redesign).
+  const [foldedGroups, setFoldedGroups] = useState<NavGroupId[]>([]);
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(groupsKey(me?.id));
+      const v = raw ? (JSON.parse(raw) as unknown) : [];
+      setFoldedGroups(Array.isArray(v) ? (v.filter((x) => NAV_GROUPS.some((g) => g.id === x)) as NavGroupId[]) : []);
+    } catch {
+      setFoldedGroups([]);
+    }
+  }, [me?.id]);
+  const toggleGroup = (id: NavGroupId) =>
+    setFoldedGroups((cur) => {
+      const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+      try {
+        window.localStorage.setItem(groupsKey(me?.id), JSON.stringify(next));
+      } catch {
+        // Private mode: the choice lasts for this page only.
+      }
+      return next;
+    });
 
   const [menu, setMenuState] = useState<MenuLayout>(MENU_DEFAULT);
   const userId = me?.id;
@@ -270,7 +308,7 @@ export function Shell({
       <aside className="nx-sidebar" aria-label="Main" id="nx-main-menu">
         <div className="nx-sidebar-head">
           <Link href="/" className="nx-logo" aria-label="SampCode home">
-            <BrandMark size={40} className="nx-logo-mark" />
+            <BrandMark size={40} className="nx-logo-mark au-logo-mark" />
             <span className="nx-logo-text">
               <BrandWordmark className="nx-logo-word" />
               <span className="nx-logo-sub">Write. Run. Ship. &middot; by Sampledge</span>
@@ -280,29 +318,63 @@ export function Shell({
             <X size={18} />
           </button>
         </div>
-        <nav className="nx-nav">
-          {items.map((item) => {
-            const Icon = item.icon;
-            const active = isActive(item, path);
+        <nav className="nx-nav au-nav">
+          {NAV_GROUPS.map((g) => {
+            const list = items.filter((i) => groupOf(i) === g.id);
+            if (!list.length) return null;
+            const hasActive = list.some((i) => isActive(i, path));
+            // A group with the open page never folds away.
+            const open = hasActive || !foldedGroups.includes(g.id);
             return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`nx-nav-item${active ? ' active' : ''}`}
-                aria-current={active ? 'page' : undefined}
-              >
-                <Icon size={18} aria-hidden="true" />
-                <span>{item.label}</span>
-                {item.badge ? (
-                  <span className="nx-nav-badge" data-testid="support-unread-badge">
-                    {item.badge > 99 ? '99+' : item.badge}
-                    <span className="sr-only"> unread</span>
-                  </span>
+              <div key={g.id} className={`au-nav-group${open ? ' open' : ''}`}>
+                {items.length > 4 ? (
+                  <button
+                    type="button"
+                    className="au-nav-group-head"
+                    aria-expanded={open}
+                    aria-controls={`au-nav-${g.id}`}
+                    onClick={() => !hasActive && toggleGroup(g.id)}
+                    disabled={hasActive}
+                    title={hasActive ? 'This group holds the page you are on' : open ? `Fold ${g.label}` : `Show ${g.label}`}
+                  >
+                    <span>{g.label}</span>
+                    <ChevronDown size={13} aria-hidden="true" className="au-nav-chevron" />
+                  </button>
                 ) : null}
-              </Link>
+                <div className="au-nav-list" id={`au-nav-${g.id}`} hidden={!open}>
+                  {list.map((item) => {
+                    const Icon = item.icon;
+                    const active = isActive(item, path);
+                    return (
+                      <Link
+                        key={item.href + item.label}
+                        href={item.href}
+                        className={`nx-nav-item${active ? ' active' : ''}`}
+                        aria-current={active ? 'page' : undefined}
+                        data-section={sectionFor(item.href)}
+                      >
+                        <span className="au-nav-icon" aria-hidden="true">
+                          <Icon size={17} />
+                        </span>
+                        <span className="au-nav-label">{item.label}</span>
+                        {item.badge ? (
+                          <span className="nx-nav-badge" data-testid="support-unread-badge">
+                            {item.badge > 99 ? '99+' : item.badge}
+                            <span className="sr-only"> unread</span>
+                          </span>
+                        ) : null}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
             );
           })}
         </nav>
+        <div className="au-nav-foot" aria-hidden="true">
+          <span className="au-nav-foot-glow" />
+          <span className="au-nav-foot-text">Write. Run. Ship.</span>
+        </div>
       </aside>
       <div className="nx-scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
 
@@ -323,6 +395,11 @@ export function Shell({
           >
             {menu.hidden ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
           </button>
+          {/* With the menu hidden (or on phones) the brand moves into the top bar. */}
+          <Link href="/" className="au-topbar-brand" aria-label="SampCode home">
+            <BrandMark size={28} className="au-logo-mark" />
+            <BrandWordmark className="au-topbar-word" />
+          </Link>
           {me && me.role !== 'INTERVIEWER' && me.role !== 'VIEWER' ? <GlobalSearch /> : null}
           <div className="spacer" />
           {me && me.role !== 'VIEWER' ? <QuickCreate me={me} /> : null}

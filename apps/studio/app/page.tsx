@@ -44,6 +44,8 @@ import { Donut, Funnel, ShareBars, TrendChart } from '@/components/neon/Charts';
 import { Globe, Robot } from '@/components/neon/Illustrations';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { useDashboardLayout } from '@/lib/dashboardLayout';
+import { DashGreeting } from '@/components/neon/DashGreeting';
+import { Scene3D } from '@/components/neon/Scene3D';
 import { DashboardCustomize } from '@/components/neon/DashboardCustomize';
 
 type SurveyStatus = 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED' | 'INVOICING';
@@ -207,11 +209,19 @@ export default function DashboardPage() {
     <Shell>
       <div className={`nx-dash${layout.shown('copilot') || layout.shown('recent') ? '' : ' no-rail'}`}>
         <div className="nx-dash-main">
-          <DashboardCustomize
-            layout={layout}
-            // Welcome banner and Surveys list both closed: keep starting a survey one click away.
-            onNew={canCreate && !layout.shown('welcome') && !layout.shown('surveys') ? () => setDialog('blank') : undefined}
-          />
+          <div className="au-dash-top">
+            <DashGreeting
+              name={me?.name}
+              live={data?.surveys.byStatus.LIVE}
+              startsLast7={data ? last7 : undefined}
+              inReview={data?.responses.pendingReview}
+            />
+            <DashboardCustomize
+              layout={layout}
+              // Welcome banner and Surveys list both closed: keep starting a survey one click away.
+              onNew={canCreate && !layout.shown('welcome') && !layout.shown('surveys') ? () => setDialog('blank') : undefined}
+            />
+          </div>
           <div className="nx-dash-cards">
             {/* ---- Hero ---- */}
             {layout.shown('welcome') ? (
@@ -284,7 +294,8 @@ export default function DashboardPage() {
                         </span>
                       ))}
                     </div>
-                    <Robot size={210} className="nx-hero-robot" />
+                    <Scene3D kind="hero" size={330} className="au-hero-scene" />
+                    <Robot size={190} className="nx-hero-robot" />
                   </div>
                 </section>
               </div>

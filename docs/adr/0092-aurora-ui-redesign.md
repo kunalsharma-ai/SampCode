@@ -28,6 +28,14 @@ behaviour or data structure changes. It ships as stacked pull requests, one per 
   light, button/input/table refinements, overlay and page entrance animation and the theme cross-fade. Each area
   has its own decorative colour pair (`data-section` on the shell, `lib/sections.ts`), mixed with the active
   theme and never used behind text. The top bar colour button also offers the eight signature themes.
+- **Phase 3, shell and dashboard.** The left menu keeps every entry and its order, now in labelled groups
+  (Workspace, Fieldwork & insight, Administration, Help) that fold (remembered per user in this browser; the group
+  with the open page never folds). Each entry has an icon tile in its own area colours; the open page gets a tinted
+  pill, a glowing edge and a filled tile. The top bar keeps only search, new survey, colours, notifications and
+  profile; the colour button is icon-only; the brand shows in the top bar when the menu is hidden or on phones.
+  The dashboard opens with a greeting for the time of day, the date and a summary made only of the dashboard's
+  real numbers; the welcome banner gets a 3D scene (`components/neon/Scene3D.tsx`, theme-coloured SVG) behind the
+  copilot robot and its feature chips wrap so they never overlap; KPI tiles get glass, light and 3D icon blocks.
 
 ## Consequences
 
