@@ -78,7 +78,7 @@ export class AuthGuard implements Authenticator {
     private readonly plans: PlanCatalogService,
   ) {}
 
-  async check(req: RequestWithUser, route: { public?: boolean; roles?: RoleName[]; controller: string }): Promise<void> {
+  async check(req: RequestWithUser, route: { public?: boolean; roles?: RoleName[]; controller: string; viewers?: boolean }): Promise<void> {
     if (route.public) return;
 
     const header = req.headers.authorization;
@@ -101,23 +101,33 @@ export class AuthGuard implements Authenticator {
     // Interviewers are deny-by-default: they reach only endpoints that list them explicitly
     // (the CAPI app API), never the studio's projects, surveys, data or settings.
     if (req.user.role === 'INTERVIEWER' && !roles?.includes('INTERVIEWER')) throw new ForbiddenException('Your role cannot do this');
+    // Viewer members too (Kunal 2026-12-30, ADR 0080): they are external people who only watch the live status of
+    // the surveys picked for them, so they reach only the survey status dashboard (`viewers`) and the routes every
+    // member has for their own account (those list interviewers as well), never surveys, vendors, responses,
+    // reports or exports. Read-only API keys of programmers and administrators also act as VIEWER, but are not
+    // limited by this: it goes by the member's own role.
+    if (member.role === 'VIEWER' && !route.viewers && !(roles?.includes('VIEWER') && roles.includes('INTERVIEWER')))
+      throw new ForbiddenException({ message: 'Viewers can only see the survey status dashboard', code: 'VIEWER_STATUS_ONLY' });
     if (roles && !roles.includes(req.user.role)) throw new ForbiddenException('Your role cannot do this');
     this.checkPermission(req);
   }
 
   /**
    * Per-option permissions (ADR 0072): a programmer or viewer whose grid on Users & permissions takes away the
-   * option and action a route needs is refused. Viewers are read only by role already, so for them only Access
-   * of the option counts.
+   * option and action a route needs is refused. Viewer members have no grid (ADR 0080: they only reach the
+   * survey status dashboard); a read-only API key (VIEWER) of a programmer keeps its creator's grid, where only
+   * Access of the option counts.
    */
   private checkPermission(req: RequestWithUser) {
     const u = req.user;
-    if (!u || !gridRole(u.role) || u.permissions === null || u.permissions === undefined) return;
+    if (!u || u.permissions === null || u.permissions === undefined) return;
+    const readOnlyKey = u.role === 'VIEWER' && !!u.apiKeyId;
+    if (!gridRole(u.role) && !readOnlyKey) return;
     const path = (req.route?.path ?? req.path ?? '').replace(/^\/?api\//, '').replace(/\/$/, '');
     const needed = accessForRoute(req.method, path);
     if (!needed) return;
-    if (u.role === 'VIEWER') needed.action = 'view';
-    if (effectiveAccess(u.role, u.permissions)[needed.option][needed.action]) return;
+    if (readOnlyKey) needed.action = 'view';
+    if (effectiveAccess('PROGRAMMER', u.permissions)[needed.option][needed.action]) return;
     throw new ForbiddenException({
       message: deniedMessage(needed),
       code: 'PERMISSION_DENIED',

@@ -167,7 +167,7 @@ describe('export jobs', () => {
     await http
       .post('/api/users')
       .set(auth)
-      .send({ name: 'Scoped', email, password: 'member-password-1', role: 'VIEWER', projectScope: 'ASSIGNED' })
+      .send({ name: 'Scoped', email, password: 'member-password-1', role: 'PROGRAMMER', projectScope: 'ASSIGNED' })
       .expect(201);
     const scoped = {
       Authorization: `Bearer ${(await http.post('/api/auth/login').send({ email, password: 'member-password-1' }).expect(200)).body.token}`,
@@ -242,7 +242,7 @@ describe('job lifecycle', () => {
     const queued = await http.post(`/api/surveys/${surveyId}/jobs/export`).set(auth).send({}).expect(202);
     // Another member who can see the survey cannot cancel someone else's job.
     const email = `viewer-${run}@test.zapx`;
-    await http.post('/api/users').set(auth).send({ name: 'Viewer', email, password: 'member-password-1', role: 'VIEWER' }).expect(201);
+    await http.post('/api/users').set(auth).send({ name: 'Viewer', email, password: 'member-password-1', role: 'PROGRAMMER' }).expect(201);
     const viewer = {
       Authorization: `Bearer ${(await http.post('/api/auth/login').send({ email, password: 'member-password-1' }).expect(200)).body.token}`,
     };

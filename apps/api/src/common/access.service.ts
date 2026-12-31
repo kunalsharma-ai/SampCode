@@ -1,7 +1,12 @@
 import type { Prisma } from '@zapx/db';
 import type { AuthUser } from '../auth/auth.types';
 
-export const isScoped = (user: Pick<AuthUser, 'role' | 'projectScope'>) => user.role !== 'ADMIN' && user.projectScope === 'ASSIGNED';
+/**
+ * Viewer members (ADR 0080) only ever see the surveys picked for them, whatever their stored scope says. A read-only
+ * API key (VIEWER) keeps the scope of the member who made it.
+ */
+export const isScoped = (user: Pick<AuthUser, 'role' | 'projectScope' | 'apiKeyId'>) =>
+  (user.role === 'VIEWER' && !user.apiKeyId) || (user.role !== 'ADMIN' && user.projectScope === 'ASSIGNED');
 
 export class AccessService {
   projects(user: AuthUser): Prisma.ProjectWhereInput {

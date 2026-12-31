@@ -21,6 +21,7 @@ import { createApp, type ApiApp } from '../src/http/app';
 import { PrismaService } from '../src/common/prisma.service';
 import { CaptureService, checkCapture } from '../src/captures/capture.service';
 import { ensureLaunchCountry } from './support/launch-country';
+import { readOnlyKey } from './support/read-only-key';
 
 const run = `m12${Date.now().toString(36)}`;
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(400, 3)]);
@@ -60,7 +61,8 @@ beforeAll(async () => {
     .send({ organization: `Org ${run}`, name: 'Admin', email: `admin-${run}@test.zapx`, password: 'correct-horse-battery' })
     .expect(201);
   admin = { Authorization: `Bearer ${reg.body.token}` };
-  viewer = (await member('VIEWER', 'Vee')).headers;
+  // Read-only access (ADR 0080: viewer members only see the survey status dashboard).
+  viewer = await readOnlyKey(http, admin);
   projectId = (await http.post('/api/projects').set(admin).send({ name: 'Shopper study' }).expect(201)).body.id;
   await http.post(`/api/projects/${projectId}/vendors`).set(admin).send({ name: 'Panel', code: 'PN' }).expect(201);
 });

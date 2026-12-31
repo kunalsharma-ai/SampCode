@@ -18,6 +18,7 @@ import { createApp, type ApiApp } from '../src/http/app';
 import { importTemplateRows, parseCsv } from '../src/imports/template-import';
 import { sniffMedia } from '../src/media/media.service';
 import { ensureLaunchCountry } from './support/launch-country';
+import { readOnlyKey } from './support/read-only-key';
 
 const run = `m11${Date.now().toString(36)}`;
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(200, 7)]);
@@ -105,11 +106,8 @@ beforeAll(async () => {
     .send({ organization: `Org ${run}`, name: 'Admin', email: `admin-${run}@test.zapx`, password: 'correct-horse-battery' })
     .expect(201);
   admin = { Authorization: `Bearer ${reg.body.token}` };
-  const email = `viewer-${run}@test.zapx`;
-  await http.post('/api/users').set(admin).send({ name: 'Vee', email, password: 'member-password-1', role: 'VIEWER' }).expect(201);
-  viewer = {
-    Authorization: `Bearer ${(await http.post('/api/auth/login').send({ email, password: 'member-password-1' }).expect(200)).body.token}`,
-  };
+  // Read-only access (ADR 0080: viewer members only see the survey status dashboard).
+  viewer = await readOnlyKey(http, admin);
   projectId = (await http.post('/api/projects').set(admin).send({ name: 'Concepts' }).expect(201)).body.id;
   surveyId = (await http.post(`/api/projects/${projectId}/surveys`).set(admin).send({ name: 'Ad test' }).expect(201)).body.id;
   await http.post(`/api/projects/${projectId}/vendors`).set(admin).send({ name: 'V', code: 'V1' }).expect(201);

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  Activity,
   ClipboardList,
   Building2,
   FileBarChart,
@@ -28,6 +29,7 @@ import { NotificationBell } from '@/components/NotificationBell';
 import { ModeToggle } from '@/components/neon/ModeToggle';
 import { friendlyPath } from '@/lib/ids';
 import { ProfileMenu } from '@/components/ProfileMenu';
+import { ViewerStatus } from '@/components/ViewerStatus';
 import { QuickCreate } from '@/components/QuickCreate';
 import { canDo, type OptionKey } from '@/lib/permissions';
 
@@ -43,6 +45,12 @@ function navFor(me: Me | null): NavItem[] {
   if (!me) return [];
   // Entries whose feature the super admin switched off for this organization or member are hidden.
   const on = (key: string) => hasFeature(me, key);
+  // ADR 0080: viewers only see the live status of the surveys shared with them.
+  if (me.role === 'VIEWER')
+    return [
+      { href: '/', label: 'Survey status', icon: Activity },
+      { href: '/settings/appearance', label: 'Settings', icon: Settings },
+    ];
   if (me.role === 'INTERVIEWER')
     return [
       ...(on('cati') || on('calls') ? [{ href: '/calls', label: 'Calls', icon: PhoneCall }] : []),
@@ -59,8 +67,7 @@ function navFor(me: Me | null): NavItem[] {
     items.push({ href: '/surveys', label: 'All surveys', icon: ClipboardList, match: ['/surveys', '/projects'] });
   if (on('projects') && may('companies')) items.push({ href: '/companies', label: 'Companies', icon: Building2 });
   if (on('library') && may('library')) items.push({ href: '/library', label: 'Question bank', icon: Library });
-  if (me.role !== 'VIEWER' && (on('cati') || on('calls')) && may('phone'))
-    items.push({ href: '/calls', label: 'Fieldwork calls', icon: PhoneCall });
+  if ((on('cati') || on('calls')) && may('phone')) items.push({ href: '/calls', label: 'Fieldwork calls', icon: PhoneCall });
   if (on('automation') && may('automation')) items.push({ href: '/automation', label: 'Automation', icon: Workflow });
   // Kunal 2026-12-30: one Reports entry right after Automation (ADR 0073); the five reports are tabs on the page.
   if (on('reports') && may('reports')) items.push({ href: '/reports', label: 'Reports', icon: FileBarChart });
@@ -131,7 +138,21 @@ function saveMenu(layout: MenuLayout, userId?: string) {
 const isMenuShortcut = (e: KeyboardEvent) => e.key === '\\' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey;
 
 /** `forInterviewers`: the page is also for the interviewer role (the phone calling screen). */
-export function Shell({ children, crumbs, forInterviewers }: { children: ReactNode; crumbs?: ReactNode; forInterviewers?: boolean }) {
+/**
+ * `forViewers`: the page is also for viewers (their account and view settings). Any other page shows a viewer the
+ * survey status dashboard instead (ADR 0080).
+ */
+export function Shell({
+  children,
+  crumbs,
+  forInterviewers,
+  forViewers,
+}: {
+  children: ReactNode;
+  crumbs?: ReactNode;
+  forInterviewers?: boolean;
+  forViewers?: boolean;
+}) {
   const me = useMe();
   const path = usePathname() ?? '/';
   const [navOpen, setNavOpen] = useState(false);
@@ -248,12 +269,12 @@ export function Shell({ children, crumbs, forInterviewers }: { children: ReactNo
           >
             {menu.hidden ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
           </button>
-          {me && me.role !== 'INTERVIEWER' ? <GlobalSearch /> : null}
+          {me && me.role !== 'INTERVIEWER' && me.role !== 'VIEWER' ? <GlobalSearch /> : null}
           {crumbs ? <nav className="muted small nx-crumbs">{crumbs}</nav> : null}
           <div className="spacer" />
-          {me ? <QuickCreate me={me} /> : null}
+          {me && me.role !== 'VIEWER' ? <QuickCreate me={me} /> : null}
           <ModeToggle />
-          {me && me.role !== 'INTERVIEWER' ? <NotificationBell /> : null}
+          {me && me.role !== 'INTERVIEWER' && me.role !== 'VIEWER' ? <NotificationBell /> : null}
           {me ? <ProfileMenu me={me} /> : null}
         </header>
         <main className="container nx-container">
@@ -265,6 +286,8 @@ export function Shell({ children, crumbs, forInterviewers }: { children: ReactNo
                 or phone. For phone interviews, open <Link href="/calls">Calls</Link>.
               </p>
             </section>
+          ) : me?.role === 'VIEWER' && !forViewers ? (
+            <ViewerStatus />
           ) : (
             children
           )}

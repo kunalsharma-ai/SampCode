@@ -7,7 +7,8 @@
  *
  *   - administrators always have full access (so nobody can lock the organization out);
  *   - programmers have full access unless the grid says otherwise;
- *   - viewers stay read only, and the grid can switch whole options off for them (Access);
+ *   - viewers are external people who only watch the live status of the surveys picked for them (Kunal
+ *     2026-12-30, ADR 0080): the grid does not apply to them and they reach no option of the studio;
  *   - interviewers only use the CAPI and phone apps, which the grid does not cover.
  *
  * Stored on `User.permissions`: null = full access (every member before this change), an object
@@ -81,8 +82,8 @@ export type Grid = Record<OptionKey, Action[]>;
 /** Effective access: every option and action, true or false. */
 export type Access = Record<OptionKey, Record<Action, boolean>>;
 
-/** The roles the grid applies to. */
-export const gridRole = (role: string) => role === 'PROGRAMMER' || role === 'VIEWER';
+/** The roles the grid applies to. Viewers (ADR 0080) have no options at all, only the survey status dashboard. */
+export const gridRole = (role: string) => role === 'PROGRAMMER';
 
 export const fullGrid = (): Grid => Object.fromEntries(DEFS.map((o) => [o.key, [...o.actions]])) as Grid;
 

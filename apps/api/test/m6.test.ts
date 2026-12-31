@@ -175,7 +175,7 @@ describe('project-level access', () => {
 
   it('only admins manage project members, and members with organization access cannot be added', async () => {
     await http.post(`/api/projects/${alpha}/members`).set(scoped.headers).send({ userId: scoped.id }).expect(403);
-    const everyone = await member('VIEWER');
+    const everyone = await member('PROGRAMMER');
     const res = await http.post(`/api/projects/${alpha}/members`).set(auth).send({ userId: everyone.id }).expect(400);
     expect(res.body.message).toMatch(/already sees every project/);
   });
@@ -189,8 +189,16 @@ describe('project-level access', () => {
   it('applies a role or scope change on the next request, without signing in again', async () => {
     const m = await member('PROGRAMMER');
     await http.post('/api/projects').set(m.headers).send({ name: 'Before' }).expect(201);
+    // Made a viewer (ADR 0080), they only reach the survey status dashboard, with no surveys yet.
     await http.patch(`/api/users/${m.id}`).set(auth).send({ role: 'VIEWER', currentPassword: 'correct-horse-battery' }).expect(200);
     await http.post('/api/projects').set(m.headers).send({ name: 'After' }).expect(403);
+    await http.get('/api/projects').set(m.headers).expect(403);
+    expect((await http.get('/api/viewer/surveys').set(m.headers).expect(200)).body.surveys).toEqual([]);
+    await http
+      .patch(`/api/users/${m.id}`)
+      .set(auth)
+      .send({ role: 'PROGRAMMER', projectScope: 'ALL', currentPassword: 'correct-horse-battery' })
+      .expect(200);
     await http.patch(`/api/users/${m.id}`).set(auth).send({ projectScope: 'ASSIGNED' }).expect(200);
     expect((await http.get('/api/projects').set(m.headers).expect(200)).body).toEqual([]);
     const audit = await prisma.auditEvent.findFirstOrThrow({
@@ -293,7 +301,7 @@ describe('organization API keys', () => {
   });
 
   it('sees only the projects its creator sees', async () => {
-    const scoped = await member('VIEWER', 'ASSIGNED');
+    const scoped = await member('PROGRAMMER', 'ASSIGNED');
     const key = (await http.post('/api/api-keys').set(auth).send({ name: 'For scoped', role: 'VIEWER' }).expect(201)).body;
     // Re-assign the key to the scoped member, as if they had created it.
     await prisma.apiKey.update({ where: { id: key.id }, data: { createdById: scoped.id } });

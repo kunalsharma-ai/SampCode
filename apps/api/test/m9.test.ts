@@ -22,6 +22,7 @@ import { PrismaService } from '../src/common/prisma.service';
 import { casesFromCsv } from '../src/cati/cati.controller';
 import { normalizePhone } from '../src/cati/cati.service';
 import { ensureLaunchCountry } from './support/launch-country';
+import { readOnlyKey } from './support/read-only-key';
 
 const demo = JSON.parse(readFileSync(join(__dirname, '../../../docs/examples/demo-screener.json'), 'utf8'));
 const run = `m9${Date.now().toString(36)}`;
@@ -122,7 +123,8 @@ describe('call lists', () => {
       .set(ana)
       .send({ cases: [{ code: 'X', phone: '+911234567' }] })
       .expect(403);
-    const viewer = await member('vic', 'VIEWER');
+    // ADR 0080: viewer members only see the survey status dashboard; a read-only key can look.
+    const viewer = { auth: await readOnlyKey(http, admin) };
     await http.get(`/api/surveys/${surveyId}/cati/summary`).set(viewer.auth).expect(200);
     await http
       .post(`/api/surveys/${surveyId}/cati/cases`)

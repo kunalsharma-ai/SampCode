@@ -744,7 +744,8 @@ export class EmailSettingsService {
           where: {
             ...active,
             role: { in: ['ADMIN', 'PROGRAMMER', 'VIEWER'] },
-            OR: [{ role: 'ADMIN' }, { projectScope: 'ALL' }, { projects: { some: { projectId } } }],
+            // Viewers (ADR 0080) only count for the surveys picked for them.
+            OR: [{ role: 'ADMIN' }, { projectScope: 'ALL', role: { not: 'VIEWER' } }, { projects: { some: { projectId } } }],
           },
           select,
           take: MAX_TEAM_RECIPIENTS,

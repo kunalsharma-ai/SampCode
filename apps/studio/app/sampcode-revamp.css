@@ -987,3 +987,133 @@ label.field {
 .sc-inv-summary .sc-inv-total dt {
   color: var(--q-text);
 }
+
+/* ---- Survey status dashboard of viewers (ADR 0080) ---- */
+.sc-viewer-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.sc-viewer-kpi {
+  padding: 8px 12px;
+  border: 1px solid var(--q-border);
+  border-radius: var(--radius);
+  background: var(--q-surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+.sc-viewer-kpi dt {
+  font-size: var(--q-text-xs);
+  color: var(--q-text-muted);
+  white-space: nowrap;
+}
+.sc-viewer-kpi dd {
+  margin: 2px 0 0;
+  font-weight: 700;
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+}
+.sc-viewer-kpi.k-completes dd {
+  color: var(--q-good, #15803d);
+}
+.sc-viewer-tab {
+  border-radius: 99px;
+  padding: 4px 12px;
+}
+.sc-viewer-tab.on {
+  background: var(--q-accent);
+  border-color: var(--q-accent);
+  color: #fff;
+}
+.sc-viewer-tab.on .muted {
+  color: inherit;
+  opacity: 0.85;
+}
+.sc-viewer-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.sc-viewer-table th,
+.sc-viewer-table td {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+.sc-viewer-table thead th {
+  letter-spacing: 0.02em;
+  vertical-align: bottom;
+}
+.sc-viewer-table thead th.num,
+.sc-viewer-table thead th.sc-viewer-last {
+  width: 1%;
+  white-space: normal;
+}
+.sc-viewer-table td.sc-viewer-last {
+  white-space: nowrap;
+}
+.sc-viewer-table tbody th[scope='row'] {
+  font-size: var(--q-text-sm);
+  color: var(--q-text);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  min-width: 160px;
+}
+.sc-viewer-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.sc-viewer-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.sc-viewer-progress {
+  min-width: 92px;
+}
+.sc-viewer-progress .nx-meter {
+  margin-top: 4px;
+}
+.sc-viewer-refresh .spin {
+  animation: sc-viewer-spin 1s linear infinite;
+}
+@keyframes sc-viewer-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.sc-survey-picker {
+  border: 1px solid var(--q-border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  gap: 8px;
+  margin: 0;
+}
+.sc-survey-picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 2px 16px;
+}
+.sc-survey-picker-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  cursor: pointer;
+}
+.sc-survey-picker-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

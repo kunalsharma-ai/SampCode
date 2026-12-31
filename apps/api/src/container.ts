@@ -141,6 +141,7 @@ import { SurveysService } from './surveys/surveys.service';
 import { TranslateController, translateControllerRoutes } from './surveys/translate.controller';
 import { TranslationToolsController, translationToolsControllerRoutes } from './surveys/translation-tools.controller';
 import { ReportalController, reportalControllerRoutes } from './surveys/reportal.controller';
+import { ViewerStatusController, viewerStatusControllerRoutes } from './viewer/viewer-status.controller';
 import { PreferencesController, preferencesControllerRoutes } from './users/preferences.controller';
 import { AccountController, accountControllerRoutes } from './users/account.controller';
 import { UsersController, usersControllerRoutes } from './users/users.controller';
@@ -389,6 +390,7 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
   ],
   [TranslationToolsController, (get) => new TranslationToolsController(get(PrismaService), get(AuditService), get(SurveysService))],
   [ReportalController, (get) => new ReportalController(get(PrismaService), get(AuditService), get(AccessService), get(SurveysService))],
+  [ViewerStatusController, (get) => new ViewerStatusController(get(PrismaService), get(AccessService))],
   [AiSettingsController, (get) => new AiSettingsController(get(AiGateway), get(AiUsageRepository), get(AuditService))],
   [QualityController, (get) => new QualityController(get(QualityService))],
   [FraudBlocksController, (get) => new FraudBlocksController(get(QualityService))],
@@ -460,6 +462,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => translateControllerRoutes(r, get(TranslateController), kit),
   (r, get, kit) => translationToolsControllerRoutes(r, get(TranslationToolsController), kit),
   (r, get, kit) => reportalControllerRoutes(r, get(ReportalController), kit),
+  (r, get, kit) => viewerStatusControllerRoutes(r, get(ViewerStatusController), kit),
   (r, get, kit) => aiSettingsControllerRoutes(r, get(AiSettingsController), kit),
   (r, get, kit) => qualityControllerRoutes(r, get(QualityController), kit),
   (r, get, kit) => fraudBlocksControllerRoutes(r, get(FraudBlocksController), kit),

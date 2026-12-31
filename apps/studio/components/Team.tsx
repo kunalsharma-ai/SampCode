@@ -10,6 +10,7 @@ import { useMe } from '@/lib/useMe';
 import { ErrorNote } from './Shell';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { InfoTip } from '@/components/neon/InfoTip';
+import { surveyStatusClass, surveyStatusLabel } from '@/lib/surveyStatus';
 import { PasswordConfirmDialog } from '@/components/neon/PasswordConfirmDialog';
 import {
   ACTIONS,
@@ -42,18 +43,28 @@ interface Member {
   accessExpiresAt?: string | null;
   createdAt: string;
   _count?: { projects: number };
+  /** Viewers (ADR 0080): the surveys shared with them. */
+  surveyIds?: string[];
+}
+
+/** A survey that can be shared with a viewer (GET /api/users/survey-options). */
+interface SurveyOption {
+  id: string;
+  name: string;
+  status: string;
 }
 
 const ROLE_HELP: Record<Role, string> = {
   ADMIN: 'everything, including settings and team',
   PROGRAMMER: 'builds, publishes and reviews surveys',
-  VIEWER: 'read only',
+  VIEWER: 'an outside person who only sees the live status of the surveys you tick',
   INTERVIEWER: 'only the offline CAPI app, for surveys assigned to them',
 };
 
-const scoped = (role: Role) => role === 'PROGRAMMER' || role === 'VIEWER';
-/** Roles with a permissions grid (ADR 0072). */
-const gridRole = (role: Role) => role === 'PROGRAMMER' || role === 'VIEWER';
+/** Programmers choose all or assigned surveys; viewers (ADR 0080) get a list of surveys instead. */
+const scoped = (role: Role) => role === 'PROGRAMMER';
+/** Roles with a permissions grid (ADR 0072). Viewers have none (ADR 0080): they only see survey status. */
+const gridRole = (role: Role) => role === 'PROGRAMMER';
 /** Roles with an access period (ADR 0072). */
 const periodRole = (role: Role) => role === 'VIEWER' || role === 'INTERVIEWER';
 
@@ -224,14 +235,84 @@ function PeriodFields({
 function permissionSummary(m: Member) {
   if (m.role === 'ADMIN') return 'Full access (administrator)';
   if (m.role === 'INTERVIEWER') return 'Interviews only';
-  const full = m.role === 'VIEWER' ? 'View everything' : 'Full access';
+  if (m.role === 'VIEWER') return 'Survey status only';
+  const full = 'Full access';
   if (!m.access) return full;
   const on = gridCount(forRole(gridFrom(m.access), m.role)).on;
   const max = gridCount(fullFor(m.role)).on;
   return on === 0 ? 'No access' : on === max ? full : `${on} of ${max}`;
 }
 
-type Editing = { id: string; kind: 'grid'; grid: Grid } | { id: string; kind: 'period'; from: string; until: string };
+/**
+ * ADR 0080: tick the surveys a viewer may watch on their status dashboard. Every survey is listed with its status;
+ * search narrows the list, and "Tick all shown" / "Clear" work on what is shown.
+ */
+export function SurveyPicker({
+  surveys,
+  value,
+  onChange,
+  who,
+}: {
+  surveys: SurveyOption[] | null;
+  value: string[];
+  onChange: (next: string[]) => void;
+  who: string;
+}) {
+  const [q, setQ] = useState('');
+  if (!surveys) return <p className="muted small">Loading surveys…</p>;
+  const term = q.trim().toLowerCase();
+  const shown = term ? surveys.filter((s) => s.name.toLowerCase().includes(term)) : surveys;
+  const picked = new Set(value);
+  return (
+    <fieldset className="sc-survey-picker stack" data-testid="viewer-surveys" aria-label={`Surveys ${who} can see`}>
+      <legend className="small">
+        <strong>Surveys {who} can see</strong>{' '}
+        <span className="muted">
+          ({value.length} of {surveys.length} ticked)
+        </span>
+      </legend>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        <input type="search" placeholder="Find a survey" aria-label="Find a survey" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button type="button" onClick={() => onChange([...new Set([...value, ...shown.map((s) => s.id)])])}>
+          Tick all shown
+        </button>
+        <button type="button" className="link" onClick={() => onChange(value.filter((id) => !shown.some((s) => s.id === id)))}>
+          Clear
+        </button>
+      </div>
+      {surveys.length === 0 ? (
+        <p className="muted small" style={{ margin: 0 }}>
+          There are no surveys yet.
+        </p>
+      ) : (
+        <ul className="sc-survey-picker-list">
+          {shown.map((s) => (
+            <li key={s.id}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={picked.has(s.id)}
+                  onChange={(e) => onChange(e.target.checked ? [...value, s.id] : value.filter((id) => id !== s.id))}
+                />
+                <span className="sc-survey-picker-name">{s.name}</span>
+                <span className={`badge ${surveyStatusClass(s.status)}`}>{surveyStatusLabel(s.status)}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="muted small" style={{ margin: 0 }}>
+        They see only status and totals (clicks, completes, terminates, over quota, drop-outs) of these surveys: no vendor or client names,
+        links, respondents, reports or money.
+      </p>
+    </fieldset>
+  );
+}
+
+type Editing =
+  | { id: string; kind: 'grid'; grid: Grid }
+  | { id: string; kind: 'period'; from: string; until: string }
+  | { id: string; kind: 'surveys'; surveyIds: string[] };
 
 export function Team() {
   const confirm = useConfirm();
@@ -246,7 +327,15 @@ export function Team() {
     grid: fullGrid(),
     from: '',
     until: '',
+    surveyIds: [] as string[],
   });
+  // ADR 0080: every survey with its status, to tick the ones a viewer may see.
+  const [surveyOptions, setSurveyOptions] = useState<SurveyOption[] | null>(null);
+  const needSurveys = form.role === 'VIEWER' || members.some((m) => m.role === 'VIEWER');
+  useEffect(() => {
+    if (!needSurveys || surveyOptions) return;
+    void api<SurveyOption[]>('/users/survey-options').then(setSurveyOptions, setError);
+  }, [needSurveys, surveyOptions]);
   // The member whose permissions grid or access period is open, with the changes so far.
   const [editing, setEditing] = useState<Editing | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -271,6 +360,7 @@ export function Team() {
     body: Partial<Pick<Member, 'role' | 'projectScope' | 'accessStartsAt' | 'accessExpiresAt'>> & {
       disabled?: boolean;
       access?: Grid | null;
+      surveyIds?: string[];
     },
   ) => {
     setError(null);
@@ -298,6 +388,8 @@ export function Team() {
     setRoleChange(null);
     setNote(`Changed ${m.name}'s role from ${m.role.toLowerCase()} to ${role.toLowerCase()}. It applies to their next action.`);
     await load();
+    // ADR 0080: a new viewer needs the surveys they may see, so their list opens at once.
+    if (role === 'VIEWER') setEditing({ id: m.id, kind: 'surveys', surveyIds: m.surveyIds ?? [] });
   };
 
   const reset = async (m: Member) => {
@@ -381,7 +473,28 @@ export function Team() {
                       )}
                     </td>
                     <td>
-                      {scoped(m.role) ? (
+                      {m.role === 'VIEWER' ? (
+                        <span data-testid="member-surveys">
+                          <span className="small">
+                            {m.surveyIds?.length ?? 0} {m.surveyIds?.length === 1 ? 'survey' : 'surveys'}
+                          </span>
+                          {self ? null : (
+                            <>
+                              {' '}
+                              <button
+                                className="link"
+                                aria-expanded={open?.kind === 'surveys'}
+                                aria-label={`Surveys of ${m.name}`}
+                                onClick={() =>
+                                  setEditing(open?.kind === 'surveys' ? null : { id: m.id, kind: 'surveys', surveyIds: m.surveyIds ?? [] })
+                                }
+                              >
+                                Choose surveys
+                              </button>
+                            </>
+                          )}
+                        </span>
+                      ) : scoped(m.role) ? (
                         <select
                           aria-label={`Survey access of ${m.name}`}
                           value={m.projectScope}
@@ -456,7 +569,27 @@ export function Team() {
                   {open ? (
                     <tr className="sc-team-editor">
                       <td colSpan={7}>
-                        {open.kind === 'grid' ? (
+                        {open.kind === 'surveys' ? (
+                          <div className="stack" style={{ gap: 8 }}>
+                            <SurveyPicker
+                              who={m.name}
+                              surveys={surveyOptions}
+                              value={open.surveyIds}
+                              onChange={(surveyIds) => setEditing({ ...open, surveyIds })}
+                            />
+                            <span className="row" style={{ gap: 6 }}>
+                              <button
+                                className="primary"
+                                onClick={async () => {
+                                  if (await change(m, { surveyIds: open.surveyIds })) setEditing(null);
+                                }}
+                              >
+                                Save surveys
+                              </button>
+                              <button onClick={() => setEditing(null)}>Cancel</button>
+                            </span>
+                          </div>
+                        ) : open.kind === 'grid' ? (
                           <div className="stack" style={{ gap: 8 }}>
                             <PermissionGrid
                               who={m.name}
@@ -554,7 +687,8 @@ export function Team() {
       ) : null}
       <p className="muted small" style={{ margin: 0 }}>
         Members with assigned survey access only see the surveys an administrator adds them to, in the survey&apos;s Vendors &amp; redirects
-        tab under Survey access. Administrators always have full access; to limit one, make them a programmer.
+        tab under Survey access. Viewers sign in with their email and only see the live status of the surveys ticked for them.
+        Administrators always have full access; to limit one, make them a programmer.
       </p>
       {note ? (
         <p className="ok-text small" role="status" style={{ margin: 0 }}>
@@ -569,16 +703,21 @@ export function Team() {
           setError(null);
           setNote(null);
           try {
-            const { grid, from, until, ...rest } = form;
+            const { grid, from, until, surveyIds, ...rest } = form;
+            if (rest.role === 'VIEWER' && surveyIds.length === 0) {
+              setError(new Error('Tick at least one survey this viewer may see.'));
+              return;
+            }
             const m = await api<Member>('/users', {
               body: {
                 ...rest,
+                ...(rest.role === 'VIEWER' ? { surveyIds, projectScope: 'ASSIGNED' } : {}),
                 ...(gridRole(rest.role) ? { access: toBody(forRole(grid, rest.role), rest.role) } : {}),
                 ...(periodRole(rest.role) ? { accessStartsAt: fromDay(from), accessExpiresAt: fromDay(until, true) } : {}),
               },
             });
             setNote(`Added ${m.email}`);
-            setForm({ ...form, name: '', email: '', password: '', grid: fullGrid(), from: '', until: '' });
+            setForm({ ...form, name: '', email: '', password: '', grid: fullFor(form.role), from: '', until: '', surveyIds: [] });
             await load();
           } catch (err) {
             setError(err);
@@ -592,7 +731,7 @@ export function Team() {
             <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </label>
           <label className="field">
-            Member email
+            {form.role === 'VIEWER' ? 'Viewer email (they sign in with it)' : 'Member email'}
             <input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </label>
           <label className="field">
@@ -639,11 +778,23 @@ export function Team() {
         {periodRole(form.role) ? (
           <PeriodFields from={form.from} until={form.until} onChange={(p) => setForm({ ...form, from: p.from, until: p.until })} />
         ) : null}
+        {form.role === 'VIEWER' ? (
+          <SurveyPicker
+            who="this viewer"
+            surveys={surveyOptions}
+            value={form.surveyIds}
+            onChange={(surveyIds) => {
+              setError(null);
+              setForm({ ...form, surveyIds });
+            }}
+          />
+        ) : null}
         {gridRole(form.role) ? (
           <PermissionGrid who="the new member" role={form.role} value={form.grid} onChange={(grid) => setForm({ ...form, grid })} />
         ) : null}
         <p className="muted small" style={{ margin: 0 }}>
-          {form.role.toLowerCase()}: {ROLE_HELP[form.role]}. Passwords need at least 10 characters; share them privately.
+          {form.role.toLowerCase()}: {ROLE_HELP[form.role]}. {form.role === 'VIEWER' ? 'They sign in with this email. ' : ''}Passwords need
+          at least 10 characters; share them privately.
         </p>
         <div className="row">
           <button className="primary">Add member</button>

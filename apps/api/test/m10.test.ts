@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
 import { PrismaService } from '../src/common/prisma.service';
 import { ensureLaunchCountry } from './support/launch-country';
+import { readOnlyKey } from './support/read-only-key';
 
 const demo = JSON.parse(readFileSync(join(__dirname, '../../../docs/examples/demo-screener.json'), 'utf8'));
 const run = `m10${Date.now().toString(36)}`;
@@ -56,11 +57,8 @@ beforeAll(async () => {
   await ensureLaunchCountry(http, surveyId, admin);
   await http.post(`/api/surveys/${surveyId}/publish`).set(admin).expect(201);
 
-  const email = `viewer-${run}@test.zapx`;
-  await http.post('/api/users').set(admin).send({ name: 'Vee', email, password: 'member-password-1', role: 'VIEWER' }).expect(201);
-  viewer = {
-    Authorization: `Bearer ${(await http.post('/api/auth/login').send({ email, password: 'member-password-1' }).expect(200)).body.token}`,
-  };
+  // Read-only access (ADR 0080: viewer members only see the survey status dashboard).
+  viewer = await readOnlyKey(http, admin);
 
   // 60 men: aged 20-29, 80% aware of brand 1. 60 women: aged 40-49, 40% aware of brand 1, all of brand 2.
   // Ten of the women were interviewed by phone. Plus test, rejected and terminated interviews to filter out.

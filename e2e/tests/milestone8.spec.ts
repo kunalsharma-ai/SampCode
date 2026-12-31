@@ -77,7 +77,8 @@ test('single sign-on, SCIM token, plan usage and disabling members', async ({ pa
   await other.goto('/login');
   await other.getByLabel('Email').fill(`newcomer@${domain}`);
   await other.getByRole('button', { name: 'Sign in with SSO' }).click();
-  await expect(other.getByTestId('dashboard-surveys')).toBeVisible();
+  // ADR 0080: a viewer lands on the survey status dashboard.
+  await expect(other.getByTestId('viewer-status')).toBeVisible();
   await expect(other.getByText('Nia Newcomer · viewer')).toBeVisible();
 
   // The disabled member cannot sign in.
