@@ -11,7 +11,7 @@ import {
 } from '@zapx/survey-schema';
 import { api } from '@/lib/api';
 import { ErrorNote } from '@/components/Shell';
-import { checkSurveyJson } from '@/components/JsonEditor';
+import { checkSurveyJson } from '@/lib/surveyJson';
 
 export type StartMode = 'blank' | 'template' | 'ai' | 'import' | 'file';
 

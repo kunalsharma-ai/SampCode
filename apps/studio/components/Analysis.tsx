@@ -236,7 +236,15 @@ export function Analysis({ surveyId, readOnly }: { surveyId: string; readOnly: b
 
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
-  if (!vars) return error ? <ErrorNote error={error} /> : <p className="muted">Loading variables…</p>;
+  // The loading note keeps roughly the analysis' height, so the sections below do not jump when it opens (CLS).
+  if (!vars)
+    return error ? (
+      <ErrorNote error={error} />
+    ) : (
+      <p className="muted" style={{ minHeight: '70vh' }}>
+        Loading variables…
+      </p>
+    );
 
   return (
     <div className="analysis">

@@ -15,6 +15,8 @@ import { InfoTip } from '@/components/neon/InfoTip';
 
 export const REPORT_KINDS = ['overall', 'conversion', 'client', 'vendor', 'clicks'] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
+/** How many filters each report has (the server sends the list); only sizes the loading placeholder. */
+const LOADING_FILTERS: Record<ReportKind, number> = { overall: 7, conversion: 5, client: 6, vendor: 2, clicks: 4 };
 
 const TITLES: Record<ReportKind, string> = {
   overall: 'Overall report',
@@ -536,6 +538,17 @@ export function BusinessReport({ kind }: { kind: ReportKind }) {
         </div>
 
         <div className="br-filter-grid">
+          {/* Until the filters arrive, empty boxes hold their place so the page does not jump (CLS). */}
+          {!options
+            ? Array.from({ length: LOADING_FILTERS[kind] }, (_, n) => (
+                <div className="br-pick" key={`loading-${n}`} aria-hidden="true">
+                  <span className="br-pick-label">&nbsp;</span>
+                  <button type="button" className="br-pick-btn" disabled tabIndex={-1}>
+                    <span className="ellipsis muted">Loading…</span>
+                  </button>
+                </div>
+              ))
+            : null}
           {(kindInfo?.filters ?? []).map((key) => {
             const unavailable = options?.unavailable.find((u) => u.key === key);
             if (unavailable)

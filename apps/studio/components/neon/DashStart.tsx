@@ -88,7 +88,29 @@ const TILES: Tile[] = [
 ];
 
 export function DashStart({ me, onCreate, greeting }: { me: Me | null; onCreate?: () => void; greeting?: ReactNode }) {
-  if (!me) return null;
+  // Until the member is known, an invisible copy holds the panel's place so the dashboard does not jump down
+  // when it appears (2026-12-31 performance work, CLS).
+  if (!me)
+    return (
+      <section className="panel nx-card au-start" aria-hidden="true" style={{ visibility: 'hidden' }}>
+        <div className="au-start-hero">
+          {greeting}
+          <h2>What would you like to do today?</h2>
+          <p>Pick a task below. We&apos;ll take you to the right place and tell you what to do at every step.</p>
+        </div>
+        <div className="au-start-grid">
+          {TILES.map((t) => (
+            <span key={t.id} className={`au-start-tile tone-${t.tone}`}>
+              <span className="au-start-icon" />
+              <span className="au-start-text">
+                <strong>{t.title}</strong>
+                <span>{t.text}</span>
+              </span>
+            </span>
+          ))}
+        </div>
+      </section>
+    );
   const hrefs = menuHrefs(me);
   const admin = me.role === 'ADMIN';
   const tiles = TILES.filter((t) => hrefs.has(t.needs) && (t.id !== 'create' || onCreate) && (t.id !== 'connect' || admin));

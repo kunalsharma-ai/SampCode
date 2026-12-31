@@ -23,7 +23,8 @@ export function NotificationBell() {
   const load = useCallback(() => api<{ unread: number; items: Note[] }>('/notifications').then(setData, () => undefined), []);
   useEffect(() => {
     void load();
-    const t = setInterval(() => void load(), 60_000);
+    // Not while the browser tab is hidden (2026-12-31 performance work).
+    const t = setInterval(() => document.visibilityState !== 'hidden' && void load(), 60_000);
     return () => clearInterval(t);
   }, [load]);
   useEffect(() => {
