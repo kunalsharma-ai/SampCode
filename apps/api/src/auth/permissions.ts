@@ -210,6 +210,8 @@ const RULES: Rule[] = [
   { pattern: /^surveys\/:id\/(distributions|contacts|links|sampleon)(\/|$)/, option: 'vendors' },
   // Security checks of the survey and its vendors (ADR 0075) sit in the Vendors & redirects tab.
   { pattern: /^surveys\/:id\/security$/, option: 'vendors' },
+  // Vendor cards' live status and each vendor's own report (ADR 0086).
+  { pattern: /^surveys\/:id\/vendor-stats(\/|$)/, option: 'vendors' },
   { pattern: /^surveys\/:id\/(fieldwork|supervisor|backchecks|appeals|quality|captures)(\/|$)/, option: 'fieldwork' },
   { pattern: /^(quality\/blocks|captures)(\/|$)/, option: 'fieldwork' },
   { pattern: /^surveys\/:id\/(cati|phone|capi)(\/|$)/, option: 'phone' },

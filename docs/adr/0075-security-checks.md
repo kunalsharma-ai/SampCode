@@ -55,7 +55,7 @@ at entry, and none had organization or vendor defaults.
   are refused. Every save is audited (`organization.security`, `company.security`, `survey.security`,
   `vendor.security`) with what changed.
 - **Studio.** Settings › Security checks (On / Off defaults); Companies: a vendor company's checks under
-  its form; survey › Vendors & redirects: a Security checks card with "Whole survey" or one vendor, each
+  its form; survey › Security checks tab: the whole survey's checks and a Vendor overrides list, each
   check Inherit / On / Off, and next to Inherit what applies and where it comes from.
 
 ## Consequences
@@ -81,3 +81,11 @@ at entry, and none had organization or vendor defaults.
   company's checks need Companies; the organization defaults are for administrators only.
 - Tests: packages/quality-core/src/security.test.ts, apps/api/test/security-checks.test.ts,
   e2e/tests/security-checks.spec.ts.
+- **Own survey tab (Kunal, 2026-12-31).** The survey's checks moved out of Vendors & redirects into a
+  Security checks tab after Analysis. The checks are set once for the whole survey (all respondents, open
+  link and every vendor); below, Vendor overrides lists each vendor with the checks it overrides and where
+  its respondents differ from the whole survey, and Override opens that vendor's Inherit / On / Off list.
+  Precedence, API and the "Setup needed" greying are unchanged. Like Vendors & redirects, the tab shows
+  only after the first publish (checks run only on published surveys and vendors are added after launch),
+  stays visible when a live survey is locked, and needs Access to the Vendors & distribution option
+  (Edit to save), the same option as `surveys/:id/security`.

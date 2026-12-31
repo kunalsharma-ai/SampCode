@@ -100,10 +100,11 @@ const entries = {
     how: [
       'Pick a report under Reports in the left menu, or switch report at the top.',
       'Choose the dates and the report’s filters (each report has its own, for example client, vendor, project, response status or country).',
+      'The Columns row follows your filters: picking a client, vendor, project or sample option shows the columns that fit it. Clear the filters to get your usual columns back.',
       'Add or remove columns, then click "Run report". Download the result as Excel or CSV.',
     ],
     where:
-      'Test responses are never counted. Revenue and payout come from survey invoices (Invoice tab); a survey without an invoice shows "—", not 0. Project manager and sales person are not tracked in SampCode yet, and IP addresses are never stored.',
+      'Test responses are never counted. Revenue and payout come from survey invoices (Invoice tab); a survey without an invoice shows "—", not 0. Project manager and sales person come from the client company on the Companies page (sales people are marked on Users & permissions), and IP addresses are never stored.',
   },
   'page.appearance': {
     title: 'Application view settings',
@@ -165,7 +166,7 @@ const entries = {
     what: 'Checks at survey entry that turn away bots, duplicates and respondents from the wrong place: gate survey, prescreening, URL protection, geolocation, browser fingerprinting, captcha, duplicate detection, browser language, time zone, TOR and cookies.',
     how: [
       'Set each check On or Off as the default for every survey.',
-      'Override a check for a vendor company on the Companies page, for a survey or for one vendor on a survey in its Vendors & redirects tab.',
+      'Override a check for a vendor company on the Companies page, for a survey or for one vendor on a survey in its Security checks tab (after Analysis).',
       'Save. The most specific saved choice wins: vendor on a survey, then survey, then vendor company, then these defaults.',
     ],
     where: 'Only real respondents of a published survey are checked. Test links, previews and the QA lab are never turned away.',
@@ -179,9 +180,10 @@ const entries = {
   },
   'page.archived': {
     title: 'Archived surveys',
-    what: 'Every archived survey in one place. Only Draft or Closed surveys can be archived; an archived survey is hidden from All surveys and its link turns everyone away. Questions and responses are kept.',
+    what: 'Every archived survey in one place. Only Draft or Closed surveys can be archived; an archived survey is hidden from All surveys, cannot be opened or viewed, and its link turns everyone away. Questions and responses are kept.',
     how: [
       'Search by name, survey ID or URL ending.',
+      'To view an archived survey, restore it first: it opens again from All surveys.',
       'Admins press Restore on a row and enter their own password to put the survey back in All surveys with the status it had.',
       'A draft that was never published or launched also has Delete permanently (admins, with their own password). It cannot be undone; the operation log records it.',
     ],
@@ -283,25 +285,35 @@ const entries = {
   // ---------------------------------------------------------------- vendors & redirects (survey tab)
   'section.vendors': {
     title: 'Sample vendors',
-    what: 'The panels or suppliers that send respondents to your surveys, with the links respondents are sent back to when they finish, screen out or are over quota.',
+    what: 'The panels or suppliers that send respondents to this survey. Each vendor has a card with its live status against what it was offered: completes against its target, terminates, quota full, quality and security rejects, actual incidence and interview length, and its cost at the offered CPI.',
     how: [
-      'Click "+ Custom vendor" or pick a known vendor.',
-      'Enter its complete, terminate and over-quota redirect links and the ID parameter it uses.',
-      'Save; each survey then gets a vendor link in its Distribution tab.',
-      "Use the Status list on a vendor's row to put it on Hold or Closed: new respondents from it are turned away, those already in can finish. Set it back to Active to reopen.",
+      'Choose a vendor registered on the Companies page. Its details are shown; then fill in its offer per survey country: target group, LOI, IR, the CPI you pay it and the completes you want from it, its contact person and any notes.',
+      'Click "+ Add … to this survey": the vendor gets its own survey link and a card.',
+      "Use the buttons on top of a card to move it up or down, edit the offer, change the vendor's link settings, open its security checks, copy or open its link, see its own report, put it on Hold, Close it or remove it.",
+      'Hold or Close turns new respondents from the vendor away; those already in the survey can finish. Resume lets them in again.',
     ],
-    where: 'Set vendors up before launch, on each survey: every survey has its own vendors, end links and tracking.',
-    tip: 'Use the test link first: test responses never redirect to the vendor.',
+    where: "Vendors are added once the survey is published. The invoice's vendor payouts start from each vendor's offered CPI.",
+    tip: "The report button shows only that vendor's respondents, with a CSV you can send to the vendor.",
   },
   'section.securityChecks': {
-    title: 'Security checks',
-    what: "This survey's security checks at entry, for all respondents or for one vendor. Each check can follow the level below (Inherit) or be turned On or Off here.",
+    title: 'Security checks for the whole survey',
+    what: 'The security checks every real respondent of this survey goes through at entry, from the open link and from every vendor. Each check can follow the organization defaults (Inherit) or be turned On or Off for the whole survey.',
     how: [
-      'Pick "Whole survey" or a vendor in the list.',
       'Choose Inherit, On or Off for each check. Next to Inherit you see what applies and where it comes from.',
-      'Save. Your choice is kept and wins over the vendor company and organization defaults.',
+      'Save. Your choice is kept and applies to all respondents, unless a vendor has its own override below.',
+      'Checks that need IPinfo are greyed out with "Setup needed" until it is set up in Settings > Integrations.',
     ],
     where: 'Applies once the survey is published, to real respondents only. Test links are never checked.',
+  },
+  'section.vendorSecurity': {
+    title: 'Vendor overrides',
+    what: 'A vendor on this survey can get its own choice for single checks, for example Captcha off for a trusted panel while it stays on for everyone else.',
+    how: [
+      'Click Override on the vendor row, change only the checks that should be different, and save.',
+      'The row then shows which checks are overridden and where its respondents differ from the whole survey.',
+      "Inherit all removes the vendor's overrides, so it follows the whole survey again.",
+    ],
+    where: 'Order: vendor on this survey, then the whole survey, then the vendor company (Companies page), then the organization defaults.',
   },
   'section.countries': {
     title: 'Countries',
@@ -492,6 +504,17 @@ const entries = {
       'Save the report to come back to it.',
     ],
     where: 'Use it during fieldwork for top-lines and at the end for the full report.',
+  },
+  'tab.security': {
+    title: 'Security checks',
+    what: 'The entry security checks of this survey (gate, captcha, duplicates, TOR, geolocation, eye tracking, face coding and more): set once for the whole survey, with optional overrides per vendor.',
+    how: [
+      'Set the checks for the whole survey; they apply to every respondent.',
+      'Eye tracking and face coding use the webcam: respondents are asked first, and the picture never leaves their device. Only numbers are kept (attention share, one person in view, expression averages) and they appear as camera columns in exports.',
+      'Override single checks for a vendor in Vendor overrides if that vendor needs something different.',
+      "Defaults for new surveys are in Settings > Security checks; a vendor company's own choices are on the Companies page.",
+    ],
+    where: 'Shown once the survey is published. Only real respondents are checked, never test links or previews.',
   },
 
   // ---------------------------------------------------------------- build tab
@@ -1017,6 +1040,7 @@ const entries = {
       'Under "Add a team member", add an administrator or a programmer: enter the name, email and a first password and choose the role.',
       'Under "Add a viewer or interviewer", add an outside viewer or a field interviewer. There are no page permissions to set: choose viewer or interviewer, enter the name, email and a first password, the access period and the surveys.',
       'For a programmer, set what they may do per option: Access (switches the option on or off for them), Edit and Delete. "Full" on a row gives the whole option; "Full access" at the top gives everything in one click.',
+      'Tick "Sales person" for an admin or programmer who sells: they can then be picked as the sales person of a client on the Companies page and in the Reports filters. "Sales person pages" fills the permissions with what a sales person usually needs (dashboard, surveys and analysis to look at, clients, invoices and Reports); change any cell after.',
       'A viewer is an outside person, such as a client, who only checks survey status. Tick the surveys they may see: they get a live dashboard with clicks, completes, terminates, over quota and drop-outs for those surveys, and nothing else (no vendor or client names, links, respondents, reports or money).',
       "An interviewer only runs interviews (the SampCode mobile app, the CAPI app and the phone dialer). Tick the surveys assigned to them; you can also assign them on a survey's Interviewers tab or when you launch a phone survey.",
       'For a viewer or interviewer, set an access period with the from and until dates (No end date clears them). When it ends they are signed out and cannot sign in until you extend it.',

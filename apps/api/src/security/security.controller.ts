@@ -8,6 +8,7 @@ import {
   SECURITY_KEYS,
   SECURITY_LEVEL_LABEL,
   SECURITY_SETUP_LINK,
+  securitySetupLink,
   readSecurityLayer,
   resolveSecurity,
   type SecurityLayer,
@@ -22,6 +23,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { CAN_EDIT } from '../auth/decorators';
 import { type EntrySecurity } from './entry-security';
 import { VENDOR_KINDS } from '../companies/companies.controller';
+import { assertNotArchived } from '../surveys/archived';
 
 /** A level's choices as sent by the studio: true = on, false = off, null or missing = inherit. */
 const layerSchema = z
@@ -43,6 +45,8 @@ function catalog(setup: SecuritySetup) {
     ipinfo: setup.ipinfo && !setup.externalBlocked,
     unavailable: unavailableSecurity(setup),
     setupLink: SECURITY_SETUP_LINK,
+    /** Where each check's missing setup is done (camera checks: the plan, ADR 0088). */
+    setupLinks: Object.fromEntries(SECURITY_KEYS.map((k) => [k, securitySetupLink(k)])),
   };
 }
 
@@ -102,7 +106,7 @@ export class SecurityController {
   private tenant(user: AuthUser) {
     return this.prisma.tenant.findUniqueOrThrow({
       where: { id: user.tenantId },
-      select: { securityDefaults: true, blockExternalProcessors: true },
+      select: { securityDefaults: true, blockExternalProcessors: true, plan: true, featureOverrides: true },
     });
   }
 
@@ -143,6 +147,7 @@ export class SecurityController {
   private async survey(user: AuthUser, id: string) {
     const s = await this.prisma.survey.findFirst({ where: { id, deletedAt: null, ...this.access.surveys(user) } });
     if (!s) throw new NotFoundException('Survey not found');
+    assertNotArchived(s);
     return s;
   }
 

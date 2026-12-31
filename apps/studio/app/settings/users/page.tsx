@@ -4,7 +4,6 @@
  * option, full access in one click), and to change a member's role, survey access and access period.
  * Kunal 2026-12-30: opened from its own entry in the left menu (above Settings), not from the Settings tabs.
  */
-import Link from 'next/link';
 import { UserCog } from 'lucide-react';
 import { useMe } from '@/lib/useMe';
 import { Shell } from '@/components/Shell';
@@ -13,11 +12,8 @@ import { Team } from '@/components/Team';
 
 export default function UsersPage() {
   const me = useMe();
-  const crumbs = (
-    <>
-      <Link href="/">Dashboard</Link> / <span>Users &amp; permissions</span>
-    </>
-  );
+  // Users & permissions sits on its own in the left menu, not under Settings.
+  const crumbs = [{ label: 'Users & permissions' }];
   if (me && me.role !== 'ADMIN')
     return (
       <Shell crumbs={crumbs}>

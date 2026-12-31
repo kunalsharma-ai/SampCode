@@ -261,6 +261,9 @@ model User {
   name              String
   passwordHash      String
   role              Role             @default(PROGRAMMER)
+  /// ADR 0089: a sales person, picked on client companies and in the Reports filters. A flag on an admin or
+  /// programmer (not a role of its own); what they may open is the usual permission grid.
+  salesPerson       Boolean          @default(false)
   projectScope      ProjectScope     @default(ALL)
   /// Per-option permissions (ADR 0072; apps/api/src/auth/permissions.ts): {option: ['view','edit','delete']} for
   /// programmers and viewers; null = everything the role allows. Older rows may hold the issue #145 key array.
@@ -281,6 +284,7 @@ model User {
   capiAssignments   CapiAssignment[]
   capiInterviews    Response[]       @relation("CapiInterviewer")
   projects          ProjectMember[]
+  viewerSurveys     SurveyViewer[]
   apiKeys           ApiKey[]
   /// Milestone 19: the phone the dialer rings for this interviewer (sealed), and its last digits.
   phoneSealed       String?
@@ -347,6 +351,11 @@ model Company {
   /// Vendors: vendor ID used on links (vid=…), copied to the project vendor.
   code        String?
   contactName String?
+  /// Clients: who runs this client's projects (ADR 0089). Typed text; the form suggests team member names. Reports
+  /// filter and show it.
+  projectManager String?
+  /// Clients: the team member marked as a sales person (User.salesPerson) who looks after this client (ADR 0089).
+  salesPersonId  String?
   email       String?
   phone       String?
   website     String?
@@ -380,6 +389,22 @@ model ProjectMember {
   createdAt DateTime @default(now())
 
   @@unique([projectId, userId])
+  @@index([userId])
+}
+
+/// A survey picked for a viewer member on Users & permissions (ADR 0080, ADR 0085). Viewers see only these surveys,
+/// and only while they are Live, On hold or Closed; project membership gives a viewer nothing.
+model SurveyViewer {
+  id        String   @id @default(cuid()) @map("_id")
+  surveyId  String
+  survey    Survey   @relation(fields: [surveyId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  tenantId  String
+  addedById String?
+  createdAt DateTime @default(now())
+
+  @@unique([surveyId, userId])
   @@index([userId])
 }
 
@@ -431,6 +456,7 @@ model Survey {
   catiCases       CatiCase[]
   reports         Report[]
   MediaAsset      MediaAsset[]
+  viewers         SurveyViewer[]
 
   @@index([tenantId, projectId, deletedAt])
 }
@@ -487,6 +513,15 @@ model Vendor {
   statusChangedAt     DateTime?
   /// Security checks for this vendor on this survey (ADR 0075), {checkKey: true|false}; missing = inherit. Highest precedence.
   security            Json               @default("{}")
+  /// What the vendor is offered on this survey (ADR 0086), asked when it is added: [{country, language,
+  /// targetGroup, loi, ir, cpi, completes}] per survey country (@zapx/survey-schema vendorOfferRowSchema).
+  offers              Json               @default("[]")
+  /// The person at the vendor who handles this survey (defaults to the company's contact person).
+  contactPerson       String?
+  /// Free notes for the vendor's offer.
+  offerNotes          String?
+  /// Position of the vendor's card in the survey's Vendors list (move up/down). Null = after the ordered ones, oldest first.
+  sortOrder           Int?
   /// Shared secret for signed entry links and signed redirects.
   secret              String
   /// The vendor company of the organization's company list this vendor was added from (Companies page).
@@ -594,6 +629,9 @@ model Response {
   networkFlags String[]  @default([])
   /// Browser time zone (IANA name), recorded when the Timezone tracking security check is on (ADR 0075).
   timeZone     String?
+  /// Camera checks (ADR 0088), only after the respondent agreed: {consent, consentAt, checks, entry, pages:
+  /// {pageId: summary}}. Frame counts and expression averages worked out on the device; never a picture.
+  camera       Json?
   /// Device telemetry at entry (ADR 0082): {os, osVersion, browser, browserVersion, model?, screen, viewport,
   /// pixelRatio, languages, timeZone, touchPoints, cores?, memoryGb?, connection?, app?}. Readable, coarse values
   /// every site can read; no network address, no hardware id.

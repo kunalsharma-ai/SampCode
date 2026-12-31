@@ -2049,6 +2049,23 @@ input.nx-rule-message {
   padding: 4px 10px;
   font-size: 0.85rem;
 }
+/* Security checks tab: the open vendor override sits in its own box under the vendor list. */
+.sec-vendor-editor {
+  padding: 14px 16px;
+  border: 1px solid var(--q-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--q-accent) 4%, transparent);
+}
+.sec-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  line-height: 0;
+}
+.sec-vendor-list tr[aria-selected='true'] > td {
+  background: color-mix(in srgb, var(--q-accent) 8%, transparent);
+}
 /* A check whose setup is missing (IPinfo): greyed out, On cannot be chosen until the setup is done. */
 .sec-unavailable .sec-label > svg,
 .sec-unavailable .sec-label strong,
@@ -2069,6 +2086,10 @@ input.nx-rule-message {
   vertical-align: middle;
   color: var(--warn, #b45309);
   border: 1px solid currentColor;
+}
+/* Camera checks (ADR 0088): a calm tag, not a warning. */
+.sec-badge.sec-badge-camera {
+  color: var(--accent, #6366f1);
 }
 @media (max-width: 560px) {
   .sec-grid {
@@ -2139,7 +2160,7 @@ input.nx-rule-message {
   font-size: 0.88rem;
 }
 .acct-meter-full > * {
-  background: linear-gradient(90deg, var(--q-warning, #f76b15), var(--q-danger, #e5484d));
+  background: var(--q-warn);
 }
 .acct-chips {
   display: flex;
@@ -2234,15 +2255,63 @@ table.plan-compare .is-current {
   background: color-mix(in srgb, var(--q-accent) 8%, transparent);
 }
 table.plan-compare .is-over {
-  color: var(--q-bad);
+  background: color-mix(in srgb, var(--q-warn) 7%, transparent);
 }
 .plan-col-head {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.plan-over-note {
-  color: var(--q-bad);
+/* Kunal 2026-12-31: limits that usage does not fit are amber chips and a notice card, never red text. */
+.plan-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--q-warn);
+  background: var(--q-warn-soft);
+  justify-self: start;
+}
+.plan-notice {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--q-warn) 35%, transparent);
+  border-left: 3px solid var(--q-warn);
+  background: var(--q-warn-soft);
+  color: var(--q-text);
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+.plan-notice-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--q-warn);
+}
+.plan-notice ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.plan-notice li {
+  display: grid;
+  gap: 2px;
+}
+.plan-notice-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  justify-self: start;
 }
 table.plan-compare button {
   display: inline-flex;

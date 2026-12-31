@@ -168,7 +168,7 @@ export default function AutomationPage() {
   const waiting = runs.filter((r) => r.state === 'awaiting_approval');
 
   return (
-    <Shell crumbs={<span>Automation</span>}>
+    <Shell>
       <PageHeader
         icon={Workflow}
         tone={1}

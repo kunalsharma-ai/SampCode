@@ -13,7 +13,7 @@ import {
   type SurveyDefinition,
 } from '@zapx/survey-schema';
 import { api, ApiError } from '@/lib/api';
-import { archiveConfirm, canArchive, surveyStatusLabel } from '@/lib/surveyStatus';
+import { archiveConfirm, canArchive, isArchivedError, surveyStatusLabel } from '@/lib/surveyStatus';
 import { useMe } from '@/lib/useMe';
 import { can, canDo, type OptionKey } from '@/lib/permissions';
 import { useThemeModule } from '@/lib/theme/ThemeProvider';
@@ -66,6 +66,7 @@ import {
   Languages as LanguagesIcon,
   ListChecks,
   Lock,
+  LockKeyhole,
   Maximize2,
   Minimize2,
   Paintbrush,
@@ -107,6 +108,7 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   quality: ShieldCheck,
   results: Table2,
   analysis: BarChart3,
+  security: LockKeyhole,
   invoice: ReceiptText,
 };
 
@@ -149,6 +151,7 @@ const TABS = [
   'quality',
   'results',
   'analysis',
+  'security',
   'invoice',
 ] as const;
 type Tab = (typeof TABS)[number];
@@ -164,8 +167,10 @@ const tabFrom = (t: string | null): Tab | null =>
  * Share & manage and Vendors & redirects also wait for the first publish (Kunal, 2026-12-30): a draft's
  * test link, template, copy and delete are in the Draft tools card at the top of QA lab, and the market,
  * vendors and link type are chosen in the launch pop-up.
+ * Security checks (own tab since Kunal 2026-12-31, ADR 0075) run only for real respondents of a published
+ * survey and are overridden per vendor, and vendors are only added after launch, so the tab waits too.
  */
-const AFTER_PUBLISH: readonly Tab[] = ['share', 'vendors', 'distribute', 'capi', 'quality', 'results', 'analysis'];
+const AFTER_PUBLISH: readonly Tab[] = ['share', 'vendors', 'distribute', 'capi', 'quality', 'results', 'analysis', 'security'];
 /** ADR 0072: the option of Users & permissions a tab belongs to; without Access to it the tab is hidden. */
 const TAB_OPTION: Partial<Record<Tab, OptionKey>> = {
   vendors: 'vendors',
@@ -173,6 +178,8 @@ const TAB_OPTION: Partial<Record<Tab, OptionKey>> = {
   capi: 'phone',
   quality: 'fieldwork',
   analysis: 'analysis',
+  // Same option as the API route surveys/:id/security (and vendors' own overrides live with the vendors).
+  security: 'vendors',
   invoice: 'invoices',
 };
 const TAB_LABEL: Partial<Record<Tab, string>> = {
@@ -183,7 +190,27 @@ const TAB_LABEL: Partial<Record<Tab, string>> = {
   quality: 'Quality & fieldwork',
   results: 'Quotas & data',
   analysis: 'Analysis',
+  security: 'Security checks',
 };
+/** Survey tabs in order, with their names (also the last part of the breadcrumb). */
+const TAB_NAMES: Array<[Tab, string]> = [
+  ['share', 'Share & manage'],
+  ['vendors', 'Vendors & redirects'],
+  ['build', 'Build'],
+  ['json', 'JSON'],
+  ['code', 'Programmer'],
+  ['assist', 'AI & import'],
+  ['design', 'Design'],
+  ['languages', 'Languages'],
+  ['qa', 'QA lab'],
+  ['distribute', 'Distribution'],
+  ['capi', 'Interviewers'],
+  ['quality', 'Quality & fieldwork'],
+  ['results', 'Quotas & data'],
+  ['analysis', 'Analysis'],
+  ['security', 'Security checks'],
+  ['invoice', 'Invoice'],
+];
 /** The Invoice tab (Kunal 2026-12-30, ADR 0070) is there once fieldwork is over: Closed or Invoicing. */
 const invoiceable = (status: string) => status === 'CLOSED' || status === 'INVOICING';
 
@@ -201,6 +228,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   const router = useRouter();
   const [survey, setSurvey] = useState<SurveyDetail | null>(null);
   const [draft, setDraft] = useState<DraftVersion | null>(null);
+  const [securityVendor, setSecurityVendor] = useState<{ vendorId: string; at: number } | null>(null);
   const [def, setDef] = useState<SurveyDefinition | null>(null);
   const [dirty, setDirty] = useState(false);
   const [pres, setPres] = useState<Presentation>(defaultPresentation());
@@ -283,6 +311,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       history.current = { past: [], future: [], lastAt: 0 };
       setHistoryTick((t) => t + 1);
     } catch (e) {
+      // Kunal 2026-12-31: an archived survey (also just archived from this page) opens only after it is restored.
+      if (isArchivedError(e)) setSurvey(null);
       setError(e);
     }
   }, [id]);
@@ -583,6 +613,25 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
     setChoosingLaunch('phone');
   };
 
+  if (isArchivedError(error)) {
+    return (
+      <Shell crumbs={[{ label: 'Dashboard', href: '/' }, { label: 'All surveys', href: '/surveys' }, { label: 'Archived survey' }]}>
+        <section className="panel sc-empty" role="alert" data-testid="survey-archived">
+          <h2>This survey is archived</h2>
+          <p className="muted">
+            An archived survey cannot be opened or viewed. An admin must restore it under Settings &gt; Archived surveys; it then goes back
+            to All surveys with the status it had.
+          </p>
+          <p>
+            <Link className="btn primary" href="/settings/archived">
+              Go to Archived surveys
+            </Link>
+          </p>
+        </section>
+      </Shell>
+    );
+  }
+
   if (!survey || !def || !draft) {
     return (
       <Shell>
@@ -594,11 +643,12 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
 
   return (
     <Shell
-      crumbs={
-        <>
-          <Link href="/">Dashboard</Link> / <Link href="/surveys">All surveys</Link>
-        </>
-      }
+      crumbs={[
+        { label: 'All surveys', href: '/surveys' },
+        // The survey title goes back to the survey's first tab; the open tab is the current page.
+        { label: survey.name, onClick: () => setTab(isLive ? 'share' : 'build') },
+        { label: TAB_NAMES.find(([k]) => k === tab)?.[1] ?? tab },
+      ]}
     >
       {/* Slim survey top card (Kunal 2026-12-29: reduce the card height): no eyebrow line, smaller icon and padding. */}
       <div className="sc-survey-head">
@@ -766,25 +816,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       {locked && tab !== 'share' ? <LiveLockBanner canEdit={!readOnly} onUnlock={() => void unlock()} /> : null}
 
       <div className="tabs nx-tabs nx-sticky-tabs" role="tablist" aria-label="Survey sections">
-        {(
-          [
-            ['share', 'Share & manage'],
-            ['vendors', 'Vendors & redirects'],
-            ['build', 'Build'],
-            ['json', 'JSON'],
-            ['code', 'Programmer'],
-            ['assist', 'AI & import'],
-            ['design', 'Design'],
-            ['languages', 'Languages'],
-            ['qa', 'QA lab'],
-            ['distribute', 'Distribution'],
-            ['capi', 'Interviewers'],
-            ['quality', 'Quality & fieldwork'],
-            ['results', 'Quotas & data'],
-            ['analysis', 'Analysis'],
-            ['invoice', 'Invoice'],
-          ] as Array<[Tab, string]>
-        )
+        {TAB_NAMES
           // Fieldwork and data tabs appear once the survey is published (live); the editing tabs then hide until Edit questions.
           .filter(([k]) => (isLive || !AFTER_PUBLISH.includes(k)) && !hiddenTab(k) && (k !== 'invoice' || invoiceable(survey.status)))
           .map(([k, label]) => {
@@ -835,10 +867,18 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         />
       ) : null}
       {tab === 'vendors' && isLive && tabAllowed('vendors') ? (
-        <SurveyVendors projectId={survey.projectId} surveyId={id} published={isLive} readOnly={readOnlyFor('vendors')} />
-      ) : null}
-      {tab === 'vendors' && isLive && tabAllowed('vendors') ? (
-        <SurveySecurity surveyId={id} published={isLive} readOnly={readOnlyFor('vendors')} />
+        <SurveyVendors
+          projectId={survey.projectId}
+          surveyId={id}
+          published={isLive}
+          readOnly={readOnlyFor('vendors')}
+          languages={[def?.language, ...pres.languages.map((l) => l.tag)].filter((t): t is string => !!t)}
+          onSecurity={(vendorId) => {
+            // ADR 0086: a vendor card's shield opens that vendor's security checks on this survey.
+            setSecurityVendor({ vendorId, at: Date.now() });
+            setTab('security');
+          }}
+        />
       ) : null}
       {tab === 'build' || tab === 'json' ? (
         // Kunal 2026-12-26: no Logic check pane beside the editor, so the question card runs to the right edge.
@@ -978,6 +1018,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           <EyeTrackingResults surveyId={id} def={def} />
           <ResearchAssistant surveyId={id} aiConfigured={aiConfigured} />
         </div>
+      ) : null}
+      {tab === 'security' && isLive && tabAllowed('security') ? (
+        <SurveySecurity surveyId={id} published={isLive} readOnly={readOnlyFor('vendors')} vendorScope={securityVendor} />
       ) : null}
     </Shell>
   );

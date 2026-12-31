@@ -149,6 +149,7 @@ import { PreferencesController, preferencesControllerRoutes } from './users/pref
 import { AccountController, accountControllerRoutes } from './users/account.controller';
 import { UsersController, usersControllerRoutes } from './users/users.controller';
 import { VendorsController, vendorsControllerRoutes } from './vendors/vendors.controller';
+import { VendorStatsController, vendorStatsControllerRoutes } from './vendors/vendor-stats.controller';
 import { CompaniesController, companiesControllerRoutes } from './companies/companies.controller';
 import { InvoicesController, invoicesControllerRoutes } from './invoices/invoices.controller';
 
@@ -241,7 +242,7 @@ export const PROVIDERS: Array<[Token, Factory]> = [
       ),
   ],
   [NetworkReputationService, (get) => new NetworkReputationService(get(PrismaService))],
-  [EntrySecurity, (get) => new EntrySecurity(get(PrismaService), get(NetworkReputationService))],
+  [EntrySecurity, (get) => new EntrySecurity(get(PrismaService), get(NetworkReputationService), get(PlanCatalogService))],
   [TranscriptionService, (get) => new TranscriptionService(get(PrismaService), get(FileStore))],
   [
     PhoneService,
@@ -388,6 +389,7 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
     VendorsController,
     (get) => new VendorsController(get(PrismaService), get(AuditService), get(RedirectService), get(SecretBox), get(AccessService)),
   ],
+  [VendorStatsController, (get) => new VendorStatsController(get(PrismaService), get(AccessService))],
   [LibraryController, (get) => new LibraryController(get(PrismaService), get(AuditService))],
   [InterviewController, (get) => new InterviewController(get(InterviewService))],
   [QaController, (get) => new QaController(get(PrismaService), get(SurveysService), get(QaService), get(RdgService))],
@@ -464,6 +466,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => projectsControllerRoutes(r, get(ProjectsController), kit),
   (r, get, kit) => surveysControllerRoutes(r, get(SurveysController), kit),
   (r, get, kit) => vendorsControllerRoutes(r, get(VendorsController), kit),
+  (r, get, kit) => vendorStatsControllerRoutes(r, get(VendorStatsController), kit),
   (r, get, kit) => companiesControllerRoutes(r, get(CompaniesController), kit),
   (r, get, kit) => invoicesControllerRoutes(r, get(InvoicesController), kit),
   (r, get, kit) => securityControllerRoutes(r, get(SecurityController), kit),

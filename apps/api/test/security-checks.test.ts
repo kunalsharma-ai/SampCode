@@ -20,6 +20,7 @@ import { createApp, type ApiApp } from '../src/http/app';
 import { NetworkReputationService } from '../src/quality/network-reputation.service';
 import { EntrySecurity } from '../src/security/entry-security';
 import { PrismaService } from '../src/common/prisma.service';
+import { PlanCatalogService } from '../src/super-admin/plan-catalog.service';
 import { accessForRoute } from '../src/auth/permissions';
 import { ensureLaunchCountry } from './support/launch-country';
 
@@ -106,7 +107,7 @@ const clearAll = async () => {
 const refused = (r: { state: string }) => r.state === 'finished';
 
 describe('Security settings', () => {
-  it('lists the eleven checks, all off until something is saved', async () => {
+  it('lists the thirteen checks, all off until something is saved', async () => {
     const org = (await http.get('/api/organization/security').set(auth).expect(200)).body;
     expect(org.checks.map((c: { key: string }) => c.key)).toEqual([
       'gate',
@@ -120,6 +121,8 @@ describe('Security settings', () => {
       'timezone',
       'tor',
       'cookies',
+      'eyeTracking',
+      'faceCoding',
     ]);
     expect(org.layer).toEqual({});
     const s = (await http.get(`/api/surveys/${surveyId}/security`).set(auth).expect(200)).body;
@@ -309,7 +312,7 @@ describe('The checks', () => {
       // Supertest connects from a private address: no lookups, so nobody is refused on a guess.
       expect(refused(await start({ vid: 'ALPHA', uid: uid() }, browser()))).toBe(false);
       const prisma = app.get(PrismaService);
-      const sec = new EntrySecurity(prisma, rep);
+      const sec = new EntrySecurity(prisma, rep, app.get(PlanCatalogService));
       const { tenantId } = await prisma.survey.findUniqueOrThrow({ where: { id: surveyId }, select: { tenantId: true } });
       const survey = { id: surveyId, tenantId, security: { geolocation: true, tor: true } };
       const base = {
@@ -362,7 +365,7 @@ describe('The checks', () => {
       // Saving something else keeps the old On (no 422), so the rest of the screen still works.
       await setSurvey({ tor: true, gate: false });
       const { tenantId } = await prisma.survey.findUniqueOrThrow({ where: { id: surveyId }, select: { tenantId: true } });
-      const sec = new EntrySecurity(prisma, rep);
+      const sec = new EntrySecurity(prisma, rep, app.get(PlanCatalogService));
       const verdict = await sec.check({
         survey: { id: surveyId, tenantId, security: { tor: true } },
         vendor: null,

@@ -230,7 +230,7 @@ describe('survey management', () => {
     expect(noPw.body.code).toBe('PASSWORD_CONFIRM_REQUIRED');
     const badPw = await http.delete(`/api/surveys/${draft}/permanent`).set(auth).send({ currentPassword: 'wrong-password' }).expect(400);
     expect(badPw.body.code).toBe('PASSWORD_CONFIRM_WRONG');
-    await http.get(`/api/surveys/${draft}`).set(auth).expect(200);
+    expect((await http.get(`/api/surveys/${draft}`).set(auth).expect(409)).body.code).toBe('SURVEY_ARCHIVED');
     await http.delete(`/api/surveys/${draft}/permanent`).set(auth).send({ currentPassword: 'correct-horse-battery' }).expect(204);
     await http.get(`/api/surveys/${draft}`).set(auth).expect(404);
     const log = (await http.get('/api/audit?action=survey.delete_permanent').set(auth).expect(200)).body;
@@ -241,7 +241,7 @@ describe('survey management', () => {
     await http.post(`/api/surveys/${once}/status`).set(auth).send({ status: 'CLOSED' }).expect(201);
     await http.post(`/api/surveys/${once}/archive`).set(auth).expect(200);
     await http.delete(`/api/surveys/${once}/permanent`).set(auth).send({ currentPassword: 'correct-horse-battery' }).expect(409);
-    await http.get(`/api/surveys/${once}`).set(auth).expect(200);
+    expect((await http.get(`/api/surveys/${once}`).set(auth).expect(409)).body.code).toBe('SURVEY_ARCHIVED');
   });
 
   it('lists, searches, renames, duplicates, archives and restores surveys', async () => {
@@ -286,10 +286,35 @@ describe('survey management', () => {
         .expect(200)
     ).body;
     expect(arch.items.map((i: { id: string }) => i.id)).toEqual([id]);
+    // Kunal 2026-12-31: an archived survey cannot be opened (direct URL, API, search) until an admin restores it.
+    const paths = ['', '/draft', '/links', '/versions', '/quotas', '/responses', '/fieldwork', '/supervisor', '/analysis/variables'];
+    paths.push('/invoice', '/quality', '/security', '/phone', '/reportal', '/media', '/changesets', '/qa/runs', '/test-cases');
+    for (const path of paths) {
+      const r = await http.get(`/api/surveys/${id}${path}`).set(auth);
+      expect(r.status, path).toBe(409);
+      expect(r.body.code, path).toBe('SURVEY_ARCHIVED');
+      expect(r.body.message, path).toMatch(/Settings > Archived surveys/);
+    }
+    await http.patch(`/api/surveys/${id}`).set(auth).send({ name: 'Edited while archived' }).expect(409);
+    const found = (await http.get(`/api/search?q=${encodeURIComponent(`pulse 2 ${run}`)}`).set(auth)).body as {
+      surveys?: Array<{ id: string }>;
+    };
+    expect((found.surveys ?? []).map((i) => i.id)).not.toContain(id);
+    const inProject = (await http.get(`/api/projects/${projectId}/surveys`).set(auth).expect(200)).body as Array<{ id: string }>;
+    expect(inProject.map((i) => i.id)).not.toContain(id);
     // ADR 0078: restoring needs the admin's own current password.
     expect((await http.post(`/api/surveys/${id}/restore`).set(auth).send({}).expect(400)).body.code).toBe('PASSWORD_CONFIRM_REQUIRED');
     await http.post(`/api/surveys/${id}/restore`).set(auth).send({ currentPassword: 'nope-nope' }).expect(400);
     await http.post(`/api/surveys/${id}/restore`).set(auth).send({ currentPassword: 'correct-horse-battery' }).expect(200);
+    // Restored: it opens again and is back in All surveys with the status it had.
+    expect((await http.get(`/api/surveys/${id}`).set(auth).expect(200)).body.status).toBe('CLOSED');
+    const back = (
+      await http
+        .get(`/api/surveys?q=${encodeURIComponent(`pulse 2 ${run}`)}`)
+        .set(auth)
+        .expect(200)
+    ).body;
+    expect(back.items.find((i: { id: string }) => i.id === id)).toMatchObject({ status: 'CLOSED' });
 
     const filtered = (await http.get('/api/surveys?status=draft&sort=name&pageSize=2&page=1').set(auth).expect(200)).body;
     expect(filtered.pageSize).toBe(2);
