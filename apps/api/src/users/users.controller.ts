@@ -19,6 +19,7 @@ const dateSchema = z.coerce.date().nullable();
 const surveyIdsSchema = z.array(z.string().min(1).max(64)).max(500);
 
 import { type PlanService } from '../plans/plan.service';
+import { adoptLegacyViewerGrants } from '../viewer/legacy-grants';
 import { type PasswordResetService } from '../auth/password-reset.service';
 
 const createSchema = z.object({
@@ -143,19 +144,13 @@ export class UsersController {
   }
 
   async list(user: AuthUser) {
+    await adoptLegacyViewerGrants(this.prisma, user.tenantId);
     const rows = await this.prisma.user.findMany({
       where: { tenantId: user.tenantId },
-      select: { ...SELECT, _count: { select: { projects: true } }, projects: { select: { projectId: true } } },
+      select: { ...SELECT, _count: { select: { projects: true } }, viewerSurveys: { select: { surveyId: true } } },
       orderBy: { createdAt: 'asc' },
     });
-    // Viewers (ADR 0080): the surveys picked for them, for the survey list on Users & permissions.
-    const viewerProjects = [...new Set(rows.filter((r) => r.role === 'VIEWER').flatMap((r) => r.projects.map((p) => p.projectId)))];
-    const surveys = viewerProjects.length
-      ? await this.prisma.survey.findMany({
-          where: { tenantId: user.tenantId, projectId: { in: viewerProjects }, deletedAt: null },
-          select: { id: true, projectId: true },
-        })
-      : [];
+    // Viewers (ADR 0080, ADR 0085): the surveys ticked for them, for the survey list on Users & permissions.
     // Interviewers (ADR 0082): the surveys assigned to them, which their mobile app lists.
     const interviewerIds = rows.filter((r) => r.role === 'INTERVIEWER').map((r) => r.id);
     const assignments = interviewerIds.length
@@ -164,14 +159,11 @@ export class UsersController {
           select: { interviewerId: true, surveyId: true },
         })
       : [];
-    return rows.map(({ projects, ...r }) => {
-      const mine = new Set(projects.map((p) => p.projectId));
-      return {
-        ...present(r),
-        ...(r.role === 'VIEWER' ? { surveyIds: surveys.filter((s) => mine.has(s.projectId)).map((s) => s.id) } : {}),
-        ...(r.role === 'INTERVIEWER' ? { surveyIds: assignments.filter((a) => a.interviewerId === r.id).map((a) => a.surveyId) } : {}),
-      };
-    });
+    return rows.map(({ viewerSurveys, ...r }) => ({
+      ...present(r),
+      ...(r.role === 'VIEWER' ? { surveyIds: viewerSurveys.map((v) => v.surveyId) } : {}),
+      ...(r.role === 'INTERVIEWER' ? { surveyIds: assignments.filter((a) => a.interviewerId === r.id).map((a) => a.surveyId) } : {}),
+    }));
   }
 
   /**
@@ -188,24 +180,26 @@ export class UsersController {
   }
 
   /**
-   * Give a viewer exactly these surveys (ADR 0080). Every survey has its own project, so the member is added to the
-   * survey's project, which is what limits what they see. Returns the survey ids kept.
+   * Give a viewer exactly these surveys (ADR 0080, ADR 0085). Each pick is stored per survey, so other surveys of
+   * the same project stay hidden; any project membership the member had is removed. Returns the survey ids kept.
    */
   private async setViewerSurveys(user: AuthUser, memberId: string, surveyIds: readonly string[]) {
+    const wanted = [...new Set(surveyIds)];
     const surveys = await this.prisma.survey.findMany({
-      where: { tenantId: user.tenantId, deletedAt: null, id: { in: [...new Set(surveyIds)] } },
-      select: { id: true, projectId: true },
+      where: { tenantId: user.tenantId, deletedAt: null, id: { in: wanted } },
+      select: { id: true },
     });
-    if (surveys.length !== new Set(surveyIds).size) throw new BadRequestException('One of the chosen surveys does not exist');
-    const keep = new Set(surveys.map((s) => s.projectId));
-    await this.prisma.projectMember.deleteMany({ where: { userId: memberId, tenantId: user.tenantId, projectId: { notIn: [...keep] } } });
-    for (const projectId of keep)
-      await this.prisma.projectMember.upsert({
-        where: { projectId_userId: { projectId, userId: memberId } },
+    if (surveys.length !== wanted.length) throw new BadRequestException('One of the chosen surveys does not exist');
+    const keep = surveys.map((s) => s.id);
+    await this.prisma.projectMember.deleteMany({ where: { userId: memberId, tenantId: user.tenantId } });
+    await this.prisma.surveyViewer.deleteMany({ where: { userId: memberId, tenantId: user.tenantId, surveyId: { notIn: keep } } });
+    for (const surveyId of keep)
+      await this.prisma.surveyViewer.upsert({
+        where: { surveyId_userId: { surveyId, userId: memberId } },
         update: {},
-        create: { projectId, userId: memberId, tenantId: user.tenantId, addedById: user.id },
+        create: { surveyId, userId: memberId, tenantId: user.tenantId, addedById: user.id },
       });
-    return surveys.map((s) => s.id);
+    return keep;
   }
 
   /**
@@ -309,6 +303,9 @@ export class UsersController {
       data: { role, projectScope, disabledAt, permissions: permissions ?? null, ...period },
       select: SELECT,
     });
+    // A member who stops being a viewer loses the surveys picked for them as a viewer (ADR 0085).
+    if (before.role === 'VIEWER' && role !== 'VIEWER')
+      await this.prisma.surveyViewer.deleteMany({ where: { tenantId: user.tenantId, userId: id } });
     // ADR 0080: the surveys a viewer may watch, replaced as a whole.
     const surveyIds = input.surveyIds !== undefined ? await this.surveysFor(user, role, id, input.surveyIds) : undefined;
     await this.audit.record(
