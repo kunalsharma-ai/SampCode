@@ -32,6 +32,7 @@ import { friendlyPath } from '@/lib/ids';
 import { ProfileMenu } from '@/components/ProfileMenu';
 import { ViewerStatus } from '@/components/ViewerStatus';
 import { QuickCreate } from '@/components/QuickCreate';
+import { Breadcrumbs, trailFor, type Crumb } from '@/components/Breadcrumbs';
 import { canDo, type OptionKey } from '@/lib/permissions';
 
 interface NavItem {
@@ -189,7 +190,8 @@ export function Shell({
   forViewers,
 }: {
   children: ReactNode;
-  crumbs?: ReactNode;
+  /** The path after Dashboard at the top left of the page; made from the address when left out. */
+  crumbs?: Crumb[];
   forInterviewers?: boolean;
   forViewers?: boolean;
 }) {
@@ -317,7 +319,6 @@ export function Shell({
             {menu.hidden ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
           </button>
           {me && me.role !== 'INTERVIEWER' && me.role !== 'VIEWER' ? <GlobalSearch /> : null}
-          {crumbs ? <nav className="muted small nx-crumbs">{crumbs}</nav> : null}
           <div className="spacer" />
           {me && me.role !== 'VIEWER' ? <QuickCreate me={me} /> : null}
           <ModeToggle />
@@ -336,7 +337,13 @@ export function Shell({
           ) : me?.role === 'VIEWER' && !forViewers ? (
             <ViewerStatus />
           ) : (
-            children
+            <>
+              {/* Viewers and interviewers have no dashboard to go back to. */}
+              {me && me.role !== 'VIEWER' && me.role !== 'INTERVIEWER' ? (
+                <Breadcrumbs trail={crumbs ?? trailFor(path, me.role === 'ADMIN' ? '/settings' : '/settings/appearance')} path={path} />
+              ) : null}
+              {children}
+            </>
           )}
         </main>
       </div>
