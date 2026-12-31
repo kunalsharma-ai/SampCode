@@ -285,15 +285,15 @@ const entries = {
   // ---------------------------------------------------------------- vendors & redirects (survey tab)
   'section.vendors': {
     title: 'Sample vendors',
-    what: 'The panels or suppliers that send respondents to your surveys, with the links respondents are sent back to when they finish, screen out or are over quota.',
+    what: 'The panels or suppliers that send respondents to this survey. Each vendor has a card with its live status against what it was offered: completes against its target, terminates, quota full, quality and security rejects, actual incidence and interview length, and its cost at the offered CPI.',
     how: [
-      'Click "+ Custom vendor" or pick a known vendor.',
-      'Enter its complete, terminate and over-quota redirect links and the ID parameter it uses.',
-      'Save; each survey then gets a vendor link in its Distribution tab.',
-      "Use the Status list on a vendor's row to put it on Hold or Closed: new respondents from it are turned away, those already in can finish. Set it back to Active to reopen.",
+      'Choose a vendor registered on the Companies page. Its details are shown; then fill in its offer per survey country: target group, LOI, IR, the CPI you pay it and the completes you want from it, its contact person and any notes.',
+      'Click "+ Add … to this survey": the vendor gets its own survey link and a card.',
+      "Use the buttons on top of a card to move it up or down, edit the offer, change the vendor's link settings, open its security checks, copy or open its link, see its own report, put it on Hold, Close it or remove it.",
+      'Hold or Close turns new respondents from the vendor away; those already in the survey can finish. Resume lets them in again.',
     ],
-    where: 'Set vendors up before launch, on each survey: every survey has its own vendors, end links and tracking.',
-    tip: 'Use the test link first: test responses never redirect to the vendor.',
+    where: "Vendors are added once the survey is published. The invoice's vendor payouts start from each vendor's offered CPI.",
+    tip: "The report button shows only that vendor's respondents, with a CSV you can send to the vendor.",
   },
   'section.securityChecks': {
     title: 'Security checks for the whole survey',

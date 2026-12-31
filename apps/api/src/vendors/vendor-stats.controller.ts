@@ -1,0 +1,229 @@
+import type { Router } from 'express';
+import { offerCost, offerRowFor, offerTarget, readOffers, type VendorOfferRow } from '@zapx/survey-schema';
+import { NotFoundException } from '../http/errors';
+import type { RouteKit } from '../http/routes';
+import { type PrismaService } from '../common/prisma.service';
+import { type AccessService } from '../common/access.service';
+import type { AuthUser } from '../auth/auth.types';
+import { sortVendors } from './vendors.controller';
+
+/** Days of daily figures in a vendor's report. */
+const DAYS = 14;
+/** Respondent rows listed in a vendor's report (newest first). */
+const REPORT_ROWS = 500;
+/** Completes read for the median interview length. */
+const MAX_ROWS = 20_000;
+
+const QUALITY = new Set(['QUALITY_FAIL', 'SECURITY_REJECT', 'DUPLICATE']);
+const day = (d: Date) => d.toISOString().slice(0, 10);
+const pct = (a: number, b: number) => (b ? Math.round((a / b) * 1000) / 10 : null);
+const median = (xs: number[]) => {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.floor(s.length / 2)]!;
+};
+
+interface Counts {
+  starts: number;
+  completes: number;
+  terminates: number;
+  quotaFull: number;
+  qualityFail: number;
+  inProgress: number;
+}
+const zero = (): Counts => ({ starts: 0, completes: 0, terminates: 0, quotaFull: 0, qualityFail: 0, inProgress: 0 });
+function add(c: Counts, status: string, n: number) {
+  c.starts += n;
+  if (status === 'COMPLETE') c.completes += n;
+  else if (status === 'TERMINATE') c.terminates += n;
+  else if (status === 'QUOTA_FULL') c.quotaFull += n;
+  else if (status === 'IN_PROGRESS') c.inProgress += n;
+  else if (QUALITY.has(status)) c.qualityFail += n;
+}
+
+/**
+ * Live status of every vendor on a survey for its card (ADR 0086): starts, completes against the vendor's
+ * offered completes, terminates, quota full, quality and security rejects, actual incidence and interview
+ * length against the offered IR and LOI, and the cost at the offered CPIs. Test responses are left out.
+ * `report` is one vendor's own report: the same figures, the last 14 days and its respondents only.
+ */
+export class VendorStatsController {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly access: AccessService,
+  ) {}
+
+  private async survey(user: AuthUser, id: string) {
+    const s = await this.prisma.survey.findFirst({ where: { id, ...this.access.surveys(user) }, select: { id: true, projectId: true } });
+    if (!s) throw new NotFoundException('Survey not found');
+    return s;
+  }
+
+  private static figures(
+    offers: VendorOfferRow[],
+    rows: Array<{ country: string | null; status: string; n: number }>,
+    loiSeconds: number | null,
+  ) {
+    const total = zero();
+    const byCountry = new Map<string, Counts>();
+    for (const r of rows) {
+      add(total, r.status, r.n);
+      // Respondents from a country the offer does not list are shown under their own country code.
+      const row = offerRowFor(offers, r.country);
+      const key = row ? row.country : (r.country ?? '').toUpperCase();
+      const c = byCountry.get(key) ?? zero();
+      add(c, r.status, r.n);
+      byCountry.set(key, c);
+    }
+    const completesByCountry: Record<string, number> = {};
+    for (const r of rows)
+      if (r.status === 'COMPLETE')
+        completesByCountry[(r.country ?? '').toUpperCase()] = (completesByCountry[(r.country ?? '').toUpperCase()] ?? 0) + r.n;
+    const money = offerCost(offers, completesByCountry);
+    const target = offerTarget(offers);
+    const countries = [...new Set([...offers.map((o) => o.country), ...byCountry.keys()])].map((country) => {
+      const c = byCountry.get(country) ?? zero();
+      const o = offers.find((x) => x.country === country) ?? null;
+      return {
+        country,
+        offer: o,
+        ...c,
+        incidence: pct(c.completes, c.completes + c.terminates),
+        progress: o?.completes ? pct(c.completes, o.completes) : null,
+      };
+    });
+    return {
+      ...total,
+      target,
+      progress: target ? pct(total.completes, target) : null,
+      incidence: pct(total.completes, total.completes + total.terminates),
+      conversion: pct(total.completes, total.starts),
+      medianLoiMinutes: loiSeconds === null ? null : Math.round((loiSeconds / 60) * 10) / 10,
+      cost: money.cost,
+      cpi: money.cpi,
+      unpricedCompletes: money.unpriced,
+      countries,
+    };
+  }
+
+  /** Every vendor of the survey, in card order. */
+  async list(user: AuthUser, surveyId: string) {
+    const s = await this.survey(user, surveyId);
+    const vendors = sortVendors(await this.prisma.vendor.findMany({ where: { projectId: s.projectId, ...this.access.vendors(user) } }));
+    const real = { surveyId, isTest: false };
+    const [grouped, done] = await Promise.all([
+      this.prisma.response.groupBy({
+        by: ['vendorId', 'country', 'status'],
+        where: { ...real, vendorId: { not: null } },
+        _count: { _all: true },
+      }),
+      this.prisma.response.findMany({
+        where: { ...real, status: 'COMPLETE', vendorId: { not: null } },
+        select: { vendorId: true, startedAt: true, completedAt: true },
+        orderBy: { startedAt: 'desc' },
+        take: MAX_ROWS,
+      }),
+    ]);
+    return {
+      generatedAt: new Date(),
+      vendors: vendors.map((v) => {
+        const lengths = done
+          .filter((r) => r.vendorId === v.id && r.completedAt)
+          .map((r) => (r.completedAt!.getTime() - r.startedAt.getTime()) / 1000)
+          .filter((x) => x > 0 && x < 86_400);
+        const rows = grouped.filter((g) => g.vendorId === v.id).map((g) => ({ country: g.country, status: g.status, n: g._count._all }));
+        return { vendorId: v.id, ...VendorStatsController.figures(readOffers(v.offers), rows, median(lengths)) };
+      }),
+    };
+  }
+
+  /** One vendor's own report: its figures, its last 14 days and its respondents (newest first). */
+  async report(user: AuthUser, surveyId: string, vendorId: string) {
+    const s = await this.survey(user, surveyId);
+    const v = await this.prisma.vendor.findFirst({ where: { id: vendorId, projectId: s.projectId, ...this.access.vendors(user) } });
+    if (!v) throw new NotFoundException('Vendor not found');
+    const real = { surveyId, isTest: false, vendorId };
+    const since = new Date(Date.now() - (DAYS - 1) * 86_400_000);
+    since.setUTCHours(0, 0, 0, 0);
+    const [grouped, done, recent, respondents] = await Promise.all([
+      this.prisma.response.groupBy({ by: ['country', 'status'], where: real, _count: { _all: true } }),
+      this.prisma.response.findMany({
+        where: { ...real, status: 'COMPLETE' },
+        select: { startedAt: true, completedAt: true },
+        orderBy: { startedAt: 'desc' },
+        take: MAX_ROWS,
+      }),
+      this.prisma.response.findMany({
+        where: { ...real, startedAt: { gte: since } },
+        select: { startedAt: true, status: true, completedAt: true },
+        take: MAX_ROWS,
+      }),
+      this.prisma.response.findMany({
+        where: real,
+        select: {
+          id: true,
+          uid: true,
+          country: true,
+          status: true,
+          outcomeReason: true,
+          startedAt: true,
+          completedAt: true,
+          durationMs: true,
+          reviewState: true,
+        },
+        orderBy: { startedAt: 'desc' },
+        take: REPORT_ROWS,
+      }),
+    ]);
+    const lengths = done
+      .map((r) => (r.completedAt ? (r.completedAt.getTime() - r.startedAt.getTime()) / 1000 : -1))
+      .filter((x) => x > 0 && x < 86_400);
+    const daily = new Map<string, { date: string; starts: number; completes: number; terminates: number }>();
+    for (let i = 0; i < DAYS; i++) {
+      const d = day(new Date(since.getTime() + i * 86_400_000));
+      daily.set(d, { date: d, starts: 0, completes: 0, terminates: 0 });
+    }
+    for (const r of recent) {
+      const e = daily.get(day(r.startedAt));
+      if (e) {
+        e.starts++;
+        if (r.status === 'TERMINATE') e.terminates++;
+      }
+      const c = r.status === 'COMPLETE' && r.completedAt ? daily.get(day(r.completedAt)) : undefined;
+      if (c) c.completes++;
+    }
+    const total = grouped.reduce((t, g) => t + g._count._all, 0);
+    return {
+      generatedAt: new Date(),
+      vendor: { id: v.id, name: v.name, code: v.code, contactPerson: v.contactPerson, offerNotes: v.offerNotes },
+      ...VendorStatsController.figures(
+        readOffers(v.offers),
+        grouped.map((g) => ({ country: g.country, status: g.status, n: g._count._all })),
+        median(lengths),
+      ),
+      daily: [...daily.values()],
+      respondents: respondents.map((r) => ({
+        ...r,
+        loiMinutes: r.completedAt ? Math.round(((r.completedAt.getTime() - r.startedAt.getTime()) / 60_000) * 10) / 10 : null,
+      })),
+      respondentsShown: respondents.length,
+      respondentsTotal: total,
+    };
+  }
+}
+
+/** Express routes of VendorStatsController (mounted by src/http/app.ts). */
+export function vendorStatsControllerRoutes(r: Router, c: VendorStatsController, kit: RouteKit) {
+  r.get(
+    '/api/surveys/:id/vendor-stats',
+    ...kit.route({ controller: 'VendorStatsController', handler: 'list', method: 'get' }, (req) =>
+      c.list(req.user as AuthUser, req.params.id),
+    ),
+  );
+  r.get(
+    '/api/surveys/:id/vendor-stats/:vendorId',
+    ...kit.route({ controller: 'VendorStatsController', handler: 'report', method: 'get' }, (req) =>
+      c.report(req.user as AuthUser, req.params.id, req.params.vendorId),
+    ),
+  );
+}

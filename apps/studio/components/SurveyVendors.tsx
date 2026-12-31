@@ -18,8 +18,9 @@ import { InfoTip } from '@/components/neon/InfoTip';
 import { PROJECT_CATEGORIES } from '@/lib/categories';
 import { isClientKind, isVendorKind, type Company } from '@/lib/companies';
 import { VendorLinkPair, useSurveyLinks } from '@/components/SurveyShare';
+import { OfferForm, VendorCard, useVendorStats, type OfferCountry, type OfferVendor } from '@/components/VendorCards';
 import { cleanMap } from '@/components/RedirectRules';
-import { VENDOR_REQUIRED_LINKS, vendorCompanyGaps } from '@zapx/survey-schema';
+import { VENDOR_REQUIRED_LINKS, vendorCompanyGaps, type VendorOfferRow } from '@zapx/survey-schema';
 
 interface ProjectInfo {
   id: string;
@@ -34,18 +35,25 @@ export function SurveyVendors({
   surveyId,
   published = false,
   readOnly: readOnlyProp,
+  languages = [],
+  onSecurity,
 }: {
   projectId: string;
   surveyId: string;
   published?: boolean;
   /** ADR 0072: without Edit of Vendors & distribution the tab is read only. */
   readOnly?: boolean;
+  /** The survey's languages (main language first), offered in the vendor offer's Language column. */
+  languages?: string[];
+  /** A vendor card's shield: show that vendor's security checks on this survey (ADR 0075). */
+  onSecurity?: (vendorId: string) => void;
 }) {
   const confirm = useConfirm();
   const me = useMe();
   const readOnly = readOnlyProp ?? me?.role === 'VIEWER';
   const [project, setProject] = useState<ProjectInfo | null>(null);
-  const [vendors, setVendors] = useState<Vendor[]>([]);
+  const [vendors, setVendors] = useState<OfferVendor[]>([]);
+  const [countries, setCountries] = useState<OfferCountry[]>([]);
   const [editing, setEditing] = useState<VendorDraft | null>(null);
   const [defaults, setDefaults] = useState<Layer | null>(null);
   const [showDefaults, setShowDefaults] = useState(false);
@@ -56,11 +64,21 @@ export function SurveyVendors({
   /** The vendor whose unique survey link is shown (set right after adding one, or by its Link button). */
   const [linkFor, setLinkFor] = useState<string | null>(null);
   const surveyLinks = useSurveyLinks(surveyId);
+  const stats = useVendorStats(surveyId);
+  const loadCountries = useCallback(async () => {
+    try {
+      const c = await api<{ list: OfferCountry[] }>(`/surveys/${surveyId}/countries`);
+      setCountries(c.list.map((x) => ({ code: x.code, name: x.name, target: x.target })));
+    } catch {
+      setCountries([]);
+    }
+  }, [surveyId]);
 
   const load = useCallback(async () => {
     try {
       setProject(await api<ProjectInfo>(`/projects/${projectId}`));
-      setVendors(await api<Vendor[]>(`/projects/${projectId}/vendors`));
+      setVendors(await api<OfferVendor[]>(`/projects/${projectId}/vendors`));
+      void loadCountries();
       const d = { ...emptyLayer(), ...(await api<Layer>(`/projects/${projectId}/redirect-defaults`)) };
       setDefaults(d);
       // No default links yet: show the editor straight away so every survey gets its own.
@@ -68,7 +86,7 @@ export function SurveyVendors({
     } catch (e) {
       setError(e);
     }
-  }, [projectId]);
+  }, [projectId, loadCountries]);
   useEffect(() => {
     void load();
     void api<Company[]>('/companies').then(setCompanies, () => setCompanies([]));
@@ -90,7 +108,7 @@ export function SurveyVendors({
    * Built-in presets open the vendor editor. A vendor from the Companies page is added as registered there
    * (its details are shown, not typed again), and its unique survey link is shown straight away.
    */
-  const addVendor = async () => {
+  const addVendor = async (offer?: { contactPerson: string; offers: VendorOfferRow[]; offerNotes: string }) => {
     if (vendorPick === 'preset:sampledge') setEditing({ ...emptyVendor(), name: 'Sampledge', code: 'SE', ...presetSampledge() });
     else if (vendorPick === 'preset:samptrek') setEditing({ ...emptyVendor(), name: 'SampTrek', code: 'PX', integration: 'PROJEXA' });
     else {
@@ -106,10 +124,12 @@ export function SurveyVendors({
             statusWords: cleanMap(c.statusWords ?? {}),
             uidParam: c.uidParam || 'uid',
             companyId: c.id,
+            ...(offer ?? {}),
           },
         });
         await load();
         await surveyLinks.reload();
+        void stats.reload();
         setLinkFor(created.id);
       } catch (e) {
         setError(e);
@@ -135,6 +155,40 @@ export function SurveyVendors({
     try {
       const updated = await api<Vendor>(`/vendors/${v.id}/status`, { method: 'PUT', body: { status } });
       setVendors((list) => list.map((x) => (x.id === v.id ? { ...x, status: updated.status ?? status } : x)));
+    } catch (e) {
+      setError(e);
+    }
+  };
+
+  /** Move a vendor's card up or down (saved for everyone). */
+  const move = async (i: number, dir: -1 | 1) => {
+    const j = i + dir;
+    if (j < 0 || j >= vendors.length) return;
+    const ids = vendors.map((v) => v.id);
+    [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    setVendors((list) => ids.map((id) => list.find((v) => v.id === id)!));
+    try {
+      setVendors(await api<OfferVendor[]>(`/projects/${projectId}/vendors/order`, { method: 'PUT', body: { ids } }));
+    } catch (e) {
+      setError(e);
+      await load();
+    }
+  };
+
+  const removeVendor = async (v: Vendor) => {
+    if (
+      !(await confirm({
+        title: `Delete vendor ${v.name}?`,
+        message: 'Its links stop working; its history is kept.',
+        confirmLabel: 'Delete',
+        tone: 'danger',
+      }))
+    )
+      return;
+    try {
+      await api(`/vendors/${v.id}`, { method: 'DELETE' });
+      if (editing?.id === v.id) setEditing(null);
+      await load();
     } catch (e) {
       setError(e);
     }
@@ -244,7 +298,15 @@ export function SurveyVendors({
           ) : null}
         </div>
         {picked && !readOnly ? (
-          <VendorDetails company={picked} busy={adding} onAdd={() => void addVendor()} onCancel={() => setVendorPick('')} />
+          <VendorDetails
+            company={picked}
+            busy={adding}
+            countries={countries}
+            others={vendors}
+            languages={languages}
+            onAdd={(offer) => void addVendor(offer)}
+            onCancel={() => setVendorPick('')}
+          />
         ) : null}
         {incomplete.length && !readOnly ? (
           <p className="muted small" style={{ margin: 0 }} data-testid="vendors-incomplete">
@@ -266,97 +328,38 @@ export function SurveyVendors({
         ) : null}
         {vendors.length ? (
           <p className="muted small" style={{ margin: 0 }}>
-            Status: <strong>Active</strong> lets the vendor&apos;s sample in, <strong>Hold</strong> stops new respondents for now,{' '}
-            <strong>Closed</strong> ends sampling from the vendor. On Hold or Closed, new respondents get the vendor&apos;s over quota end
-            link (or a thank-you page); respondents already in the survey can finish.
+            Each card shows the vendor&apos;s live status against its offer. <strong>Hold</strong> stops new respondents for now,{' '}
+            <strong>Close</strong> ends sampling from the vendor: new respondents get the vendor&apos;s over quota end link (or a thank-you
+            page); respondents already in the survey can finish.
           </p>
         ) : null}
-        <table className="data">
-          <tbody>
-            {vendors.map((v) => (
-              <tr key={v.id}>
-                <td>
-                  <strong>{v.name}</strong> <span className="mono muted">vid={v.code}</span>
-                </td>
-                <td data-testid={`vendor-status-${v.code}`}>
-                  {readOnly ? (
-                    <span className={`badge ${VENDOR_STATUS[v.status ?? 'ACTIVE'].tone}`}>{VENDOR_STATUS[v.status ?? 'ACTIVE'].label}</span>
-                  ) : (
-                    <span className="row" style={{ display: 'inline-flex', gap: 6 }}>
-                      <span className={`badge ${VENDOR_STATUS[v.status ?? 'ACTIVE'].tone}`} aria-hidden="true">
-                        ●
-                      </span>
-                      <select
-                        aria-label={`Status of ${v.name}`}
-                        title={VENDOR_STATUS[v.status ?? 'ACTIVE'].hint}
-                        value={v.status ?? 'ACTIVE'}
-                        onChange={(e) => void setStatus(v, e.target.value as VendorStatus)}
-                      >
-                        {(Object.keys(VENDOR_STATUS) as VendorStatus[]).map((k) => (
-                          <option key={k} value={k}>
-                            {VENDOR_STATUS[k].label}
-                          </option>
-                        ))}
-                      </select>
-                    </span>
-                  )}
-                </td>
-                <td>
-                  {v.integration === 'PROJEXA' ? (
-                    <span className="badge">SampTrek</span>
-                  ) : v.integration === 'SAMPLEON' ? (
-                    <span className="badge">SampAudience</span>
-                  ) : (
-                    <span className="badge">{v.redirectMode.toLowerCase()}</span>
-                  )}
-                  {v.requireSignedEntry ? <span className="badge good"> signed entry</span> : null}
-                  {v.callbackUrl ? <span className="badge"> callbacks</span> : null}
-                </td>
-                <td>
-                  <button
-                    className="link"
-                    aria-expanded={linkFor === v.id}
-                    aria-label={`Survey link for ${v.name}`}
-                    onClick={() => {
-                      setLinkFor(linkFor === v.id ? null : v.id);
-                      void surveyLinks.reload();
-                    }}
-                  >
-                    Survey link
-                  </button>{' '}
-                  <button className="link" onClick={() => setEditing(v)}>
-                    Edit
-                  </button>{' '}
-                  {!readOnly ? (
-                    <button
-                      className="link"
-                      onClick={async () => {
-                        if (
-                          !(await confirm({
-                            title: `Delete vendor ${v.name}?`,
-                            message: 'Its links stop working; its history is kept.',
-                            confirmLabel: 'Delete',
-                            tone: 'danger',
-                          }))
-                        )
-                          return;
-                        try {
-                          await api(`/vendors/${v.id}`, { method: 'DELETE' });
-                          if (editing?.id === v.id) setEditing(null);
-                          await load();
-                        } catch (e) {
-                          setError(e);
-                        }
-                      }}
-                    >
-                      Delete
-                    </button>
-                  ) : null}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="stack sc-vcards" style={{ gap: 12 }}>
+          {vendors.map((v, i) => (
+            <VendorCard
+              key={v.id}
+              vendor={v}
+              stat={stats.stats?.find((x) => x.vendorId === v.id) ?? null}
+              link={surveyLinks.links?.live.find((l) => l.vendorId === v.id || l.code === v.code)}
+              countries={countries}
+              others={vendors.filter((x) => x.id !== v.id)}
+              languages={languages}
+              first={i === 0}
+              last={i === vendors.length - 1}
+              readOnly={readOnly}
+              highlight={linkFor === v.id}
+              surveyId={surveyId}
+              onMove={(dir) => void move(i, dir)}
+              onStatus={(st) => void setStatus(v, st)}
+              onDelete={() => void removeVendor(v)}
+              onSettings={() => setEditing(v)}
+              onSecurity={onSecurity ? () => onSecurity(v.id) : undefined}
+              onOfferSaved={(u) => {
+                setVendors((list) => list.map((x) => (x.id === u.id ? { ...x, ...u } : x)));
+                void stats.reload();
+              }}
+            />
+          ))}
+        </div>
         {linkFor ? (
           <VendorSurveyLink vendor={vendors.find((v) => v.id === linkFor)} links={surveyLinks.links} onClose={() => setLinkFor(null)} />
         ) : null}
@@ -429,12 +432,18 @@ export function SurveyVendors({
 function VendorDetails({
   company: c,
   busy,
+  countries,
+  others,
+  languages,
   onAdd,
   onCancel,
 }: {
   company: Company;
   busy: boolean;
-  onAdd: () => void;
+  countries: OfferCountry[];
+  others: OfferVendor[];
+  languages: string[];
+  onAdd: (offer: { contactPerson: string; offers: VendorOfferRow[]; offerNotes: string }) => void;
   onCancel: () => void;
 }) {
   return (
@@ -470,12 +479,25 @@ function VendorDetails({
       <p className="muted small" style={{ margin: 0 }}>
         These details come from the vendor&apos;s registration. After adding, the vendor gets its own survey link.
       </p>
-      <div className="row" style={{ gap: 6 }}>
-        <button className="primary" onClick={onAdd} disabled={busy}>
-          {busy ? 'Adding…' : `+ Add ${c.name} to this survey`}
-        </button>
-        <button onClick={onCancel}>Cancel</button>
-      </div>
+      <h3 style={{ margin: '4px 0 0' }}>Offer to {c.name} for this survey</h3>
+      <p className="muted small" style={{ margin: 0 }}>
+        Per survey country: who to send, the interview length (LOI) and incidence (IR) you expect, the cost per complete (CPI) you pay this
+        vendor and how many completes you want from it. The vendor&apos;s card tracks its completes against this, and the invoice uses the
+        CPI for the vendor&apos;s payout.
+      </p>
+      <OfferForm
+        vendorName={c.name}
+        countries={countries}
+        saved={[]}
+        others={others}
+        languages={languages}
+        contactDefault={c.contactName ?? ''}
+        notesDefault=""
+        submitLabel={busy ? 'Adding…' : `+ Add ${c.name} to this survey`}
+        busy={busy}
+        onSubmit={onAdd}
+        onCancel={onCancel}
+      />
     </div>
   );
 }

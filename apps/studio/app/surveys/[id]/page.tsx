@@ -228,6 +228,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   const router = useRouter();
   const [survey, setSurvey] = useState<SurveyDetail | null>(null);
   const [draft, setDraft] = useState<DraftVersion | null>(null);
+  const [securityVendor, setSecurityVendor] = useState<{ vendorId: string; at: number } | null>(null);
   const [def, setDef] = useState<SurveyDefinition | null>(null);
   const [dirty, setDirty] = useState(false);
   const [pres, setPres] = useState<Presentation>(defaultPresentation());
@@ -866,7 +867,18 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         />
       ) : null}
       {tab === 'vendors' && isLive && tabAllowed('vendors') ? (
-        <SurveyVendors projectId={survey.projectId} surveyId={id} published={isLive} readOnly={readOnlyFor('vendors')} />
+        <SurveyVendors
+          projectId={survey.projectId}
+          surveyId={id}
+          published={isLive}
+          readOnly={readOnlyFor('vendors')}
+          languages={[def?.language, ...pres.languages.map((l) => l.tag)].filter((t): t is string => !!t)}
+          onSecurity={(vendorId) => {
+            // ADR 0086: a vendor card's shield opens that vendor's security checks on this survey.
+            setSecurityVendor({ vendorId, at: Date.now() });
+            setTab('security');
+          }}
+        />
       ) : null}
       {tab === 'build' || tab === 'json' ? (
         // Kunal 2026-12-26: no Logic check pane beside the editor, so the question card runs to the right edge.
@@ -1008,7 +1020,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         </div>
       ) : null}
       {tab === 'security' && isLive && tabAllowed('security') ? (
-        <SurveySecurity surveyId={id} published={isLive} readOnly={readOnlyFor('vendors')} />
+        <SurveySecurity surveyId={id} published={isLive} readOnly={readOnlyFor('vendors')} vendorScope={securityVendor} />
       ) : null}
     </Shell>
   );

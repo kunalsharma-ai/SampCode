@@ -20,6 +20,8 @@ import {
   invoiceTotals,
   money,
   nextInvoiceNumber,
+  offerCost,
+  readOffers,
 } from '@zapx/survey-schema';
 import { SimplePdf } from './simple-pdf';
 import { assertNotArchived } from '../surveys/archived';
@@ -138,17 +140,27 @@ export class InvoicesController {
 
   /** Counted completes (no tests), in total and per vendor, with the vendors' names. */
   private async facts(survey: Survey) {
-    const rows = await this.prisma.response.groupBy({
-      by: ['vendorId'],
+    const byCountry = await this.prisma.response.groupBy({
+      by: ['vendorId', 'country'],
       where: { surveyId: survey.id, isTest: false, status: 'COMPLETE' },
       _count: { _all: true },
     });
     const vendors = await this.prisma.vendor.findMany({
       where: { projectId: survey.projectId },
-      select: { id: true, name: true, deletedAt: true },
+      select: { id: true, name: true, deletedAt: true, offers: true },
       orderBy: { createdAt: 'asc' },
     });
-    const byVendor = new Map(rows.map((r) => [r.vendorId ?? null, r._count._all]));
+    const byVendor = new Map<string | null, number>();
+    const countriesOf = new Map<string, Record<string, number>>();
+    for (const r of byCountry) {
+      byVendor.set(r.vendorId ?? null, (byVendor.get(r.vendorId ?? null) ?? 0) + r._count._all);
+      if (!r.vendorId) continue;
+      const m = countriesOf.get(r.vendorId) ?? {};
+      const cc = (r.country ?? '').toUpperCase();
+      m[cc] = (m[cc] ?? 0) + r._count._all;
+      countriesOf.set(r.vendorId, m);
+    }
+    const rows = [...byVendor.values()].map((n) => ({ _count: { _all: n } }));
     const project = await this.prisma.project.findUnique({
       where: { id: survey.projectId },
       select: { name: true, client: true, clientId: true },
@@ -158,7 +170,11 @@ export class InvoicesController {
       directCompletes: byVendor.get(null) ?? 0,
       vendors: vendors
         .filter((v) => !v.deletedAt || byVendor.has(v.id))
-        .map((v) => ({ vendorId: v.id, name: v.name, completes: byVendor.get(v.id) ?? 0 })),
+        .map((v) => {
+          // ADR 0086: what the vendor was offered per country when it was added, priced at its completes per country.
+          const offer = offerCost(readOffers(v.offers), countriesOf.get(v.id) ?? {});
+          return { vendorId: v.id, name: v.name, completes: byVendor.get(v.id) ?? 0, offerCpi: offer.cpi, offerCost: offer.cost };
+        }),
       project: { name: project?.name ?? '', client: project?.client ?? null, clientId: project?.clientId ?? null },
     };
   }
@@ -226,7 +242,7 @@ export class InvoicesController {
       notes: null,
       vendorPayouts: facts.vendors
         .filter((v) => v.completes > 0)
-        .map((v) => ({ vendorId: v.vendorId, name: v.name, completes: v.completes, cpi: 0, paid: false })),
+        .map((v) => ({ vendorId: v.vendorId, name: v.name, completes: v.completes, cpi: v.offerCpi ?? 0, paid: false })),
       sentAt: null,
       paidAt: null,
     };

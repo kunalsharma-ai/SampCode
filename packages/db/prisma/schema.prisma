@@ -513,6 +513,15 @@ model Vendor {
   statusChangedAt     DateTime?
   /// Security checks for this vendor on this survey (ADR 0075), {checkKey: true|false}; missing = inherit. Highest precedence.
   security            Json               @default("{}")
+  /// What the vendor is offered on this survey (ADR 0086), asked when it is added: [{country, language,
+  /// targetGroup, loi, ir, cpi, completes}] per survey country (@zapx/survey-schema vendorOfferRowSchema).
+  offers              Json               @default("[]")
+  /// The person at the vendor who handles this survey (defaults to the company's contact person).
+  contactPerson       String?
+  /// Free notes for the vendor's offer.
+  offerNotes          String?
+  /// Position of the vendor's card in the survey's Vendors list (move up/down). Null = after the ordered ones, oldest first.
+  sortOrder           Int?
   /// Shared secret for signed entry links and signed redirects.
   secret              String
   /// The vendor company of the organization's company list this vendor was added from (Companies page).

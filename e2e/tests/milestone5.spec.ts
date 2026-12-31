@@ -73,6 +73,10 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   await page.getByLabel('Vendor to add', { exact: true }).selectOption({ label: 'Panel (vid=PN)' });
   // Its registered details are shown, then it is added as registered (2026-12-30).
   await expect(page.getByTestId('vendor-details')).toContainText('ravi@panel.test');
+  // The offer is asked at addition (ADR 0086): CPI and completes per survey country.
+  const offer = page.getByTestId('vendor-offer-form');
+  await offer.locator('input[aria-label^="CPI for"]').first().fill('2');
+  await offer.locator('input[aria-label^="Completes for"]').first().fill('50');
   await page.getByRole('button', { name: '+ Add Panel to this survey' }).click();
   // First: the vendor list. Added after launch, the vendor also joins the survey's country, which lists it too.
   await expect(page.getByRole('cell', { name: /Panel vid=PN/ }).first()).toBeVisible();
