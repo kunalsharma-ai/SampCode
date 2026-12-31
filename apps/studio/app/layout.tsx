@@ -12,6 +12,7 @@ import './neon-pages.css';
 import './reports.css';
 import './sampcode-revamp.css';
 import './survey-status.css';
+import './support.css';
 
 export const metadata = {
   title: 'SampCode',

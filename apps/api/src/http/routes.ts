@@ -24,6 +24,8 @@ export type ApiRequest = Request & {
   user?: AuthUser;
   entitlements?: Entitlements;
   file?: { originalname: string; mimetype: string; size: number; buffer: Buffer };
+  /** Files of a route declared with `uploads` (several files in one field). */
+  files?: Array<{ originalname: string; mimetype: string; size: number; buffer: Buffer }>;
   rawBody?: Buffer;
 };
 
@@ -49,6 +51,8 @@ export interface RouteOptions {
   throttle?: ThrottleLimit | false;
   /** Accept one multipart file in this field (kept in memory, see multer limits). */
   upload?: { field: string; limits?: multer.Options['limits'] };
+  /** Accept up to `maxCount` multipart files in this field, plus text fields (support tickets). */
+  uploads?: { field: string; maxCount: number; limits?: multer.Options['limits'] };
   guards?: RequestGuard[];
   /** Headers set on a successful answer. */
   headers?: Array<[string, string]>;
@@ -125,6 +129,12 @@ export function createRouteKit(deps: { auth: Authenticator; throttleStore: Throt
       for (const g of o.guards ?? []) chain.push(step(async (req) => void (await g.canActivate(req))));
       if (o.upload) {
         const upload = multer({ storage: multer.memoryStorage(), limits: o.upload.limits }).single(o.upload.field);
+        chain.push((req, res, next) =>
+          upload(req, res, (err?: unknown) => (err ? fail(uploadError(err), req as ApiRequest, res, next) : next())),
+        );
+      }
+      if (o.uploads) {
+        const upload = multer({ storage: multer.memoryStorage(), limits: o.uploads.limits }).array(o.uploads.field, o.uploads.maxCount);
         chain.push((req, res, next) =>
           upload(req, res, (err?: unknown) => (err ? fail(uploadError(err), req as ApiRequest, res, next) : next())),
         );

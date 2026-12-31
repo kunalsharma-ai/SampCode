@@ -1,0 +1,388 @@
+/* Support Assistance (Kunal 2026-12-30, ADR 0079): FAQ, chat, tickets and the support team's inbox. */
+
+/* Unread count in the left menu and on tabs. */
+.nx-nav-badge {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--q-bad);
+  color: #fff;
+  font-size: var(--q-text-xs);
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+.tabs button .nx-nav-badge {
+  margin-left: 6px;
+}
+.badge.info {
+  color: var(--q-info);
+  background: var(--q-info-soft);
+  border-color: transparent;
+}
+
+.support-link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--q-accent-text, var(--q-accent));
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  box-shadow: none;
+}
+.support-link-btn:hover {
+  background: none;
+  text-decoration: none;
+}
+
+/* ---- FAQ */
+.support-search-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--q-accent) 35%, var(--q-border));
+  background: var(--q-surface);
+}
+.support-search-box:focus-within {
+  border-color: var(--q-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--q-accent) 22%, transparent);
+}
+.support-search-box input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-size: 1.02rem;
+  padding: 10px 0;
+  box-shadow: none;
+  outline: none;
+}
+.support-areas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.support-areas button {
+  padding: 4px 12px;
+  border-radius: 99px;
+  font-size: var(--q-text-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.support-areas button.is-active {
+  color: var(--q-on-accent);
+  background: var(--q-gradient, var(--q-accent));
+  border-color: transparent;
+}
+.support-area-title {
+  margin: 8px 0 2px;
+  font-size: var(--q-text-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--q-text-muted);
+}
+.support-faq-item {
+  border: 1px solid var(--q-border);
+  border-radius: 12px;
+  background: var(--q-surface);
+  overflow: hidden;
+}
+.support-faq-item.is-open {
+  border-color: color-mix(in srgb, var(--q-accent) 45%, var(--q-border));
+}
+.support-faq-q {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  font-weight: 600;
+  box-shadow: none;
+}
+.support-faq-q svg {
+  flex-shrink: 0;
+  transition: transform var(--q-dur-fast, 0.15s) var(--q-ease, ease);
+}
+.support-faq-item.is-open .support-faq-q svg {
+  transform: rotate(180deg);
+}
+.support-faq-a {
+  padding: 0 14px 14px;
+}
+.support-steps {
+  margin: 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 4px;
+}
+.support-faq-link {
+  font-weight: 600;
+}
+.support-still {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* ---- Chat */
+.support-agent-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  color: var(--q-on-accent);
+  background: var(--q-gradient, var(--q-accent));
+  flex-shrink: 0;
+}
+.support-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 220px;
+  max-height: min(56vh, 560px);
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--q-border);
+  background: color-mix(in srgb, var(--q-surface-2) 70%, transparent);
+}
+.support-thread-empty {
+  margin: auto;
+  max-width: 420px;
+  text-align: center;
+}
+.support-msg {
+  max-width: min(78%, 620px);
+  align-self: flex-start;
+}
+.support-msg.mine {
+  align-self: flex-end;
+  text-align: right;
+}
+.support-msg-meta {
+  color: var(--q-text-muted);
+  margin-bottom: 3px;
+}
+.support-msg-body {
+  display: inline-block;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 9px 13px;
+  border-radius: 14px 14px 14px 4px;
+  background: var(--q-surface);
+  border: 1px solid var(--q-border);
+}
+.support-msg.from-support .support-msg-body {
+  border-color: color-mix(in srgb, var(--q-accent) 40%, var(--q-border));
+  background: color-mix(in srgb, var(--q-accent) 10%, var(--q-surface));
+}
+.support-msg.mine .support-msg-body {
+  border-radius: 14px 14px 4px 14px;
+  color: var(--q-on-accent);
+  background: var(--q-gradient, var(--q-accent));
+  border-color: transparent;
+}
+.support-composer {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+.support-composer textarea {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+}
+
+/* ---- Tickets */
+.support-warn {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 12px;
+  color: var(--q-text);
+  background: var(--q-warn-soft);
+  border: 1px solid color-mix(in srgb, var(--q-warn) 45%, transparent);
+}
+.support-warn svg {
+  color: var(--q-warn);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.support-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.support-files li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.support-priority {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.support-priority legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.support-priority-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+}
+.support-priority-opt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--q-border);
+  background: var(--q-surface);
+  cursor: pointer;
+  border-left: 4px solid var(--prio, var(--q-border));
+}
+.support-priority-opt input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.support-priority-opt:focus-within {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--q-accent) 25%, transparent);
+}
+.support-priority-opt.is-active {
+  border-color: var(--prio);
+  background: color-mix(in srgb, var(--prio) 10%, var(--q-surface));
+}
+.p-low {
+  --prio: var(--q-info);
+}
+.p-medium {
+  --prio: var(--q-good);
+}
+.p-high {
+  --prio: var(--q-warn);
+}
+.p-urgent {
+  --prio: var(--q-bad);
+}
+.support-prio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: var(--q-text-sm);
+}
+.support-prio::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--prio);
+}
+.support-table-wrap {
+  overflow-x: auto;
+}
+.support-tickets td {
+  vertical-align: top;
+}
+.support-ticket-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--q-surface-2);
+}
+.support-raised-icon {
+  color: var(--q-good);
+  background: var(--q-good-soft);
+}
+.support-raised {
+  max-width: 520px;
+}
+
+/* ---- Support inbox */
+.support-inbox-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .support-inbox-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.support-inbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 8px;
+}
+.support-inbox-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'who side' 'last last';
+  gap: 2px 8px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: left;
+  box-shadow: none;
+}
+.support-inbox-row:hover {
+  background: color-mix(in srgb, var(--q-accent) 8%, transparent);
+}
+.support-inbox-row.is-active {
+  border-color: color-mix(in srgb, var(--q-accent) 45%, var(--q-border));
+  background: color-mix(in srgb, var(--q-accent) 12%, transparent);
+}
+.support-inbox-row.has-unread strong {
+  color: var(--q-accent-text, var(--q-accent));
+}
+.support-inbox-who {
+  grid-area: who;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.support-inbox-last {
+  grid-area: last;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.support-inbox-side {
+  grid-area: side;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--q-text-muted);
+}
+.support-inbox-side .nx-nav-badge {
+  margin-left: 0;
+}
