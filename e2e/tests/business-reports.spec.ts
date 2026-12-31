@@ -33,7 +33,7 @@ test('reports: one left menu entry, overall report with filters and columns, oth
   // Data: a client, a survey with two vendors, and a few real respondents (completes and terminates).
   const headers = { 'x-zapx-csrf': '1' };
   const client = await page.request.post('/api/companies', {
-    data: { kind: 'CLIENT', name: 'Acme Foods', contactName: 'Riya Sen' },
+    data: { kind: 'CLIENT', name: 'Acme Foods', contactName: 'Riya Sen', projectManager: 'Priya Nair' },
     headers,
   });
   expect(client.ok(), await client.text()).toBe(true);
@@ -91,7 +91,10 @@ test('reports: one left menu entry, overall report with filters and columns, oth
   await expect(page.getByTestId('report-total')).toContainText('Total');
   // No invoice yet: money columns are empty, and the note says why.
   await expect(page.getByTestId('report-notes')).toContainText('invoice');
-  await expect(page.getByTestId('filter-projectManager')).toBeDisabled();
+  // ADR 0089: the project manager saved on the client is a filter choice.
+  await page.getByTestId('filter-projectManagers').click();
+  await expect(page.getByRole('dialog', { name: 'Project manager' }).getByText('Priya Nair')).toBeVisible();
+  await page.getByRole('dialog', { name: 'Project manager' }).getByRole('button', { name: 'Done' }).click();
   await shot(page, 'reports-01-overall', true);
 
   // Filter by vendor and run again.
@@ -188,8 +191,8 @@ test('reports: one left menu entry, overall report with filters and columns, oth
   expect(await filterIds()).toEqual([
     'filter-clients',
     'filter-contacts',
-    'filter-projectManager',
-    'filter-salesPerson',
+    'filter-projectManagers',
+    'filter-salesPeople',
     'filter-projects',
     'filter-categories',
   ]);

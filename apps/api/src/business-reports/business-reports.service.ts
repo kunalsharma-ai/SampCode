@@ -12,8 +12,8 @@
  * Counts come from Response (real interviews only, test links left out) started inside the date range, plus entry
  * rejections that never became an interview (RedirectEvent without a response), which count as gross clicks only.
  * Money comes only from survey invoices (ADR 0070, SurveyInvoice): a survey without a saved invoice has no revenue
- * or payout, shown as empty, never as 0. SampCode keeps no project manager or sales person, so those filters are
- * listed as unavailable instead of being made up.
+ * or payout, shown as empty, never as 0. Project manager and sales person come from the client company (ADR 0089):
+ * its Project manager field and the sales person picked there from the members marked as sales person.
  */
 import ExcelJS from 'exceljs';
 import { z } from 'zod';
@@ -42,6 +42,13 @@ export interface ColumnDef {
 export const COLUMNS: ColumnDef[] = [
   { key: 'clientName', label: 'Client Name', type: 'text', hint: "The project's client (Companies page)." },
   { key: 'contactPerson', label: "Client's Contact Person", type: 'text', hint: 'Contact name saved on the client company.' },
+  { key: 'projectManager', label: 'Project Manager', type: 'text', hint: 'Project manager saved on the client company.' },
+  {
+    key: 'salesPerson',
+    label: 'Sales Person',
+    type: 'text',
+    hint: 'Sales person picked on the client company (members marked as sales person on Users & permissions).',
+  },
   { key: 'vendorName', label: 'Vendor Name', type: 'text', hint: 'Sample vendor, or "Survey link" for respondents who came without one.' },
   { key: 'vendorCode', label: 'Vendor ID', type: 'text', hint: 'The vendor ID used on links (vid=).' },
   { key: 'projectId', label: 'Project ID', type: 'text', hint: "SampCode's ID of the project." },
@@ -148,6 +155,8 @@ const PER_RESPONDENT = [
 const PER_RESPONDENT_EXTRA = [
   'surveyName',
   'clientName',
+  'projectManager',
+  'salesPerson',
   'conversionStatus',
   'country',
   'mode',
@@ -164,6 +173,8 @@ export const KIND_COLUMNS: Record<ReportKind, { all: string[]; defaults: string[
     all: [
       'clientName',
       'contactPerson',
+      'projectManager',
+      'salesPerson',
       'vendorName',
       'vendorCode',
       'projectId',
@@ -194,7 +205,7 @@ export const KIND_COLUMNS: Record<ReportKind, { all: string[]; defaults: string[
   },
   conversion: { all: [...PER_RESPONDENT, ...PER_RESPONDENT_EXTRA], defaults: PER_RESPONDENT },
   client: {
-    all: ['clientName', 'contactPerson', 'surveys', ...FUNNEL, ...MONEY, ...RATIOS],
+    all: ['clientName', 'contactPerson', 'projectManager', 'salesPerson', 'surveys', ...FUNNEL, ...MONEY, ...RATIOS],
     defaults: [
       'clientName',
       'revenue',
@@ -237,13 +248,13 @@ export type FilterKey =
   | 'statuses'
   | 'responseStatuses'
   | 'conversionStatuses'
-  | 'projectManager'
-  | 'salesPerson';
-/** Filters of each report, in screen order (Kunal's reference screens). projectManager / salesPerson are not stored. */
+  | 'projectManagers'
+  | 'salesPeople';
+/** Filters of each report, in screen order (Kunal's reference screens). */
 export const KIND_FILTERS: Record<ReportKind, FilterKey[]> = {
-  overall: ['clients', 'contacts', 'vendors', 'categories', 'projectManager', 'salesPerson', 'projects'],
+  overall: ['clients', 'contacts', 'vendors', 'categories', 'projectManagers', 'salesPeople', 'projects'],
   conversion: ['projects', 'vendors', 'responseStatuses', 'conversionStatuses', 'countries'],
-  client: ['clients', 'contacts', 'projectManager', 'salesPerson', 'projects', 'categories'],
+  client: ['clients', 'contacts', 'projectManagers', 'salesPeople', 'projects', 'categories'],
   vendor: ['vendors', 'projects'],
   clicks: ['vendors', 'responseStatuses', 'projects', 'countries'],
 };
@@ -272,11 +283,16 @@ export const FILTER_COLUMNS: Record<ReportKind, Partial<Record<ColumnRuleKey, Co
       drop: ['vendorCode', 'payout', 'costPerClick', 'profitPerClick'],
     },
     categories: { add: ['category', 'surveyName', 'incidence'] },
+    // ADR 0089: picking a project manager or sales person shows that column.
+    projectManagers: { add: ['projectManager', 'surveyName'] },
+    salesPeople: { add: ['salesPerson', 'surveyName'] },
     projects: { add: PROJECT_FUNNEL },
   },
   client: {
     clients: { add: ['contactPerson', 'surveys', 'complete', 'rejectionRatio'] },
     contacts: { add: ['contactPerson', 'surveys'] },
+    projectManagers: { add: ['projectManager', 'surveys'] },
+    salesPeople: { add: ['salesPerson', 'surveys'] },
     projects: { add: ['surveys', 'complete', 'terminate', 'quotaFull', 'incidence', 'avgLoi'] },
     categories: { add: ['surveys', 'complete', 'incidence'] },
   },
@@ -393,6 +409,10 @@ export const reportQuerySchema = z.object({
   tz: z.string().max(64).optional(),
   clients: list,
   contacts: list,
+  /** ADR 0089: project manager names saved on client companies. */
+  projectManagers: list,
+  /** ADR 0089: ids of sales people (members) picked on client companies. */
+  salesPeople: list,
   vendors: list,
   categories: list,
   modes: list,
@@ -520,6 +540,9 @@ interface SurveyInfo {
   clientKey: string;
   clientName: string;
   contactPerson: string;
+  projectManager: string;
+  salesPersonId: string | null;
+  salesPerson: string;
   category: string;
 }
 interface VendorInfo {
@@ -540,9 +563,18 @@ export class BusinessReportsService {
     private readonly access: AccessService,
   ) {}
 
+  /** ADR 0089: ids of the sales people picked on client companies (they stay listed after being unmarked). */
+  private async pickedSalesPeople(tenantId: string) {
+    const rows = await this.prisma.company.findMany({
+      where: { tenantId, deletedAt: null, salesPersonId: { not: null } },
+      select: { salesPersonId: true },
+    });
+    return [...new Set(rows.map((r) => r.salesPersonId).filter((id): id is string => !!id))];
+  }
+
   /** Choices for the filters: only what the member can see. */
   async options(user: AuthUser) {
-    const [surveys, vendors, companies, countryRows] = await Promise.all([
+    const [surveys, vendors, companies, countryRows, salesMembers] = await Promise.all([
       this.prisma.survey.findMany({
         where: this.access.surveys(user),
         select: {
@@ -557,23 +589,37 @@ export class BusinessReportsService {
       this.prisma.vendor.findMany({ where: this.access.vendors(user), select: { name: true, code: true, companyId: true } }),
       this.prisma.company.findMany({
         where: { tenantId: user.tenantId, deletedAt: null },
-        select: { id: true, name: true, kind: true, contactName: true },
+        select: { id: true, name: true, kind: true, contactName: true, projectManager: true, salesPersonId: true },
       }),
       this.prisma.response.groupBy({
         by: ['country'],
         where: { tenantId: user.tenantId, isTest: false, country: { not: null } },
         _count: { _all: true },
       }),
+      // ADR 0089: members marked as sales person, and any picked on a client before being unmarked.
+      this.prisma.user.findMany({
+        where: { tenantId: user.tenantId, OR: [{ salesPerson: true }, { id: { in: await this.pickedSalesPeople(user.tenantId) } }] },
+        select: { id: true, name: true, salesPerson: true },
+      }),
     ]);
     const company = new Map(companies.map((c) => [c.id, c]));
-    const clients = new Map<string, { value: string; label: string; contact: string | null }>();
+    const clients = new Map<
+      string,
+      { value: string; label: string; contact: string | null; manager: string | null; sales: string | null }
+    >();
     const projects = new Map<string, { value: string; label: string }>();
     const categories = new Set<string>();
     for (const s of surveys) {
       const key = clientKeyOf(s.project);
       if (key !== 'none' && !clients.has(key)) {
         const c = s.project.clientId ? company.get(s.project.clientId) : undefined;
-        clients.set(key, { value: key, label: c?.name ?? s.project.client ?? 'Client', contact: c?.contactName?.trim() || null });
+        clients.set(key, {
+          value: key,
+          label: c?.name ?? s.project.client ?? 'Client',
+          contact: c?.contactName?.trim() || null,
+          manager: c?.projectManager?.trim() || null,
+          sales: c?.salesPersonId ?? null,
+        });
       }
       projects.set(s.projectId, { value: s.projectId, label: s.project.name });
       if (s.project.category) categories.add(s.project.category);
@@ -581,7 +627,13 @@ export class BusinessReportsService {
     // Client companies with no project yet are offered too, so the list matches the Companies page.
     for (const c of companies)
       if ((c.kind === 'CLIENT' || c.kind === 'BOTH') && !clients.has(c.id) && !isScopedUser(user))
-        clients.set(c.id, { value: c.id, label: c.name, contact: c.contactName?.trim() || null });
+        clients.set(c.id, {
+          value: c.id,
+          label: c.name,
+          contact: c.contactName?.trim() || null,
+          manager: c.projectManager?.trim() || null,
+          sales: c.salesPersonId ?? null,
+        });
     const vendorOpts = new Map<string, { value: string; label: string }>();
     for (const v of vendors) {
       const key = vendorKeyOf(v);
@@ -590,6 +642,16 @@ export class BusinessReportsService {
     }
     const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label);
     const contacts = [...new Set([...clients.values()].map((c) => c.contact).filter((c): c is string => !!c))].sort();
+    // Same name typed with other capitals counts once (the filter matches without case).
+    const managers = new Map<string, string>();
+    for (const c of clients.values())
+      if (c.manager && !managers.has(c.manager.toLowerCase())) managers.set(c.manager.toLowerCase(), c.manager);
+    // Scoped members see only the sales people of clients they can see; others every member marked as sales person.
+    const onClients = new Set([...clients.values()].map((c) => c.sales).filter(Boolean));
+    const salesPeople = salesMembers
+      .filter((m) => onClients.has(m.id) || (m.salesPerson && !isScopedUser(user)))
+      .map((m) => ({ value: m.id, label: m.name }))
+      .sort(byLabel);
     return {
       kinds: REPORT_KINDS.map((k) => ({
         value: k,
@@ -604,6 +666,8 @@ export class BusinessReportsService {
       filters: {
         clients: [...clients.values()].sort(byLabel),
         contacts: contacts.map((c) => ({ value: c, label: c })),
+        projectManagers: [...managers.values()].sort((a, b) => a.localeCompare(b)).map((m) => ({ value: m, label: m })),
+        salesPeople,
         vendors: [{ value: DIRECT, label: 'Survey link (no vendor)' }, ...[...vendorOpts.values()].sort(byLabel)],
         categories: ['B2B', 'B2C', 'HEALTHCARE'].map((c) => ({ value: c, label: CATEGORY_LABEL[c]!, used: categories.has(c) })),
         modes: [
@@ -625,11 +689,8 @@ export class BusinessReportsService {
           { value: 'NOT_CONVERTED', label: 'Not converted' },
         ],
       },
-      /** Filters of other tools that SampCode has no data for. */
-      unavailable: [
-        { key: 'projectManager', label: 'Project Manager', reason: 'Projects have no project manager field yet.' },
-        { key: 'salesPerson', label: 'Sales Person', reason: 'Projects have no sales person field yet.' },
-      ],
+      /** Filters of other tools that SampCode has no data for (none since ADR 0089). */
+      unavailable: [] as Array<{ key: string; label: string; reason: string }>,
     };
   }
 
@@ -647,9 +708,16 @@ export class BusinessReportsService {
     // ---- Surveys in scope, after the project-level filters --------------------------------------------------
     const companies = await this.prisma.company.findMany({
       where: { tenantId: user.tenantId },
-      select: { id: true, name: true, contactName: true, code: true },
+      select: { id: true, name: true, contactName: true, code: true, projectManager: true, salesPersonId: true },
     });
     const company = new Map(companies.map((c) => [c.id, c]));
+    const salesIds = [...new Set(companies.map((c) => c.salesPersonId).filter((id): id is string => !!id))];
+    const salesName = new Map(
+      (salesIds.length
+        ? await this.prisma.user.findMany({ where: { tenantId: user.tenantId, id: { in: salesIds } }, select: { id: true, name: true } })
+        : []
+      ).map((u) => [u.id, u.name]),
+    );
     const surveysRaw = await this.prisma.survey.findMany({
       where: {
         ...this.access.surveys(user),
@@ -667,6 +735,7 @@ export class BusinessReportsService {
       },
     });
     const contacts = new Set(q.contacts.map((c) => c.toLowerCase()));
+    const managers = new Set(q.projectManagers.map((c) => c.toLowerCase()));
     const surveys = new Map<string, SurveyInfo>();
     for (const s of surveysRaw) {
       const clientKey = clientKeyOf(s.project);
@@ -681,10 +750,15 @@ export class BusinessReportsService {
         clientKey,
         clientName: c?.name ?? s.project.client?.trim() ?? '',
         contactPerson: c?.contactName?.trim() ?? '',
+        projectManager: c?.projectManager?.trim() ?? '',
+        salesPersonId: c?.salesPersonId ?? null,
+        salesPerson: c?.salesPersonId ? (salesName.get(c.salesPersonId) ?? '') : '',
         category: s.project.category ?? '',
       };
       if (q.clients.length && !q.clients.includes(clientKey)) continue;
       if (contacts.size && !contacts.has(info.contactPerson.toLowerCase())) continue;
+      if (managers.size && !managers.has(info.projectManager.toLowerCase())) continue;
+      if (q.salesPeople.length && !(info.salesPersonId && q.salesPeople.includes(info.salesPersonId))) continue;
       if (q.categories.length && !q.categories.includes(info.category)) continue;
       surveys.set(s.id, info);
     }
@@ -854,6 +928,8 @@ export class BusinessReportsService {
         fixed = {
           clientName: s.clientName || null,
           contactPerson: s.contactPerson || null,
+          projectManager: s.projectManager || null,
+          salesPerson: s.salesPerson || null,
           vendorName,
           vendorCode: v?.code ?? null,
           projectId: s.projectId,
@@ -865,7 +941,12 @@ export class BusinessReportsService {
       } else if (k === 'client') {
         key = s.clientKey;
         sort = (s.clientName || '~').toLowerCase();
-        fixed = { clientName: s.clientName || 'No client', contactPerson: s.contactPerson || null };
+        fixed = {
+          clientName: s.clientName || 'No client',
+          contactPerson: s.contactPerson || null,
+          projectManager: s.projectManager || null,
+          salesPerson: s.salesPerson || null,
+        };
       } else {
         key = x.v ? (v?.key ?? x.v) : DIRECT;
         sort = vendorName.toLowerCase();
@@ -1103,6 +1184,8 @@ export class BusinessReportsService {
         projectName: s.projectName,
         surveyName: s.name,
         clientName: s.clientName || null,
+        projectManager: s.projectManager || null,
+        salesPerson: s.salesPerson || null,
         uid,
         vid: v?.code ?? null,
         vendorName: vendorId ? (v?.name ?? 'Removed vendor') : 'Survey link',

@@ -22,6 +22,7 @@ import {
   fullGrid,
   gridCount,
   gridFrom,
+  salesGrid,
   toggleCell,
   type Grid,
   type OptionKey,
@@ -35,6 +36,8 @@ interface Member {
   name: string;
   email: string;
   role: Role;
+  /** ADR 0089: marked as a sales person (admins and programmers only). */
+  salesPerson?: boolean;
   projectScope: Scope;
   disabledAt: string | null;
   ssoSubject: string | null;
@@ -76,6 +79,8 @@ const listRole = (role: Role) => role === 'VIEWER' || role === 'INTERVIEWER';
 const scoped = (role: Role) => role === 'PROGRAMMER';
 /** Roles with a permissions grid (ADR 0072). Viewers have none (ADR 0080): they only see survey status. */
 const gridRole = (role: Role) => role === 'PROGRAMMER';
+/** ADR 0089: only studio members (admins and programmers) can be sales people. */
+const salesRole = (role: Role) => role === 'ADMIN' || role === 'PROGRAMMER';
 /** Roles with an access period (ADR 0072). */
 const periodRole = (role: Role) => role === 'VIEWER' || role === 'INTERVIEWER';
 
@@ -112,6 +117,16 @@ export function PermissionGrid({ value, onChange, role, who }: { value: Grid; on
         <button type="button" onClick={() => onChange(emptyGrid())} data-testid="grid-no-access">
           No access
         </button>
+        {viewer ? null : (
+          <button
+            type="button"
+            onClick={() => onChange(salesGrid())}
+            data-testid="grid-sales-pages"
+            title="Dashboard, surveys and analysis to look at, clients on Companies, invoices and Reports"
+          >
+            Sales person pages
+          </button>
+        )}
         <span className="muted small">
           {viewer
             ? 'Viewers are read only: switch options on or off with Access.'
@@ -351,6 +366,7 @@ export function Team() {
     role: 'PROGRAMMER' as TeamRole,
     projectScope: 'ALL' as Scope,
     grid: fullGrid(),
+    salesPerson: false,
   });
   // ADR 0084: viewers and interviewers are added in their own form: surveys and an access period, no grid.
   const [guest, setGuest] = useState({
@@ -393,6 +409,7 @@ export function Team() {
     m: Member,
     body: Partial<Pick<Member, 'role' | 'projectScope' | 'accessStartsAt' | 'accessExpiresAt'>> & {
       disabled?: boolean;
+      salesPerson?: boolean;
       access?: Grid | null;
       surveyIds?: string[];
     },
@@ -505,6 +522,17 @@ export function Team() {
                           ))}
                         </select>
                       )}
+                      {salesRole(m.role) ? (
+                        <label className="check small sc-sales-flag" data-testid="member-sales-person">
+                          <input
+                            type="checkbox"
+                            checked={!!m.salesPerson}
+                            aria-label={`${m.name} is a sales person`}
+                            onChange={(e) => void change(m, { salesPerson: e.target.checked })}
+                          />
+                          Sales person
+                        </label>
+                      ) : null}
                     </td>
                     <td>
                       {listRole(m.role) ? (
@@ -742,12 +770,16 @@ export function Team() {
           setTeamError(null);
           setNote(null);
           try {
-            const { grid, ...rest } = form;
+            const { grid, salesPerson, ...rest } = form;
             const m = await api<Member>('/users', {
-              body: { ...rest, ...(gridRole(rest.role) ? { access: toBody(grid, rest.role) } : {}) },
+              body: {
+                ...rest,
+                ...(salesPerson ? { salesPerson: true } : {}),
+                ...(gridRole(rest.role) ? { access: toBody(grid, rest.role) } : {}),
+              },
             });
             setNote(`Added ${m.email}`);
-            setForm({ ...form, name: '', email: '', password: '', grid: fullFor(form.role) });
+            setForm({ ...form, name: '', email: '', password: '', grid: fullFor(form.role), salesPerson: false });
             await load();
           } catch (err) {
             setTeamError(err);
@@ -784,7 +816,7 @@ export function Team() {
               value={form.role}
               onChange={(e) => {
                 const role = e.target.value as TeamRole;
-                setForm({ ...form, role, grid: fullFor(role) });
+                setForm({ ...form, role, grid: role === 'PROGRAMMER' && form.salesPerson ? salesGrid() : fullFor(role) });
               }}
             >
               {TEAM_ROLES.map((r) => (
@@ -808,6 +840,27 @@ export function Team() {
             </label>
           ) : null}
         </div>
+        {salesRole(form.role) ? (
+          <label className="check small" data-testid="new-member-sales-person">
+            <input
+              type="checkbox"
+              checked={form.salesPerson}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  salesPerson: e.target.checked,
+                  // A new programmer who sells starts with the sales person pages; every cell can still change.
+                  ...(form.role === 'PROGRAMMER' ? { grid: e.target.checked ? salesGrid() : fullFor(form.role) } : {}),
+                })
+              }
+            />
+            Sales person{' '}
+            <span className="muted">
+              (picked on client companies and in the Reports filters
+              {form.role === 'PROGRAMMER' ? '; the page permissions below start with the sales person pages' : ''})
+            </span>
+          </label>
+        ) : null}
         {gridRole(form.role) ? (
           <PermissionGrid who="the new member" role={form.role} value={form.grid} onChange={(grid) => setForm({ ...form, grid })} />
         ) : null}

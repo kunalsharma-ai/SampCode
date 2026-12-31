@@ -32,6 +32,8 @@ const createSchema = z.object({
     .refine((p) => !isCommonPassword(p), 'This password is too common. Choose another one.'),
   role: z.enum(['ADMIN', 'PROGRAMMER', 'VIEWER', 'INTERVIEWER']),
   projectScope: z.enum(['ALL', 'ASSIGNED']).default('ALL'),
+  /** ADR 0089: marks an admin or programmer as a sales person (client companies, Reports). */
+  salesPerson: z.boolean().default(false),
   /** ADR 0072: what a programmer or viewer may do per option; left out or null = full access. */
   access: accessSchema.optional(),
   /** Issue #145 checkboxes (older clients); used only when `access` is left out. */
@@ -49,6 +51,8 @@ const updateSchema = z
     projectScope: z.enum(['ALL', 'ASSIGNED']).optional(),
     /** Disable (true) or re-enable (false) the member. Disabled members cannot sign in. */
     disabled: z.boolean().optional(),
+    /** ADR 0089: mark or unmark an admin or programmer as a sales person. */
+    salesPerson: z.boolean().optional(),
     /** ADR 0072: what a programmer or viewer may do per option; null = full access. */
     access: accessSchema.optional(),
     /** Issue #145 checkboxes (older clients); used only when `access` is left out. */
@@ -66,6 +70,7 @@ const updateSchema = z
       v.role ||
       v.projectScope ||
       v.disabled !== undefined ||
+      v.salesPerson !== undefined ||
       v.access !== undefined ||
       v.permissions !== undefined ||
       v.accessStartsAt !== undefined ||
@@ -86,6 +91,9 @@ function periodFor(role: string, startsAt: Date | null, expiresAt: Date | null) 
   return { accessStartsAt: startsAt, accessExpiresAt: expiresAt };
 }
 
+/** ADR 0089: only studio members (admins and programmers) can be sales people. */
+export const salesRole = (role: string) => role === 'ADMIN' || role === 'PROGRAMMER';
+
 /** A member as the API answers it: `access` is the grid (null = full access), never the raw stored value. */
 function present<T extends { permissions?: unknown; role: string }>(m: T) {
   const { permissions, ...rest } = m;
@@ -99,6 +107,7 @@ export const USER_SELECT = {
   email: true,
   name: true,
   role: true,
+  salesPerson: true,
   projectScope: true,
   permissions: true,
   accessStartsAt: true,
@@ -244,6 +253,7 @@ export class UsersController {
         email: input.email,
         name: input.name,
         role: input.role,
+        salesPerson: input.salesPerson && salesRole(input.role),
         projectScope: scopeFor(input.role, input.projectScope),
         permissions: storedGrid(input.role, pickedGrid(input)) ?? null,
         ...periodFor(input.role, input.accessStartsAt ?? null, input.accessExpiresAt ?? null),
@@ -258,6 +268,7 @@ export class UsersController {
     await this.audit.record(user, 'user.create', 'user', created.id, {
       email: created.email,
       role: created.role,
+      salesPerson: created.salesPerson,
       projectScope: created.projectScope,
       access: gridOf(created.role, created.permissions),
       accessStartsAt: created.accessStartsAt,
@@ -278,6 +289,9 @@ export class UsersController {
     if (input.role && input.role !== before.role) await assertCurrentPassword(this.prisma, user, input.currentPassword, 'Changing a role');
     const role = input.role ?? before.role;
     const projectScope = scopeFor(role, input.projectScope ?? before.projectScope);
+    if (input.salesPerson && !salesRole(role)) throw new BadRequestException('Only admins and programmers can be sales people');
+    // A sales person who becomes a viewer or interviewer stops being one.
+    const salesPerson = salesRole(role) ? (input.salesPerson ?? before.salesPerson) : false;
     const disabledAt = input.disabled === undefined ? before.disabledAt : input.disabled ? (before.disabledAt ?? new Date()) : null;
     // The grid belongs to programmers and viewers; a role change keeps it only while it still applies.
     const picked = pickedGrid(input);
@@ -300,7 +314,7 @@ export class UsersController {
     if (!disabledAt && (before.disabledAt || kind(role) !== kind(before.role))) await this.plans.assertSeat(user.tenantId, role);
     const updated = await this.prisma.user.update({
       where: { id },
-      data: { role, projectScope, disabledAt, permissions: permissions ?? null, ...period },
+      data: { role, salesPerson, projectScope, disabledAt, permissions: permissions ?? null, ...period },
       select: SELECT,
     });
     // A member who stops being a viewer loses the surveys picked for them as a viewer (ADR 0085).
@@ -318,21 +332,32 @@ export class UsersController {
             : 'user.enable'
           : picked !== undefined
             ? 'user.permissions_update'
-            : input.accessStartsAt !== undefined || input.accessExpiresAt !== undefined
-              ? 'user.access_period_update'
-              : 'user.update',
+            : input.salesPerson !== undefined && input.role === undefined && input.projectScope === undefined
+              ? 'user.sales_person_update'
+              : input.accessStartsAt !== undefined || input.accessExpiresAt !== undefined
+                ? 'user.access_period_update'
+                : 'user.update',
       'user',
       id,
       {
         before: {
           role: before.role,
+          salesPerson: before.salesPerson,
           projectScope: before.projectScope,
           disabled: !!before.disabledAt,
           access: gridOf(before.role, before.permissions),
           accessStartsAt: before.accessStartsAt,
           accessExpiresAt: before.accessExpiresAt,
         },
-        after: { role, projectScope, disabled: !!disabledAt, access: permissions, ...period, ...(surveyIds ? { surveyIds } : {}) },
+        after: {
+          role,
+          salesPerson,
+          projectScope,
+          disabled: !!disabledAt,
+          access: permissions,
+          ...period,
+          ...(surveyIds ? { surveyIds } : {}),
+        },
       },
     );
     return { ...present(updated), ...(surveyIds ? { surveyIds } : {}) };

@@ -261,6 +261,9 @@ model User {
   name              String
   passwordHash      String
   role              Role             @default(PROGRAMMER)
+  /// ADR 0089: a sales person, picked on client companies and in the Reports filters. A flag on an admin or
+  /// programmer (not a role of its own); what they may open is the usual permission grid.
+  salesPerson       Boolean          @default(false)
   projectScope      ProjectScope     @default(ALL)
   /// Per-option permissions (ADR 0072; apps/api/src/auth/permissions.ts): {option: ['view','edit','delete']} for
   /// programmers and viewers; null = everything the role allows. Older rows may hold the issue #145 key array.
@@ -348,6 +351,11 @@ model Company {
   /// Vendors: vendor ID used on links (vid=…), copied to the project vendor.
   code        String?
   contactName String?
+  /// Clients: who runs this client's projects (ADR 0089). Typed text; the form suggests team member names. Reports
+  /// filter and show it.
+  projectManager String?
+  /// Clients: the team member marked as a sales person (User.salesPerson) who looks after this client (ADR 0089).
+  salesPersonId  String?
   email       String?
   phone       String?
   website     String?

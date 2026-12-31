@@ -27,6 +27,11 @@ describe('report columns follow the filters', () => {
       }
   });
 
+  it('project manager and sales person picks show their columns (ADR 0089)', () => {
+    expect(syncColumns('overall', defaults('overall'), { projectManagers: ['Priya Nair'] })).toContain('projectManager');
+    expect(syncColumns('client', defaults('client'), { salesPeople: ['u1'] })).toContain('salesPerson');
+  });
+
   it('every report changes its columns for at least one filter', () => {
     for (const k of REPORT_KINDS) expect(Object.keys(FILTER_COLUMNS[k]).length).toBeGreaterThan(0);
   });
