@@ -79,21 +79,23 @@ test('users with a permissions grid, an access period and the survey reportal li
   await call(`/surveys/${survey.id}/target`, { targetCompletes: 50 }, 'put');
 
   // --- A viewer (ADR 0080): email, the surveys they may see and an access period ending in 7 days; no grid ---
-  await team.getByLabel('Member name').fill('Vic Viewer');
-  await team.getByLabel('Initial password').fill('member-password-1');
-  await team.getByLabel('Role', { exact: true }).selectOption('VIEWER');
-  await team.getByLabel('Viewer email (they sign in with it)').fill(vicEmail);
+  // ADR 0084: viewers are added in their own form.
+  const guest = team.getByTestId('add-viewer-interviewer');
+  await guest.getByLabel('Viewer or interviewer').selectOption('VIEWER');
+  await guest.getByLabel('Name', { exact: true }).fill('Vic Viewer');
+  await guest.getByLabel('Password', { exact: true }).fill('member-password-1');
+  await guest.getByLabel('Viewer email (they sign in with it)').fill(vicEmail);
   const inAWeek = new Date(Date.now() + 7 * 86_400_000);
   const untilDay = `${inAWeek.getFullYear()}-${String(inAWeek.getMonth() + 1).padStart(2, '0')}-${String(inAWeek.getDate()).padStart(2, '0')}`;
   // Only the two date pickers and "No end date": the 7/30/90 day shortcuts are gone.
-  await expect(team.getByTestId('access-period').getByRole('button', { name: '7 days' })).toHaveCount(0);
-  await team.getByTestId('access-period').getByLabel('Access until').fill(untilDay);
-  await expect(team.getByRole('group', { name: 'Permissions of the new member' })).toHaveCount(0);
+  await expect(guest.getByTestId('access-period').getByRole('button', { name: '7 days' })).toHaveCount(0);
+  await guest.getByTestId('access-period').getByLabel('Access until').fill(untilDay);
+  await expect(guest.getByRole('group', { name: 'Permissions of the new member' })).toHaveCount(0);
   await team
     .getByTestId('viewer-surveys')
     .getByRole('checkbox', { name: /Reportal wave/ })
     .check();
-  await team.getByRole('button', { name: 'Add member' }).click();
+  await guest.getByRole('button', { name: 'Add viewer' }).click();
   const vicRow = team.getByRole('row', { name: /Vic Viewer/ });
   await expect(vicRow.getByTestId('member-period')).toContainText('until');
   await expect(vicRow.getByTestId('member-permissions')).toContainText('Survey status only');
@@ -170,7 +172,7 @@ test('users with a permissions grid, an access period and the survey reportal li
 
   // --- Vic's access period ends: Vic cannot sign in any more ---
   await vicRow.getByRole('button', { name: 'Access period of Vic Viewer' }).click();
-  await team.getByTestId('access-period').getByLabel('Access until').fill('2020-01-31');
+  await team.getByRole('row').getByTestId('access-period').getByLabel('Access until').fill('2020-01-31');
   await team.getByRole('button', { name: 'Save access period' }).click();
   await expect(vicRow.getByTestId('access-expired')).toBeVisible();
   const vic = await (await browser.newContext()).newPage();

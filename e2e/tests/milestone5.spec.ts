@@ -31,11 +31,14 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   // Issue #145: team members are on Settings > Users & permissions.
   await page.goto('/settings/users');
   const team = page.getByTestId('team');
-  await team.getByLabel('Member name').fill('Ana Field');
-  await team.getByLabel('Member email').fill(interviewerEmail);
-  await team.getByLabel('Initial password').fill('field-password-1');
-  await team.getByLabel('Role').selectOption('INTERVIEWER');
-  await team.getByRole('button', { name: 'Add member' }).click();
+  // ADR 0084: interviewers are added in "Add a viewer or interviewer" (no permissions grid).
+  const guest = team.getByTestId('add-viewer-interviewer');
+  await guest.getByLabel('Viewer or interviewer').selectOption('INTERVIEWER');
+  await guest.getByLabel('Name', { exact: true }).fill('Ana Field');
+  await guest.getByLabel('Interviewer email (they sign in with it)').fill(interviewerEmail);
+  await guest.getByLabel('Password', { exact: true }).fill('field-password-1');
+  await expect(guest.getByTestId('permission-grid')).toHaveCount(0);
+  await guest.getByRole('button', { name: 'Add interviewer' }).click();
   await expect(team.getByRole('row', { name: /Ana Field/ })).toContainText('interviewer');
 
   // --- Survey, vendor and quality rules set in the studio (issue #144: no project folder) ---

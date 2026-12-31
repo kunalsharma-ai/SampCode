@@ -2,11 +2,14 @@ import { router } from 'expo-router';
 import { Async, Card, H2, List, Pill, Row, Screen, T } from '@/components/ui';
 import { useEntitlements } from '@/lib/entitlements-context';
 import { useAllSurveys } from '@/lib/use-surveys';
+import { useSession } from '@/lib/session';
 
 /** Fieldwork hub: take calls, run face-to-face interviews, and supervise or review a survey. */
 export default function Field() {
   const { has } = useEntitlements();
-  const supervise = has('fieldwork') || has('review_queue');
+  const { member } = useSession();
+  const interviewer = member?.role === 'INTERVIEWER';
+  const supervise = !interviewer && (has('fieldwork') || has('review_queue'));
   const q = useAllSurveys(supervise && has('projects'));
   return (
     <Screen refreshing={q.loading} onRefresh={q.reload}>
@@ -28,6 +31,15 @@ export default function Field() {
               subtitle="Type in a respondent, call and run the survey (recorded when the survey says so)"
               icon="mic-outline"
               onPress={() => router.push('/phone')}
+            />
+          ) : null}
+          {has('capi') && interviewer ? (
+            <Row
+              testID="field-my-surveys"
+              title="My surveys"
+              subtitle="Surveys assigned to you: record the voice and run the survey on this phone"
+              icon="clipboard-outline"
+              onPress={() => router.push('/')}
             />
           ) : null}
           {has('capi') ? (
