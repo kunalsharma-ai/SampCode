@@ -23,7 +23,7 @@ test('appearance settings apply live, follow the member and fall back to the org
   await page.getByTestId('theme-menu').click();
   await page.getByRole('dialog', { name: 'Theme' }).getByRole('radio', { name: 'Solar Titanium' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-q-theme', 'solar-titanium');
-  await page.getByRole('dialog', { name: 'Theme' }).getByRole('radio', { name: 'Dark' }).click();
+  await page.getByRole('dialog', { name: 'Theme' }).getByRole('radio', { name: 'Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-q-scheme', 'dark');
   await expect(page.getByTestId('theme-menu')).toHaveAccessibleName('Theme: Solar Titanium');
   await page.keyboard.press('Escape');
