@@ -12,7 +12,7 @@ interface Member {
   name: string;
   email: string;
   role: Role;
-  /** ADR 0089/0090: a programmer marked as sales person shows as the "Sales person" role. */
+  /** ADR 0089/0091: a programmer marked as sales person shows as the "Sales person" role. */
   salesPerson?: boolean;
   disabledAt: string | null;
 }
