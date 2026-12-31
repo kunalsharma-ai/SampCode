@@ -61,3 +61,12 @@ behaviour or data structure changes. It ships as stacked pull requests, one per 
 - One central theme system: every colour still comes from the theme engine's tokens; no page has its own palette.
 - Motion respects the Animation setting (system/full/subtle/off) and the operating system's reduce-motion.
 - The quantum e2e and unit tests now expect Midnight Aurora as the default theme.
+
+## Concept A: ease of use (2026-12-31, later)
+
+Kunal found the site complicated for non-programmers and chose prototype Concept A. Added on top, wording and layout only, nothing removed:
+
+- Light page colours by default (`DEFAULT_APPEARANCE.mode = 'light'`); every theme and Dark stay one click away and the saved choice wins.
+- Dashboard: a "What would you like to do today?" hero (greeting inside it) with task tiles that open existing pages; each tile shows only when the person's menu has that page (`menuHrefs`). "Your surveys, and what to do next" lists the latest four surveys with five stages taken only from status, publish state and response count. Both are cards in Customize.
+- Survey page: a step bar (Build, Test, Launch, Vendors, Results) above the unchanged tab row. A stage opens its first tab that is shown now; tab visibility rules are untouched, so a stage with no shown tab is disabled and says when it opens.
+- Vendor offer: plain-words definitions of CPI, LOI and IR. Integrations: a 1-2-3 "how to connect" strip and a status colour on each card. Menu: "Stuck? We're here." card linking to Support Assistance for roles that have it.
