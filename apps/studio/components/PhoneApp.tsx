@@ -18,7 +18,14 @@ import { surveyStatusLabel } from '@/lib/surveyStatus';
 import { ErrorNote } from '@/components/Shell';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { PhoneInterviewers } from '@/components/PhoneInterviewers';
-import { LaunchCountry, saveLaunchCountry, useLaunchCountryNeeded, type LaunchCountryValue } from '@/components/LaunchCountry';
+import {
+  LaunchCountry,
+  emptyLaunchCountry,
+  launchCountryCodes,
+  saveLaunchCountry,
+  useLaunchCountryNeeded,
+  type LaunchCountryValue,
+} from '@/components/LaunchCountry';
 
 export const DEFAULT_RECORDING_NOTICE = 'This call is recorded for quality and training purposes.';
 
@@ -574,7 +581,8 @@ export function LaunchModeDialog({
   const [interviewerIds, setInterviewerIds] = useState<string[]>([]);
   // The first launch needs a country (Kunal, 2026-12-28, ADR 0064).
   const { needed: countryNeeded } = useLaunchCountryNeeded(surveyId, published);
-  const [country, setCountry] = useState<LaunchCountryValue>({ code: '', target: null, vendorIds: [], linkMode: 'COMMON' });
+  const [country, setCountry] = useState<LaunchCountryValue>(emptyLaunchCountry);
+  const hasCountry = launchCountryCodes(country).length > 0;
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<unknown>(null);
   const confirmLaunch = async () => {
@@ -636,7 +644,7 @@ export function LaunchModeDialog({
           </div>
         ) : null}
         <ErrorNote error={saveError} />
-        {countryNeeded && !country.code ? (
+        {countryNeeded && !hasCountry ? (
           <p className="small warn-text" role="status" style={{ margin: 0 }} data-testid="launch-country-hint">
             Choose a country to launch this survey.
           </p>
@@ -649,7 +657,7 @@ export function LaunchModeDialog({
             type="button"
             className="primary"
             onClick={() => void confirmLaunch()}
-            disabled={countryNeeded === null || saving || (countryNeeded && !country.code)}
+            disabled={countryNeeded === null || saving || (countryNeeded && !hasCountry)}
             data-testid="launch-confirm"
           >
             {mode === 'online'
