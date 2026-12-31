@@ -8,7 +8,7 @@
  *   loop    keeps breathing (full-screen loading)
  *   still   no movement (small places)
  *
- * Greeting variants (ADR 0094; their CSS is in components/greetings/greetings.css, loaded with the greetings):
+ * Greeting variants (ADR 0095; their CSS is in components/greetings/greetings.css, loaded with the greetings):
  *   orbit   the ring keeps circling (daily greeting, plan)
  *   pulse   a heartbeat glow (milestones)
  *   burst   the chevrons fly apart and snap together (occasions, launches)

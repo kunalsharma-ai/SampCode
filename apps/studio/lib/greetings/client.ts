@@ -1,6 +1,6 @@
 'use client';
 /**
- * Greetings (ADR 0094): browser-side helpers. What was shown lately (localStorage, per member), once-per-session
+ * Greetings (ADR 0095): browser-side helpers. What was shown lately (localStorage, per member), once-per-session
  * flags (sessionStorage), the one request per session for greeting data, and the "is this a good moment?" checks.
  */
 import { api } from '@/lib/api';

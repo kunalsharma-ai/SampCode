@@ -1,5 +1,5 @@
 /**
- * Greetings (ADR 0094): optional greeting sounds, made on the fly with the Web Audio API (no sound files to
+ * Greetings (ADR 0095): optional greeting sounds, made on the fly with the Web Audio API (no sound files to
  * download). Off until the member turns them on (Settings > Application view settings > Greetings), at the volume
  * they chose. Never played:
  *   - before the person has interacted with the page (browsers block autoplay; we never try to get around it);

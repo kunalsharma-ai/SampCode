@@ -1,4 +1,4 @@
-/* Settings > Greetings (ADR 0094). Uses the theme's tokens only, so it follows every theme, light and dark. */
+/* Settings > Greetings (ADR 0095). Uses the theme's tokens only, so it follows every theme, light and dark. */
 .ga-page {
   margin-top: 16px;
   gap: 16px;

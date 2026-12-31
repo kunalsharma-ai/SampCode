@@ -1,5 +1,5 @@
 /**
- * Greetings (Kunal 2026-12-31, ADR 0094).
+ * Greetings (Kunal 2026-12-31, ADR 0095).
  *
  *   GET  /api/me/greetings           what the studio needs once per session: the organization's settings for the
  *                                    member's role, the member's own preferences and facts from real data

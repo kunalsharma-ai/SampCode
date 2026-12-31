@@ -1,5 +1,5 @@
 /*
- * Greetings (ADR 0094). Loaded only with the greeting components (next/dynamic), never on ordinary page loads.
+ * Greetings (ADR 0095). Loaded only with the greeting components (next/dynamic), never on ordinary page loads.
  * Every greeting sits on a dark, layered scene so white text keeps strong contrast in every theme (light, dark,
  * all presets); the theme's own accents (--q-accent…) colour the light. Only transform and opacity animate
  * (GPU friendly). Reduced motion and Animation "off" (data-q-motion) freeze everything: the words simply appear.

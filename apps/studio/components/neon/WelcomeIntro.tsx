@@ -1,6 +1,6 @@
 'use client';
 /**
- * The welcome after signing in. Since the greeting redesign (Kunal 2026-12-31, ADR 0094) this is the entry point of
+ * The welcome after signing in. Since the greeting redesign (Kunal 2026-12-31, ADR 0095) this is the entry point of
  * the whole greeting system (components/greetings): the shell mounts it, and it hands over to GreetingHost.
  *
  * - The sign-in page leaves a flag in sessionStorage (`markIntroPending`); the next page takes it, so the

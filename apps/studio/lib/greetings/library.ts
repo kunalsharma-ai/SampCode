@@ -1,5 +1,5 @@
 /**
- * Greetings (ADR 0094): the built-in message library. Every message has a stable id (the greeting manager can hide
+ * Greetings (ADR 0095): the built-in message library. Every message has a stable id (the greeting manager can hide
  * it, and the studio avoids repeating recent ones). Placeholders are filled from real data only; a message whose
  * placeholder has no value is skipped:
  *

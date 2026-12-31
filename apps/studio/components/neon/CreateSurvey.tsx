@@ -197,7 +197,7 @@ export function CreateSurveyDialog({
       if (mode === 'ai' || mode === 'import') params.set('tab', 'assist');
       if (mode === 'ai' && prompt.trim()) params.set('prompt', prompt.trim());
       if (mode === 'import') params.set('focus', 'import');
-      // Greetings (ADR 0094): the survey page shows a short "ready to build" strip.
+      // Greetings (ADR 0095): the survey page shows a short "ready to build" strip.
       leaveSurveyEvent({ kind: 'survey_created', surveyId: s.id, name: title.trim() });
       window.location.href = `/surveys/${s.id}${params.size ? `?${params}` : ''}`;
     } catch (err) {

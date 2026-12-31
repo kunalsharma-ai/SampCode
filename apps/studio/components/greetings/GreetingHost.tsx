@@ -1,6 +1,6 @@
 'use client';
 /**
- * Greetings (ADR 0094): decides when a greeting appears. Mounted by the shell (through WelcomeIntro). Every page
+ * Greetings (ADR 0095): decides when a greeting appears. Mounted by the shell (through WelcomeIntro). Every page
  * renders its own shell, so the decision and the greeting on screen live in this module, not in the component:
  * moving to another page neither restarts nor cuts off a greeting.
  *

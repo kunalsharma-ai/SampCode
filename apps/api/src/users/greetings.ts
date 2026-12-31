@@ -1,5 +1,5 @@
 /**
- * Greetings (Kunal 2026-12-31, ADR 0094): what an organization's greeting manager stores, and how it is
+ * Greetings (Kunal 2026-12-31, ADR 0095): what an organization's greeting manager stores, and how it is
  * checked. Kept on `Tenant.greetingSettings` (JSON). The studio keeps the built-in message library and the
  * visual styles (apps/studio/lib/greetings); the API stores only the organization's own choices:
  *

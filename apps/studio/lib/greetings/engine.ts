@@ -1,5 +1,5 @@
 /**
- * Greetings (ADR 0094): which greeting to show, if any. Pure functions (no browser objects), so the rules are easy
+ * Greetings (ADR 0095): which greeting to show, if any. Pure functions (no browser objects), so the rules are easy
  * to follow and to test:
  *
  *   - at most one greeting when a session starts; the order of importance is first visit, special occasion,

@@ -1,6 +1,6 @@
 'use client';
 /**
- * Settings > Greetings (Kunal 2026-12-31, ADR 0094): the organization's greeting manager, for administrators (like
+ * Settings > Greetings (Kunal 2026-12-31, ADR 0095): the organization's greeting manager, for administrators (like
  * every organization section of Settings; the API refuses everyone else).
  *
  *   - each kind of greeting: on/off, which roles get it, its look, how often (daily);

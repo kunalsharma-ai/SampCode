@@ -3,7 +3,7 @@
  * 2026-12-31 redesign: the line at the top of the dashboard: a greeting for the time of day, today's date
  * and a one-line summary built only from the dashboard's own numbers (nothing is shown before they load).
  *
- * Greetings (ADR 0094): this is the dashboard's inline daily greeting (so no extra corner card appears here). A small
+ * Greetings (ADR 0095): this is the dashboard's inline daily greeting (so no extra corner card appears here). A small
  * sun or moon for the time of day, and a short line of the day from the greeting library (the organization's own
  * daily messages included; the same line all day).
  */

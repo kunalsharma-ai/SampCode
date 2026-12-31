@@ -1,4 +1,4 @@
-/** Greetings (Kunal 2026-12-31, ADR 0094): organization greeting manager, member preferences and real-data context. */
+/** Greetings (Kunal 2026-12-31, ADR 0095): organization greeting manager, member preferences and real-data context. */
 import { vi } from 'vitest';
 
 vi.hoisted(() => {

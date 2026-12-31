@@ -1,6 +1,6 @@
 'use client';
 /**
- * Greetings (ADR 0094): the inline strip on a survey's page right after it was created or published for the first
+ * Greetings (ADR 0095): the inline strip on a survey's page right after it was created or published for the first
  * time. It sits in the page's flow (pushes content down, covers no editor control), never takes the focus, and
  * folds away by itself after a few seconds or with its X. A member's very first survey or launch gets the milestone
  * wording and a soft celebration sound (when sounds are on).

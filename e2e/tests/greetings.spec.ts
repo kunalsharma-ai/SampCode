@@ -1,5 +1,5 @@
 /**
- * Greetings (Kunal 2026-12-31, ADR 0094): the first-visit welcome after signing up, the dashboard's daily line,
+ * Greetings (Kunal 2026-12-31, ADR 0095): the first-visit welcome after signing up, the dashboard's daily line,
  * the greeting manager (Settings > Greetings) with its preview, a member's own choices, and the survey-created strip.
  * Automated browsers normally get no greetings; this spec asks for them (localStorage flag).
  */

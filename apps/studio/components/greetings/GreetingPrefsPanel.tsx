@@ -1,6 +1,6 @@
 'use client';
 /**
- * Greetings (ADR 0094): the member's own greeting choices, in Settings > Application view settings. Saved to their
+ * Greetings (ADR 0095): the member's own greeting choices, in Settings > Application view settings. Saved to their
  * account (PUT /api/me/greetings/prefs), so they follow them across devices.
  *
  *   Greetings   Cinematic (animated) · Light (small calm cards, no full-screen welcome) · Off (none at all)

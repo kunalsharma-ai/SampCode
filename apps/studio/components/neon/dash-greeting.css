@@ -1,4 +1,4 @@
-/* Greetings (ADR 0094): the dashboard's inline daily greeting (DashGreeting). Small on purpose: loaded with the dashboard. */
+/* Greetings (ADR 0095): the dashboard's inline daily greeting (DashGreeting). Small on purpose: loaded with the dashboard. */
 .dg-time {
   position: relative;
   display: inline-block;

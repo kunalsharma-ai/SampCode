@@ -926,7 +926,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       {isLive && canDo(me, 'fieldwork') ? (
         <FieldworkStrip surveyId={id} open={fieldworkOpen} onToggle={() => setFieldworkOpen((o) => !o)} />
       ) : null}
-      {/* Greetings (ADR 0094): a short inline strip after the survey was created or first published. */}
+      {/* Greetings (ADR 0095): a short inline strip after the survey was created or first published. */}
       <SurveyGreeting surveyId={id} />
       {notice ? <p className="ok-text">{notice}</p> : null}
       <ErrorNote error={error} />

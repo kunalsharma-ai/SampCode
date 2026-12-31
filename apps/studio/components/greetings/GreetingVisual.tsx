@@ -1,6 +1,6 @@
 'use client';
 /**
- * Greetings (ADR 0094): the moving background of each greeting style. Decorative only (aria-hidden), CSS-animated
+ * Greetings (ADR 0095): the moving background of each greeting style. Decorative only (aria-hidden), CSS-animated
  * (greetings.css), and the same markup serves the full-screen welcome, the corner card and the inline strip; the
  * container's size decides how big things are. Reduced motion and Animation "off" freeze it (greetings.css).
  *

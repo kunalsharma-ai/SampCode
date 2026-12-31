@@ -28,7 +28,7 @@ export function SettingsNav() {
     items.push({ href: '/settings', label: 'API keys', icon: KeyRound });
   // Settings > Email (ADR 0074): the organization's mail server and notification emails.
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/email', label: 'Email (SMTP)', icon: Mail });
-  // ADR 0094: the greeting manager (categories, own messages, occasions, preview).
+  // ADR 0095: the greeting manager (categories, own messages, occasions, preview).
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/greetings', label: 'Greetings', icon: PartyPopper });
   items.push({ href: '/settings/appearance', label: 'Application view settings', icon: Monitor });
   if (me.canManageIntegrations) items.push({ href: '/settings/integrations', label: 'Integrations', icon: Plug });

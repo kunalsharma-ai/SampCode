@@ -1,5 +1,5 @@
 /**
- * Greetings (Kunal 2026-12-31, ADR 0094): shared types. Keep CATEGORIES, STYLES and OCCASION_THEMES in step with
+ * Greetings (Kunal 2026-12-31, ADR 0095): shared types. Keep CATEGORIES, STYLES and OCCASION_THEMES in step with
  * apps/api/src/users/greetings.ts.
  */
 export const CATEGORIES = [

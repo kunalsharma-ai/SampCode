@@ -1,6 +1,6 @@
 'use client';
 /**
- * Greetings (ADR 0094): the three ways a greeting appears.
+ * Greetings (ADR 0095): the three ways a greeting appears.
  *
  *   GreetingStage   full screen, right after signing in (about 5 seconds; Skip, Escape or Enter end it). Takes the
  *                   focus to its Skip button and gives it back when it closes.

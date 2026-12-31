@@ -1,4 +1,4 @@
-# 0094 Greetings: one system for every welcome, with a manager in Settings
+# 0095 Greetings: one system for every welcome, with a manager in Settings
 
 Date: 2026-12-31. Status: accepted (Kunal: "complete greeting experience redesign").
 
