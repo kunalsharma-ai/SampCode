@@ -43,6 +43,12 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "SampCode records the voice of an interview only when the interviewer turns recording on and the respondent agrees."
+        }
+      ],
       "expo-secure-store",
       [
         "expo-splash-screen",

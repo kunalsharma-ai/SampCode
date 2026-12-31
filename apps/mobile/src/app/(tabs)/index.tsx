@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Async, Bar, Button, Card, Grid, H2, Hero, List, Pill, Row, Screen, Stat, T } from '@/components/ui';
 import { Donut, TrendChart } from '@/components/charts';
 import { Launcher } from '@/components/launcher';
+import { InterviewerHome } from '@/components/interviewer-home';
 import { useApi } from '@/lib/use-api';
 import { useEntitlements } from '@/lib/entitlements-context';
 import { useSession } from '@/lib/session';
@@ -13,8 +14,12 @@ const MODE_LABEL = { CAWI: 'Online', CAPI: 'Face to face', CATI: 'Phone' } as co
 export default function Home() {
   const { has, value } = useEntitlements();
   const { member } = useSession();
-  const q = useApi<DashboardSummary>(has('dashboard') ? '/dashboard' : null);
+  const interviewer = member?.role === 'INTERVIEWER';
+  const q = useApi<DashboardSummary>(has('dashboard') && !interviewer ? '/dashboard' : null);
   const first = member?.name?.split(' ')[0];
+
+  // ADR 0081: interviewers land on the surveys assigned to them.
+  if (interviewer) return <InterviewerHome />;
 
   if (!has('dashboard')) {
     return (

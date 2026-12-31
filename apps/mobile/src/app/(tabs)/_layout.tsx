@@ -16,6 +16,8 @@ export default function TabsLayout() {
   if (!ready) return <Loading />;
   if (!member) return <Redirect href="/login" />;
   const show = (on: boolean) => (on || !loaded ? undefined : null);
+  // ADR 0081: interviewers get their assigned surveys on Home; studio sections are not theirs.
+  const interviewer = member.role === 'INTERVIEWER';
   const icon =
     (name: keyof typeof Ionicons.glyphMap) =>
     ({ color, size }: { color: unknown; size: number }) => (
@@ -34,8 +36,14 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: p.bg },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: icon('grid-outline'), href: show(has('dashboard')) }} />
-      <Tabs.Screen name="projects" options={{ title: 'Projects', tabBarIcon: icon('folder-open-outline'), href: show(has('projects')) }} />
+      <Tabs.Screen
+        name="index"
+        options={{ title: 'Home', tabBarIcon: icon('grid-outline'), href: show(has('dashboard') || interviewer) }}
+      />
+      <Tabs.Screen
+        name="projects"
+        options={{ title: 'Projects', tabBarIcon: icon('folder-open-outline'), href: show(has('projects') && !interviewer) }}
+      />
       <Tabs.Screen
         name="field"
         options={{
@@ -44,7 +52,10 @@ export default function TabsLayout() {
           href: show(has('cati') || has('capi') || has('fieldwork') || has('review_queue')),
         }}
       />
-      <Tabs.Screen name="inbox" options={{ title: 'Inbox', tabBarIcon: icon('notifications-outline'), href: show(has('notifications')) }} />
+      <Tabs.Screen
+        name="inbox"
+        options={{ title: 'Inbox', tabBarIcon: icon('notifications-outline'), href: show(has('notifications') && !interviewer) }}
+      />
       <Tabs.Screen name="more" options={{ title: 'More', tabBarIcon: icon('menu-outline') }} />
     </Tabs>
   );

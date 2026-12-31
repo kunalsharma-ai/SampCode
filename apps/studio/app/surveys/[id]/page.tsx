@@ -1395,6 +1395,8 @@ interface ResponseRow {
   country: string | null;
   language: string | null;
   device: string | null;
+  /** Device telemetry at entry (ADR 0081). */
+  telemetry?: DeviceTelemetry | null;
   status: string;
   outcomeReason: string | null;
   isTest: boolean;
@@ -1408,6 +1410,59 @@ interface ResponseRow {
   interviewer: { name: string } | null;
   /** Call and interview recordings of the response (ADR 0059). */
   recordings?: Array<{ id: string; url: string; contentType: string }>;
+}
+
+interface DeviceTelemetry {
+  device?: string;
+  os?: string;
+  osVersion?: string;
+  browser?: string;
+  browserVersion?: string;
+  model?: string;
+  screen?: string;
+  viewport?: string;
+  languages?: string;
+  timeZone?: string;
+  connection?: string;
+  cores?: number;
+  memoryGb?: number;
+  app?: string;
+}
+
+/** ADR 0081: the device a respondent used, in two short lines, with every value in the hover text. */
+function TelemetryCell({ t }: { t: DeviceTelemetry | null | undefined }) {
+  if (!t) return <>—</>;
+  const join = (...v: Array<string | undefined>) => v.filter(Boolean).join(' ');
+  const line1 = [join(t.os, t.osVersion), join(t.browser, t.browserVersion), t.model].filter(Boolean).join(' · ');
+  const line2 = [t.screen, t.timeZone, t.connection].filter(Boolean).join(' · ');
+  const all = [
+    ['Device', t.device],
+    ['System', join(t.os, t.osVersion)],
+    ['Browser', join(t.browser, t.browserVersion)],
+    ['Model', t.model],
+    ['Screen', t.screen],
+    ['Window', t.viewport],
+    ['Languages', t.languages],
+    ['Time zone', t.timeZone],
+    ['Connection', t.connection],
+    ['CPU cores', t.cores?.toString()],
+    ['Memory', t.memoryGb ? `${t.memoryGb} GB` : undefined],
+    ['App', t.app],
+  ]
+    .filter(([, v]) => v)
+    .map(([k, v]) => `${k}: ${v}`)
+    .join('\n');
+  return (
+    <span title={all} data-testid="response-telemetry" className="small">
+      {line1 || '—'}
+      {line2 ? (
+        <>
+          <br />
+          <span className="muted">{line2}</span>
+        </>
+      ) : null}
+    </span>
+  );
 }
 
 /** downloads and responses: the member's Access to Data downloads and to Analysis & reports (ADR 0072). */
@@ -1569,6 +1624,7 @@ function Results({
                 <th>Vendor</th>
                 <th>Interviewer</th>
                 <th>Language · device</th>
+                <th>Device details</th>
                 <th>Status</th>
                 <th>Reason</th>
                 <th>Quality</th>
@@ -1586,6 +1642,9 @@ function Results({
                   <td>{r.vendor?.code ?? (r.interviewer ? r.mode.toLowerCase() : '—')}</td>
                   <td data-testid="response-interviewer">{r.interviewer?.name ?? '—'}</td>
                   <td>{[r.language, r.device].filter(Boolean).join(' · ') || '—'}</td>
+                  <td>
+                    <TelemetryCell t={r.telemetry} />
+                  </td>
                   <td>
                     <span className={`badge ${r.status.toLowerCase()}`}>{r.status.toLowerCase()}</span>
                   </td>
