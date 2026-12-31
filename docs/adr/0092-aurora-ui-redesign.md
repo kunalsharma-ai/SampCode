@@ -36,6 +36,16 @@ behaviour or data structure changes. It ships as stacked pull requests, one per 
   The dashboard opens with a greeting for the time of day, the date and a summary made only of the dashboard's
   real numbers; the welcome banner gets a 3D scene (`components/neon/Scene3D.tsx`, theme-coloured SVG) behind the
   copilot robot and its feature chips wrap so they never overlap; KPI tiles get glass, light and 3D icon blocks.
+- **Phase 4, sign-in, brand motion and welcome.** Sign-in, sign-up, forgot and reset password share a new frame:
+  animated logo, "Write. Run. Ship." story with what each step means in SampCode, a 3D scene, and a toolbar
+  with light/dark, the signature themes and a Help panel (sign-in questions from `lib/supportFaq.ts`). Same
+  fields, calls and redirects. Fields show red (icon + reason) or green (tick); wrong credentials turn both red
+  with a shake; sign-up shows a strength bar and a "Type it again" repeat check (checked in the browser only;
+  the server keeps its rules); success turns the button green before the page changes. `AnimatedMark`
+  (inline brand mark with moving parts) and `BrandLoader` (full-screen, only as the root `loading.tsx`).
+  `WelcomeIntro`: about 5 s after a sign-in (flag in sessionStorage set by the sign-in form), Skip intro /
+  Escape / Enter, switch in Application view settings, calm 1.6 s version for reduced motion, never in
+  automated browsers (`navigator.webdriver`) so e2e tests are not covered. e2e sign-up steps fill "Type it again".
 
 ## Consequences
 

@@ -36,6 +36,7 @@ import { QuickCreate } from '@/components/QuickCreate';
 import { Breadcrumbs, trailFor, type Crumb } from '@/components/Breadcrumbs';
 import { canDo, type OptionKey } from '@/lib/permissions';
 import { sectionFor } from '@/lib/sections';
+import { WelcomeIntro } from '@/components/neon/WelcomeIntro';
 
 interface NavItem {
   href: string;
@@ -377,6 +378,7 @@ export function Shell({
         </div>
       </aside>
       <div className="nx-scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
+      {me ? <WelcomeIntro name={me.name} organization={me.tenant?.name} /> : null}
 
       <div className="nx-main">
         <header className="topbar nx-topbar">

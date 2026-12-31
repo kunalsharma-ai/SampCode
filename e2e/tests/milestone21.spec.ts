@@ -21,6 +21,7 @@ async function signUp(page: Page, label: string) {
   await page.getByLabel('Your name').fill('E2E Admin');
   await page.getByLabel('Email').fill(`${label}@${run}.e2e.test`);
   await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Type it again').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 }

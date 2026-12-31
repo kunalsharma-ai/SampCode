@@ -23,6 +23,7 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   await page.getByLabel('Your name').fill('E2E Admin');
   await page.getByLabel('Email').fill(`e2e-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
+  await page.getByLabel('Type it again').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
