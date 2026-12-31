@@ -13,6 +13,7 @@ import { type PlanCatalogService, readLimits } from './plan-catalog.service';
 import { type EntitlementsService } from './entitlements.service';
 import { FEATURES, SURFACES, isFeatureKey, readOverrides, resolveEntitlements, type Overrides, type Surface } from './features';
 import type { CreateOrgInput, CreateUserInput, OrgPatch, PlanInput, UserPatch, ActivityQuery } from './super-admin.schemas';
+import { assertCurrentPassword } from '../auth/confirm-password';
 
 const DAY = 86_400_000;
 
@@ -441,6 +442,15 @@ export class SuperAdminService {
     if (!u) throw new NotFoundException('Member not found');
     if (id === actor.id && (patch.superAdmin === false || patch.disabled === true))
       throw new BadRequestException('You cannot remove your own super admin access or disable yourself');
+    // ADR 0076: a role or super admin change is confirmed with the super admin's own current password.
+    const { currentPassword, ...change } = patch;
+    if ((change.role && change.role !== u.role) || (change.superAdmin !== undefined && change.superAdmin !== u.superAdmin))
+      await assertCurrentPassword(
+        this.prisma,
+        actor,
+        currentPassword,
+        change.role && change.role !== u.role ? 'Changing a role' : 'Changing super admin access',
+      );
     if (patch.superAdmin === true) {
       const t = await this.tenantOr404(u.tenantId);
       if (!t.platformOperator) throw new BadRequestException('Super admins must belong to the organization that runs this installation');
@@ -467,7 +477,7 @@ export class SuperAdminService {
         ...(overrides ? { featureOverrides: overrides as Prisma.InputJsonValue } : {}),
       },
     });
-    const { featureOverrides: _f, ...rest } = patch;
+    const { featureOverrides: _f, ...rest } = change;
     await this.record(actor, u.tenantId, 'super.member_updated', 'user', id, {
       ...rest,
       ...(overrides ? { featureOverrides: overrides } : {}),

@@ -1,3 +1,4 @@
+import { currentPasswordField } from '../auth/confirm-password';
 import { z } from 'zod';
 import { isCommonPassword } from '../auth/password-policy';
 import { isFeatureKey } from './features';
@@ -93,8 +94,10 @@ export const userPatchSchema = z
     mobileAccess: z.boolean().optional(),
     /** Features removed from this member; only false values are kept. */
     featureOverrides: overridesSchema.optional(),
+    /** ADR 0076: the super admin's own current password, needed when `role` or `superAdmin` changes. Never stored or logged. */
+    currentPassword: currentPasswordField,
   })
-  .refine((v) => Object.values(v).some((x) => x !== undefined), 'Nothing to change');
+  .refine(({ currentPassword: _p, ...v }) => Object.values(v).some((x) => x !== undefined), 'Nothing to change');
 export type UserPatch = z.infer<typeof userPatchSchema>;
 
 export const activitySchema = z.object({

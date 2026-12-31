@@ -80,5 +80,6 @@ they are accepted; a later record supersedes an earlier one.
 | [0073](0073-combined-reports-section.md)                 | Reports section: combined reports across all surveys                          | Accepted                                               |
 | [0074](0074-email-smtp-settings-and-notifications.md)    | Email (SMTP) settings and notification emails per organization                | Accepted                                               |
 | [0075](0075-security-checks.md)                          | Security checks at entry with organization, vendor and survey levels          | Accepted                                               |
+| [0076](0076-role-change-password-confirmation.md)        | Role changes confirmed with the admin's own password                          | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.
