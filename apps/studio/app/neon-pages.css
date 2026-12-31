@@ -118,6 +118,13 @@ body {
   transition: opacity 0.12s ease;
   z-index: 40;
 }
+.nx-head-actions .nx-launch [data-tip]::after {
+  /* Phone and Publish explain why they are off; those hints are longer, so they wrap (Kunal 2026-12-31). */
+  white-space: normal;
+  width: max-content;
+  max-width: 260px;
+  text-align: left;
+}
 .nx-head-actions > .nx-tip-end[data-tip]::after {
   left: auto;
   right: 0;

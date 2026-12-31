@@ -183,12 +183,14 @@ test('top bar phone icon and the online or phone launch choice', async ({ page }
   await expect(page.getByText('No calls yet.')).toBeVisible();
   await shot(page, 'header-phone-calls');
 
-  // Already a phone survey: the icon goes straight to its calls.
+  // Kunal 2026-12-31: once published, the phone icon is off (online or phone is fixed at the first publish),
+  // and so is Publish until the draft differs from the live version.
   await page.goto(`/surveys/${byIcon}`);
   await expect(page.getByTestId('launch-mode')).toHaveText('phone survey');
-  await page.getByTestId('header-phone').click();
-  await expect(page.getByTestId('confirm-dialog')).toHaveCount(0);
-  await expect(page).toHaveURL(new RegExp(`/calls\\?survey=${byIcon}`));
+  await expect(page.getByTestId('header-phone')).toBeDisabled();
+  await expect(page.getByTestId('header-phone')).toHaveAttribute('data-tip', /Launched as a phone survey/);
+  await expect(page.getByTestId('header-publish')).toBeDisabled();
+  await expect(page.getByTestId('header-publish')).toHaveAttribute('data-tip', /Already published/);
 
   // The first Publish asks online or phone. Phone adds it to the phone app and opens its calls.
   await page.goto(`/surveys/${byPhone}`);
@@ -221,7 +223,16 @@ test('top bar phone icon and the online or phone launch choice', async ({ page }
   await expect(page.getByTestId('launch-mode')).toHaveText('online survey');
   const state = await (await page.request.get(`/api/surveys/${online}/phone`)).json();
   expect(state.inPhoneApp).toBe(false);
-  // A second publish keeps the launch choice and does not ask again.
+  // Published and unchanged: phone and Publish are off.
+  await expect(page.getByTestId('header-phone')).toBeDisabled();
+  await expect(page.getByTestId('header-phone')).toHaveAttribute('data-tip', /Launched as an online survey/);
+  await expect(page.getByTestId('header-publish')).toBeDisabled();
+  // A change to the design makes a new version to publish; it keeps the launch choice and does not ask again.
+  const draft = (await (await page.request.get(`/api/surveys/${online}/draft`)).json()).version;
+  const presentation = { ...draft.presentation, theme: { ...draft.presentation.theme, headerText: 'Launched online, v2' } };
+  expect((await page.request.put(`/api/surveys/${online}/draft/presentation`, { data: { presentation }, headers: csrf })).ok()).toBe(true);
+  await page.reload();
+  await expect(page.getByTestId('header-publish')).toBeEnabled();
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByText(/Published version 2/)).toBeVisible();
   await expect(page.getByTestId('launch-mode-dialog')).toHaveCount(0);
