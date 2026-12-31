@@ -37,6 +37,7 @@ import {
   UNLOCK_CONFIRM,
 } from '@/components/LiveLock';
 import { Programmer } from '@/components/Programmer';
+import { JsonEditor } from '@/components/JsonEditor';
 import { Assist } from '@/components/Assist';
 import { QaLab } from '@/components/QaLab';
 import { DesignStudio } from '@/components/DesignStudio';
@@ -83,6 +84,7 @@ import {
   ReceiptText,
   Table2,
   UsersRound,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import { InfoTip } from '@/components/neon/InfoTip';
@@ -266,6 +268,13 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   const editSeq = useRef(0);
   const saving = useRef<Promise<void> | null>(null);
   const [autosave, setAutosave] = useState<'idle' | 'pending' | 'saving' | 'saved' | 'error'>('idle');
+  // JSON / XML import (Kunal, 2026-12-31): unsaved JSON edits, the JSON tab's save, the note shown on Build after
+  // an import, and a key that opens Build fresh (all outline pages open) on the imported questions.
+  const [jsonDirty, setJsonDirty] = useState(false);
+  const jsonSaveRef = useRef<(() => Promise<boolean>) | null>(null);
+  const [imported, setImported] = useState<ImportNote | null>(null);
+  const [buildKey, setBuildKey] = useState(0);
+  const [pendingImport, setPendingImport] = useState<{ def: SurveyDefinition; source: string; before: string[]; from: Tab } | null>(null);
   // Client feedback 2026-11: a full-page builder. The menu and top bar can be hidden, and once you
   // scroll the header scrolls away and the section tabs stay on top.
   const [fullPage, setFullPage] = useState(false);
@@ -428,11 +437,11 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
     return () => window.removeEventListener('keydown', onKey);
   }, [readOnly]);
 
-  const save = async (opts: { auto?: boolean } = {}): Promise<void> => {
-    if (!def || !draft) return;
+  const save = async (opts: { auto?: boolean } = {}): Promise<boolean> => {
+    if (!def || !draft) return false;
     if (saving.current) {
       // A save is running (autosave): a manual save waits for it, then saves anything newer.
-      if (opts.auto) return;
+      if (opts.auto) return false;
       await saving.current;
       return saveRef.current();
     }
@@ -469,9 +478,12 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       }
       if (opts.auto) setAutosave('saved');
       else setNotice(`Saved draft v${current.version}. Your survey link stays the same.`);
+      return true;
     } catch (e) {
       setError(e);
+      lastSaveError.current = e;
       if (opts.auto) setAutosave('error');
+      return false;
     } finally {
       saving.current = null;
       done();
@@ -488,6 +500,83 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
     const t = setTimeout(() => void saveRef.current({ auto: true }), 2500);
     return () => clearTimeout(t);
   }, [def, pres, dirty, presDirty, readOnly, busy]);
+
+  /**
+   * Import a whole survey (JSON tab, Programmer XML or migration): it replaces the draft's questions, is saved
+   * right away, the survey is reloaded from the server and Build opens on the questions, with a note saying
+   * what was imported (Kunal, 2026-12-31). Resolves false when the save failed (the error shows at the top).
+   */
+  const importResult = useRef<((r: true | unknown) => void) | null>(null);
+  const lastSaveError = useRef<unknown>(null);
+  /** Resolves true once saved, else the save's error (shown in the JSON tab by line where the API names a path). */
+  const importDefinition = (next: SurveyDefinition, source: string, presentation?: Presentation): Promise<true | unknown> => {
+    if (!def) return Promise.resolve(new Error('The survey is still loading. Try again in a moment.'));
+    edit(next);
+    if (presentation) editPres(presentation);
+    setPendingImport({ def: next, source, before: def.pages.flatMap((p) => p.questions.map((q) => q.id)), from: tab });
+    return new Promise((resolve) => (importResult.current = resolve));
+  };
+  /** After an import is saved and reloaded: open Build fresh on the questions and say what came in. */
+  const showImported = (d: SurveyDefinition, source: string, before: string[], version?: number, from?: Tab) => {
+    const known = new Set(before);
+    const added = d.pages.flatMap((p, pi) => p.questions.filter((q) => !known.has(q.id)).map((q) => ({ id: q.id, page: pi + 1 })));
+    setImported({
+      source,
+      version,
+      pages: d.pages.length,
+      questions: d.pages.reduce((n, p) => n + p.questions.length, 0),
+      added,
+      firstAdded: added[0]?.id,
+    });
+    setBuildKey((k) => k + 1);
+    setNotice(null);
+    // Build opens unless the user already moved to another tab while the import was saving.
+    if (!from || tabRef.current === from) {
+      setTab('build');
+      window.scrollTo({ top: 0 });
+    }
+  };
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  // Runs once the imported definition is in state, so the save sends it (and any design that came with it).
+  useEffect(() => {
+    if (!pendingImport || def !== pendingImport.def) return;
+    const { source, before, from } = pendingImport;
+    setPendingImport(null);
+    void (async () => {
+      lastSaveError.current = null;
+      const ok = await saveRef.current();
+      if (ok) {
+        // Read the survey back from the server: Build shows what was saved, not just what was typed.
+        const d = await api<{ version: DraftVersion }>(`/surveys/${id}/draft`).catch(() => null);
+        // Reload only when the user is still where the import started: on another tab they may be editing already.
+        if (tabRef.current === from) await load();
+        const parsed = d ? parseSurveyDefinition(d.version.definition) : null;
+        showImported(parsed?.ok ? parsed.definition : pendingImport.def, source, before, d?.version.version, from);
+      }
+      importResult.current?.(ok ? true : (lastSaveError.current ?? new Error('The survey could not be saved.')));
+      importResult.current = null;
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingImport, def]);
+  /** Section tabs: leaving the JSON tab with edits that were not saved asks first (they were lost silently before). */
+  const goTab = async (k: Tab) => {
+    // While an import is saving, the edits are on their way: no question.
+    if (tab === 'json' && k !== 'json' && jsonDirty && !pendingImport && !importResult.current) {
+      const leave = await confirm({
+        title: 'Leave without saving the JSON?',
+        message:
+          'Your edits in the JSON editor are not saved, so Build would not show them. Stay and press Save JSON, or discard the edits.',
+        confirmLabel: 'Discard edits',
+        cancelLabel: 'Stay on JSON',
+        tone: 'danger',
+      });
+      if (!leave) return;
+      setJsonDirty(false);
+    }
+    if (k !== 'build') setImported(null);
+    setTab(k);
+  };
 
   const liveChanges = useMemo(() => (def ? liveQuestionChanges(liveDef, def) : { changed: [], deleted: [] }), [liveDef, def]);
   const isLive = !!survey?.liveVersionId;
@@ -734,7 +823,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                   <button
                     type="button"
                     className="icon nx-tip-end"
-                    onClick={() => void save()}
+                    onClick={() => void (tab === 'json' && jsonDirty && jsonSaveRef.current ? jsonSaveRef.current() : save())}
                     disabled={busy}
                     aria-label="Save draft"
                     data-tip={unsaved ? 'Save draft now (it also saves automatically)' : 'Everything is saved'}
@@ -822,7 +911,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           .map(([k, label]) => {
             const Icon = TAB_ICONS[k] ?? ClipboardCheck;
             return (
-              <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
+              <button key={k} role="tab" aria-selected={tab === k} onClick={() => void goTab(k)}>
                 <Icon size={15} aria-hidden="true" />
                 {label}
               </button>
@@ -898,18 +987,36 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
             // Name and description sit with the questions (Kunal, 2026-12-28), not in Share & manage.
             <SurveyDetails surveyId={id} name={survey.name} description={survey.description} readOnly={readOnly} onSaved={load} />
           ) : null}
+          {tab === 'build' && imported ? <ImportedNote note={imported} onClose={() => setImported(null)} /> : null}
           {tab === 'build' ? (
             locked ? (
               <LiveQuestionList def={def} />
             ) : (
-              <VisualEditor def={def} onChange={edit} readOnly={readOnly} surveyId={id} typeLock={typeLock} />
+              <VisualEditor
+                key={buildKey}
+                def={def}
+                onChange={edit}
+                readOnly={readOnly}
+                surveyId={id}
+                typeLock={typeLock}
+                openAll={buildKey > 0}
+                startAt={imported?.firstAdded}
+              />
             )
           ) : (
-            <JsonEditor def={def} onApply={edit} readOnly={questionsReadOnly} />
+            <JsonEditor
+              def={def}
+              readOnly={questionsReadOnly}
+              onImport={(d, p) => importDefinition(d, 'JSON import', p)}
+              onDirtyChange={setJsonDirty}
+              saveRef={jsonSaveRef}
+            />
           )}
         </div>
       ) : null}
-      {tab === 'code' ? <Programmer surveyId={id} def={def} onApply={edit} readOnly={questionsReadOnly} /> : null}
+      {tab === 'code' ? (
+        <Programmer surveyId={id} def={def} onApply={(d) => void importDefinition(d, 'Programmer import')} readOnly={questionsReadOnly} />
+      ) : null}
       {tab === 'design' ? <DesignStudio def={def} presentation={pres} readOnly={readOnly} onChange={editPres} /> : null}
       {tab === 'languages' ? (
         <Languages
@@ -920,7 +1027,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           dirty={unsaved}
           aiConfigured={aiConfigured}
           onChange={editPres}
-          onSaveFirst={() => saveRef.current()}
+          onSaveFirst={async () => void (await saveRef.current())}
           onServerUpdate={(v) => {
             const p = parsePresentation(v.presentation);
             if (p.ok) setPres(p.presentation);
@@ -934,7 +1041,13 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           language={def.language}
           readOnly={questionsReadOnly}
           dirty={unsaved}
-          onApplied={load}
+          onApplied={async () => {
+            const before = def.pages.flatMap((p) => p.questions.map((q) => q.id));
+            const d = await api<{ version: DraftVersion }>(`/surveys/${id}/draft`).catch(() => null);
+            await load();
+            const parsed = d ? parseSurveyDefinition(d.version.definition) : null;
+            if (parsed?.ok) showImported(parsed.definition, 'AI & import', before, d?.version.version, 'assist');
+          }}
           initialInstruction={linkParams.get('prompt') ?? ''}
           focusImport={linkParams.get('focus') === 'import'}
         />
@@ -1023,51 +1136,6 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         <SurveySecurity surveyId={id} published={isLive} readOnly={readOnlyFor('vendors')} vendorScope={securityVendor} />
       ) : null}
     </Shell>
-  );
-}
-
-function JsonEditor({ def, onApply, readOnly }: { def: SurveyDefinition; onApply: (d: SurveyDefinition) => void; readOnly?: boolean }) {
-  const [text, setText] = useState(() => JSON.stringify(def, null, 2));
-  const [err, setErr] = useState<string | null>(null);
-  useEffect(() => setText(JSON.stringify(def, null, 2)), [def]);
-  const apply = () => {
-    try {
-      const parsed = JSON.parse(text);
-      const r = parseSurveyDefinition(parsed);
-      if (!r.ok) {
-        setErr(r.issues.map((i) => `${i.path || '(root)'}: ${i.message}`).join('\n'));
-        return;
-      }
-      setErr(null);
-      onApply(r.definition);
-    } catch (e) {
-      setErr(`Not valid JSON: ${(e as Error).message}`);
-    }
-  };
-  return (
-    <div className="panel stack">
-      <p className="muted small">The canonical survey definition. Paste a full definition here, then apply it.</p>
-      <textarea
-        aria-label="Survey definition JSON"
-        rows={30}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        readOnly={readOnly}
-        spellCheck={false}
-      />
-      {err ? (
-        <pre className="error-text small" style={{ whiteSpace: 'pre-wrap' }}>
-          {err}
-        </pre>
-      ) : null}
-      {!readOnly ? (
-        <div>
-          <button className="primary" onClick={apply}>
-            Apply JSON
-          </button>
-        </div>
-      ) : null}
-    </div>
   );
 }
 
@@ -1746,6 +1814,48 @@ function Results({
 interface Snapshot {
   def: SurveyDefinition;
   pres: Presentation;
+}
+
+interface ImportNote {
+  source: string;
+  version?: number;
+  pages: number;
+  questions: number;
+  added: Array<{ id: string; page: number }>;
+  firstAdded?: string;
+}
+
+/** Shown on Build after a JSON / XML / AI import: the import is saved and what it brought in. */
+function ImportedNote({ note, onClose }: { note: ImportNote; onClose: () => void }) {
+  const shown = note.added.slice(0, 30);
+  return (
+    <div
+      className="panel row"
+      role="status"
+      data-testid="import-done"
+      style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}
+    >
+      <div className="stack" style={{ gap: 4 }}>
+        <strong className="ok-text">
+          {note.source} complete{note.version ? `, saved as draft v${note.version}` : ''}.
+        </strong>
+        <span className="small">
+          The survey was reloaded: {note.pages} page{note.pages === 1 ? '' : 's'}, {note.questions} question
+          {note.questions === 1 ? '' : 's'}
+          {note.added.length ? `, ${note.added.length} new` : ', no new question IDs'}.
+        </span>
+        {shown.length ? (
+          <span className="small muted" data-testid="import-new-questions">
+            New: {shown.map((a) => `${a.id} (page ${a.page})`).join(', ')}
+            {note.added.length > shown.length ? ` and ${note.added.length - shown.length} more` : ''}.
+          </span>
+        ) : null}
+      </div>
+      <button type="button" className="icon" aria-label="Close import note" onClick={onClose}>
+        <X size={15} aria-hidden="true" />
+      </button>
+    </div>
+  );
 }
 
 /** Share & manage tab: the survey's links and sharing, its status and the survey-level actions. */
