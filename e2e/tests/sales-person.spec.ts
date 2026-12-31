@@ -14,9 +14,12 @@ const addColumn = async (p: Page, name: RegExp) => {
   await p.getByRole('button', { name: 'Add column' }).click();
   await expect(menu).toBeVisible();
   await menu.getByRole('menuitem', { name }).click();
-  if (await menu.isVisible()) await p.keyboard.press('Escape');
-  if (await menu.isVisible()) await p.getByRole('button', { name: 'Add column' }).click();
-  await expect(menu).toBeHidden();
+  // Wait for the column to be added, then close the menu (it stays open after a pick; the button toggles it).
+  await expect(p.getByTestId('report-columns')).toContainText(name);
+  await expect(async () => {
+    if (await menu.isVisible()) await p.getByRole('button', { name: 'Add column' }).click();
+    await expect(menu).toBeHidden({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
 };
 const shot = async (p: Page, name: string, fullPage = false) => {
   if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage });

@@ -45,10 +45,10 @@ test('import a questionnaire, review and apply it, then run QA', async ({ page }
   await expect(review.getByText(/Logic check: 0 error\(s\)/)).toBeVisible();
 
   await review.getByRole('button', { name: 'Apply to draft' }).click();
-  await expect(review.getByText('applied', { exact: true })).toBeVisible();
-
-  // The editor now shows the imported questions.
-  await page.getByRole('tab', { name: 'Build' }).click();
+  // Applying saves, reloads and opens Build with a note on what came in (Kunal, 2026-12-31).
+  await expect(page.getByRole('tab', { name: 'Build' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('import-done')).toContainText('AI & import complete');
+  await expect(page.getByTestId('import-new-questions')).toContainText('AGE');
   await expect(page.getByRole('button', { name: /GENDER/ }).first()).toBeVisible();
 
   // --- QA lab ---

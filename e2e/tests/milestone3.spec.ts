@@ -32,7 +32,7 @@ test('theme, translation and device rules reach respondents', async ({ page, bro
   await createSurvey(page, 'Global survey');
   await page.getByRole('tab', { name: 'JSON' }).click();
   await page.getByLabel('Survey definition JSON').fill(demo);
-  await page.getByRole('button', { name: 'Apply JSON' }).click();
+  await page.getByRole('button', { name: 'Save JSON' }).click();
 
   // --- Design: Warm preset, no phones ---
   await page.getByRole('tab', { name: 'Design' }).click();
