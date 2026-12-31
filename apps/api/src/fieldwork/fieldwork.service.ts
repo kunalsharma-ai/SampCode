@@ -8,6 +8,7 @@ import { type AccessService } from '../common/access.service';
 import { type QualityService } from '../quality/quality.service';
 import type { AuthUser } from '../auth/auth.types';
 import { createManySkipDuplicates } from '../common/mongo-compat';
+import { assertNotArchived } from '../surveys/archived';
 
 /** Flags that point at how the interview was conducted (shown as exceptions to supervisors). */
 export const FIELD_EXCEPTION_FLAGS = [
@@ -44,6 +45,7 @@ export class FieldworkService {
   private async survey(user: AuthUser, surveyId: string) {
     const s = await this.prisma.survey.findFirst({ where: { id: surveyId, ...this.access.surveys(user) } });
     if (!s) throw new NotFoundException('Survey not found');
+    assertNotArchived(s);
     return s;
   }
 

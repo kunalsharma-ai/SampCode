@@ -1123,3 +1123,10 @@ label.field {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ADR 0089: "Sales person" tick under a member's role on Users & permissions. */
+.sc-sales-flag {
+  display: flex;
+  margin-top: 4px;
+  white-space: nowrap;
+}

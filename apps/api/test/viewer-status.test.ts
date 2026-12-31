@@ -171,7 +171,8 @@ describe('survey status dashboard', () => {
   it('shows only the picked surveys, with counts and rates and nothing else', async () => {
     const v = await viewer({ surveyIds: [shared, draft] });
     const body = (await http.get('/api/viewer/surveys').set(v.headers).expect(200)).body;
-    expect(body.surveys.map((s: { id: string }) => s.id).sort()).toEqual([shared, draft].sort());
+    // The draft is ticked but hidden (ADR 0085): viewers only see Live, On hold and Closed surveys.
+    expect(body.surveys.map((s: { id: string }) => s.id)).toEqual([shared]);
     const row = body.surveys.find((s: { id: string }) => s.id === shared);
     expect(row).toMatchObject({
       name: 'Brand tracker',
@@ -183,7 +184,6 @@ describe('survey status dashboard', () => {
       incidence: 60,
       conversion: 30,
     });
-    expect(body.surveys.find((s: { id: string }) => s.id === draft)).toMatchObject({ status: 'DRAFT', published: false });
     expect(body.totals).toMatchObject({ clicks: 10, completes: 3 });
     // Counts only: no vendor or client names, links, project or respondents.
     const text = JSON.stringify(body);
@@ -192,6 +192,7 @@ describe('survey status dashboard', () => {
     expect(text).not.toContain(vendorId);
     expect(text).not.toContain(projectId);
     expect(text).not.toContain('Secret concept test');
+    expect(text).not.toContain('Not launched yet');
     expect(text).not.toMatch(/https?:\/\//);
   });
 
@@ -241,5 +242,79 @@ describe('survey status dashboard', () => {
     await http.get(`/api/surveys/${shared}`).set(kh).expect(200);
     await http.get(`/api/projects/${projectId}/vendors`).set(kh).expect(200);
     await http.post(`/api/surveys/${shared}/publish`).set(kh).expect(403);
+  });
+});
+
+describe('only ticked surveys, only Live, On hold or Closed (ADR 0085)', () => {
+  const ids = async (h: Record<string, string>) =>
+    ((await http.get('/api/viewer/surveys').set(h).expect(200)).body.surveys as Array<{ id: string }>).map((s) => s.id).sort();
+
+  it('never shows another survey of the same project', async () => {
+    // A second survey added to the shared survey's project: before ADR 0085 the viewer saw it too.
+    const sibling = (await http.post(`/api/projects/${projectId}/surveys`).set(admin).send({ name: 'Sibling in same project' }).expect(201))
+      .body.id as string;
+    await http.put(`/api/surveys/${sibling}/draft`).set(admin).send({ definition: demo }).expect(200);
+    await ensureLaunchCountry(http, sibling, admin);
+    await http.post(`/api/surveys/${sibling}/publish`).set(admin).expect(201);
+    const v = await viewer({ surveyIds: [shared] });
+    expect(await ids(v.headers)).toEqual([shared]);
+    const body = (await http.get('/api/viewer/surveys').set(v.headers).expect(200)).body;
+    expect(JSON.stringify(body)).not.toContain('Sibling in same project');
+    // Project membership no longer carries the pick.
+    expect(await prisma.projectMember.count({ where: { userId: v.id } })).toBe(0);
+  });
+
+  it('hides a ticked survey while it is a draft or being invoiced, and shows it while Live, On hold or Closed', async () => {
+    const s = await published('Status walk');
+    const v = await viewer({ surveyIds: [s] });
+    expect(await ids(v.headers)).toEqual([s]);
+    for (const [status, seen] of [
+      ['PAUSED', true],
+      ['CLOSED', true],
+      ['INVOICING', false],
+      ['DRAFT', false],
+      ['LIVE', true],
+    ] as const) {
+      await prisma.survey.update({ where: { id: s }, data: { status } });
+      expect([status, await ids(v.headers)]).toEqual([status, seen ? [s] : []]);
+    }
+  });
+
+  it('turns old project memberships into picks only where the project holds one survey', async () => {
+    const single = await published('Single survey project');
+    const v = await viewer({ surveyIds: [] });
+    const singleProject = (await prisma.survey.findUniqueOrThrow({ where: { id: single } })).projectId;
+    // The old way of storing picks: membership of the survey's project.
+    for (const p of [singleProject, projectId]) await prisma.projectMember.create({ data: { projectId: p, userId: v.id, tenantId } });
+    expect(await ids(v.headers)).toEqual([single]);
+    expect(await prisma.projectMember.count({ where: { userId: v.id } })).toBe(0);
+    const row = (await http.get('/api/users').set(admin).expect(200)).body.find((u: { id: string }) => u.id === v.id);
+    expect(row.surveyIds).toEqual([single]);
+  });
+
+  it('drops the picks when the member stops being a viewer, and refuses API keys of viewers', async () => {
+    const email = `p2v-${run}@test.zapx`;
+    const p = (
+      await http
+        .post('/api/users')
+        .set(admin)
+        .send({ name: 'Was programmer', email, password: 'viewer-password-1', role: 'PROGRAMMER' })
+        .expect(201)
+    ).body;
+    const ph = await login(email);
+    const key = (await http.post('/api/api-keys').set(ph).send({ name: 'old', role: 'VIEWER' }).expect(201)).body.key as string;
+    await http
+      .get('/api/viewer/surveys')
+      .set({ Authorization: `Bearer ${key}` })
+      .expect(200);
+    await prisma.user.update({ where: { id: p.id }, data: { role: 'VIEWER', projectScope: 'ASSIGNED' } });
+    await prisma.surveyViewer.create({ data: { surveyId: shared, userId: p.id, tenantId } });
+    await http
+      .get('/api/viewer/surveys')
+      .set({ Authorization: `Bearer ${key}` })
+      .expect(401);
+    expect(await prisma.surveyViewer.count({ where: { userId: p.id } })).toBe(1);
+    await http.patch(`/api/users/${p.id}`).set(admin).send({ role: 'PROGRAMMER', currentPassword: 'correct-horse-battery' }).expect(200);
+    expect(await prisma.surveyViewer.count({ where: { userId: p.id } })).toBe(0);
   });
 });

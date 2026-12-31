@@ -13,7 +13,7 @@ import {
   type SurveyDefinition,
 } from '@zapx/survey-schema';
 import { api, ApiError } from '@/lib/api';
-import { archiveConfirm, canArchive, surveyStatusLabel } from '@/lib/surveyStatus';
+import { archiveConfirm, canArchive, isArchivedError, surveyStatusLabel } from '@/lib/surveyStatus';
 import { useMe } from '@/lib/useMe';
 import { can, canDo, type OptionKey } from '@/lib/permissions';
 import { useThemeModule } from '@/lib/theme/ThemeProvider';
@@ -310,6 +310,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       history.current = { past: [], future: [], lastAt: 0 };
       setHistoryTick((t) => t + 1);
     } catch (e) {
+      // Kunal 2026-12-31: an archived survey (also just archived from this page) opens only after it is restored.
+      if (isArchivedError(e)) setSurvey(null);
       setError(e);
     }
   }, [id]);
@@ -609,6 +611,25 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
     if (phone?.inPhoneApp) return router.push(phoneSurveyHref(id));
     setChoosingLaunch('phone');
   };
+
+  if (isArchivedError(error)) {
+    return (
+      <Shell crumbs={[{ label: 'Dashboard', href: '/' }, { label: 'All surveys', href: '/surveys' }, { label: 'Archived survey' }]}>
+        <section className="panel sc-empty" role="alert" data-testid="survey-archived">
+          <h2>This survey is archived</h2>
+          <p className="muted">
+            An archived survey cannot be opened or viewed. An admin must restore it under Settings &gt; Archived surveys; it then goes back
+            to All surveys with the status it had.
+          </p>
+          <p>
+            <Link className="btn primary" href="/settings/archived">
+              Go to Archived surveys
+            </Link>
+          </p>
+        </section>
+      </Shell>
+    );
+  }
 
   if (!survey || !def || !draft) {
     return (

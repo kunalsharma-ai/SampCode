@@ -117,7 +117,11 @@ export class SurveysController {
   ) {}
 
   list(user: AuthUser, projectId: string) {
-    return this.prisma.survey.findMany({ where: { projectId, ...this.access.surveys(user) }, orderBy: { createdAt: 'desc' } });
+    // Archived surveys are left out: they are listed under Settings > Archived surveys only, until restored.
+    return this.prisma.survey.findMany({
+      where: { projectId, ...this.access.surveys(user), archivedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
   create(user: AuthUser, projectId: string, body: unknown) {
@@ -459,7 +463,7 @@ export class SurveysController {
    * Kunal 2026-12-30: restoring is for admins only, confirmed with the admin's own current password (ADR 0078).
    */
   async archive(user: AuthUser, id: string, archived: boolean, body?: unknown) {
-    const survey = await this.surveys.getSurvey(user, id);
+    const survey = await this.surveys.getSurvey(user, id, { archived: true });
     if (!archived)
       await assertCurrentPassword(this.prisma, user, parseBody(passwordConfirmSchema, body ?? {}).currentPassword, 'Restoring a survey');
     if (archived && survey.status !== 'DRAFT' && survey.status !== 'CLOSED')
@@ -523,7 +527,7 @@ export class SurveysController {
    * operation log keeps a `survey.delete_permanent` entry with its name. Anything ever published can only be restored.
    */
   async removePermanently(user: AuthUser, id: string, body?: unknown) {
-    const survey = await this.surveys.getSurvey(user, id);
+    const survey = await this.surveys.getSurvey(user, id, { archived: true });
     if (!survey.archivedAt) throw new ConflictException('Archive the survey before removing it permanently');
     // ADR 0078: admins only, confirmed with the admin's own current password.
     await assertCurrentPassword(
