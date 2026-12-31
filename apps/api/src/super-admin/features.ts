@@ -295,6 +295,7 @@ const RULES: RouteRule[] = [
   { pattern: /^organization\/redirect-defaults/, feature: 'integrations' },
   { pattern: /^(vendors|vendor-presets|callbacks|v1\/vendor)(\/|$)/, feature: 'integrations' },
   { pattern: /^organization\/ai/, feature: 'settings' },
+  { pattern: /^tenant\/greetings$/, feature: 'settings' },
   { pattern: /^billing\/(checkout|portal|overview|change|invoices)$/, feature: 'settings' },
   { pattern: /^billing$/, feature: 'settings' },
 ];

@@ -34,6 +34,7 @@ const NAMES: Record<string, string> = {
   plan: 'Plan & billing',
   security: 'Security checks',
   email: 'Email (SMTP)',
+  greetings: 'Greetings',
   appearance: 'Application view settings',
   integrations: 'Integrations',
   archived: 'Archived surveys',

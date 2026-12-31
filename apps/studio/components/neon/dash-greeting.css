@@ -1,0 +1,88 @@
+/* Greetings (ADR 0095): the dashboard's inline daily greeting (DashGreeting). Small on purpose: loaded with the dashboard. */
+.dg-time {
+  position: relative;
+  display: inline-block;
+  width: 1.05em;
+  height: 1.05em;
+  margin-right: 0.4em;
+  vertical-align: -0.14em;
+}
+.dg-orb {
+  position: absolute;
+  inset: 18%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fffbe6, #fbbf24 60%, #f59e0b);
+  box-shadow: 0 0 0.45em rgb(251 191 36 / 0.65);
+}
+.dg-time.evening .dg-orb {
+  background: radial-gradient(circle at 35% 35%, #ffedd5, #fb923c 60%, #db2777);
+  box-shadow: 0 0 0.45em rgb(251 146 60 / 0.6);
+}
+.dg-time.night .dg-orb {
+  background: radial-gradient(circle at 66% 34%, transparent 32%, #e0e7ff 33%, #a5b4fc 72%);
+  box-shadow: 0 0 0.4em rgb(165 180 252 / 0.55);
+}
+.dg-rays {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgb(251 191 36 / 0.75) 0 10deg, transparent 10deg 45deg);
+  mask-image: radial-gradient(circle, transparent 44%, #000 46%, #000 62%, transparent 64%);
+  animation: dg-spin 14s linear infinite;
+}
+.dg-star {
+  position: absolute;
+  width: 0.14em;
+  height: 0.14em;
+  border-radius: 50%;
+  background: #fff;
+  animation: dg-twinkle 2.4s ease-in-out infinite;
+}
+.dg-star.s1 {
+  left: 2%;
+  top: 8%;
+}
+.dg-star.s2 {
+  right: 0;
+  bottom: 12%;
+  animation-delay: -1.2s;
+}
+@keyframes dg-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes dg-twinkle {
+  50% {
+    opacity: 0.2;
+  }
+}
+.dg-line {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--q-text-2, inherit);
+  animation: dg-in 600ms var(--q-ease-out, ease-out) both;
+}
+.au-start-hero .dg-line {
+  color: rgb(255 255 255 / 0.95);
+  font-size: 13.5px;
+}
+@keyframes dg-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+[data-q-motion='off'] .dg-time *,
+[data-q-motion='off'] .dg-line,
+[data-q-motion='subtle'] .dg-time * {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dg-time *,
+  .dg-line {
+    animation: none;
+  }
+}

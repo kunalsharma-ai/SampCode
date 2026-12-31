@@ -1,5 +1,7 @@
 'use client';
 import { SurveySteps } from '@/components/neon/SurveySteps';
+import { SurveyGreeting } from '@/components/greetings/SurveyGreeting';
+import { leaveSurveyEvent } from '@/lib/greetings/client';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -646,6 +648,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       // Client feedback 2026-11: show the test and live links right away, then go on to the reports.
       // They stay in Share & manage too (Studio feedback V2).
       setPublished({ version: r.version.version });
+      if (r.version.version === 1 && survey) leaveSurveyEvent({ kind: 'survey_launched', surveyId: id, name: survey.name });
       return true;
     } catch (e) {
       // No country yet (ADR 0064): ask for it in the launch pop-up instead of showing the error.
@@ -923,6 +926,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       {isLive && canDo(me, 'fieldwork') ? (
         <FieldworkStrip surveyId={id} open={fieldworkOpen} onToggle={() => setFieldworkOpen((o) => !o)} />
       ) : null}
+      {/* Greetings (ADR 0095): a short inline strip after the survey was created or first published. */}
+      <SurveyGreeting surveyId={id} />
       {notice ? <p className="ok-text">{notice}</p> : null}
       <ErrorNote error={error} />
       {isLive && !locked ? <LiveChangesNotice changes={liveChanges} /> : null}

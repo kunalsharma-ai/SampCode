@@ -172,6 +172,19 @@ const entries = {
     where: 'Only real respondents of a published survey are checked. Test links, previews and the QA lab are never turned away.',
     tip: 'TOR detection and Geolocation need IPinfo in Settings › Integrations. Until it is set up they are greyed out and cannot be turned on.',
   },
+  'page.greetings': {
+    title: 'Greetings',
+    what: 'The welcome messages SampCode shows your team: after signing in, once a day, after some days away, on milestones (first survey, first launch, 100 / 1,000 / 10,000 completes), on special occasions and when a survey is created or launched.',
+    how: [
+      'Switch each kind of greeting on or off, and choose which roles get it and how it looks.',
+      'Add your own messages (optionally only in the morning, afternoon, evening or night, and only between two dates), or hide built-in ones.',
+      'Add special occasions with their dates (every year or once), a look (fireworks, lanterns, confetti, aurora) and your words.',
+      'Preview any greeting, then Save.',
+    ],
+    where:
+      'Settings › Greetings, for administrators. Each member can still choose Cinematic, Light or Off and turn sounds on in Application view settings.',
+    tip: 'Use {name}, {org} and {weekday} in your messages; they are filled in for each person. Milestones and anniversaries come only from real data.',
+  },
   'page.audit': {
     title: 'Operation log',
     what: 'A permanent record of who did what and when: sign-ins, survey publishes, team changes, data exports and settings changes.',

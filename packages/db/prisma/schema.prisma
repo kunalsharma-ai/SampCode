@@ -165,6 +165,8 @@ model Tenant {
   appearanceDefaults      Json            @default("{}")
   /// Blueprint phase 5: saved workspace presets, [{id, name, appearance, modules}], shared with members.
   appearancePresets       Json            @default("[]")
+  /// Greetings (ADR 0095): the greeting manager's choices (categories, own messages, occasions); `{}` = defaults.
+  greetingSettings        Json            @default("{}")
   /// Blueprint phase 5: the region the organization's data must stay in (e.g. "eu"), checked
   /// against the deployment's DATA_REGION; null when the organization has not set one.
   dataRegion              String?
