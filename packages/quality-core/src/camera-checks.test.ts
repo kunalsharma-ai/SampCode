@@ -18,7 +18,7 @@ const looking = (over: Partial<Parameters<typeof cameraFrame>[0]> = {}) =>
 const closed = () => cameraFrame({ faces: 1, blend: { eyeBlinkLeft: 0.9, eyeBlinkRight: 0.8 }, nose: { x: 0.5, y: 0.5 } });
 const many = (n: number, f: () => CameraFrame) => Array.from({ length: n }, f);
 
-describe('camera checks (ADR 0086)', () => {
+describe('camera checks (ADR 0088)', () => {
   it('are eye tracking and face coding, greyed out only when the plan leaves them out', () => {
     expect(CAMERA_CHECKS).toEqual(['eyeTracking', 'faceCoding']);
     expect(securityUnavailable('eyeTracking', { ipinfo: false })).toBeNull();

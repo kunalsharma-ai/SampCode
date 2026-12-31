@@ -1,5 +1,5 @@
 /**
- * Camera checks at survey entry and while answering (eye tracking, face coding; ADR 0086). Pure and free of
+ * Camera checks at survey entry and while answering (eye tracking, face coding; ADR 0088). Pure and free of
  * imports, so the respondent page can use it too (subpath @zapx/quality-core/camera).
  *
  * Everything here runs on numbers the respondent's browser works out from the webcam on the device (face

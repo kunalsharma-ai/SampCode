@@ -172,7 +172,7 @@ export type InterviewState =
       progress: number;
       isFirstPage: boolean;
       isTest: boolean;
-      /** Camera checks the respondent agreed to (ADR 0086): the page keeps sampling on the device while answering. */
+      /** Camera checks the respondent agreed to (ADR 0088): the page keeps sampling on the device while answering. */
       camera?: { checks: CameraCheck[]; on: string };
     }
   | {
@@ -202,7 +202,7 @@ export type InterviewState =
       wrong: boolean;
       look?: Look;
     }
-  /** Camera checks (ADR 0086): ask for consent, look for a few seconds on the device, then enter again. */
+  /** Camera checks (ADR 0088): ask for consent, look for a few seconds on the device, then enter again. */
   | {
       state: 'camera';
       challenge: string;
@@ -365,7 +365,7 @@ export interface EntryMeta {
   cookieHeader?: string;
   /** Answer to the captcha security check: the challenge it answers and the answer. */
   captcha?: { token?: string; answer?: string };
-  /** Camera checks (ADR 0086): consent and what the camera saw on the device. */
+  /** Camera checks (ADR 0088): consent and what the camera saw on the device. */
   camera?: CameraEvidence;
 }
 
@@ -377,7 +377,7 @@ export interface PageSignals {
   interactions?: number;
   /** Questions whose answer was pasted in. */
   pasted?: string[];
-  /** Camera checks (ADR 0086): frame counts and expression averages for this page, worked out on the device. */
+  /** Camera checks (ADR 0088): frame counts and expression averages for this page, worked out on the device. */
   camera?: unknown;
 }
 
@@ -418,7 +418,7 @@ interface Timing {
 }
 
 /**
- * Camera checks (ADR 0086): the numbers the browser worked out on the device while this page was on screen
+ * Camera checks (ADR 0088): the numbers the browser worked out on the device while this page was on screen
  * are added to the page's entry, only when the respondent agreed to the camera at entry. Null when nothing
  * changes (no consent, nothing sent, or a summary that does not add up).
  */

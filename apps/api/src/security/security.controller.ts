@@ -44,7 +44,7 @@ function catalog(setup: SecuritySetup) {
     ipinfo: setup.ipinfo && !setup.externalBlocked,
     unavailable: unavailableSecurity(setup),
     setupLink: SECURITY_SETUP_LINK,
-    /** Where each check's missing setup is done (camera checks: the plan, ADR 0086). */
+    /** Where each check's missing setup is done (camera checks: the plan, ADR 0088). */
     setupLinks: Object.fromEntries(SECURITY_KEYS.map((k) => [k, securitySetupLink(k)])),
   };
 }

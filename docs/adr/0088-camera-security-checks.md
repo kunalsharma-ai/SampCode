@@ -1,8 +1,8 @@
-# 0086. Eye tracking and face coding as camera security checks, with consent and plan control
+# 0088. Eye tracking and face coding as camera security checks, with consent and plan control
 
 Date: 2026-12-31 · Status: Accepted
 
-(Numbers 0081 to 0085 are used by records of other changes made the same days.)
+(Numbers 0081 to 0087 are used by records of other changes made the same days.)
 
 ## Context
 

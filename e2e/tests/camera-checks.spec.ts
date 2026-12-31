@@ -1,5 +1,5 @@
 /**
- * Eye tracking and face coding in the security checks (Kunal, 2026-12-31, ADR 0086). The studio lists them
+ * Eye tracking and face coding in the security checks (Kunal, 2026-12-31, ADR 0088). The studio lists them
  * with the other checks; respondents see the consent card first. Declining, or a camera with nobody in front
  * of it (the browser's fake camera with the real face model), ends politely. With a person in front of the
  * camera (a stand-in for the face model) the survey goes on with "Camera on" and the numbers are exported.

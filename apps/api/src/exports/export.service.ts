@@ -64,7 +64,7 @@ export type ExportRow = Pick<
   | 'qualityFlags'
   | 'reviewState'
 > & {
-  /** Camera checks (ADR 0086), when the respondent agreed. */
+  /** Camera checks (ADR 0088), when the respondent agreed. */
   camera?: Response['camera'];
   vendor: { code: string } | null;
   interviewer?: { email: string; name?: string } | null;
@@ -82,7 +82,7 @@ export function csvEscape(v: string | number | null): string {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-/** The camera numbers of a response (ADR 0086): entry check and every page added up, or null without consent. */
+/** The camera numbers of a response (ADR 0088): entry check and every page added up, or null without consent. */
 function cameraTotals(r: ExportRow): { checks: string[]; total: CameraSummary } | null {
   const c = r.camera as { consent?: unknown; checks?: unknown; entry?: unknown; pages?: Record<string, unknown> } | null | undefined;
   if (!c || c.consent !== true) return null;

@@ -130,7 +130,7 @@ export interface SecuritySetup {
   /** IPinfo is set up and switched on in Settings > Integrations. */
   ipinfo: boolean;
   /**
-   * The organization's plan includes Camera checks (super admin feature `camera_checks`, ADR 0086). Missing
+   * The organization's plan includes Camera checks (super admin feature `camera_checks`, ADR 0088). Missing
    * counts as included, so callers that do not know the plan do not grey the camera checks out.
    */
   cameraChecks?: boolean;

@@ -1,5 +1,5 @@
 /**
- * Eye tracking and face coding as security checks (Kunal, 2026-12-31, ADR 0086): set at the same levels as
+ * Eye tracking and face coding as security checks (Kunal, 2026-12-31, ADR 0088): set at the same levels as
  * the other checks, respondents give consent first (declining or no camera ends politely, nothing kept),
  * the device sends only counts, and the super admin turns them on or off per plan.
  */

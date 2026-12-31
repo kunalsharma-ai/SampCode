@@ -118,7 +118,7 @@ export class ExportRunner {
         definition: withEndVariable(v.definition as unknown as SurveyDefinition, endParam) as unknown as Prisma.JsonValue,
       })),
     );
-    // Camera checks (ADR 0086): only when some respondent agreed to the camera, so other exports stay as they were.
+    // Camera checks (ADR 0088): only when some respondent agreed to the camera, so other exports stay as they were.
     if (rows.some((r) => hasCamera(r))) columns.push(...cameraColumns());
     if (applied)
       columns.push({

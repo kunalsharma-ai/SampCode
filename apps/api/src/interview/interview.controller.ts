@@ -10,7 +10,7 @@ const signalsSchema = z.object({
   hp: z.boolean().optional(),
   interactions: z.number().int().min(0).max(1_000_000).optional(),
   pasted: z.array(z.string().max(64)).max(100).optional(),
-  /** Camera checks (ADR 0086): counts and averages only, read strictly by readCameraSummary. */
+  /** Camera checks (ADR 0088): counts and averages only, read strictly by readCameraSummary. */
   camera: z.record(z.string().max(20), z.unknown()).optional(),
 });
 

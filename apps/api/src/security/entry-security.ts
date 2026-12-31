@@ -52,7 +52,7 @@ export interface EntryEvidence {
   ipHash: string | null;
   cookieHeader?: string;
   captcha?: { token?: string; answer?: string };
-  /** Camera checks (ADR 0086): the challenge, the respondent's answer to the consent and what the camera saw. */
+  /** Camera checks (ADR 0088): the challenge, the respondent's answer to the consent and what the camera saw. */
   camera?: CameraEvidence;
 }
 
@@ -149,7 +149,7 @@ export class EntrySecurity {
   setup(tenant: { blockExternalProcessors?: boolean | null; plan?: string; featureOverrides?: unknown } | null): SecuritySetup {
     return {
       ipinfo: this.reputation.enabled(),
-      // Camera checks are a plan feature the super admin turns on or off (ADR 0086).
+      // Camera checks are a plan feature the super admin turns on or off (ADR 0088).
       cameraChecks: tenant?.plan === undefined ? undefined : tenantHasFeature(this.plans.get(tenant.plan), tenant, 'camera_checks'),
       externalBlocked: !!tenant?.blockExternalProcessors,
       edgeCountry: !!config().GEO_COUNTRY_HEADER,
@@ -280,7 +280,7 @@ export class EntrySecurity {
       return { ok: 'captcha', ...c, wrong: !!e.captcha?.token };
     }
 
-    // Camera checks last of all (ADR 0086): consent, then the browser looks for a few seconds on the device.
+    // Camera checks last of all (ADR 0088): consent, then the browser looks for a few seconds on the device.
     // Declining, or a camera that cannot be used, turns the respondent away politely; nothing is kept.
     const cameraChecks = CAMERA_CHECKS.filter((k) => on(k));
     let camera: CameraConsent | null = null;

@@ -89,7 +89,7 @@ type State =
       progress: number;
       isFirstPage: boolean;
       isTest: boolean;
-      /** Camera checks the respondent agreed to (ADR 0086): sample on the device while answering. */
+      /** Camera checks the respondent agreed to (ADR 0088): sample on the device while answering. */
       camera?: { checks: string[]; on: string };
     }
   | {
@@ -118,7 +118,7 @@ type State =
       wrong: boolean;
       look?: Look;
     }
-  /** Camera checks: consent, then a few seconds of looking on the device (ADR 0086). */
+  /** Camera checks: consent, then a few seconds of looking on the device (ADR 0088). */
   | (CameraGateView & { look?: Look });
 
 /**
@@ -175,7 +175,7 @@ export function App() {
   const [played, setPlayed] = useState<ReadonlySet<string>>(new Set());
   const signals = usePageSignals();
   const { reset: resetSignals } = signals;
-  /** Camera checks (ADR 0086): frames seen on the device since the last page was sent. */
+  /** Camera checks (ADR 0088): frames seen on the device since the last page was sent. */
   const cameraRef = useRef<FrameCollector | null>(null);
   const [cameraLive, setCameraLive] = useState(false);
   useEffect(() => () => cameraRef.current?.stop(), []);

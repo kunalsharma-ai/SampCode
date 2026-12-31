@@ -77,7 +77,7 @@ const ICONS: Record<SecurityKey, LucideIcon> = {
   faceCoding: ScanFace,
 };
 
-/** The checks that use the respondent's webcam (consent first, ADR 0086). */
+/** The checks that use the respondent's webcam (consent first, ADR 0088). */
 const CAMERA_CHECKS: SecurityKey[] = ['eyeTracking', 'faceCoding'];
 
 type Choice = 'inherit' | 'on' | 'off';
