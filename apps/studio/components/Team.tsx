@@ -797,10 +797,10 @@ export function Team() {
         </div>
       ) : null}
       <p className="muted small" style={{ margin: 0 }}>
-        Members with assigned survey access only see the surveys an administrator adds them to, in the survey&apos;s Vendors &amp; redirects
-        tab under Survey access. Viewers sign in with their email and only see the live status of the surveys ticked for them. Interviewers
-        sign in to the SampCode mobile app and see only the surveys assigned to them (Choose surveys). Administrators always have full
-        access; to limit one, make them a programmer.
+        Members with assigned survey access only see the surveys an administrator gives them with Choose surveys in this list (or under
+        Survey access in a draft&apos;s QA lab). Viewers sign in with their email and only see the live status of the surveys ticked for
+        them. Interviewers sign in to the SampCode mobile app and see only the surveys assigned to them (Choose surveys). Administrators
+        always have full access; to limit one, make them a programmer.
       </p>
       {note ? (
         <p className="ok-text small" role="status" style={{ margin: 0 }}>

@@ -345,11 +345,11 @@ const entries = {
   // ---------------------------------------------------------------- survey tabs
   'tab.vendors': {
     title: 'Vendors & redirects',
-    what: "This survey's client and category, the sample vendors that send respondents, their redirect end links and who may open the survey.",
+    what: "This survey's client and category, the sample vendors that send respondents, and their redirect end links.",
     how: [
       'Pick a vendor from your Companies list (or a built-in one) and click "+ Add vendor"; check its end links and save.',
       'End links come from the vendor details on the Companies page; a vendor added here also joins every country of the survey.',
-      'Add members with assigned survey access under Survey access.',
+      'Give members with assigned survey access this survey in Users & permissions (Choose surveys).',
     ],
     where:
       'This tab opens once the survey is published. Every survey has its own vendors, end links and tracking: there are no survey folders to group them (issue #144).',
