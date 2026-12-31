@@ -28,3 +28,19 @@ and less lag. Rules kept: visual change only, no feature removed, real data only
 
 Every number on the new screens is counted from stored data; test answers are never counted.
 Tests: apps/api/test/dashboard.test.ts.
+
+## Addendum (2026-12-31, later): showcase looks
+
+Kunal asked for a bolder, animated, never-seen-before look on the published survey page, the At a glance card and the
+company pages, with the client and vendor pages looking completely different. All of it is CSS in
+`apps/studio/app/showcase.css` (loaded after premium.css) plus two class hooks: `.au-cd kind-<client|vendor|both>` on the
+company dashboard and a "Survey dashboard" heading on the Overview banner instead of repeating the survey name.
+
+- Survey page "Pulse deck": dark lit stage with an orbiting colour edge, link bar as a boarding pass, coloured fieldwork
+  tiles, journey-track steps, glowing tab dock.
+- Dashboard "Pulse board": gradient header band with a heartbeat line, tinted pods, striped moving bars; workspace tile
+  arrows sit in their own grid column (they touched long titles before).
+- Client "Spotlight" (warm, round, ring of light, 3D tilt cards) vs vendor "Supply line" (dark control-panel hero, scan
+  grid, square-cut cards, segmented meters, survey pipeline).
+- Motion only animates pseudo-elements, colours and background positions on containers (never transform/filter on
+  anything that can hold a pop-up) and stops under reduced motion or the theme's motion "off".

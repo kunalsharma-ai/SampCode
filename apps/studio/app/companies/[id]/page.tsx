@@ -192,7 +192,7 @@ export default function CompanyDashboard({ params }: { params: Promise<{ id: str
         </section>
       ) : null}
       {c && data ? (
-        <div className="au-cd" data-testid="company-dashboard">
+        <div className={`au-cd kind-${c.kind.toLowerCase()}`} data-testid="company-dashboard">
           <section className={`au-cd-hero kind-${c.kind.toLowerCase()}`}>
             <div className="au-cd-logo">
               {c.logo ? <img src={c.logo} alt={`${c.name} logo`} /> : <span aria-hidden="true">{c.name.slice(0, 2).toUpperCase()}</span>}

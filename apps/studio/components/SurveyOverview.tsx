@@ -157,8 +157,11 @@ export function SurveyOverview({
     <div className="au-sd" data-testid="survey-overview">
       <section className="au-sd-hero">
         <div className="au-sd-hero-text">
-          <span className={`badge ${survey.status.toLowerCase()}`}>{surveyStatusLabel(survey.status)}</span>
-          <h2>{survey.name}</h2>
+          {/* The name is already in the top card; this banner names the view instead of repeating it. */}
+          <span className="au-sd-eyebrow">
+            <span className={`badge ${survey.status.toLowerCase()}`}>{surveyStatusLabel(survey.status)}</span> Survey dashboard
+          </span>
+          <h2>Everything about this survey at a glance</h2>
           {title ? <p className="au-sd-sub">Respondents see: {title}</p> : null}
           {survey.description ? <p className="au-sd-desc">{survey.description}</p> : null}
           <dl className="au-sd-facts">

@@ -15,6 +15,7 @@ import './survey-status.css';
 import './support.css';
 import './aurora.css';
 import './premium.css';
+import './showcase.css';
 
 export const metadata = {
   title: 'SampCode',

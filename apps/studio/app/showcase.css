@@ -1,0 +1,1215 @@
+/* Showcase looks (Kunal 2026-12-31: "attention seeking, animated, something new, no overlapping").
+   Visual only: every rule here restyles markup that already exists, so no feature, button or flow changes.
+   Rules of the house for motion in this file:
+   - only pseudo-elements, colours, opacity and background positions animate on containers, never transform,
+     filter or backdrop-filter on an element that can hold a pop-up (they would trap fixed pop-ups);
+   - everything stops under prefers-reduced-motion and the theme's motion "off"/"subtle" switch. */
+
+@property --sc-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --sc-flow {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+@keyframes sc-orbit {
+  to {
+    --sc-angle: 360deg;
+  }
+}
+@keyframes sc-drift {
+  0% {
+    background-position:
+      0% 0%,
+      100% 100%,
+      50% 50%;
+  }
+  50% {
+    background-position:
+      60% 40%,
+      30% 70%,
+      50% 50%;
+  }
+  100% {
+    background-position:
+      0% 0%,
+      100% 100%,
+      50% 50%;
+  }
+}
+@keyframes sc-ping {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--sc-ping, #22c55e) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 10px transparent;
+  }
+}
+@keyframes sc-sheen {
+  0%,
+  70% {
+    background-position: -120% 0;
+  }
+  100% {
+    background-position: 220% 0;
+  }
+}
+@keyframes sc-pop {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+    scale: 0.96;
+  }
+}
+@keyframes sc-flowline {
+  to {
+    background-position: 200% 0;
+  }
+}
+@keyframes sc-halo {
+  0% {
+    opacity: 0.85;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.9;
+  }
+}
+@keyframes sc-float {
+  50% {
+    translate: 0 -4px;
+  }
+}
+@keyframes sc-scan {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 48px;
+  }
+}
+
+/* =====================================================================
+   1. Published survey page: the "Pulse deck"
+   ===================================================================== */
+
+/* Top card: living aurora behind glass, a slowly orbiting colour edge, floating icon, gradient name. */
+.sc-survey-head > .nx-head {
+  --sc-a: var(--sec-a, var(--q-accent));
+  --sc-b: var(--sec-b, var(--q-accent-2));
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 24px;
+  background:
+    radial-gradient(40% 120% at 8% 0%, color-mix(in srgb, var(--sc-a) 30%, transparent), transparent 70%),
+    radial-gradient(35% 120% at 92% 100%, color-mix(in srgb, #22d3ee 22%, transparent), transparent 70%),
+    radial-gradient(50% 160% at 55% 0%, color-mix(in srgb, var(--sc-b) 18%, transparent), transparent 70%), var(--q-surface);
+  background-size:
+    160% 160%,
+    160% 160%,
+    100% 100%;
+  animation: sc-drift 18s ease-in-out infinite;
+  box-shadow:
+    0 24px 50px -34px var(--sc-a),
+    0 2px 6px -2px color-mix(in srgb, var(--q-text) 10%, transparent);
+}
+.sc-survey-head > .nx-head::before {
+  /* Orbiting colour edge (masked ring, decoration only). */
+  clip-path: none;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--sc-angle), var(--sc-a), #22d3ee, var(--sc-b), #f472b6, var(--sc-a));
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: sc-orbit 7s linear infinite;
+  opacity: 0.9;
+}
+.sc-survey-head > .nx-head::after {
+  display: none;
+}
+.sc-survey-head .nx-head-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+  background: conic-gradient(from 210deg, var(--sc-a), var(--sc-b), #22d3ee, var(--sc-a));
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--sc-a) 18%, transparent),
+    0 12px 24px -10px var(--sc-a);
+  animation: sc-float 5s ease-in-out infinite;
+}
+.sc-survey-head .nx-head h1 {
+  background: linear-gradient(100deg, var(--q-text) 0%, var(--q-text) 45%, var(--sc-a) 75%, var(--sc-b) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  letter-spacing: -0.01em;
+}
+/* The status badge breathes while a survey is live. */
+.sc-survey-head .badge.live,
+.au-sd-hero .badge.live {
+  --sc-ping: #22c55e;
+  animation: sc-ping 2.2s ease-out infinite;
+}
+
+/* Cinematic stage: the top card is a dark, lit stage in every theme, so the survey's name is the first thing you see. */
+.sc-survey-head > .nx-head {
+  color: #eef2ff;
+  background:
+    radial-gradient(40% 140% at 6% 0%, color-mix(in srgb, #6366f1 55%, transparent), transparent 70%),
+    radial-gradient(35% 140% at 96% 100%, color-mix(in srgb, #06b6d4 40%, transparent), transparent 70%),
+    radial-gradient(50% 180% at 55% -20%, color-mix(in srgb, #db2777 34%, transparent), transparent 70%),
+    linear-gradient(120deg, #0b1026, #1a1145 55%, #0b1f3a);
+  background-size:
+    170% 170%,
+    170% 170%,
+    140% 140%,
+    100% 100%;
+}
+.sc-survey-head .nx-head h1 {
+  background: linear-gradient(100deg, #fff 0%, #fff 50%, #c4b5fd 78%, #67e8f9 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.sc-survey-head .nx-head .badge:not(.live):not(.draft):not(.paused):not(.closed):not(.invoicing) {
+  color: #e0e7ff;
+  border-color: rgb(255 255 255 / 0.22);
+  background: rgb(255 255 255 / 0.1);
+}
+.sc-survey-head .sc-autosave,
+.sc-survey-head .nx-head-desc {
+  color: rgb(224 231 255 / 0.8);
+}
+.sc-survey-head .nx-head-actions button.icon,
+.sc-survey-head .nx-head-actions .btn:not(.primary) {
+  color: #e0e7ff;
+  border-color: rgb(255 255 255 / 0.2);
+  background: rgb(255 255 255 / 0.08);
+}
+.sc-survey-head .nx-head-actions button.icon:hover:not(:disabled),
+.sc-survey-head .nx-head-actions .btn:not(.primary):hover:not(:disabled) {
+  border-color: rgb(255 255 255 / 0.45);
+  background: rgb(255 255 255 / 0.16);
+}
+.sc-survey-head .nx-head-actions button:disabled {
+  opacity: 0.55;
+}
+.sc-survey-head .nx-head-actions .primary:not(:disabled) {
+  background: linear-gradient(110deg, #6366f1, #a855f7 60%, #ec4899);
+  border-color: transparent;
+  box-shadow: 0 10px 24px -10px #a855f7;
+}
+.sc-survey-head .nx-head .nx-info {
+  color: #c7d2fe;
+}
+/* Pop-ups opened from the stage keep the theme's normal text colours. */
+.sc-survey-head .nx-info-card,
+.sc-survey-head [role='dialog'],
+.sc-survey-head [role='menu'] {
+  color: var(--q-text);
+}
+.sc-survey-head .nx-head :focus-visible {
+  outline-color: #a5b4fc;
+}
+
+/* Survey link: a "boarding pass" with a perforated tear line before the buttons. */
+.sc-survey-head ~ .sc-linkbar {
+  position: relative;
+  gap: 14px 18px;
+  margin: 10px 0 6px;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--q-good) 30%, var(--q-border));
+  border-radius: 22px;
+  background: radial-gradient(60% 200% at 0% 50%, color-mix(in srgb, var(--q-good) 12%, transparent), transparent 70%), var(--q-surface);
+  box-shadow: 0 16px 36px -30px var(--q-good);
+}
+.sc-survey-head ~ .sc-linkbar-warn {
+  border-color: color-mix(in srgb, var(--q-warn) 40%, var(--q-border));
+  background: radial-gradient(60% 200% at 0% 50%, color-mix(in srgb, var(--q-warn) 14%, transparent), transparent 70%), var(--q-surface);
+}
+.sc-survey-head ~ .sc-linkbar-off {
+  border-color: var(--q-border);
+  background: var(--q-surface);
+}
+.sc-survey-head ~ .sc-linkbar .sc-linkbar-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #fff;
+  background: linear-gradient(135deg, #10b981, #06b6d4);
+  --sc-ping: #10b981;
+  animation: sc-ping 2.6s ease-out infinite;
+}
+.sc-survey-head ~ .sc-linkbar-warn .sc-linkbar-icon {
+  background: linear-gradient(135deg, #f59e0b, #f97316);
+  --sc-ping: #f59e0b;
+}
+.sc-survey-head ~ .sc-linkbar-off .sc-linkbar-icon {
+  background: color-mix(in srgb, var(--q-text) 40%, var(--q-surface));
+  animation: none;
+}
+.sc-survey-head ~ .sc-linkbar .sc-linkbar-label {
+  color: var(--q-good);
+  letter-spacing: 0.12em;
+}
+.sc-survey-head ~ .sc-linkbar .sc-linkbar-url {
+  justify-self: start;
+  max-width: 100%;
+  margin: 3px 0 2px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 1px dashed color-mix(in srgb, var(--q-good) 45%, var(--q-border));
+  background:
+    linear-gradient(100deg, transparent 30%, color-mix(in srgb, #fff 55%, transparent) 50%, transparent 70%) no-repeat,
+    color-mix(in srgb, var(--q-good) 7%, var(--q-surface));
+  background-size:
+    50% 100%,
+    100% 100%;
+  animation: sc-sheen 6s ease-in-out infinite;
+}
+.sc-survey-head ~ .sc-linkbar .sc-linkbar-main {
+  align-items: flex-start;
+}
+.sc-survey-head ~ .sc-linkbar .sc-linkbar-actions {
+  align-self: stretch;
+  align-items: center;
+  padding-left: 18px;
+  border-left: 2px dashed color-mix(in srgb, var(--q-text) 14%, transparent);
+}
+.sc-survey-head ~ .sc-linkbar .sc-linkbar-actions .btn {
+  border-radius: 999px;
+}
+@media (max-width: 720px) {
+  .sc-survey-head ~ .sc-linkbar .sc-linkbar-actions {
+    padding: 12px 0 0;
+    border-left: 0;
+    border-top: 2px dashed color-mix(in srgb, var(--q-text) 14%, transparent);
+    width: 100%;
+  }
+}
+
+/* Fieldwork: live telemetry tiles, each number in its own colour. */
+.sc-survey-head ~ .sc-fwstrip {
+  gap: 10px 14px;
+  margin: 6px 0 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--q-accent) 18%, var(--q-border));
+  border-radius: 22px;
+  background: var(--q-surface);
+  box-shadow: 0 16px 36px -32px var(--q-accent);
+}
+.sc-survey-head ~ .sc-fwstrip .sc-fwstrip-title::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  --sc-ping: #22c55e;
+  animation: sc-ping 1.8s ease-out infinite;
+}
+.sc-survey-head ~ .sc-fwstrip .sc-fwstrip-stats {
+  gap: 8px;
+}
+.sc-survey-head ~ .sc-fwstrip .sc-fwstrip-stat {
+  --tile: var(--q-accent);
+  flex: 1 1 104px;
+  padding: 7px 12px 8px;
+  border: 0;
+  border-radius: 16px;
+  background:
+    linear-gradient(90deg, var(--tile), color-mix(in srgb, var(--tile) 30%, transparent)) bottom / 100% 3px no-repeat,
+    color-mix(in srgb, var(--tile) 9%, var(--q-surface));
+  animation: sc-pop 520ms var(--q-ease-out, ease-out) backwards;
+}
+.sc-survey-head ~ .sc-fwstrip .sc-fwstrip-stat:first-child {
+  padding-left: 12px;
+}
+.sc-survey-head ~ .sc-fwstrip .sc-fwstrip-stat:nth-child(1) {
+  --tile: #6366f1;
+}
+.sc-survey-head ~ .sc-fwstrip .sc-fwstrip-stat:nth-child(2) {
+  --tile: #10b981;
+  animation-delay: 60ms;
+}
+.sc-survey-head ~ .sc-fwstrip .sc-fwstrip-stat:nth-child(3) {
+  --tile: #06b6d4;
+  animation-delay: 120ms;
+}
+.sc-survey-head ~ .sc-fwstrip .sc-fwstrip-stat:nth-child(4) {
+  --tile: #a855f7;
+  animation-delay: 180ms;
+}
+.sc-survey-head ~ .sc-fwstrip .sc-fwstrip-stat:nth-child(5) {
+  --tile: #f59e0b;
+  animation-delay: 240ms;
+}
+.sc-survey-head ~ .sc-fwstrip .sc-fwstrip-stat:nth-child(n + 6) {
+  --tile: #ec4899;
+  animation-delay: 300ms;
+}
+.sc-survey-head ~ .sc-fwstrip .sc-fwstrip-warn {
+  --tile: var(--q-warn) !important;
+}
+.sc-survey-head ~ .sc-fwstrip .sc-fwstrip-stat dd {
+  font-size: 1.15rem;
+  color: color-mix(in srgb, var(--tile) 70%, var(--q-text));
+}
+
+/* Locked note: amber glass. */
+.sc-survey-head ~ .live-lock-banner {
+  border: 1px solid color-mix(in srgb, #f59e0b 35%, var(--q-border));
+  border-radius: 20px;
+  background: linear-gradient(100deg, color-mix(in srgb, #f59e0b 16%, transparent), transparent 60%), var(--q-surface);
+}
+
+/* Steps: a journey track. Dots sit on one line; done stretches glow green, the current dot sends out a halo. */
+.sc-survey-head ~ .au-steps {
+  container-type: inline-size;
+  margin: 8px 0 12px;
+  padding: 14px 16px 12px;
+  border: 0;
+  border-radius: 24px;
+  background: radial-gradient(50% 140% at 50% 0%, color-mix(in srgb, var(--q-accent) 9%, transparent), transparent 70%), var(--q-surface);
+  box-shadow: var(--au-lift, 0 12px 30px -24px rgb(0 0 0 / 0.3));
+}
+.sc-survey-head ~ .au-steps ol {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.sc-survey-head ~ .au-steps li {
+  position: relative;
+  flex: 1 1 0;
+}
+.sc-survey-head ~ .au-steps li + li::before {
+  /* The stretch of track from the previous dot to this one. */
+  content: '';
+  position: absolute;
+  top: 21px;
+  height: 4px;
+  left: calc(-50% + 14px);
+  right: calc(50% + 22px);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--q-text) 10%, transparent);
+  pointer-events: none;
+}
+.sc-survey-head ~ .au-steps li.done + li::before,
+.sc-survey-head ~ .au-steps li.done + li.now::before {
+  background: linear-gradient(90deg, #10b981, #22d3ee, #10b981);
+  background-size: 200% 100%;
+  animation: sc-flowline 2.4s linear infinite;
+}
+.sc-survey-head ~ .au-steps button {
+  position: relative;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 0;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  border-radius: 16px;
+}
+.sc-survey-head ~ .au-steps button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--q-accent) 7%, transparent);
+}
+.sc-survey-head ~ .au-steps button:hover:not(:disabled) .au-steps-dot {
+  scale: 1.08;
+}
+.sc-survey-head ~ .au-steps .au-steps-label {
+  text-align: center;
+  justify-items: center;
+}
+.sc-survey-head ~ .au-steps .au-steps-dot {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  font-weight: 700;
+  background: var(--q-surface);
+  border: 2px solid color-mix(in srgb, var(--q-text) 16%, transparent);
+  transition: scale var(--q-dur-fast, 150ms) var(--q-ease, ease);
+}
+.sc-survey-head ~ .au-steps li.done .au-steps-dot {
+  border-color: transparent;
+  background: linear-gradient(135deg, #10b981, #22d3ee);
+  box-shadow: 0 6px 14px -6px #10b981;
+}
+.sc-survey-head ~ .au-steps li.now button {
+  background: transparent;
+  color: var(--q-text);
+  box-shadow: none;
+}
+.sc-survey-head ~ .au-steps li.now .au-steps-label {
+  background: linear-gradient(100deg, #4f46e5, #a855f7, #ec4899);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.sc-survey-head ~ .au-steps li.now .au-steps-dot {
+  border-color: transparent;
+  color: #fff;
+  background: conic-gradient(from var(--sc-angle), #4f46e5, #a855f7, #ec4899, #4f46e5);
+  animation: sc-orbit 4s linear infinite;
+  box-shadow: 0 8px 20px -6px #7c3aed;
+}
+.sc-survey-head ~ .au-steps li.now .au-steps-dot::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 2px solid #a855f7;
+  animation: sc-halo 1.8s ease-out infinite;
+  pointer-events: none;
+}
+.sc-survey-head ~ .au-steps li.later button {
+  border: 0;
+  opacity: 0.55;
+}
+.sc-survey-head ~ .au-steps li.later .au-steps-dot {
+  border-style: dashed;
+}
+.sc-survey-head ~ .au-steps .au-steps-tip {
+  margin: 10px auto 0;
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px 14px;
+  border-radius: 999px;
+  text-align: center;
+  background: color-mix(in srgb, var(--q-accent) 8%, transparent);
+}
+@container (max-width: 560px) {
+  .sc-survey-head ~ .au-steps ol {
+    flex-wrap: wrap;
+  }
+  .sc-survey-head ~ .au-steps li {
+    flex: 1 1 88px;
+  }
+  .sc-survey-head ~ .au-steps li + li::before {
+    display: none;
+  }
+}
+
+/* Tabs: a floating dock; the open tab glows. */
+.sc-survey-head ~ .nx-sticky-tabs {
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid color-mix(in srgb, var(--q-accent) 22%, var(--q-border));
+  border-radius: 26px;
+  background: color-mix(in srgb, var(--q-surface) 88%, transparent);
+  box-shadow:
+    0 18px 40px -30px var(--q-accent),
+    0 1px 0 0 color-mix(in srgb, #fff 40%, transparent) inset;
+}
+.sc-survey-head ~ .nx-sticky-tabs button {
+  transition:
+    background-color var(--q-dur-fast, 150ms) var(--q-ease, ease),
+    color var(--q-dur-fast, 150ms) var(--q-ease, ease),
+    box-shadow var(--q-dur-fast, 150ms) var(--q-ease, ease);
+}
+.sc-survey-head ~ .nx-sticky-tabs button:hover:not([aria-selected='true']) {
+  background: color-mix(in srgb, var(--q-accent) 9%, transparent);
+}
+.sc-survey-head ~ .nx-sticky-tabs button[aria-selected='true'] {
+  color: #fff;
+  border-color: transparent;
+  background:
+    linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.35) 50%, transparent 70%) no-repeat,
+    linear-gradient(110deg, #4f46e5, #7c3aed 55%, #db2777);
+  background-size:
+    50% 100%,
+    100% 100%;
+  animation: sc-sheen 5s ease-in-out infinite;
+  box-shadow: 0 10px 22px -10px #7c3aed;
+}
+.sc-survey-head ~ .nx-sticky-tabs button[aria-selected='true'] svg {
+  color: #fff;
+}
+
+/* Survey dashboard banner: no second copy of the name (it's in the top card); an aurora that drifts. */
+.au-sd-hero {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(40% 120% at 0% 0%, color-mix(in srgb, #6366f1 22%, transparent), transparent 70%),
+    radial-gradient(40% 120% at 100% 100%, color-mix(in srgb, #ec4899 16%, transparent), transparent 70%),
+    radial-gradient(60% 140% at 60% 0%, color-mix(in srgb, #22d3ee 14%, transparent), transparent 70%), var(--q-surface);
+  background-size:
+    170% 170%,
+    170% 170%,
+    100% 100%;
+  animation: sc-drift 20s ease-in-out infinite;
+}
+.au-sd-eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--q-accent-text);
+}
+
+/* =====================================================================
+   2. Company dashboards: the client "Spotlight" and the vendor "Supply line"
+   ===================================================================== */
+
+/* ---- Client (and client + vendor): warm spotlight, soft glows, rounded gallery cards ---- */
+.au-cd.kind-client,
+.au-cd.kind-both {
+  --cd-a: #f97316;
+  --cd-b: #ec4899;
+  --cd-c: #a855f7;
+}
+.au-cd.kind-client .au-cd-hero,
+.au-cd.kind-both .au-cd-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 30px 30px 30px 32px;
+  border-radius: 34px;
+  background:
+    radial-gradient(45% 130% at 0% 0%, color-mix(in srgb, var(--cd-a) 26%, transparent), transparent 70%),
+    radial-gradient(40% 130% at 100% 0%, color-mix(in srgb, var(--cd-b) 22%, transparent), transparent 70%),
+    radial-gradient(60% 160% at 50% 120%, color-mix(in srgb, var(--cd-c) 16%, transparent), transparent 70%), var(--q-surface);
+  background-size:
+    160% 160%,
+    160% 160%,
+    100% 100%;
+  animation: sc-drift 16s ease-in-out infinite;
+  box-shadow: 0 30px 60px -40px var(--cd-b);
+}
+.au-cd.kind-client .au-cd-hero::before,
+.au-cd.kind-both .au-cd-hero::before {
+  /* A spotlight cone sweeping slowly behind the logo. */
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: -60px;
+  top: -140px;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from var(--sc-angle),
+    transparent 0 55%,
+    color-mix(in srgb, var(--cd-a) 30%, transparent) 75%,
+    transparent 95%
+  );
+  -webkit-mask: radial-gradient(circle, #000 20%, transparent 70%);
+  mask: radial-gradient(circle, #000 20%, transparent 70%);
+  animation: sc-orbit 9s linear infinite;
+  pointer-events: none;
+}
+.au-cd.kind-client .au-cd-logo,
+.au-cd.kind-both .au-cd-logo {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
+}
+.au-cd.kind-client .au-cd-logo::before,
+.au-cd.kind-both .au-cd-logo::before {
+  /* Ring of light around the logo. */
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  padding: 3px;
+  background: conic-gradient(from var(--sc-angle), var(--cd-a), var(--cd-b), var(--cd-c), var(--cd-a));
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: sc-orbit 5s linear infinite;
+}
+.au-cd.kind-client .au-cd-logo img,
+.au-cd.kind-client .au-cd-logo span,
+.au-cd.kind-both .au-cd-logo img,
+.au-cd.kind-both .au-cd-logo span {
+  border-radius: 50%;
+  background-color: #fff;
+  box-shadow: 0 14px 30px -14px var(--cd-b);
+}
+.au-cd.kind-client .au-cd-logo span,
+.au-cd.kind-both .au-cd-logo span {
+  background: linear-gradient(135deg, var(--cd-a), var(--cd-b));
+}
+.au-cd.kind-client .au-cd-kind,
+.au-cd.kind-both .au-cd-kind {
+  color: #fff;
+  background: linear-gradient(100deg, var(--cd-a), var(--cd-b));
+  box-shadow: 0 6px 16px -8px var(--cd-b);
+}
+.au-cd.kind-client .au-cd-title h1,
+.au-cd.kind-both .au-cd-title h1 {
+  font-size: clamp(28px, 3.4vw, 42px);
+  letter-spacing: -0.02em;
+  background: linear-gradient(100deg, var(--q-text) 40%, var(--cd-b) 80%, var(--cd-a));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.au-cd.kind-client .au-cd-actions .btn,
+.au-cd.kind-both .au-cd-actions .btn {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--q-surface) 80%, transparent);
+}
+.au-cd.kind-client .au-cd-profile,
+.au-cd.kind-both .au-cd-profile {
+  border-radius: 30px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cd-a) 10%, transparent), transparent 140px), var(--q-surface);
+}
+.au-cd.kind-client .au-cd-profile li svg,
+.au-cd.kind-both .au-cd-profile li svg {
+  box-sizing: content-box;
+  padding: 6px;
+  border-radius: 50%;
+  color: var(--cd-b);
+  background: color-mix(in srgb, var(--cd-b) 12%, transparent);
+}
+.au-cd.kind-client .au-cd-kpis,
+.au-cd.kind-both .au-cd-kpis {
+  padding: 14px;
+  gap: 12px;
+  background: transparent;
+  box-shadow: none;
+}
+.au-cd.kind-client .au-cd-kpis > *,
+.au-cd.kind-both .au-cd-kpis > * {
+  height: 100%;
+  padding: 16px 18px;
+  border-radius: 26px;
+  background: var(--q-surface);
+  box-shadow: 0 18px 40px -30px var(--cd-b);
+  align-content: start;
+  animation: sc-pop 560ms var(--q-ease-out, ease-out) backwards;
+}
+.au-cd.kind-client .au-cd-kpis > :nth-child(2),
+.au-cd.kind-both .au-cd-kpis > :nth-child(2) {
+  animation-delay: 80ms;
+}
+.au-cd.kind-client .au-cd-kpis > :nth-child(3),
+.au-cd.kind-both .au-cd-kpis > :nth-child(3) {
+  animation-delay: 160ms;
+}
+.au-cd.kind-client .au-cd-kpis > :nth-child(4),
+.au-cd.kind-both .au-cd-kpis > :nth-child(4) {
+  animation-delay: 240ms;
+}
+.au-cd.kind-client .au-cd-big .au-sd-num,
+.au-cd.kind-both .au-cd-big .au-sd-num {
+  background: linear-gradient(120deg, var(--cd-a), var(--cd-b));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.au-cd.kind-client .au-cd-section,
+.au-cd.kind-both .au-cd-section {
+  border-radius: 30px;
+}
+.au-cd.kind-client .au-cd-col,
+.au-cd.kind-both .au-cd-col {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cd-a) 8%, transparent);
+}
+.au-cd.kind-client .au-cd-col span,
+.au-cd.kind-both .au-cd-col span {
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--cd-a), var(--cd-b) 60%, var(--cd-c));
+  box-shadow: 0 0 18px -2px var(--cd-b);
+}
+.au-cd.kind-client .au-cd-survey,
+.au-cd.kind-both .au-cd-survey {
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--cd-a) 5%, transparent);
+}
+.au-cd.kind-client .au-cd-survey:hover,
+.au-cd.kind-both .au-cd-survey:hover {
+  background: color-mix(in srgb, var(--cd-b) 11%, transparent);
+}
+.au-cd.kind-client .au-tl-dot,
+.au-cd.kind-both .au-tl-dot {
+  border-color: var(--cd-b);
+}
+
+/* ---- Vendor: a dark "supply line" control panel: scan grid, mono numbers, segmented meters, square-cut cards ---- */
+.au-cd.kind-vendor {
+  --cd-a: #14b8a6;
+  --cd-b: #22d3ee;
+  --cd-c: #84cc16;
+  --cd-ink: #062a2f;
+}
+.au-cd.kind-vendor .au-cd-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 28px 30px;
+  border-radius: 14px 40px 14px 40px;
+  color: #ecfeff;
+  background:
+    radial-gradient(50% 140% at 100% 0%, color-mix(in srgb, var(--cd-b) 40%, transparent), transparent 70%),
+    radial-gradient(40% 120% at 0% 100%, color-mix(in srgb, var(--cd-c) 30%, transparent), transparent 70%),
+    linear-gradient(120deg, #042f2e, var(--cd-ink) 50%, #083344);
+  box-shadow: 0 30px 60px -36px var(--cd-a);
+}
+.au-cd.kind-vendor .au-cd-hero::before {
+  /* Moving scan grid. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(color-mix(in srgb, var(--cd-b) 16%, transparent) 1px, transparent 1px) 0 0 / 100% 24px,
+    linear-gradient(90deg, color-mix(in srgb, var(--cd-b) 12%, transparent) 1px, transparent 1px) 0 0 / 24px 100%;
+  -webkit-mask: radial-gradient(70% 120% at 80% 40%, #000, transparent 75%);
+  mask: radial-gradient(70% 120% at 80% 40%, #000, transparent 75%);
+  animation: sc-scan 3s linear infinite;
+  pointer-events: none;
+}
+.au-cd.kind-vendor .au-cd-hero::after {
+  /* A light pulse running along the bottom edge, like data on a wire. */
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--cd-b), var(--cd-c), transparent) 0 0 / 50% 100% no-repeat;
+  animation: sc-sheen 3.5s linear infinite;
+  pointer-events: none;
+}
+.au-cd.kind-vendor .au-cd-logo {
+  width: 88px;
+  height: 88px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--cd-b) 70%, transparent),
+    0 0 30px -4px var(--cd-b);
+}
+.au-cd.kind-vendor .au-cd-logo span {
+  background: linear-gradient(135deg, var(--cd-a), #0e7490);
+}
+.au-cd.kind-vendor .au-cd-title h1 {
+  color: #fff;
+  font-size: clamp(26px, 3vw, 38px);
+}
+.au-cd.kind-vendor .au-cd-kind {
+  border-radius: 6px;
+  color: var(--cd-ink);
+  background: linear-gradient(100deg, var(--cd-b), var(--cd-c));
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 11.5px;
+}
+.au-cd.kind-vendor .au-cd-kind .mono {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.au-cd.kind-vendor .au-cd-rel {
+  color: color-mix(in srgb, #ecfeff 80%, transparent);
+}
+.au-cd.kind-vendor .au-cd-actions .btn {
+  border-radius: 10px;
+  color: #ecfeff;
+  border-color: color-mix(in srgb, var(--cd-b) 50%, transparent);
+  background: color-mix(in srgb, #fff 8%, transparent);
+}
+.au-cd.kind-vendor .au-cd-actions .btn:hover {
+  background: color-mix(in srgb, var(--cd-b) 22%, transparent);
+}
+.au-cd.kind-vendor .au-cd-actions .btn:focus-visible {
+  outline: 2px solid var(--cd-b);
+  outline-offset: 2px;
+}
+.au-cd.kind-vendor .au-cd-profile,
+.au-cd.kind-vendor .au-cd-section,
+.au-cd.kind-vendor .au-cd-kpis {
+  border-radius: 10px 26px 10px 26px;
+  border-left: 4px solid var(--cd-a);
+}
+.au-cd.kind-vendor .au-cd h2,
+.au-cd.kind-vendor h2 {
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 13px;
+  color: color-mix(in srgb, var(--cd-a) 70%, var(--q-text));
+}
+.au-cd.kind-vendor .au-cd-profile li svg {
+  color: var(--cd-a);
+}
+.au-cd.kind-vendor .au-cd-kpis {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cd-a) 8%, transparent), transparent 50%), var(--q-surface);
+}
+.au-cd.kind-vendor .au-cd-kpis > * {
+  animation: sc-pop 520ms var(--q-ease-out, ease-out) backwards;
+}
+.au-cd.kind-vendor .au-cd-kpis > :nth-child(2) {
+  animation-delay: 70ms;
+}
+.au-cd.kind-vendor .au-cd-kpis > :nth-child(3) {
+  animation-delay: 140ms;
+}
+.au-cd.kind-vendor .au-cd-kpis > :nth-child(4) {
+  animation-delay: 210ms;
+}
+.au-cd.kind-vendor .au-cd-big .au-sd-num {
+  font-family: var(--q-font-mono, ui-monospace, monospace);
+  color: color-mix(in srgb, var(--cd-a) 75%, var(--q-text));
+}
+.au-cd.kind-vendor .au-cd-col {
+  border-radius: 4px;
+  background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--cd-a) 10%, transparent) 0 8px, transparent 8px 11px);
+}
+.au-cd.kind-vendor .au-cd-col span {
+  border-radius: 4px;
+  /* Equalizer segments. */
+  background: repeating-linear-gradient(0deg, var(--cd-a) 0 8px, transparent 8px 11px);
+  -webkit-mask: linear-gradient(0deg, #000, #000);
+  box-shadow: none;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--cd-b) 60%, transparent));
+}
+.au-cd.kind-vendor .au-cd-list {
+  position: relative;
+  gap: 8px;
+  padding-left: 18px;
+}
+.au-cd.kind-vendor .au-cd-list::before {
+  /* The pipeline every survey hangs from. */
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--cd-a), var(--cd-b), var(--cd-c), var(--cd-a));
+  background-size: 100% 200%;
+  animation: sc-flowline 3s linear infinite;
+}
+.au-cd.kind-vendor .au-cd-survey {
+  position: relative;
+  border-radius: 8px 18px 8px 18px;
+  border: 1px solid color-mix(in srgb, var(--cd-a) 22%, var(--q-border));
+}
+.au-cd.kind-vendor .au-cd-survey::before {
+  content: '';
+  position: absolute;
+  left: -17px;
+  top: 50%;
+  width: 14px;
+  height: 2px;
+  background: var(--cd-a);
+}
+.au-cd.kind-vendor .au-cd-survey:hover {
+  background: color-mix(in srgb, var(--cd-a) 9%, transparent);
+}
+.au-cd.kind-vendor .au-live-bar span:not(.is-rate) {
+  background: linear-gradient(90deg, var(--cd-a), var(--cd-c));
+}
+.au-cd.kind-vendor .au-tl-dot {
+  border-radius: 3px;
+  border-color: var(--cd-a);
+}
+
+/* =====================================================================
+   Motion switches
+   ===================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .sc-survey-head > .nx-head,
+  .sc-survey-head > .nx-head::before,
+  .sc-survey-head .nx-head-icon,
+  .sc-survey-head .badge.live,
+  .au-sd-hero,
+  .au-sd-hero .badge.live,
+  .sc-survey-head ~ .sc-linkbar .sc-linkbar-icon,
+  .sc-survey-head ~ .sc-linkbar .sc-linkbar-url,
+  .sc-survey-head ~ .sc-fwstrip .sc-fwstrip-title::before,
+  .sc-survey-head ~ .sc-fwstrip .sc-fwstrip-stat,
+  .sc-survey-head ~ .au-steps li + li::before,
+  .sc-survey-head ~ .au-steps li.now .au-steps-dot,
+  .sc-survey-head ~ .au-steps li.now .au-steps-dot::after,
+  .sc-survey-head ~ .nx-sticky-tabs button[aria-selected='true'],
+  .au-cd .au-cd-hero,
+  .au-cd .au-cd-hero::before,
+  .au-cd .au-cd-hero::after,
+  .au-cd .au-cd-logo::before,
+  .au-cd .au-cd-kpis > *,
+  .au-cd .au-cd-list::before {
+    animation: none !important;
+  }
+}
+[data-q-motion='off']
+  :is(
+    .sc-survey-head > .nx-head,
+    .sc-survey-head > .nx-head::before,
+    .sc-survey-head .nx-head-icon,
+    .au-sd-hero,
+    .au-cd .au-cd-hero,
+    .au-cd .au-cd-hero::before,
+    .au-cd .au-cd-hero::after,
+    .au-cd .au-cd-logo::before,
+    .au-cd .au-cd-list::before
+  ) {
+  animation: none !important;
+}
+
+/* =====================================================================
+   3. Dashboard "At a glance": the "Pulse board"
+   A glowing header band with a heartbeat line, three tinted pods instead of ruled columns,
+   striped moving progress bars, and workspace tiles with their arrow in its own column.
+   ===================================================================== */
+@keyframes sc-ecg {
+  to {
+    background-position: -240px 50%;
+  }
+}
+.au-glance:not(.is-loading) {
+  gap: 18px;
+  padding: 0 0 22px;
+  overflow: hidden;
+  border-radius: 30px;
+}
+.au-glance:not(.is-loading) > :not(.au-glance-head) {
+  margin: 0 22px;
+}
+.au-glance-head {
+  position: relative;
+  isolation: isolate;
+  align-items: center;
+  padding: 18px 24px;
+  color: #fff;
+  background: linear-gradient(110deg, #4338ca, #7c3aed 45%, #db2777 80%, #f97316);
+  background-size: 200% 100%;
+  animation: sc-drift-x 14s ease-in-out infinite alternate;
+}
+@keyframes sc-drift-x {
+  to {
+    background-position: 100% 0;
+  }
+}
+.au-glance-head::before {
+  /* Heartbeat line running behind the heading. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.35;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='60' viewBox='0 0 240 60'%3E%3Cpath d='M0 30h70l8-14 10 32 12-44 10 40 8-14h122' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E")
+    0 50% / 240px 60px repeat-x;
+  animation: sc-ecg 3.2s linear infinite;
+  pointer-events: none;
+}
+.au-glance-head h2 {
+  color: #fff;
+  font-size: 24px;
+  letter-spacing: -0.01em;
+}
+.au-glance-head .au-live-dot {
+  background: #4ade80;
+}
+.au-glance-head .au-glance-time {
+  color: rgb(255 255 255 / 0.85);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+}
+.au-glance-top {
+  gap: 14px;
+}
+.au-glance-top > *,
+.au-glance-top > :first-child,
+.au-glance-top > :last-child {
+  --pod: #6366f1;
+  padding: 16px 18px;
+  border: 0;
+  border-radius: 24px;
+  background:
+    radial-gradient(80% 60% at 0% 0%, color-mix(in srgb, var(--pod) 14%, transparent), transparent 70%),
+    color-mix(in srgb, var(--pod) 4%, var(--q-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pod) 16%, transparent);
+  animation: sc-pop 560ms var(--q-ease-out, ease-out) backwards;
+}
+.au-glance-top > * + * {
+  border-left: 0;
+}
+.au-glance-top > :nth-child(2) {
+  --pod: #10b981;
+  animation-delay: 90ms;
+}
+.au-glance-top > :nth-child(3) {
+  --pod: #f59e0b;
+  animation-delay: 180ms;
+}
+.au-glance-top h3,
+.au-glance-mid h3 {
+  color: color-mix(in srgb, var(--pod, var(--q-accent)) 65%, var(--q-text));
+}
+.au-glance-mid {
+  padding-top: 4px;
+}
+.au-glance-mid > :first-child {
+  --pod: #06b6d4;
+}
+.au-glance-mid > :last-child {
+  --pod: #a855f7;
+}
+.au-glance .au-live-bar > span:not(.is-rate) {
+  background:
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.28) 0 8px, transparent 8px 16px) 0 0 / 200% 100%,
+    linear-gradient(90deg, #4f46e5, #22d3ee);
+  animation: sc-flowline 6s linear infinite;
+}
+.au-glance .au-timeline .au-tl-dot {
+  border-color: #a855f7;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #a855f7 15%, transparent);
+}
+
+/* Workspace tiles: arrow in its own column (no more touching the title), coloured glow per tile. */
+.au-glance .au-ws-tile {
+  --tile: #6366f1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-content: start;
+  padding: 16px 16px 18px;
+  border-radius: 24px;
+  background: radial-gradient(90% 80% at 100% 0%, color-mix(in srgb, var(--tile) 16%, transparent), transparent 70%), var(--q-surface);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--tile) 20%, transparent),
+    0 16px 34px -28px var(--tile);
+  transition:
+    box-shadow var(--q-dur-fast, 150ms) var(--q-ease, ease),
+    translate var(--q-dur-fast, 150ms) var(--q-ease, ease);
+}
+.au-glance .au-ws-tile.tone-2 {
+  --tile: #0ea5e9;
+}
+.au-glance .au-ws-tile.tone-3 {
+  --tile: #f97316;
+}
+.au-glance .au-ws-tile.tone-4 {
+  --tile: #10b981;
+}
+.au-glance .au-ws-tile:hover {
+  transform: none;
+  translate: 0 -3px;
+  background: radial-gradient(90% 80% at 100% 0%, color-mix(in srgb, var(--tile) 26%, transparent), transparent 70%), var(--q-surface);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--tile) 45%, transparent),
+    0 22px 40px -24px var(--tile);
+}
+.au-glance .au-ws-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  box-shadow: 0 8px 18px -8px var(--tile);
+}
+.au-glance .au-ws-title {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin-top: 10px;
+}
+.au-glance .au-ws-icon {
+  grid-row: 1;
+  grid-column: 1;
+}
+.au-glance .au-ws-go {
+  position: static;
+  grid-column: 3;
+  grid-row: 1;
+  align-self: start;
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  color: var(--tile);
+  background: color-mix(in srgb, var(--tile) 12%, transparent);
+}
+.au-glance .au-ws-value,
+.au-glance .au-ws-sub {
+  grid-column: 1 / -1;
+}
+.au-glance .au-ws-value {
+  font-size: 26px;
+  color: color-mix(in srgb, var(--tile) 70%, var(--q-text));
+}
+.au-glance .au-ws-sub {
+  padding-right: 0;
+}
+@media (max-width: 1100px) {
+  .au-glance-top > :nth-child(3) {
+    padding: 16px 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .au-glance-head,
+  .au-glance-head::before,
+  .au-glance-top > *,
+  .au-glance .au-live-bar > span {
+    animation: none !important;
+  }
+}
+[data-q-motion='off'] :is(.au-glance-head, .au-glance-head::before, .au-glance .au-live-bar > span) {
+  animation: none !important;
+}
+
+/* Depth touches (Kunal's brief: 3D, layered, interactive). Only on elements that never hold a pop-up. */
+.au-sd-eyebrow .badge {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.au-sd-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.au-cd.kind-client .au-cd-kpis > *,
+.au-cd.kind-both .au-cd-kpis > * {
+  transition:
+    transform 260ms var(--q-ease-out, ease-out),
+    box-shadow 260ms var(--q-ease-out, ease-out);
+}
+.au-cd.kind-client .au-cd-kpis > :hover,
+.au-cd.kind-both .au-cd-kpis > :hover {
+  transform: perspective(700px) rotateX(5deg) rotateY(-6deg) translateY(-3px);
+  box-shadow: 0 26px 44px -26px var(--cd-b);
+}
+.au-cd.kind-vendor .au-cd-logo {
+  /* An extruded block: stacked hard shadows read as a 3D tile. */
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--cd-b) 70%, transparent),
+    4px 4px 0 0 #0e7490,
+    8px 8px 0 0 color-mix(in srgb, #0e7490 60%, transparent),
+    0 0 34px -2px var(--cd-b);
+}
+.au-cd.kind-vendor .au-cd-survey {
+  transition:
+    transform 200ms var(--q-ease-out, ease-out),
+    background-color 200ms;
+}
+.au-cd.kind-vendor .au-cd-survey:hover {
+  transform: translateX(4px);
+}
+.au-glance .au-ws-tile:hover .au-ws-icon {
+  transform: perspective(300px) rotateY(-18deg) scale(1.06);
+}
+.au-glance .au-ws-icon {
+  transition: transform 260ms var(--q-ease-out, ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .au-cd .au-cd-kpis > :hover,
+  .au-cd.kind-vendor .au-cd-survey:hover,
+  .au-glance .au-ws-tile:hover .au-ws-icon {
+    transform: none;
+  }
+}
