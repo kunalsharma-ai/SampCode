@@ -310,6 +310,10 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   // Read from the router, not window.location: after a client-side link the address bar changes only once this page has rendered.
   const searchParams = useSearchParams();
   const [linkParams] = useState(() => new URLSearchParams(searchParams?.toString() ?? ''));
+  // A link to a tab (?tab=json) starts fetching that tab's code at once, alongside the survey's data.
+  useEffect(() => {
+    prefetchTab(tabFrom(linkParams.get('tab')) ?? 'build');
+  }, [linkParams]);
   useEffect(() => {
     const t = tabFrom(linkParams.get('tab'));
     if (t) setTab(t);
