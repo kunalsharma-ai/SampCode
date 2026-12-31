@@ -343,10 +343,8 @@ export function Preview({
   );
 
   return (
-    <div
-      className={compact ? 'preview-compact' : fullPage ? 'preview-full' : 'grid2'}
-      style={compact || fullPage ? undefined : { gridTemplateColumns: 'minmax(0,1fr) 300px' }}
-    >
+    // Kunal 2026-12-31: no "Answers so far" side pane; the preview takes the whole width it is given.
+    <div className={compact ? 'preview-compact' : fullPage ? 'preview-full' : 'preview-main'}>
       <div>
         {/* No empty toolbar in the question pop-ups (no devices, no Restart, one language). */}
         {compact && !devices && !restartButton && languages.length <= 1 ? null : (
@@ -410,14 +408,6 @@ export function Preview({
           </div>
         )}
       </div>
-      {compact || fullPage ? null : (
-        <aside className="panel">
-          <h3>Answers so far</h3>
-          <pre className="mono small" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
-            {JSON.stringify(answers, null, 1)}
-          </pre>
-        </aside>
-      )}
     </div>
   );
 }

@@ -92,6 +92,19 @@ export class CaptureService {
   }
 
   /**
+   * The voice recording an interviewer made on their phone during an interview (ADR 0082). One per
+   * interview: a retried upload answers the recording already stored.
+   */
+  async saveInterviewRecording(
+    row: { tenantId: string; surveyId: string; responseId: string; ref: string; uploadedById: string },
+    data: Buffer,
+  ) {
+    const existing = await this.prisma.capture.findUnique({ where: { responseId_ref: { responseId: row.responseId, ref: row.ref } } });
+    if (existing) return existing;
+    return this.save(data, 'audio', checkCapture('audio', data), row);
+  }
+
+  /**
    * A respondent's photo answer, uploaded while the interview is in progress. Returns the reference
    * to submit as the answer. The question must be a photo question of the survey.
    */
