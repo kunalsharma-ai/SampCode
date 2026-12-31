@@ -97,6 +97,8 @@ test('survey background picture and font from a list', async ({ page, browser })
   await page.goto(`/surveys/${surveyId}`);
   await page.getByRole('tab', { name: 'Design', exact: true }).click();
   await expect(page.getByTestId('design-library')).toBeVisible();
+  // Kunal 2026-12-31: no "Answers so far" pane beside the Design preview.
+  await expect(page.getByText('Answers so far')).toHaveCount(0);
   if (process.env.SHOTS) await page.waitForTimeout(1000); // let the preview's page-in animation finish
   await shot(page, 'design-library-shortcuts');
   await page.getByRole('button', { name: 'Background picture', exact: true }).click();
