@@ -10,6 +10,7 @@ import {
   parsePresentation,
   parseSurveyDefinition,
   SURVEY_FILE_FORMAT,
+  fromJsonString,
   type Presentation,
   type SurveyDefinition,
 } from '@zapx/survey-schema';
@@ -30,10 +31,31 @@ export type JsonCheck = { ok: true; definition: SurveyDefinition; presentation?:
 /** Check the JSON tab's text: a bare survey definition, or a whole SampCode survey file (definition + design). */
 export function checkSurveyJson(text: string): JsonCheck {
   if (!text.trim()) return { ok: false, problems: [{ line: 1, message: 'The editor is empty. Paste a survey definition.' }] };
-  const r = parseJsonWithLines(text);
+  let r = parseJsonWithLines(text);
   if (!r.ok)
     return { ok: false, problems: [{ line: r.error.line, message: `Not valid JSON (column ${r.error.column}): ${r.error.message}` }] };
-  const o = r.value as Record<string, unknown> | null;
+  // The survey pasted as a JSON string ("{\"schemaVersion\":1,…}", Kunal 2026-12-31): read the JSON inside it.
+  for (let i = 0; i < 3 && typeof r.value === 'string' && /^\s*[[{"]/.test(r.value); i++) {
+    const inner = parseJsonWithLines(r.value);
+    if (!inner.ok)
+      return {
+        ok: false,
+        problems: [
+          { line: 1, message: `The text inside the JSON string is not valid JSON (column ${inner.error.column}): ${inner.error.message}` },
+        ],
+      };
+    r = inner;
+  }
+  const top = r.value as Record<string, unknown> | null;
+  // In a survey file, the definition and design may be JSON strings too.
+  const o: Record<string, unknown> | null =
+    top && typeof top === 'object' && !Array.isArray(top)
+      ? {
+          ...top,
+          ...('definition' in top ? { definition: fromJsonString(top.definition) } : {}),
+          ...('presentation' in top ? { presentation: fromJsonString(top.presentation) } : {}),
+        }
+      : top;
   if (!o || typeof o !== 'object' || Array.isArray(o)) {
     return {
       ok: false,

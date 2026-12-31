@@ -11,17 +11,38 @@ export const SURVEY_FILE_MAX_BYTES = 5_000_000;
 export type SurveyFileResult =
   { ok: true; name: string; definition: SurveyDefinition; presentation?: Presentation } | { ok: false; error: string };
 
+/**
+ * Survey JSON sent as a JSON string (Kunal 2026-12-31): APIs, databases and spreadsheets often hand over the survey
+ * as text, e.g. "{\"schemaVersion\":1,…}". Such a string is read as the JSON inside it (nested up to three times).
+ * Anything else is returned unchanged.
+ */
+export function fromJsonString(value: unknown): unknown {
+  let v = value;
+  for (let i = 0; i < 3 && typeof v === 'string'; i++) {
+    const t = v.trim();
+    if (!(t.startsWith('{') || t.startsWith('[') || t.startsWith('"'))) break;
+    try {
+      v = JSON.parse(t);
+    } catch {
+      break;
+    }
+  }
+  return v;
+}
+
 /** Read a SampCode survey file, or a bare survey definition (the JSON tab's content). */
 export function readSurveyFile(text: string): SurveyFileResult {
   if (text.length > SURVEY_FILE_MAX_BYTES) return { ok: false, error: 'The file is larger than 5 MB.' };
   let data: unknown;
   try {
-    data = JSON.parse(text);
+    data = fromJsonString(JSON.parse(text));
   } catch {
     return { ok: false, error: 'This is not a JSON file.' };
   }
   if (!data || typeof data !== 'object') return { ok: false, error: 'This file does not contain a survey.' };
-  const o = data as Record<string, unknown>;
+  const raw = data as Record<string, unknown>;
+  // The definition and design may also come as JSON strings inside the file.
+  const o: Record<string, unknown> = { ...raw, definition: fromJsonString(raw.definition), presentation: fromJsonString(raw.presentation) };
   const wrapped = o.format === SURVEY_FILE_FORMAT;
   if (!wrapped && !Array.isArray(o.pages)) return { ok: false, error: 'This file does not contain a SampCode survey.' };
   const def = parseSurveyDefinition(wrapped ? o.definition : o);
