@@ -118,6 +118,35 @@ export class ApiClient {
     return parsed as T;
   }
 
+  /**
+   * Upload one file as multipart form data (field "file"). On a phone the part is the file's
+   * address on the device ({uri, name, type}); in the browser it is a Blob.
+   */
+  async upload<T>(path: string, part: Blob | { uri: string; name: string; type: string }, filename = 'file'): Promise<T> {
+    const form = new FormData();
+    if (typeof Blob !== 'undefined' && part instanceof Blob) form.append('file', part, filename);
+    else form.append('file', part as unknown as Blob);
+    let res: Response;
+    try {
+      res = await this.fetchImpl(`${this.baseUrl}${path}`, { method: 'POST', headers: this.headers(), body: form });
+    } catch {
+      throw new ApiError(0, 'Cannot reach SampCode. Check your connection.');
+    }
+    const text = await res.text();
+    let parsed: unknown;
+    try {
+      parsed = text ? JSON.parse(text) : undefined;
+    } catch {
+      parsed = text;
+    }
+    if (!res.ok) {
+      const { message, code, feature } = messageOf(parsed, res.status);
+      if (res.status === 401) this.hooks.onUnauthorized?.();
+      throw new ApiError(res.status, message, code, feature);
+    }
+    return parsed as T;
+  }
+
   get<T>(path: string) {
     return this.request<T>('GET', path);
   }

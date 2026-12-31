@@ -245,7 +245,7 @@ export default function CallsPage() {
   };
 
   return (
-    <Shell forInterviewers crumbs={<span>Calls</span>}>
+    <Shell forInterviewers>
       <PageHeader icon={PhoneCall} tone={3} title="Calls" help="page.calls">
         Phone interviews assigned to you. Take the next case, call the respondent and record the outcome.
       </PageHeader>

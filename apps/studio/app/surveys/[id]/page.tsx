@@ -192,6 +192,25 @@ const TAB_LABEL: Partial<Record<Tab, string>> = {
   analysis: 'Analysis',
   security: 'Security checks',
 };
+/** Survey tabs in order, with their names (also the last part of the breadcrumb). */
+const TAB_NAMES: Array<[Tab, string]> = [
+  ['share', 'Share & manage'],
+  ['vendors', 'Vendors & redirects'],
+  ['build', 'Build'],
+  ['json', 'JSON'],
+  ['code', 'Programmer'],
+  ['assist', 'AI & import'],
+  ['design', 'Design'],
+  ['languages', 'Languages'],
+  ['qa', 'QA lab'],
+  ['distribute', 'Distribution'],
+  ['capi', 'Interviewers'],
+  ['quality', 'Quality & fieldwork'],
+  ['results', 'Quotas & data'],
+  ['analysis', 'Analysis'],
+  ['security', 'Security checks'],
+  ['invoice', 'Invoice'],
+];
 /** The Invoice tab (Kunal 2026-12-30, ADR 0070) is there once fieldwork is over: Closed or Invoicing. */
 const invoiceable = (status: string) => status === 'CLOSED' || status === 'INVOICING';
 
@@ -324,6 +343,14 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       .filter((t) => t.enabled && !t.complete)
       .map((t) => `${t.name} is offered to respondents but ${t.total - t.reviewed} text(s) are missing, outdated or not reviewed.`);
   }, [def, pres, report.schemaIssues.length]);
+  // Change type (2026-12-31): a question in the published version that already has answers keeps its type.
+  const typeLock = useMemo(
+    () => ({
+      publishedTypes: Object.fromEntries((liveDef?.pages ?? []).flatMap((p) => p.questions.map((q) => [q.id, q.type]))),
+      responses: Object.values(survey?.responseCounts ?? {}).reduce((a, b) => a + b, 0),
+    }),
+    [liveDef, survey?.responseCounts],
+  );
   const publishable = report.schemaIssues.length === 0 && !!report.analysis?.ok && languageBlockers.length === 0;
   const unsaved = dirty || presDirty;
 
@@ -594,11 +621,12 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
 
   return (
     <Shell
-      crumbs={
-        <>
-          <Link href="/">Dashboard</Link> / <Link href="/surveys">All surveys</Link>
-        </>
-      }
+      crumbs={[
+        { label: 'All surveys', href: '/surveys' },
+        // The survey title goes back to the survey's first tab; the open tab is the current page.
+        { label: survey.name, onClick: () => setTab(isLive ? 'share' : 'build') },
+        { label: TAB_NAMES.find(([k]) => k === tab)?.[1] ?? tab },
+      ]}
     >
       {/* Slim survey top card (Kunal 2026-12-29: reduce the card height): no eyebrow line, smaller icon and padding. */}
       <div className="sc-survey-head">
@@ -766,26 +794,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       {locked && tab !== 'share' ? <LiveLockBanner canEdit={!readOnly} onUnlock={() => void unlock()} /> : null}
 
       <div className="tabs nx-tabs nx-sticky-tabs" role="tablist" aria-label="Survey sections">
-        {(
-          [
-            ['share', 'Share & manage'],
-            ['vendors', 'Vendors & redirects'],
-            ['build', 'Build'],
-            ['json', 'JSON'],
-            ['code', 'Programmer'],
-            ['assist', 'AI & import'],
-            ['design', 'Design'],
-            ['languages', 'Languages'],
-            ['qa', 'QA lab'],
-            ['distribute', 'Distribution'],
-            ['capi', 'Interviewers'],
-            ['quality', 'Quality & fieldwork'],
-            ['results', 'Quotas & data'],
-            ['analysis', 'Analysis'],
-            ['security', 'Security checks'],
-            ['invoice', 'Invoice'],
-          ] as Array<[Tab, string]>
-        )
+        {TAB_NAMES
           // Fieldwork and data tabs appear once the survey is published (live); the editing tabs then hide until Edit questions.
           .filter(([k]) => (isLive || !AFTER_PUBLISH.includes(k)) && !hiddenTab(k) && (k !== 'invoice' || invoiceable(survey.status)))
           .map(([k, label]) => {
@@ -860,7 +869,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
             locked ? (
               <LiveQuestionList def={def} />
             ) : (
-              <VisualEditor def={def} onChange={edit} readOnly={readOnly} surveyId={id} />
+              <VisualEditor def={def} onChange={edit} readOnly={readOnly} surveyId={id} typeLock={typeLock} />
             )
           ) : (
             <JsonEditor def={def} onApply={edit} readOnly={questionsReadOnly} />
@@ -1404,6 +1413,8 @@ interface ResponseRow {
   country: string | null;
   language: string | null;
   device: string | null;
+  /** Device telemetry at entry (ADR 0082). */
+  telemetry?: DeviceTelemetry | null;
   status: string;
   outcomeReason: string | null;
   isTest: boolean;
@@ -1417,6 +1428,59 @@ interface ResponseRow {
   interviewer: { name: string } | null;
   /** Call and interview recordings of the response (ADR 0059). */
   recordings?: Array<{ id: string; url: string; contentType: string }>;
+}
+
+interface DeviceTelemetry {
+  device?: string;
+  os?: string;
+  osVersion?: string;
+  browser?: string;
+  browserVersion?: string;
+  model?: string;
+  screen?: string;
+  viewport?: string;
+  languages?: string;
+  timeZone?: string;
+  connection?: string;
+  cores?: number;
+  memoryGb?: number;
+  app?: string;
+}
+
+/** ADR 0082: the device a respondent used, in two short lines, with every value in the hover text. */
+function TelemetryCell({ t }: { t: DeviceTelemetry | null | undefined }) {
+  if (!t) return <>—</>;
+  const join = (...v: Array<string | undefined>) => v.filter(Boolean).join(' ');
+  const line1 = [join(t.os, t.osVersion), join(t.browser, t.browserVersion), t.model].filter(Boolean).join(' · ');
+  const line2 = [t.screen, t.timeZone, t.connection].filter(Boolean).join(' · ');
+  const all = [
+    ['Device', t.device],
+    ['System', join(t.os, t.osVersion)],
+    ['Browser', join(t.browser, t.browserVersion)],
+    ['Model', t.model],
+    ['Screen', t.screen],
+    ['Window', t.viewport],
+    ['Languages', t.languages],
+    ['Time zone', t.timeZone],
+    ['Connection', t.connection],
+    ['CPU cores', t.cores?.toString()],
+    ['Memory', t.memoryGb ? `${t.memoryGb} GB` : undefined],
+    ['App', t.app],
+  ]
+    .filter(([, v]) => v)
+    .map(([k, v]) => `${k}: ${v}`)
+    .join('\n');
+  return (
+    <span title={all} data-testid="response-telemetry" className="small">
+      {line1 || '—'}
+      {line2 ? (
+        <>
+          <br />
+          <span className="muted">{line2}</span>
+        </>
+      ) : null}
+    </span>
+  );
 }
 
 /** downloads and responses: the member's Access to Data downloads and to Analysis & reports (ADR 0072). */
@@ -1578,6 +1642,7 @@ function Results({
                 <th>Vendor</th>
                 <th>Interviewer</th>
                 <th>Language · device</th>
+                <th>Device details</th>
                 <th>Status</th>
                 <th>Reason</th>
                 <th>Quality</th>
@@ -1595,6 +1660,9 @@ function Results({
                   <td>{r.vendor?.code ?? (r.interviewer ? r.mode.toLowerCase() : '—')}</td>
                   <td data-testid="response-interviewer">{r.interviewer?.name ?? '—'}</td>
                   <td>{[r.language, r.device].filter(Boolean).join(' · ') || '—'}</td>
+                  <td>
+                    <TelemetryCell t={r.telemetry} />
+                  </td>
                   <td>
                     <span className={`badge ${r.status.toLowerCase()}`}>{r.status.toLowerCase()}</span>
                   </td>

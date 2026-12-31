@@ -32,6 +32,7 @@ import { FilePlus2, GitBranch, Plus, Scissors, X } from 'lucide-react';
 import { SkipLogicEditor } from './SkipLogic';
 import { insertPageBreak, removePageBreak } from '@zapx/logic-engine';
 import { newQuestion } from './newQuestion';
+import { ChangeQuestionType, type TypeLock } from './ChangeQuestionType';
 import { toPageId, toVariableName } from '@/lib/ids';
 import type { HelpKey } from '@/lib/help';
 
@@ -89,19 +90,22 @@ export function VisualEditor({
   onChange,
   readOnly,
   surveyId,
+  typeLock,
 }: {
   def: SurveyDefinition;
   onChange: (d: SurveyDefinition) => void;
   readOnly?: boolean;
   /** Enables media uploads and pickers. */
   surveyId?: string;
+  /** Published question types and responses: a question with collected answers keeps its type. */
+  typeLock?: TypeLock;
 }) {
   useEffect(() => {
     if (!surveyId) return;
     const t = setTimeout(() => syncPreviewTab(surveyId, def), 250);
     return () => clearTimeout(t);
   }, [surveyId, def]);
-  const editor = <Editor def={def} onChange={onChange} readOnly={readOnly} surveyId={surveyId} />;
+  const editor = <Editor def={def} onChange={onChange} readOnly={readOnly} surveyId={surveyId} typeLock={typeLock} />;
   return surveyId ? (
     <MediaLibraryProvider surveyId={surveyId} readOnly={!!readOnly}>
       {editor}
@@ -133,11 +137,13 @@ function Editor({
   onChange,
   readOnly,
   surveyId,
+  typeLock,
 }: {
   def: SurveyDefinition;
   onChange: (d: SurveyDefinition) => void;
   readOnly?: boolean;
   surveyId?: string;
+  typeLock?: TypeLock;
 }) {
   // Opens on the question the user worked on last in this survey (remembered per browser), else the first
   // question, so opening a draft from the dashboard lands in the question list (Kunal, 2026-12-16).
@@ -506,6 +512,7 @@ function Editor({
               surveyId={surveyId}
               onChange={(q) => setQuestion(sel.page, sel.q, q)}
               onDefChange={readOnly ? undefined : onChange}
+              typeLock={typeLock}
               onPageBreak={!readOnly && sel.q < def.pages[sel.page]!.questions.length - 1 ? () => addBreak(sel.page, sel.q) : undefined}
               onAddFollowUp={(q, follow) => {
                 const page = def.pages[sel.page]!;
@@ -1426,6 +1433,7 @@ function QuestionForm({
   onAddFollowUp,
   onPageBreak,
   onDefChange,
+  typeLock,
 }: {
   q: Question;
   def: SurveyDefinition;
@@ -1445,8 +1453,10 @@ function QuestionForm({
   onPageBreak?: () => void;
   /** Change the whole survey (skip logic writes display conditions on later questions and pages). */
   onDefChange?: (def: SurveyDefinition) => void;
+  typeLock?: TypeLock;
 }) {
   const libType = catalogTypeOf(q.catalogType);
+  const [typeBlocked, setTypeBlocked] = useState<string | null>(null);
   const addOpenEnd =
     onAddFollowUp && (q.type === 'single' || q.type === 'multi' || q.type === 'ranking')
       ? (opt: Option) => {
@@ -1471,7 +1481,14 @@ function QuestionForm({
       <div className="row q-head">
         <h2 style={{ margin: 0 }}>
           {number ? <span data-testid="question-number">Question {number}</span> : null} <span className="mono muted">ID {q.id}</span>{' '}
-          <span className="badge">{libType ? libType.name : TYPE_LABELS[q.type]}</span>
+          <ChangeQuestionType
+            q={q}
+            def={def}
+            label={libType ? libType.name : TYPE_LABELS[q.type]}
+            onDefChange={onDefChange}
+            typeLock={typeLock}
+            onBlocked={setTypeBlocked}
+          />
           <InfoTip key={`${q.type}-${q.catalogType}`} {...questionHelp(q)} />
         </h2>
         {canSave ? <SaveQuestionToBank q={q} surveyId={surveyId} /> : null}
@@ -1506,6 +1523,11 @@ function QuestionForm({
           </button>
         ) : null}
       </div>
+      {typeBlocked ? (
+        <p className="error-text small" role="alert" data-testid="type-change-blocked" style={{ margin: 0 }}>
+          {typeBlocked}
+        </p>
+      ) : null}
       {libType?.note ? <p className="muted small">{libType.note}</p> : null}
       <IdField label="Variable name" value={q.id} toSafe={toVariableName} onChange={(id) => onChange({ ...q, id })} />
       <Text

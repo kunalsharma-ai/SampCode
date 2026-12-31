@@ -320,14 +320,9 @@ export default function IntegrationsPage() {
     void load();
   }, [load]);
 
-  const crumbs = (
-    <>
-      <Link href="/">Projects</Link> / <Link href="/settings">Settings</Link>
-    </>
-  );
   if (me && !me.canManageIntegrations) {
     return (
-      <Shell crumbs={crumbs}>
+      <Shell>
         <PageHeader icon={Plug} tone={2} title="Integrations" help="page.integrations" />
         <SettingsNav />
         <p className="muted">
@@ -339,7 +334,7 @@ export default function IntegrationsPage() {
   }
 
   return (
-    <Shell crumbs={crumbs}>
+    <Shell>
       <PageHeader icon={Plug} tone={2} title="Integrations" help="page.integrations">
         Connect the services SampCode uses for every organization on this installation. Paste a key, test the connection, then turn it on.
         Keys are stored encrypted in the database and are never shown again; every change and test is recorded in the{' '}

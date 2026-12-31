@@ -393,13 +393,7 @@ export function BusinessReport({ kind }: { kind: ReportKind }) {
     result && (result.columns.map((c) => c.key).join() !== columns.join() || result.from !== (from || null) || result.to !== (to || null));
 
   return (
-    <Shell
-      crumbs={
-        <span>
-          Reports <span aria-hidden="true">›</span> {TITLES[kind]}
-        </span>
-      }
-    >
+    <Shell>
       <PageHeader icon={FileBarChart} tone={3} title={TITLES[kind]} help="page.reports">
         {BLURBS[kind]}
       </PageHeader>
