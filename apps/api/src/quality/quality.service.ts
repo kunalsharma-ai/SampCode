@@ -427,36 +427,68 @@ export class QualityService {
 
   async fieldwork(user: AuthUser, surveyId: string) {
     await this.survey(user, surveyId);
-    const rows = await this.prisma.forTenant(user.tenantId).response.findMany({
-      where: { surveyId, isTest: false },
-      select: {
-        status: true,
-        mode: true,
-        durationMs: true,
-        qualityScore: true,
-        reviewState: true,
-        lastPageId: true,
-        vendor: { select: { code: true } },
-        interviewer: { select: { name: true } },
-      },
-    });
-    const toRow = (r: (typeof rows)[number]): FieldworkRow => ({
-      status: r.status.toLowerCase() as FieldworkStatus,
-      vendor: r.vendor?.code ?? (r.interviewer ? `CAPI · ${r.interviewer.name}` : null),
-      durationMs: r.durationMs,
-      qualityScore: r.qualityScore,
-      reviewState: r.reviewState.toLowerCase() as FieldworkRow['reviewState'],
-      lastPageId: r.lastPageId,
-    });
-    const all = fieldwork(rows.map(toRow));
-    return {
-      ...all,
-      modes: {
-        cawi: rows.filter((r) => r.mode === 'CAWI').length,
-        capi: rows.filter((r) => r.mode === 'CAPI').length,
-        cati: rows.filter((r) => r.mode === 'CATI').length,
-      },
-    };
+    // One grouped pass in MongoDB instead of reading every respondent row (2026-12-31 performance work: 40,000
+    // responses took 1.8 s, polled every minute by the fieldwork strip). Rows that agree on every field the
+    // summary uses are counted together; lengths and quality scores are kept per row, so the medians and
+    // averages below are exactly those of fieldwork() over all rows.
+    const groups = (await this.prisma.response.aggregateRaw({
+      pipeline: [
+        { $match: { tenantId: user.tenantId, surveyId, isTest: false } },
+        {
+          $group: {
+            _id: {
+              v: { $ifNull: ['$vendorId', null] },
+              i: { $ifNull: ['$interviewerId', null] },
+              s: '$status',
+              r: '$reviewState',
+              m: '$mode',
+              // Drop-off is only counted for unfinished interviews, so other rows need not be split by page.
+              p: { $cond: [{ $in: ['$status', ['PARTIAL', 'IN_PROGRESS']] }, { $ifNull: ['$lastPageId', null] }, null] },
+            },
+            n: { $sum: 1 },
+            d: {
+              $push: {
+                $cond: [{ $eq: ['$status', 'COMPLETE'] }, [{ $ifNull: ['$durationMs', null] }, { $ifNull: ['$qualityScore', null] }], null],
+              },
+            },
+          },
+        },
+      ],
+    })) as unknown as Array<{
+      _id: { v: string | null; i: string | null; s: string; r: string; m: string; p: string | null };
+      n: number;
+      d: Array<[number | null, number | null] | null>;
+    }>;
+    const vendorIds = [...new Set(groups.map((g) => g._id.v).filter((v): v is string => !!v))];
+    const interviewerIds = [...new Set(groups.map((g) => g._id.i).filter((v): v is string => !!v))];
+    const [vendors, interviewers] = await Promise.all([
+      vendorIds.length ? this.prisma.vendor.findMany({ where: { id: { in: vendorIds } }, select: { id: true, code: true } }) : [],
+      interviewerIds.length ? this.prisma.user.findMany({ where: { id: { in: interviewerIds } }, select: { id: true, name: true } }) : [],
+    ]);
+    const codeOf = new Map(vendors.map((v) => [v.id, v.code]));
+    const nameOf = new Map(interviewers.map((u) => [u.id, u.name]));
+    const rows: FieldworkRow[] = [];
+    const modes = { cawi: 0, capi: 0, cati: 0 };
+    for (const g of groups) {
+      const n = Number(g.n);
+      const k = g._id;
+      const vendorCode = k.v ? codeOf.get(k.v) : undefined;
+      const interviewer = k.i ? nameOf.get(k.i) : undefined;
+      const base = {
+        status: k.s.toLowerCase() as FieldworkStatus,
+        vendor: vendorCode ?? (interviewer !== undefined ? `CAPI · ${interviewer}` : null),
+        reviewState: k.r.toLowerCase() as FieldworkRow['reviewState'],
+        lastPageId: k.p,
+      };
+      for (let j = 0; j < n; j++) {
+        const pair = g.d[j];
+        rows.push({ ...base, durationMs: pair?.[0] ?? null, qualityScore: pair?.[1] ?? null });
+      }
+      if (k.m === 'CAWI') modes.cawi += n;
+      else if (k.m === 'CAPI') modes.capi += n;
+      else if (k.m === 'CATI') modes.cati += n;
+    }
+    return { ...fieldwork(rows), modes };
   }
 }
 

@@ -82,7 +82,10 @@ export function fieldwork(rows: FieldworkRow[]): Fieldwork {
   const byVendor = new Map<string, FieldworkRow[]>();
   for (const r of rows) {
     const key = r.vendor ?? '(no vendor)';
-    byVendor.set(key, [...(byVendor.get(key) ?? []), r]);
+    // Push into the vendor's list: copying the list for every row made this quadratic (2 s at 40k responses).
+    const list = byVendor.get(key);
+    if (list) list.push(r);
+    else byVendor.set(key, [r]);
   }
   const drops = new Map<string, number>();
   for (const r of rows) {

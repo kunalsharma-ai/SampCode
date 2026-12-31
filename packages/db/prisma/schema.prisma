@@ -660,6 +660,12 @@ model Response {
   /// Plan usage: completes per organization per month.
   @@index([tenantId, status, completedAt])
   @@index([status, updatedAt])
+  /// Response counts per survey and outcome (survey lists, fieldwork, dashboard) answered from the index
+  /// alone, without reading the responses and their answers, and the newest completes found in order
+  /// (vendor interview lengths) (2026-12-31 performance work).
+  @@index([surveyId, isTest, status, startedAt, tenantId])
+  /// Newest responses of a survey first (Quotas & data response list) without sorting them all.
+  @@index([surveyId, startedAt])
 }
 
 model QuotaCount {

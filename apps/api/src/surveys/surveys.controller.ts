@@ -304,42 +304,46 @@ export class SurveysController {
         : {}),
     };
     const total = await this.prisma.survey.count({ where });
-    // Response counts are needed to sort by responses, so that sort loads every match (capped).
+    // "Last modified" mixes two dates and "responses" needs the counts, so those sorts are done here: on a light
+    // list of every match (capped), and only the page shown is then read in full (2026-12-31 performance work).
     const byResponses = sort === 'responses';
-    // "Last modified" mixes two dates, so that sort is done here too.
     const inMemory = byResponses || sort === 'edited';
-    const rows = await this.prisma.survey.findMany({
-      where,
-      orderBy:
-        sort === 'name'
-          ? { name: 'asc' }
-          : sort === 'created'
-            ? { createdAt: 'desc' }
-            : byResponses
-              ? { createdAt: 'desc' }
-              : { updatedAt: 'desc' },
-      skip: inMemory ? 0 : (page - 1) * pageSize,
-      take: inMemory ? 2000 : pageSize,
+    let pageIds: string[] | null = null;
+    let tallyAll: Map<string, Tally> | null = null;
+    if (inMemory) {
+      const light = await this.prisma.survey.findMany({
+        where,
+        orderBy: byResponses ? { createdAt: 'desc' } : { updatedAt: 'desc' },
+        take: 2000,
+        select: { id: true, updatedAt: true, editedAt: true },
+      });
+      if (byResponses) {
+        tallyAll = await responseTally(
+          this.prisma,
+          user.tenantId,
+          light.map((r) => r.id),
+        );
+        const n = (id: string) => tallyAll!.get(id)?.total ?? 0;
+        light.sort((a, b) => n(b.id) - n(a.id));
+      } else {
+        const edited = (r: (typeof light)[number]) => (r.editedAt && r.editedAt > r.updatedAt ? r.editedAt : r.updatedAt).getTime();
+        light.sort((a, b) => edited(b) - edited(a));
+      }
+      pageIds = light.slice((page - 1) * pageSize, page * pageSize).map((r) => r.id);
+    }
+    const fetched = await this.prisma.survey.findMany({
+      where: pageIds ? { id: { in: pageIds } } : where,
+      orderBy: sort === 'name' ? { name: 'asc' } : { createdAt: 'desc' },
+      skip: pageIds ? 0 : (page - 1) * pageSize,
+      take: pageIds ? pageIds.length : pageSize,
       include: { project: { select: { id: true, name: true, client: true, clientId: true, category: true } } },
     });
+    const rows = pageIds
+      ? pageIds.map((id) => fetched.find((r) => r.id === id)).filter((r): r is (typeof fetched)[number] => !!r)
+      : fetched;
     const ids = rows.map((r) => r.id);
-    const counts = ids.length
-      ? await this.prisma.response.groupBy({
-          by: ['surveyId', 'status'],
-          where: { surveyId: { in: ids }, isTest: false },
-          _count: { _all: true },
-        })
-      : [];
-    const tally = new Map<string, { total: number; complete: number; terminate: number; quotaFull: number }>();
-    const zero = () => ({ total: 0, complete: 0, terminate: 0, quotaFull: 0 });
-    for (const c of counts) {
-      const t = tally.get(c.surveyId) ?? zero();
-      t.total += c._count._all;
-      if (c.status === 'COMPLETE') t.complete += c._count._all;
-      if (c.status === 'TERMINATE') t.terminate += c._count._all;
-      if (c.status === 'QUOTA_FULL') t.quotaFull += c._count._all;
-      tally.set(c.surveyId, t);
-    }
+    const tally = tallyAll ?? (await responseTally(this.prisma, user.tenantId, ids));
+    const zero = (): Tally => ({ total: 0, complete: 0, terminate: 0, quotaFull: 0 });
     // Publish information per survey (issue #144): the live version and when it was published.
     const liveIds = rows.map((r) => r.liveVersionId).filter((v): v is string => !!v);
     const liveVersions = new Map(
@@ -351,7 +355,7 @@ export class SurveysController {
         : []
       ).map((v) => [v.id, v]),
     );
-    let items = rows.map((r) => {
+    const items = rows.map((r) => {
       const t = tally.get(r.id) ?? zero();
       const live = r.liveVersionId ? liveVersions.get(r.liveVersionId) : undefined;
       const access = readAccess(r.access);
@@ -388,11 +392,6 @@ export class SurveysController {
         ...surveyUrls(r),
       };
     });
-    if (inMemory) {
-      if (byResponses) items.sort((a, b) => b.responses - a.responses);
-      else items.sort((a, b) => new Date(b.lastModified).getTime() - new Date(a.lastModified).getTime());
-      items = items.slice((page - 1) * pageSize, page * pageSize);
-    }
     return { total, page, pageSize, items };
   }
 
@@ -992,4 +991,37 @@ export function surveysControllerRoutes(r: Router, c: SurveysController, kit: Ro
       ),
     ),
   );
+}
+
+interface Tally {
+  total: number;
+  complete: number;
+  terminate: number;
+  quotaFull: number;
+}
+
+/**
+ * Real (not test) responses per survey, by outcome. A plain grouped query that the
+ * Response(surveyId, isTest, status, startedAt, tenantId) index answers on its own, without reading the responses
+ * (2026-12-31 performance work).
+ */
+async function responseTally(prisma: PrismaService, tenantId: string, ids: string[]): Promise<Map<string, Tally>> {
+  const tally = new Map<string, Tally>();
+  if (!ids.length) return tally;
+  const counts = (await prisma.response.aggregateRaw({
+    pipeline: [
+      { $match: { surveyId: { $in: ids }, isTest: false, tenantId } },
+      { $group: { _id: { s: '$surveyId', st: '$status' }, n: { $sum: 1 } } },
+    ],
+  })) as unknown as Array<{ _id: { s: string; st: string }; n: number }>;
+  for (const c of counts) {
+    const t = tally.get(c._id.s) ?? { total: 0, complete: 0, terminate: 0, quotaFull: 0 };
+    const n = Number(c.n);
+    t.total += n;
+    if (c._id.st === 'COMPLETE') t.complete += n;
+    if (c._id.st === 'TERMINATE') t.terminate += n;
+    if (c._id.st === 'QUOTA_FULL') t.quotaFull += n;
+    tally.set(c._id.s, t);
+  }
+  return tally;
 }
