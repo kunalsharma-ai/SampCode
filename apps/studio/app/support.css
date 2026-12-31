@@ -386,3 +386,93 @@
 .support-inbox-side .nx-nav-badge {
   margin-left: 0;
 }
+
+/* ---- FAQ pictures (2026-12-31): screens with numbered markers, click to enlarge */
+.support-faq-pictures {
+  display: grid;
+  gap: 12px;
+}
+.support-faq-figure {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+.support-faq-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 860px;
+  padding: 0;
+  border: 1px solid var(--q-border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--q-surface-2, var(--q-surface));
+  cursor: zoom-in;
+  box-shadow: none;
+}
+.support-faq-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 520px;
+  object-fit: contain;
+  object-position: top left;
+}
+.support-faq-zoom {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  font-size: var(--q-text-xs);
+  font-weight: 600;
+  color: #fff;
+  background: rgb(0 0 0 / 0.6);
+  opacity: 0;
+  transition: opacity var(--q-dur-fast, 0.15s) var(--q-ease, ease);
+}
+.support-faq-thumb:hover .support-faq-zoom,
+.support-faq-thumb:focus-visible .support-faq-zoom {
+  opacity: 1;
+}
+.support-faq-thumb:focus-visible {
+  outline: 2px solid var(--q-accent);
+  outline-offset: 2px;
+}
+.support-lightbox-backdrop {
+  z-index: 80;
+}
+.support-lightbox {
+  display: flex;
+  flex-direction: column;
+  width: min(1460px, 100%);
+  max-height: calc(100vh - 32px);
+  border-radius: 14px;
+  border: 1px solid var(--q-border);
+  background: var(--q-surface);
+  box-shadow: var(--q-shadow-pop);
+  overflow: hidden;
+}
+.support-lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px 8px 14px;
+  border-bottom: 1px solid var(--q-border);
+}
+.support-lightbox-bar button {
+  padding: 4px 8px;
+}
+.support-lightbox-body {
+  overflow: auto;
+}
+.support-lightbox-body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}

@@ -44,6 +44,22 @@ export interface FaqItem {
   keywords?: string;
   /** Only shown to the super admin. */
   superAdminOnly?: boolean;
+  /** Pictures of the screen with numbered markers that match the steps (see FaqImage). */
+  images?: FaqImage[];
+}
+
+/**
+ * A picture of the real screen for an answer (Kunal 2026-12-31). The amber numbers on it match the numbered
+ * steps. Files live in public/support/faq/: <file>.webp (light page colours) and <file>-dark.webp, made by
+ * e2e/faq-shots/faq-images.spec.ts (`pnpm --filter @zapx/e2e faq:images`). After adding one here, run that
+ * script; e2e/tests/support-faq-pictures.spec.ts fails while a listed picture is missing.
+ */
+export interface FaqImage {
+  file: string;
+  /** What the picture shows, for screen readers. */
+  alt: string;
+  /** One line under the picture. */
+  caption?: string;
 }
 
 export const FAQS: FaqItem[] = [
@@ -61,6 +77,13 @@ export const FAQS: FaqItem[] = [
     ],
     link: { href: '/surveys', label: 'Open All surveys' },
     keywords: 'new survey create start project template',
+    images: [
+      {
+        file: 'first-survey',
+        alt: 'The Create a survey dialog with the survey title, the client list and the ways to start marked',
+        caption: 'Steps 2 and 3: the Create a survey dialog opened from + New survey.',
+      },
+    ],
   },
   {
     id: 'setup-order',
@@ -76,6 +99,13 @@ export const FAQS: FaqItem[] = [
     ],
     link: { href: '/settings', label: 'Open Settings' },
     keywords: 'onboarding setup admin configure first steps',
+    images: [
+      {
+        file: 'setup-order',
+        alt: 'The left menu with Users & permissions and Companies marked, and the Settings tabs Email (SMTP), Security checks and Application view settings marked',
+        caption: 'Where each first setting is: left menu (1, 2) and Settings tabs (3 to 5).',
+      },
+    ],
   },
   {
     id: 'roles',
@@ -90,6 +120,13 @@ export const FAQS: FaqItem[] = [
     ],
     link: { href: '/settings/users', label: 'Open Users & permissions' },
     keywords: 'admin programmer viewer interviewer access role',
+    images: [
+      {
+        file: 'roles',
+        alt: 'Users & permissions team list with the Role column marked, showing an administrator, an interviewer and a programmer',
+        caption: 'Each member has one role. Viewers and interviewers are added with their own form further down.',
+      },
+    ],
   },
   // ---------------------------------------------------------------- build
   {
@@ -105,6 +142,18 @@ export const FAQS: FaqItem[] = [
     ],
     tip: 'Question IDs never renumber on their own; the small position number shows the order.',
     keywords: 'question type answer options build page outline',
+    images: [
+      {
+        file: 'add-question',
+        alt: 'The Build tab of a survey with the New question button, the question text box and the page controls marked',
+        caption: 'The Build tab: new questions, question text and pages.',
+      },
+      {
+        file: 'add-question-2',
+        alt: 'The question type picker with the first question type card marked, showing its live demo',
+        caption: 'Step 2: pick a question type; hover a card to see a live demo.',
+      },
+    ],
   },
   {
     id: 'question-bank',
@@ -118,6 +167,13 @@ export const FAQS: FaqItem[] = [
     ],
     link: { href: '/library', label: 'Open Question bank' },
     keywords: 'library reuse template bank star',
+    images: [
+      {
+        file: 'question-bank',
+        alt: 'A question in Build with the star (save to question bank) and the Add question from bank button marked',
+        caption: 'The star saves a question to the bank; + from bank inserts saved questions.',
+      },
+    ],
   },
   {
     id: 'copy-survey',
@@ -131,6 +187,14 @@ export const FAQS: FaqItem[] = [
     ],
     link: { href: '/surveys', label: 'Open All surveys' },
     keywords: 'duplicate clone copy',
+    images: [
+      {
+        file: 'copy-survey',
+        alt: 'All surveys list with a survey row and its Copy button marked',
+        caption: 'Steps 1 and 2: the Copy button on the survey row.',
+      },
+      { file: 'copy-survey-2', alt: 'The Copy survey dialog with the new name box marked', caption: 'Step 3: name the copy and open it.' },
+    ],
   },
   {
     id: 'design',
@@ -144,6 +208,13 @@ export const FAQS: FaqItem[] = [
     ],
     tip: 'Settings > Application view settings changes the SampCode workspace, not the survey.',
     keywords: 'theme colour logo font background style branding',
+    images: [
+      {
+        file: 'design',
+        alt: 'The Design tab with the Library, Customize and Devices sections marked',
+        caption: 'The Design tab: Library themes, Customize and Devices.',
+      },
+    ],
   },
   {
     id: 'welcome-end',
@@ -153,10 +224,23 @@ export const FAQS: FaqItem[] = [
     steps: [
       'Open Build and expand the survey settings at the top.',
       'Switch on the welcome page and write the instructions shown before the Start button.',
-      'Add a footer (plain text or safe HTML with links).',
-      'Edit the end pages respondents see after they complete or are screened out.',
+      'Add a footer in Design > Customize (plain text or safe HTML with links).',
+      'Write the thank-you text respondents see after they complete, in the same survey settings.',
     ],
     keywords: 'welcome intro start footer thank you end page',
+    images: [
+      {
+        file: 'welcome-end',
+        alt: 'Survey settings in Build opened, with the welcome page switch marked',
+        caption: 'Steps 1 and 2: Survey settings and the welcome page switch.',
+      },
+      {
+        file: 'welcome-end-2',
+        alt: 'The Design tab, Customize section, with the footer box marked',
+        caption: 'Step 3: the footer, in Design > Customize.',
+      },
+      { file: 'welcome-end-3', alt: 'Survey settings in Build with the thank-you text box marked', caption: 'Step 4: the thank-you text.' },
+    ],
   },
   {
     id: 'languages',
@@ -169,6 +253,13 @@ export const FAQS: FaqItem[] = [
       'Check each language in the Survey view on the right.',
     ],
     keywords: 'translation language multilingual google translate',
+    images: [
+      {
+        file: 'languages',
+        alt: 'The Languages tab with the add language box, the translate buttons and the Survey view marked',
+        caption: 'The Languages tab: add languages, translate, then check the Survey view.',
+      },
+    ],
   },
   // ---------------------------------------------------------------- logic
   {
@@ -183,6 +274,13 @@ export const FAQS: FaqItem[] = [
       'Run the Logic check at the top of QA lab to find broken rules.',
     ],
     keywords: 'skip logic branching display condition terminate screen out piping',
+    images: [
+      {
+        file: 'skip-logic',
+        alt: 'A question in Build with its Logic & validation panel open, skip logic and Terminate if selected marked',
+        caption: 'The Logic & validation panel of a question.',
+      },
+    ],
   },
   {
     id: 'quotas',
@@ -190,11 +288,23 @@ export const FAQS: FaqItem[] = [
     question: 'How do I set quotas?',
     answer: 'Quotas stop new completes once a group is full.',
     steps: [
-      'Open the survey and go to Quotas & data.',
-      'Add a quota: pick the question and answers that define the group and the target count.',
-      'Publish. Respondents over a full quota get the quota-full end link.',
+      'Open the survey, go to Build, open Survey settings and then Quotas.',
+      'Press + Quota and write the condition that defines the group (for example GENDER == 1) and the target count, or use the quota table builder below it.',
+      'Publish, then follow the counts in Quotas & data. Respondents over a full quota get the quota-full end link.',
     ],
     keywords: 'quota target limit full cell',
+    images: [
+      {
+        file: 'quotas',
+        alt: 'Survey settings in Build with the Quotas section, the quota table and the + Quota button marked',
+        caption: 'Steps 1 and 2: quotas are set in Build > Survey settings > Quotas.',
+      },
+      {
+        file: 'quotas-2',
+        alt: 'The Quotas & data tab of a live survey with the quota counts marked',
+        caption: 'Step 3: live quota counts in Quotas & data.',
+      },
+    ],
   },
   {
     id: 'test-survey',
@@ -208,6 +318,13 @@ export const FAQS: FaqItem[] = [
       'Fill test data with RDG (random data) after the first publish if you need sample data.',
     ],
     keywords: 'test link qa lab preview random data rdg simulate',
+    images: [
+      {
+        file: 'test-survey',
+        alt: 'QA lab with the Logic check, the Run QA button and the Test link button marked',
+        caption: 'QA lab: Logic check (1), simulated respondents (2) and the test link (3).',
+      },
+    ],
   },
   // ---------------------------------------------------------------- launch
   {
@@ -222,6 +339,13 @@ export const FAQS: FaqItem[] = [
       'To change questions later, press Edit questions and publish again; earlier versions are kept.',
     ],
     keywords: 'publish launch go live country online phone',
+    images: [
+      {
+        file: 'publish',
+        alt: 'The Publish button and the launch pop-up with the Online and Phone survey choices and the country list marked',
+        caption: 'Steps 1 and 2: the first publish asks Online or Phone and the countries.',
+      },
+    ],
   },
   {
     id: 'status',
@@ -234,6 +358,9 @@ export const FAQS: FaqItem[] = [
       'Closed ends fieldwork. Invoicing comes after Closed when you bill the client.',
     ],
     keywords: 'hold pause close stop live status reopen',
+    images: [
+      { file: 'status', alt: 'The survey top bar with the status menu (Live) marked', caption: 'The status menu in the survey top bar.' },
+    ],
   },
   {
     id: 'links',
@@ -247,6 +374,13 @@ export const FAQS: FaqItem[] = [
       'Switch the link on or off, set a password, a schedule or a response limit in Share & manage.',
     ],
     keywords: 'link url uid respondent id test link password schedule',
+    images: [
+      {
+        file: 'links',
+        alt: 'Share & manage tab with the respondent ID link, the Test button and Access & schedule marked',
+        caption: 'Share & manage: links, respondent IDs, the test link and access settings.',
+      },
+    ],
   },
   {
     id: 'multi-country',
@@ -259,6 +393,13 @@ export const FAQS: FaqItem[] = [
       'Add vendors for each country in Vendors & redirects.',
     ],
     keywords: 'country countries multi-country international',
+    images: [
+      {
+        file: 'multi-country',
+        alt: 'The Countries panel in Vendors & redirects with the add country box, the link choice and a country with its vendors marked',
+        caption: 'The Countries panel of a published survey.',
+      },
+    ],
   },
   // ---------------------------------------------------------------- vendors
   {
@@ -274,6 +415,14 @@ export const FAQS: FaqItem[] = [
     ],
     link: { href: '/companies', label: 'Open Companies' },
     keywords: 'company client vendor panel supplier add',
+    images: [
+      { file: 'add-company', alt: 'Companies page with the + Add company button marked', caption: 'Step 1: + Add company.' },
+      {
+        file: 'add-company-2',
+        alt: 'The add company form with the Client/Vendor ticks, vendor ID, end links and Save marked',
+        caption: 'Steps 2 to 4: type, vendor details and end links, then Save.',
+      },
+    ],
   },
   {
     id: 'vendor-links',
@@ -287,6 +436,13 @@ export const FAQS: FaqItem[] = [
       'Set the vendor to Hold or Closed to stop new sample; people already inside can finish.',
     ],
     keywords: 'vendor link redirect rid uid panel id hold sample',
+    images: [
+      {
+        file: 'vendor-links',
+        alt: 'Vendors & redirects tab with + Add vendor, a Survey link button and a vendor status menu marked',
+        caption: 'Vendors & redirects: add a vendor, copy its link, set Active, Hold or Closed.',
+      },
+    ],
   },
   {
     id: 'redirects',
@@ -299,6 +455,13 @@ export const FAQS: FaqItem[] = [
       'Without any end link, respondents see the SampCode end page and are sent to www.sampledge.com after 5 seconds.',
     ],
     keywords: 'redirect end link complete terminate quota full overquota security',
+    images: [
+      {
+        file: 'redirects',
+        alt: 'A vendor on a survey opened with Edit, with its redirect end links marked',
+        caption: "A vendor's end links on the survey; empty ones fall back to the next level.",
+      },
+    ],
   },
   // ---------------------------------------------------------------- security
   {
@@ -313,6 +476,13 @@ export const FAQS: FaqItem[] = [
     ],
     link: { href: '/settings/security', label: 'Open Security checks' },
     keywords: 'fraud bot captcha duplicate tor vpn geolocation fingerprint security',
+    images: [
+      {
+        file: 'security-checks',
+        alt: 'Settings > Security checks with a check switch, Save security checks and a Setup needed badge marked',
+        caption: 'Organization defaults for the entry checks; Setup needed means IPinfo is missing.',
+      },
+    ],
   },
   {
     id: 'quality',
@@ -325,6 +495,13 @@ export const FAQS: FaqItem[] = [
       'Rejected completes are left out of reports and invoices.',
     ],
     keywords: 'quality reject approve speeder straightliner review',
+    images: [
+      {
+        file: 'quality',
+        alt: 'The Quality & fieldwork tab with the quality review section marked',
+        caption: 'Quality & fieldwork: flagged interviews to approve or reject.',
+      },
+    ],
   },
   // ---------------------------------------------------------------- phone
   {
@@ -339,6 +516,13 @@ export const FAQS: FaqItem[] = [
       'Interviewers open Calls, press Next case and record the outcome. Calls can be recorded through the Twilio dialer.',
     ],
     keywords: 'phone cati interviewer call dialer twilio recording',
+    images: [
+      {
+        file: 'phone-survey',
+        alt: 'The launch pop-up with Phone survey chosen and the interviewer list marked',
+        caption: 'Steps 1 and 2: choose Phone survey and tick the interviewers.',
+      },
+    ],
   },
   {
     id: 'interviewer-access',
@@ -346,12 +530,19 @@ export const FAQS: FaqItem[] = [
     question: 'How do I give an interviewer temporary access?',
     answer: 'Viewers and interviewers can have an access period that ends on its own.',
     steps: [
-      'Open Users & permissions and add the person as Interviewer.',
+      'Open Users & permissions and use Add a viewer or interviewer, choosing interviewer.',
       'Set "Access from" and "until" (or No end date).',
       'After the end date the person can no longer sign in.',
     ],
     link: { href: '/settings/users', label: 'Open Users & permissions' },
     keywords: 'interviewer temporary access period expire',
+    images: [
+      {
+        file: 'interviewer-access',
+        alt: 'The Add a viewer or interviewer form with interviewer chosen and the access period fields marked',
+        caption: 'The access period: Access from, until, or No end date.',
+      },
+    ],
   },
   // ---------------------------------------------------------------- data
   {
@@ -364,8 +555,15 @@ export const FAQS: FaqItem[] = [
       'Choose Excel, CSV or SPSS (.sav) and who to include.',
       'Start the download; large files are prepared in the background.',
     ],
-    tip: 'Test responses are never included.',
+    tip: 'Test responses are left out unless you tick include tests.',
     keywords: 'export download excel csv spss sav data',
+    images: [
+      {
+        file: 'export',
+        alt: 'The Quotas & data tab with the Export Excel, Export SPSS and Background Excel buttons marked',
+        caption: 'Downloads in Quotas & data; Background exports suit large files.',
+      },
+    ],
   },
   {
     id: 'analysis',
@@ -378,6 +576,13 @@ export const FAQS: FaqItem[] = [
       'Save the view as a report to reuse it.',
     ],
     keywords: 'analysis crosstab frequency chart weighting results',
+    images: [
+      {
+        file: 'analysis',
+        alt: 'The Analysis tab with Frequencies and Save report marked',
+        caption: 'The Analysis tab: frequencies, crosstabs and saved reports.',
+      },
+    ],
   },
   {
     id: 'reports',
@@ -391,6 +596,13 @@ export const FAQS: FaqItem[] = [
     ],
     link: { href: '/reports', label: 'Open Reports' },
     keywords: 'report conversion vendor client clicks revenue profit',
+    images: [
+      {
+        file: 'reports',
+        alt: 'Reports page with the Reports menu link, the filters, Run report and the Excel download marked',
+        caption: 'Reports: filters and columns, then Run report and download.',
+      },
+    ],
   },
   {
     id: 'invoice',
@@ -403,6 +615,13 @@ export const FAQS: FaqItem[] = [
       'Download it as PDF or Excel and set the survey to Invoicing.',
     ],
     keywords: 'invoice billing pdf payout revenue',
+    images: [
+      {
+        file: 'invoice',
+        alt: 'The Invoice tab of a closed survey with the completes, Save and total marked',
+        caption: 'The Invoice tab appears once the survey is Closed.',
+      },
+    ],
   },
   // ---------------------------------------------------------------- team
   {
@@ -411,12 +630,19 @@ export const FAQS: FaqItem[] = [
     question: 'How do I add a team member?',
     answer: 'Administrators add members in Users & permissions.',
     steps: [
-      'Open Users & permissions and press Add member.',
-      'Enter the name, email and role, and choose all projects or only assigned ones.',
+      'Open Users & permissions and go to Add a team member, below the team list.',
+      'Enter the name, email and role, and choose all surveys or only assigned ones.',
       'Share the sign-in details. Members can change their password in My account.',
     ],
     link: { href: '/settings/users', label: 'Open Users & permissions' },
     keywords: 'invite add user member team',
+    images: [
+      {
+        file: 'invite',
+        alt: 'Users & permissions with the Add a team member form, member name, role and initial password marked',
+        caption: 'The Add a team member form.',
+      },
+    ],
   },
   {
     id: 'permissions',
@@ -424,13 +650,20 @@ export const FAQS: FaqItem[] = [
     question: 'How do I limit what someone can see or change?',
     answer: 'Each option (surveys, vendors, reports and more) has Access, Edit and Delete switches per member.',
     steps: [
-      'Open Users & permissions and choose the member.',
+      'Open Users & permissions and press Permissions next to the member (programmers and viewers).',
       'Switch options off, or allow only Access (read) or Edit.',
       'Use Full access to give everything back in one click.',
     ],
     tip: 'Changing a role asks for your own password to confirm. Support Assistance is always open to every team member.',
     link: { href: '/settings/users', label: 'Open Users & permissions' },
     keywords: 'permission access edit delete grid restrict role change',
+    images: [
+      {
+        file: 'permissions',
+        alt: 'A member opened with Permissions, showing the grid with the Access, Edit and Delete columns and the Full access button marked',
+        caption: 'Access, Edit and Delete per option; Full access in one click.',
+      },
+    ],
   },
   // ---------------------------------------------------------------- settings
   {
@@ -446,6 +679,13 @@ export const FAQS: FaqItem[] = [
     ],
     link: { href: '/settings/email', label: 'Open Email (SMTP)' },
     keywords: 'email smtp zoho gmail notification mail server',
+    images: [
+      {
+        file: 'smtp',
+        alt: 'Settings > Email (SMTP) with Our own SMTP server chosen, the server fields, Save and Send test email marked',
+        caption: 'Your own SMTP server, then Save and Send test email.',
+      },
+    ],
   },
   {
     id: 'api-keys-integrations',
@@ -454,11 +694,18 @@ export const FAQS: FaqItem[] = [
     answer: 'Every key is entered in the app and stored encrypted in the database, never in server files.',
     steps: [
       'Open Settings > Integrations (administrators of the organization that runs SampCode).',
-      'Open the service, paste its key and press Test connection.',
+      'Press Set up on the service, paste its key, then press Test connection.',
       'Save. The feature that needs it switches on.',
     ],
     link: { href: '/settings/integrations', label: 'Open Integrations' },
     keywords: 'api key integration claude ai ipinfo twilio stripe s3 deepgram sendgrid',
+    images: [
+      {
+        file: 'api-keys-integrations',
+        alt: "Settings > Integrations with the Integrations tab and a service's Set up and Test connection buttons marked",
+        caption: 'Keys are entered here and stored encrypted.',
+      },
+    ],
   },
   {
     id: 'automation',
@@ -472,17 +719,35 @@ export const FAQS: FaqItem[] = [
     ],
     link: { href: '/automation', label: 'Open Automation' },
     keywords: 'automation rule trigger alert workflow',
+    images: [
+      {
+        file: 'automation',
+        alt: 'Automation with a new rule form open, the When, Only if and Then parts and the approval choice marked',
+        caption: 'A new automation rule: trigger, conditions, action and approval.',
+      },
+    ],
   },
   // ---------------------------------------------------------------- account
   {
     id: 'password',
     area: 'account',
     question: 'How do I change my password or sign out everywhere?',
-    answer: 'Both are on My account.',
-    steps: ['Open the profile menu at the top right and choose My account.', 'Change your password, or press Sign out everywhere.'],
+    answer: 'Both are in the profile menu at the top right.',
+    steps: [
+      'Open the profile menu at the top right, choose My account and use Change password. Your other devices are signed out.',
+      'To sign out on every device without a new password, choose Sign out everywhere in the same profile menu.',
+    ],
     link: { href: '/account', label: 'Open My account' },
     tip: 'Forgot your password? Use "Forgot password" on the sign-in page.',
     keywords: 'password forgot reset sign out logout security',
+    images: [
+      { file: 'password', alt: 'My account page with the Change password card marked', caption: 'Step 1: Change password on My account.' },
+      {
+        file: 'password-2',
+        alt: 'The profile menu open at the top right with Sign out everywhere marked',
+        caption: 'Step 2: Sign out everywhere in the profile menu.',
+      },
+    ],
   },
   {
     id: 'plan',
@@ -492,6 +757,13 @@ export const FAQS: FaqItem[] = [
     steps: ['Open My account from the profile menu.', 'Administrators change the plan in Settings.'],
     link: { href: '/account', label: 'Open My account' },
     keywords: 'plan subscription billing limit seats',
+    images: [
+      {
+        file: 'plan',
+        alt: 'My account page with the Plan card and Manage plan link marked',
+        caption: "Your plan, its limits and this month's use.",
+      },
+    ],
   },
   {
     id: 'appearance',
@@ -504,6 +776,13 @@ export const FAQS: FaqItem[] = [
     ],
     link: { href: '/settings/appearance', label: 'Open Application view settings' },
     keywords: 'dark mode light theme menu hide sidebar',
+    images: [
+      {
+        file: 'appearance',
+        alt: 'The Page colours menu open in the top bar, and the Hide menu button marked',
+        caption: 'Page colours (1) and the hide menu button (2).',
+      },
+    ],
   },
   // ---------------------------------------------------------------- troubleshooting
   {
@@ -518,6 +797,13 @@ export const FAQS: FaqItem[] = [
       'Check security checks did not turn the respondent away (see the survey data for the reason).',
     ],
     keywords: 'not available error link closed blocked respondent',
+    images: [
+      {
+        file: 'not-available',
+        alt: 'A live survey with the status menu and the link on/off switch in Access & schedule marked',
+        caption: 'Check the status (1) and the link switch, schedule and limit (2).',
+      },
+    ],
   },
   {
     id: 'emails-not-sent',
@@ -531,6 +817,14 @@ export const FAQS: FaqItem[] = [
     ],
     link: { href: '/settings/email', label: 'Open Email (SMTP)' },
     keywords: 'email not sent smtp error delivery',
+    images: [
+      {
+        file: 'emails-not-sent',
+        alt: 'Settings > Email (SMTP) with All mail accounts status and Send test email marked',
+        caption: 'Steps 1 and 2: mail account status and the test email.',
+      },
+      { file: 'emails-not-sent-2', alt: 'The email delivery log marked', caption: 'Step 3: the delivery log.' },
+    ],
   },
   {
     id: 'old-screen',
@@ -543,6 +837,13 @@ export const FAQS: FaqItem[] = [
       'Still stuck? Chat with support or raise a ticket.',
     ],
     keywords: 'old version different screen missing button update deploy',
+    images: [
+      {
+        file: 'old-screen',
+        alt: 'Support Assistance with the Chat with support and Raise a ticket buttons marked',
+        caption: 'Still stuck? Chat with support or raise a ticket.',
+      },
+    ],
   },
   {
     id: 'contact-support',
@@ -556,6 +857,14 @@ export const FAQS: FaqItem[] = [
       'You get emails from support@sampledge.com: a confirmation with your ticket number, every status change, and replies to your support chat. Reply to those emails to add details.',
     ],
     keywords: 'contact support help ticket chat email phone',
+    images: [
+      {
+        file: 'contact-support',
+        alt: 'Support Assistance chat tab with the message box and My tickets marked',
+        caption: 'Chat with support (1) and My tickets (3).',
+      },
+      { file: 'contact-support-2', alt: 'The Raise a ticket form with subject and priority marked', caption: 'Step 2: the ticket form.' },
+    ],
   },
 ];
 
