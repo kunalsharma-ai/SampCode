@@ -69,7 +69,7 @@ export class ViewerStatusController {
 
   /**
    * The surveys the member can see, with live counts. For a viewer only the surveys ticked for them, and only while
-   * Live, On hold or Closed (ADR 0082, via AccessService.surveys).
+   * Live, On hold or Closed (ADR 0085, via AccessService.surveys).
    */
   async surveys(user: AuthUser) {
     if (isViewerMember(user)) await adoptLegacyViewerGrants(this.prisma, user.tenantId, user.id);

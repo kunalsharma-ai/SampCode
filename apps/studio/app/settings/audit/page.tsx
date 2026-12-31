@@ -3,7 +3,6 @@
  * The organization's operation log (administrators; called "Audit log" until Kunal renamed it on 2026-12-30):
  * filter, page through and export as CSV. The URL stays /settings/audit.
  */
-import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
@@ -63,14 +62,9 @@ export default function AuditPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me, load]);
 
-  const crumbs = (
-    <>
-      <Link href="/">Dashboard</Link> / <span>Operation log</span>
-    </>
-  );
   if (me && me.role !== 'ADMIN')
     return (
-      <Shell crumbs={crumbs}>
+      <Shell>
         <p className="muted">Only administrators can see the operation log.</p>
       </Shell>
     );
@@ -78,7 +72,7 @@ export default function AuditPage() {
   const set = (k: keyof typeof filter, v: string) => setFilter({ ...filter, [k]: v });
 
   return (
-    <Shell crumbs={crumbs}>
+    <Shell>
       <PageHeader icon={ScrollText} tone={5} title="Operation log" help="page.audit">
         Every change in the organization, newest first. Entries cannot be edited or deleted.
       </PageHeader>

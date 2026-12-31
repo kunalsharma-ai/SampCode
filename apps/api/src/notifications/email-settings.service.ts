@@ -744,7 +744,7 @@ export class EmailSettingsService {
           where: {
             ...active,
             role: { in: ['ADMIN', 'PROGRAMMER', 'VIEWER'] },
-            // Viewers (ADR 0080, ADR 0082) only count for the surveys ticked for them, never for the rest of the project.
+            // Viewers (ADR 0080, ADR 0085) only count for the surveys ticked for them, never for the rest of the project.
             OR: [
               { role: 'ADMIN' },
               { projectScope: 'ALL', role: { not: 'VIEWER' } },

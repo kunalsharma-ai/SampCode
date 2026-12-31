@@ -268,7 +268,7 @@ describe('organization API keys', () => {
     const key = (await http.post('/api/api-keys').set(m.headers).send({ name: 'Mine', role: 'PROGRAMMER' }).expect(201)).body.key;
     await http.post('/api/projects').set(bearer(key)).send({ name: 'Ok' }).expect(201);
     await http.patch(`/api/users/${m.id}`).set(auth).send({ role: 'VIEWER', currentPassword: 'correct-horse-battery' }).expect(200);
-    await http.post('/api/projects').set(bearer(key)).send({ name: 'Not now' }).expect(401); // ADR 0082: a viewer's keys stop working
+    await http.post('/api/projects').set(bearer(key)).send({ name: 'Not now' }).expect(401); // ADR 0085: a viewer's keys stop working
   });
 
   it('cannot manage keys with a key', async () => {

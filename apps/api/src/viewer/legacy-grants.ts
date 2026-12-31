@@ -1,7 +1,7 @@
 import type { PrismaService } from '../common/prisma.service';
 
 /**
- * ADR 0082: until 2026-12-31 a viewer's picked surveys were stored as membership of each survey's project, which let
+ * ADR 0085: until 2026-12-31 a viewer's picked surveys were stored as membership of each survey's project, which let
  * the viewer also see every other survey of that project. Picks are now stored per survey (SurveyViewer). This turns
  * the old memberships of viewers who have no per-survey picks yet into picks, once: only for projects holding exactly
  * one survey, where the old pick is certain. For a project with several surveys nothing is granted (an administrator

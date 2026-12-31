@@ -214,7 +214,7 @@ export class AuthGuard implements Authenticator {
     const { disabledAt, ...creator } = key.createdBy;
     const member = { ...creator, superAdmin: false } as MemberRow;
     // A key never outranks the member who made it, and stops working for interviewers, viewers and disabled members.
-    // Viewer members (ADR 0082) only watch the surveys ticked for them, so a key they made before becoming a viewer stops working.
+    // Viewer members (ADR 0085) only watch the surveys ticked for them, so a key they made before becoming a viewer stops working.
     if (creator.tenantId !== key.tenantId || creator.role === 'INTERVIEWER' || creator.role === 'VIEWER')
       throw new UnauthorizedException('Invalid API key');
     if (disabledAt) throw new UnauthorizedException('The member who created this API key is disabled');

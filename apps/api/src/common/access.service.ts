@@ -16,13 +16,13 @@ export const VIEWER_STATUSES = ['LIVE', 'PAUSED', 'CLOSED'] as const;
 
 export class AccessService {
   projects(user: AuthUser): Prisma.ProjectWhereInput {
-    // Viewer members never see projects (ADR 0082): only the status of surveys ticked for them.
+    // Viewer members never see projects (ADR 0085): only the status of surveys ticked for them.
     if (isViewerMember(user)) return { tenantId: user.tenantId, id: { in: [] } };
     return { tenantId: user.tenantId, deletedAt: null, ...(isScoped(user) ? { members: { some: { userId: user.id } } } : {}) };
   }
 
   surveys(user: AuthUser): Prisma.SurveyWhereInput {
-    // ADR 0082: a viewer sees exactly the surveys ticked for them, and only while Live, On hold or Closed. Other
+    // ADR 0085: a viewer sees exactly the surveys ticked for them, and only while Live, On hold or Closed. Other
     // surveys of the same project stay hidden.
     if (isViewerMember(user))
       return {

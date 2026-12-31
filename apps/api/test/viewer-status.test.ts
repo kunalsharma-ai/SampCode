@@ -171,7 +171,7 @@ describe('survey status dashboard', () => {
   it('shows only the picked surveys, with counts and rates and nothing else', async () => {
     const v = await viewer({ surveyIds: [shared, draft] });
     const body = (await http.get('/api/viewer/surveys').set(v.headers).expect(200)).body;
-    // The draft is ticked but hidden (ADR 0082): viewers only see Live, On hold and Closed surveys.
+    // The draft is ticked but hidden (ADR 0085): viewers only see Live, On hold and Closed surveys.
     expect(body.surveys.map((s: { id: string }) => s.id)).toEqual([shared]);
     const row = body.surveys.find((s: { id: string }) => s.id === shared);
     expect(row).toMatchObject({
@@ -245,12 +245,12 @@ describe('survey status dashboard', () => {
   });
 });
 
-describe('only ticked surveys, only Live, On hold or Closed (ADR 0082)', () => {
+describe('only ticked surveys, only Live, On hold or Closed (ADR 0085)', () => {
   const ids = async (h: Record<string, string>) =>
     ((await http.get('/api/viewer/surveys').set(h).expect(200)).body.surveys as Array<{ id: string }>).map((s) => s.id).sort();
 
   it('never shows another survey of the same project', async () => {
-    // A second survey added to the shared survey's project: before ADR 0082 the viewer saw it too.
+    // A second survey added to the shared survey's project: before ADR 0085 the viewer saw it too.
     const sibling = (await http.post(`/api/projects/${projectId}/surveys`).set(admin).send({ name: 'Sibling in same project' }).expect(201))
       .body.id as string;
     await http.put(`/api/surveys/${sibling}/draft`).set(admin).send({ definition: demo }).expect(200);

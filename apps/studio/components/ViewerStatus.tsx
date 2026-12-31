@@ -64,7 +64,7 @@ const COLUMNS: Array<{ key: keyof Counts; label: string; hint: string }> = [
   { key: 'dropOuts', label: 'Drop-outs', hint: 'Left before finishing' },
 ];
 
-// ADR 0082: viewers only ever get Live, On hold and Closed surveys.
+// ADR 0085: viewers only ever get Live, On hold and Closed surveys.
 const STATUS_FILTERS = ['ALL', 'LIVE', 'PAUSED', 'CLOSED'] as const;
 
 export function ViewerStatus() {

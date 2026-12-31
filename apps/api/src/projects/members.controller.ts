@@ -32,7 +32,7 @@ export class ProjectMembersController {
     const users = await this.prisma.user.findMany({
       where: {
         tenantId: user.tenantId,
-        // Viewers (ADR 0080, ADR 0082) never get projects: only the surveys ticked for them on Users & permissions.
+        // Viewers (ADR 0080, ADR 0085) never get projects: only the surveys ticked for them on Users & permissions.
         role: { notIn: ['INTERVIEWER', 'VIEWER'] },
         OR: [{ role: 'ADMIN' }, { projectScope: 'ALL' }, { projects: { some: { projectId: id } } }],
       },

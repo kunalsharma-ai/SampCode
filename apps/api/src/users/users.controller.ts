@@ -150,10 +150,19 @@ export class UsersController {
       select: { ...SELECT, _count: { select: { projects: true } }, viewerSurveys: { select: { surveyId: true } } },
       orderBy: { createdAt: 'asc' },
     });
-    // Viewers (ADR 0080, ADR 0082): the surveys ticked for them, for the survey list on Users & permissions.
+    // Viewers (ADR 0080, ADR 0085): the surveys ticked for them, for the survey list on Users & permissions.
+    // Interviewers (ADR 0082): the surveys assigned to them, which their mobile app lists.
+    const interviewerIds = rows.filter((r) => r.role === 'INTERVIEWER').map((r) => r.id);
+    const assignments = interviewerIds.length
+      ? await this.prisma.capiAssignment.findMany({
+          where: { tenantId: user.tenantId, interviewerId: { in: interviewerIds }, active: true, survey: { deletedAt: null } },
+          select: { interviewerId: true, surveyId: true },
+        })
+      : [];
     return rows.map(({ viewerSurveys, ...r }) => ({
       ...present(r),
       ...(r.role === 'VIEWER' ? { surveyIds: viewerSurveys.map((v) => v.surveyId) } : {}),
+      ...(r.role === 'INTERVIEWER' ? { surveyIds: assignments.filter((a) => a.interviewerId === r.id).map((a) => a.surveyId) } : {}),
     }));
   }
 
@@ -171,7 +180,7 @@ export class UsersController {
   }
 
   /**
-   * Give a viewer exactly these surveys (ADR 0080, ADR 0082). Each pick is stored per survey, so other surveys of
+   * Give a viewer exactly these surveys (ADR 0080, ADR 0085). Each pick is stored per survey, so other surveys of
    * the same project stay hidden; any project membership the member had is removed. Returns the survey ids kept.
    */
   private async setViewerSurveys(user: AuthUser, memberId: string, surveyIds: readonly string[]) {
@@ -193,6 +202,37 @@ export class UsersController {
     return keep;
   }
 
+  /**
+   * Assign an interviewer exactly these surveys (ADR 0082): the same interviewer assignments the survey's
+   * Interviewers tab manages, so their mobile app lists them. Surveys left out are unassigned (their
+   * interviews stay). Returns the survey ids kept.
+   */
+  private async setInterviewerSurveys(user: AuthUser, memberId: string, surveyIds: readonly string[]) {
+    const wanted = [...new Set(surveyIds)];
+    const surveys = await this.prisma.survey.findMany({
+      where: { tenantId: user.tenantId, deletedAt: null, id: { in: wanted } },
+      select: { id: true },
+    });
+    if (surveys.length !== wanted.length) throw new BadRequestException('One of the chosen surveys does not exist');
+    await this.prisma.capiAssignment.updateMany({
+      where: { tenantId: user.tenantId, interviewerId: memberId, active: true, surveyId: { notIn: wanted } },
+      data: { active: false },
+    });
+    for (const surveyId of wanted)
+      await this.prisma.capiAssignment.upsert({
+        where: { surveyId_interviewerId: { surveyId, interviewerId: memberId } },
+        update: { active: true },
+        create: { tenantId: user.tenantId, surveyId, interviewerId: memberId },
+      });
+    return wanted;
+  }
+
+  private surveysFor(user: AuthUser, role: string, memberId: string, surveyIds: readonly string[]) {
+    return role === 'INTERVIEWER'
+      ? this.setInterviewerSurveys(user, memberId, surveyIds)
+      : this.setViewerSurveys(user, memberId, surveyIds);
+  }
+
   async create(user: AuthUser, body: unknown) {
     const input = parseBody(createSchema, body);
     if (await this.prisma.user.findUnique({ where: { email: input.email } }))
@@ -211,7 +251,10 @@ export class UsersController {
       },
       select: SELECT,
     });
-    const surveyIds = created.role === 'VIEWER' ? await this.setViewerSurveys(user, created.id, input.surveyIds ?? []) : undefined;
+    const surveyIds =
+      created.role === 'VIEWER' || (created.role === 'INTERVIEWER' && input.surveyIds?.length)
+        ? await this.surveysFor(user, created.role, created.id, input.surveyIds ?? [])
+        : undefined;
     await this.audit.record(user, 'user.create', 'user', created.id, {
       email: created.email,
       role: created.role,
@@ -245,7 +288,8 @@ export class UsersController {
       input.accessStartsAt !== undefined ? input.accessStartsAt : before.accessStartsAt,
       input.accessExpiresAt !== undefined ? input.accessExpiresAt : before.accessExpiresAt,
     );
-    if (input.surveyIds !== undefined && role !== 'VIEWER') throw new BadRequestException('Only viewers get a list of surveys here');
+    if (input.surveyIds !== undefined && role !== 'VIEWER' && role !== 'INTERVIEWER')
+      throw new BadRequestException('Only viewers and interviewers get a list of surveys here');
     if (
       id === user.id &&
       (picked !== undefined || input.accessStartsAt !== undefined || input.accessExpiresAt !== undefined || input.surveyIds !== undefined)
@@ -259,11 +303,11 @@ export class UsersController {
       data: { role, projectScope, disabledAt, permissions: permissions ?? null, ...period },
       select: SELECT,
     });
-    // A member who stops being a viewer loses the surveys picked for them as a viewer (ADR 0082).
+    // A member who stops being a viewer loses the surveys picked for them as a viewer (ADR 0085).
     if (before.role === 'VIEWER' && role !== 'VIEWER')
       await this.prisma.surveyViewer.deleteMany({ where: { tenantId: user.tenantId, userId: id } });
     // ADR 0080: the surveys a viewer may watch, replaced as a whole.
-    const surveyIds = input.surveyIds !== undefined ? await this.setViewerSurveys(user, id, input.surveyIds) : undefined;
+    const surveyIds = input.surveyIds !== undefined ? await this.surveysFor(user, role, id, input.surveyIds) : undefined;
     await this.audit.record(
       user,
       surveyIds !== undefined && input.role === undefined && picked === undefined && input.disabled === undefined

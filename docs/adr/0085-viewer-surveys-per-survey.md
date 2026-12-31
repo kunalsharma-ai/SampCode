@@ -1,4 +1,4 @@
-# 0082: Viewers see only their ticked surveys, and only while Live, On hold or Closed
+# 0085: Viewers see only their ticked surveys, and only while Live, On hold or Closed
 
 Date: 2026-12-31 · Status: Accepted · Amends [0080](0080-viewer-survey-status-dashboard.md)
 
