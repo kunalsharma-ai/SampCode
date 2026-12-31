@@ -1,5 +1,5 @@
 /**
- * Security checks at survey entry (ADR 0075). Eleven checks an organization turns on or off as defaults
+ * Security checks at survey entry (ADR 0075). Thirteen checks an organization turns on or off as defaults
  * (Settings > Security checks), for a vendor company (Companies page), for one survey, and for one vendor
  * on one survey. The most specific saved choice wins:
  *
@@ -9,6 +9,9 @@
  * never refused. Pure: the API supplies the evidence (fingerprint matches, location, network lookups).
  */
 import { TIMEZONE_COUNTRIES } from './timezones.js';
+import { CAMERA_CHECKS, isCameraCheck } from './camera.js';
+
+export * from './camera.js';
 
 export const SECURITY_CHECKS = [
   {
@@ -66,6 +69,18 @@ export const SECURITY_CHECKS = [
     label: 'Cookie validation',
     summary: 'The browser must accept cookies, and a browser that already finished this survey is turned away.',
   },
+  {
+    key: 'eyeTracking',
+    label: 'Eye tracking',
+    summary:
+      "Experimental. With the respondent's consent, the webcam checks on their device that a face is looking at the screen before the first question, and the share of time looking at the screen is kept while answering. No picture is stored or sent.",
+  },
+  {
+    key: 'faceCoding',
+    label: 'Face coding',
+    summary:
+      'Experimental. With consent, the webcam checks on the device that exactly one real person (who blinks or moves) is in front of the screen, and codes facial expressions (smile, frown, surprise, raised brows) on each page as numbers. No picture is stored or sent.',
+  },
 ] as const;
 
 export type SecurityKey = (typeof SECURITY_CHECKS)[number]['key'];
@@ -114,6 +129,11 @@ export interface SecurityLayers {
 export interface SecuritySetup {
   /** IPinfo is set up and switched on in Settings > Integrations. */
   ipinfo: boolean;
+  /**
+   * The organization's plan includes Camera checks (super admin feature `camera_checks`, ADR 0086). Missing
+   * counts as included, so callers that do not know the plan do not grey the camera checks out.
+   */
+  cameraChecks?: boolean;
   /** The organization keeps data inside the deployment, so outside lookups (IPinfo) are not made. */
   externalBlocked?: boolean;
   /** The edge network passes the respondent's country (GEO_COUNTRY_HEADER), so location works without IPinfo. */
@@ -122,10 +142,24 @@ export interface SecuritySetup {
 
 /** Where the missing setup is done, for the studio's link. */
 export const SECURITY_SETUP_LINK = { href: '/settings/integrations', label: 'Settings > Integrations' } as const;
+/** Where a check missing from the plan is looked at (the super admin adds it to the plan). */
+export const SECURITY_PLAN_LINK = { href: '/settings/plan', label: 'Settings > Plan & billing' } as const;
+
+// The camera checks must stay keys of SECURITY_CHECKS.
+const _cameraKeys: readonly SecurityKey[] = CAMERA_CHECKS;
+void _cameraKeys;
+
+/** Where the setup a check is missing is done: Plan & billing for camera checks, else Integrations. */
+export function securitySetupLink(key: SecurityKey) {
+  return isCameraCheck(key) ? SECURITY_PLAN_LINK : SECURITY_SETUP_LINK;
+}
 
 /** Why a check cannot work with this setup, or null when it can. Checks not listed here need no setup. */
 export function securityUnavailable(key: SecurityKey, setup: SecuritySetup | undefined): string | null {
   if (!setup) return null;
+  if (isCameraCheck(key)) {
+    return setup.cameraChecks === false ? 'Not included in your plan. Ask the super admin to add Camera checks to it.' : null;
+  }
   const lookups = setup.ipinfo && !setup.externalBlocked;
   const why = setup.ipinfo
     ? 'This organization blocks outside data processors, so IPinfo lookups are not made.'

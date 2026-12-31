@@ -12,8 +12,8 @@ import {
 } from './security.js';
 
 describe('security check layers', () => {
-  it('lists the eleven checks', () => {
-    expect(SECURITY_KEYS).toHaveLength(11);
+  it('lists the thirteen checks', () => {
+    expect(SECURITY_KEYS).toHaveLength(13);
   });
 
   it('keeps only known keys with true or false', () => {

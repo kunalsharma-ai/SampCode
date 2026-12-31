@@ -594,6 +594,9 @@ model Response {
   networkFlags String[]  @default([])
   /// Browser time zone (IANA name), recorded when the Timezone tracking security check is on (ADR 0075).
   timeZone     String?
+  /// Camera checks (ADR 0086), only after the respondent agreed: {consent, consentAt, checks, entry, pages:
+  /// {pageId: summary}}. Frame counts and expression averages worked out on the device; never a picture.
+  camera       Json?
   /// CAPI: {start?, end?: {lat, lon, accuracy, at}} and {audioConsent?}. Rounded to about a metre.
   location     Json?
   captures     Capture[]

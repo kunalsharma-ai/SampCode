@@ -59,13 +59,13 @@ import { type RedirectService } from '../integrations/redirect.service';
 import { MAX_PAGE_MS, type QualityService, type DeviceTraits } from '../quality/quality.service';
 import { type NetworkReputationService } from '../quality/network-reputation.service';
 import { type CaptureService } from '../captures/capture.service';
-import type { BrowserSignals } from '@zapx/quality-core';
+import { isCameraCheck, mergeCameraSummaries, readCameraSummary, type BrowserSignals, type CameraCheck } from '@zapx/quality-core';
 import { type PlanService } from '../plans/plan.service';
 import { signingKey } from '../common/signing-keys';
 import { checkPassword, entryBlocked, readAccess, validTestLinkKey, withEndVariable } from '../surveys/survey-access';
 import { countryEntry, readCountries } from '../surveys/survey-countries';
 import { vendorStatus } from '../vendors/vendor-status';
-import { type EntrySecurity } from '../security/entry-security';
+import { type CameraConsent, type CameraEvidence, type EntrySecurity } from '../security/entry-security';
 
 /** Messages for the public link settings (shown when a visitor is turned away). */
 const ACCESS_MESSAGE = {
@@ -172,6 +172,8 @@ export type InterviewState =
       progress: number;
       isFirstPage: boolean;
       isTest: boolean;
+      /** Camera checks the respondent agreed to (ADR 0086): the page keeps sampling on the device while answering. */
+      camera?: { checks: CameraCheck[]; on: string };
     }
   | {
       state: 'finished';
@@ -199,7 +201,30 @@ export type InterviewState =
       challenge: string;
       wrong: boolean;
       look?: Look;
+    }
+  /** Camera checks (ADR 0086): ask for consent, look for a few seconds on the device, then enter again. */
+  | {
+      state: 'camera';
+      challenge: string;
+      checks: CameraCheck[];
+      text: CameraText;
+      look?: Look;
     };
+
+/** The respondent-facing words of the camera checks, in the survey's language. */
+export interface CameraText {
+  title: string;
+  intro: string;
+  eye: string;
+  face: string;
+  privacy: string;
+  experimental: string;
+  agree: string;
+  decline: string;
+  starting: string;
+  look: string;
+  on: string;
+}
 
 export class InterviewValidationError extends UnprocessableEntityException {
   constructor(public readonly errors: FieldError[]) {
@@ -340,6 +365,8 @@ export interface EntryMeta {
   cookieHeader?: string;
   /** Answer to the captcha security check: the challenge it answers and the answer. */
   captcha?: { token?: string; answer?: string };
+  /** Camera checks (ADR 0086): consent and what the camera saw on the device. */
+  camera?: CameraEvidence;
 }
 
 /** What the runtime reports with each page (Milestone 12 fraud signals). */
@@ -350,6 +377,8 @@ export interface PageSignals {
   interactions?: number;
   /** Questions whose answer was pasted in. */
   pasted?: string[];
+  /** Camera checks (ADR 0086): frame counts and expression averages for this page, worked out on the device. */
+  camera?: unknown;
 }
 
 function addSignals(prior: unknown, page: Page, answered: Answers, s: PageSignals | undefined): BrowserSignals {
@@ -385,6 +414,31 @@ interface Timing {
   durationMs: number;
   lastPageId: string;
   signals?: Prisma.InputJsonValue;
+  camera?: Prisma.InputJsonValue;
+}
+
+/**
+ * Camera checks (ADR 0086): the numbers the browser worked out on the device while this page was on screen
+ * are added to the page's entry, only when the respondent agreed to the camera at entry. Null when nothing
+ * changes (no consent, nothing sent, or a summary that does not add up).
+ */
+/** The camera part of a page's state: only when the respondent agreed to the camera at entry. */
+function cameraOn(stored: unknown, on: string): { camera?: { checks: CameraCheck[]; on: string } } {
+  if (!stored || typeof stored !== 'object' || (stored as { consent?: unknown }).consent !== true) return {};
+  const checks = (stored as { checks?: unknown }).checks;
+  const list = Array.isArray(checks) ? checks.filter((k): k is CameraCheck => typeof k === 'string' && isCameraCheck(k)) : [];
+  return list.length ? { camera: { checks: list, on } } : {};
+}
+
+function addCamera(prior: unknown, pageId: string, raw: unknown): Prisma.InputJsonValue | null {
+  if (!prior || typeof prior !== 'object' || (prior as { consent?: unknown }).consent !== true) return null;
+  const page = readCameraSummary(raw);
+  if (!page || !page.frames) return null;
+  const c = prior as { pages?: Record<string, unknown> };
+  const pages = { ...(c.pages && typeof c.pages === 'object' ? c.pages : {}) };
+  const before = readCameraSummary(pages[pageId]);
+  pages[pageId] = before ? mergeCameraSummaries(before, page) : page;
+  return { ...(prior as object), pages } as Prisma.InputJsonValue;
 }
 
 class QuotaFull extends Error {
@@ -590,6 +644,7 @@ export class InterviewService {
     // Security checks (ADR 0075): defaults from Settings, overridden for the vendor company, the survey and the
     // vendor on this survey. Only real respondents of the published survey: test links are never checked.
     let timeZone: string | null = null;
+    let camera: CameraConsent | null = null;
     if (!isTest) {
       const verdict = await this.security.check({
         survey,
@@ -607,8 +662,39 @@ export class InterviewService {
         ipHash: this.quality.networkHash(survey.tenantId, meta.ip),
         cookieHeader: meta.cookieHeader,
         captcha: meta.captcha,
+        camera: meta.camera,
       });
-      if (verdict.ok === false) return this.rejectWithoutRecord(survey, vendor, uid, params, verdict.status, verdict.reason, ctx);
+      if (verdict.ok === false) {
+        // A camera check that ends the interview gets a kind message instead of "link not valid".
+        const cameraMessage = verdict.reason.startsWith('security_camera_declined')
+          ? ctx.msg.cameraDeclined
+          : isCameraCheck(verdict.check)
+            ? ctx.msg.cameraFailed
+            : undefined;
+        return this.rejectWithoutRecord(survey, vendor, uid, params, verdict.status, verdict.reason, ctx, cameraMessage);
+      }
+      if (verdict.ok === 'camera') {
+        const m = ctx.msg;
+        return {
+          state: 'camera',
+          challenge: verdict.challenge,
+          checks: verdict.checks,
+          text: {
+            title: m.cameraTitle,
+            intro: m.cameraIntro,
+            eye: m.cameraEye,
+            face: m.cameraFace,
+            privacy: m.cameraPrivacy,
+            experimental: m.cameraExperimental,
+            agree: m.cameraAgree,
+            decline: m.cameraDecline,
+            starting: m.cameraStarting,
+            look: m.cameraLook,
+            on: m.cameraOn,
+          },
+          look: ctx.look,
+        };
+      }
       if (verdict.ok === 'captcha') {
         return {
           state: 'captcha',
@@ -623,6 +709,7 @@ export class InterviewService {
         };
       }
       timeZone = verdict.timeZone;
+      camera = verdict.camera;
     }
 
     // One response per device (open link): a device that already finished is turned away.
@@ -690,6 +777,7 @@ export class InterviewService {
           deviceHash: this.quality.deviceHash(survey.tenantId, meta.userAgent, meta.client?.traits),
           geoCountry,
           timeZone,
+          ...(camera ? { camera: { ...camera, pages: {} } as unknown as Prisma.InputJsonValue } : {}),
           signals: (meta.client?.automation ? { automation: true } : {}) as Prisma.InputJsonValue,
           entryParams: entryParams as Prisma.InputJsonValue,
           returnUrl,
@@ -976,6 +1064,7 @@ export class InterviewService {
       progress: progressPercent(def, r.currentPage, seedOf(r)),
       isFirstPage: r.currentPage === first,
       isTest: r.isTest,
+      ...cameraOn(r.camera, ctx.msg.cameraOn),
     };
   }
 
@@ -1042,10 +1131,12 @@ export class InterviewService {
     r = { ...r, signals: signals as Prisma.JsonValue };
     const now = new Date();
     const onPage = r.pageShownAt ? Math.min(MAX_PAGE_MS, Math.max(0, now.getTime() - r.pageShownAt.getTime())) : 0;
-    const timing = {
+    const camera = addCamera(r.camera, page.id, pageSignals?.camera);
+    const timing: Timing = {
       durationMs: (r.durationMs ?? 0) + onPage,
       lastPageId: page.id,
       signals: signals as Prisma.InputJsonValue,
+      ...(camera ? { camera } : {}),
     };
 
     const termination = firstMatchingTermination(def, answers);
@@ -1068,6 +1159,7 @@ export class InterviewService {
         durationMs: timing.durationMs,
         lastPageId: def.pages[next]!.id,
         signals: timing.signals,
+        ...(timing.camera ? { camera: timing.camera } : {}),
       },
     });
     if (moved.count === 0) throw new ConflictException('This page was already submitted. Reload to continue.');

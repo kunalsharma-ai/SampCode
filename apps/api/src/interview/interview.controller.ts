@@ -10,6 +10,8 @@ const signalsSchema = z.object({
   hp: z.boolean().optional(),
   interactions: z.number().int().min(0).max(1_000_000).optional(),
   pasted: z.array(z.string().max(64)).max(100).optional(),
+  /** Camera checks (ADR 0086): counts and averages only, read strictly by readCameraSummary. */
+  camera: z.record(z.string().max(20), z.unknown()).optional(),
 });
 
 const answersSchema = z.object({
@@ -30,6 +32,12 @@ const clientSchema = z.object({
     .optional(),
 });
 const captchaSchema = z.object({ token: z.string().max(200), answer: z.string().max(20) });
+const cameraSchema = z.object({
+  token: z.string().max(200),
+  consent: z.boolean(),
+  unavailable: z.boolean().optional(),
+  summary: z.record(z.string().max(20), z.unknown()).optional(),
+});
 const languageSchema = z.object({ language: z.string().min(2).max(35) });
 
 /** Respondent-facing endpoints. No login: access is by signed link and an unguessable session token. */
@@ -51,8 +59,10 @@ export class InterviewController {
       client?: unknown;
       password?: unknown;
       captcha?: unknown;
+      camera?: unknown;
     };
     const captcha = captchaSchema.safeParse(b.captcha);
+    const camera = cameraSchema.safeParse(b.camera);
     const cookie = headers.cookie;
     const query = (b.query && typeof b.query === 'object' ? b.query : {}) as Record<string, unknown>;
     const client = clientSchema.safeParse(b.client ?? {});
@@ -65,6 +75,7 @@ export class InterviewController {
       password: typeof b.password === 'string' ? b.password.slice(0, 200) : undefined,
       cookieHeader: typeof cookie === 'string' ? cookie.slice(0, 4000) : undefined,
       captcha: captcha.success ? captcha.data : undefined,
+      camera: camera.success ? camera.data : undefined,
     });
   }
 

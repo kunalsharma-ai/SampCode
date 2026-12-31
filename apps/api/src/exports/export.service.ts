@@ -10,6 +10,14 @@ import {
   type SurveyDefinition,
 } from '@zapx/survey-schema';
 import { writeSav } from './sav';
+import {
+  EMPTY_CAMERA_SUMMARY,
+  EXPRESSIONS,
+  attentionPct,
+  mergeCameraSummaries,
+  readCameraSummary,
+  type CameraSummary,
+} from '@zapx/quality-core';
 import { aoiDwellShares, codes, variables } from '@zapx/analysis-core';
 import { computeVariables, prepareSurvey } from '@zapx/logic-engine';
 
@@ -56,6 +64,8 @@ export type ExportRow = Pick<
   | 'qualityFlags'
   | 'reviewState'
 > & {
+  /** Camera checks (ADR 0086), when the respondent agreed. */
+  camera?: Response['camera'];
   vendor: { code: string } | null;
   interviewer?: { email: string; name?: string } | null;
   version: { version: number };
@@ -70,6 +80,55 @@ export function csvEscape(v: string | number | null): string {
   if (v === null || v === undefined) return '';
   const s = typeof v === 'number' ? String(v) : safeCell(v);
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** The camera numbers of a response (ADR 0086): entry check and every page added up, or null without consent. */
+function cameraTotals(r: ExportRow): { checks: string[]; total: CameraSummary } | null {
+  const c = r.camera as { consent?: unknown; checks?: unknown; entry?: unknown; pages?: Record<string, unknown> } | null | undefined;
+  if (!c || c.consent !== true) return null;
+  const pages = Object.values(c.pages && typeof c.pages === 'object' ? c.pages : {})
+    .map(readCameraSummary)
+    .filter((s): s is CameraSummary => !!s);
+  const total = pages.reduce((a, b) => mergeCameraSummaries(a, b), { ...EMPTY_CAMERA_SUMMARY, expr: { ...EMPTY_CAMERA_SUMMARY.expr } });
+  return { checks: Array.isArray(c.checks) ? c.checks.map(String) : [], total };
+}
+
+export const hasCamera = (r: ExportRow) => cameraTotals(r) !== null;
+
+/** Export columns of the camera checks: consent, attention while answering, one person, expression averages. */
+export function cameraColumns(): Column[] {
+  const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : null);
+  const face = (r: ExportRow) => {
+    const t = cameraTotals(r);
+    return t?.checks.includes('faceCoding') ? t.total : null;
+  };
+  return [
+    { key: 'camera_consent', label: 'Camera checks: respondent agreed (1 = yes)', get: (r) => (hasCamera(r) ? 1 : null), values: YES_NO },
+    {
+      key: 'eye_attention_pct',
+      label: 'Eye tracking: share of time looking at the screen while answering (%)',
+      get: (r) => {
+        const t = cameraTotals(r);
+        return t?.checks.includes('eyeTracking') ? attentionPct(t.total) : null;
+      },
+    },
+    {
+      key: 'face_one_person_pct',
+      label: 'Face coding: share of time exactly one person was in view (%)',
+      get: (r) => {
+        const t = face(r);
+        return t ? pct(t.oneFace, t.frames) : null;
+      },
+    },
+    ...EXPRESSIONS.map((e): Column => ({
+      key: `face_${e === 'browRaise' ? 'brow_raise' : e}`,
+      label: `Face coding: average ${e === 'browRaise' ? 'raised brows' : e} (0-1)`,
+      get: (r) => {
+        const t = face(r);
+        return t && t.oneFace ? t.expr[e] : null;
+      },
+    })),
+  ];
 }
 
 export class ExportService {

@@ -17,10 +17,12 @@ import {
   Clock,
   Cookie,
   Copy,
+  Eye,
   Fingerprint,
   Globe,
   LocateFixed,
   Lock,
+  ScanFace,
   Server,
   ShieldCheck,
   UserSearch,
@@ -39,7 +41,9 @@ export type SecurityKey =
   | 'browserLanguage'
   | 'timezone'
   | 'tor'
-  | 'cookies';
+  | 'cookies'
+  | 'eyeTracking'
+  | 'faceCoding';
 export type SecurityLayer = Partial<Record<SecurityKey, boolean>>;
 export type SecurityLevel = 'vendor' | 'survey' | 'company' | 'organization' | 'default';
 export type Effective = Record<SecurityKey, { on: boolean; from: SecurityLevel; wanted?: boolean; unavailable?: string }>;
@@ -53,6 +57,8 @@ export interface SecurityCatalog {
   unavailable?: Partial<Record<SecurityKey, string>>;
   /** Where that setup is done. */
   setupLink?: { href: string; label: string };
+  /** Where each check's setup is done, when it differs (camera checks: the plan). */
+  setupLinks?: Partial<Record<SecurityKey, { href: string; label: string }>>;
 }
 
 const ICONS: Record<SecurityKey, LucideIcon> = {
@@ -67,7 +73,12 @@ const ICONS: Record<SecurityKey, LucideIcon> = {
   timezone: Clock,
   tor: Server,
   cookies: Cookie,
+  eyeTracking: Eye,
+  faceCoding: ScanFace,
 };
+
+/** The checks that use the respondent's webcam (consent first, ADR 0086). */
+const CAMERA_CHECKS: SecurityKey[] = ['eyeTracking', 'faceCoding'];
 
 type Choice = 'inherit' | 'on' | 'off';
 const choiceOf = (layer: SecurityLayer, k: SecurityKey): Choice => (layer[k] === undefined ? 'inherit' : layer[k] ? 'on' : 'off');
@@ -136,7 +147,10 @@ export function SecurityChecks({
           const value = mode === 'defaults' ? (draft[c.key] ? 'on' : 'off') : choiceOf(draft, c.key);
           const applied = inherited(c.key);
           const why = catalog.unavailable?.[c.key];
-          const link = catalog.setupLink ?? { href: '/settings/integrations', label: 'Settings > Integrations' };
+          const link = catalog.setupLinks?.[c.key] ??
+            catalog.setupLink ?? { href: '/settings/integrations', label: 'Settings > Integrations' };
+          const camera = CAMERA_CHECKS.includes(c.key);
+          const plan = link.href === '/settings/plan';
           // Saved On (here, or below when this level inherits) while the setup is missing: kept, but not run.
           const inactive = !!why && (value === 'on' || (value === 'inherit' && !!applied?.wanted));
           return (
@@ -151,19 +165,33 @@ export function SecurityChecks({
                 <div>
                   <strong>
                     {c.label}
+                    {camera ? (
+                      <span className="sec-badge sec-badge-camera" data-testid={`security-${c.key}-camera`}>
+                        Camera · experimental
+                      </span>
+                    ) : null}
                     {why ? (
                       <span className="sec-badge" data-testid={`security-${c.key}-setup-needed`}>
-                        {inactive ? 'Inactive' : 'Setup needed'}
+                        {inactive ? 'Inactive' : plan ? 'Not in plan' : 'Setup needed'}
                       </span>
                     ) : null}
                   </strong>
                   <p className="muted small" style={{ margin: 0 }}>
                     {c.summary}
                   </p>
+                  {camera ? (
+                    <p className="muted small" style={{ margin: 0 }} data-testid={`security-${c.key}-consent-note`}>
+                      Respondents are asked first. Anyone who says no, or whose camera cannot be used, leaves the survey politely as a
+                      security reject. Nothing is kept for them.
+                    </p>
+                  ) : null}
                   {why ? (
                     <p className="warn-text small" style={{ margin: 0 }} data-testid={`security-${c.key}-why`}>
                       {inactive ? 'Saved as On, but it does not run until the setup is done. ' : 'Turned off until the setup is done. '}
-                      {why} <Link href={link.href}>Set it up in {link.label}</Link>
+                      {why}{' '}
+                      <Link href={link.href}>
+                        {plan ? 'See' : 'Set it up in'} {link.label}
+                      </Link>
                     </p>
                   ) : null}
                 </div>

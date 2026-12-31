@@ -8,7 +8,7 @@ import { type SurveysService } from '../surveys/surveys.service';
 import type { Prisma } from '@zapx/db';
 import { applyCleaning, prepareSurvey } from '@zapx/logic-engine';
 import type { Answers, SurveyDefinition } from '@zapx/survey-schema';
-import { type ExportService, type ExportRow } from './export.service';
+import { type ExportService, type ExportRow, cameraColumns, hasCamera } from './export.service';
 
 export interface ExportOptions {
   /** csv, Excel (labels, codes and codebook sheets) or SPSS .sav. */
@@ -118,6 +118,8 @@ export class ExportRunner {
         definition: withEndVariable(v.definition as unknown as SurveyDefinition, endParam) as unknown as Prisma.JsonValue,
       })),
     );
+    // Camera checks (ADR 0086): only when some respondent agreed to the camera, so other exports stay as they were.
+    if (rows.some((r) => hasCamera(r))) columns.push(...cameraColumns());
     if (applied)
       columns.push({
         key: 'cleaning_rules',

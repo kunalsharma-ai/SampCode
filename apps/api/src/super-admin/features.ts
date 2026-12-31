@@ -74,6 +74,13 @@ export const FEATURES: FeatureDef[] = [
   { key: 'exports', label: 'Exports', group: 'Data', description: 'Data exports and report downloads.', surfaces: BOTH },
   { key: 'quality', label: 'Quality & fraud', group: 'Data', description: 'Fraud blocks and captured evidence.', surfaces: BOTH },
   {
+    key: 'camera_checks',
+    label: 'Camera checks',
+    group: 'Data',
+    description: 'Eye tracking and face coding security checks (webcam, with respondent consent).',
+    surfaces: WEB,
+  },
+  {
     key: 'review_queue',
     label: 'Review queue',
     group: 'Data',
@@ -145,6 +152,13 @@ export const FEATURES: FeatureDef[] = [
 ];
 
 export const FEATURE_KEYS = FEATURES.map((f) => f.key);
+
+/**
+ * Features added after plans were already saved, with the day they were added. A saved plan last changed
+ * before that day gets the feature once on start (the super admin never had the chance to choose it);
+ * a plan changed later keeps what the super admin chose.
+ */
+export const LATER_FEATURES: Array<{ key: string; added: string }> = [{ key: 'camera_checks', added: '2026-12-31T00:00:00Z' }];
 const KNOWN = new Set(FEATURE_KEYS);
 export const isFeatureKey = (v: unknown): v is string => typeof v === 'string' && KNOWN.has(v);
 
@@ -294,4 +308,10 @@ export function featureForRoute(method: string, routePath: string): string | nul
     return typeof r.feature === 'string' ? r.feature : read ? r.feature.read : r.feature.write;
   }
   return null;
+}
+
+/** Whether an organization has a web feature: its plan's choice, unless the organization override says otherwise. */
+export function tenantHasFeature(plan: { webFeatures: string[] } | null, tenant: { featureOverrides?: unknown }, key: string): boolean {
+  const org = readOverrides(tenant.featureOverrides).web ?? {};
+  return org[key] ?? (plan ? plan.webFeatures.includes(key) : false);
 }

@@ -9,6 +9,11 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { verifySignedParams } from '@zapx/redirect-core';
 import {
+  CAMERA_CHECKS,
+  cameraEntryFailure,
+  readCameraSummary,
+  type CameraCheck,
+  type CameraSummary,
   browserLanguageMatches,
   hasFinishedCookie,
   resolveSecurity,
@@ -22,6 +27,8 @@ import type { Survey, Vendor } from '@zapx/db';
 import { type PrismaService } from '../common/prisma.service';
 import { signingKey } from '../common/signing-keys';
 import { type NetworkReputationService } from '../quality/network-reputation.service';
+import { type PlanCatalogService } from '../super-admin/plan-catalog.service';
+import { tenantHasFeature } from '../super-admin/features';
 
 export interface EntryEvidence {
   survey: Pick<Survey, 'id' | 'tenantId' | 'security'>;
@@ -45,12 +52,53 @@ export interface EntryEvidence {
   ipHash: string | null;
   cookieHeader?: string;
   captcha?: { token?: string; answer?: string };
+  /** Camera checks (ADR 0086): the challenge, the respondent's answer to the consent and what the camera saw. */
+  camera?: CameraEvidence;
+}
+
+export interface CameraEvidence {
+  token?: string;
+  /** The respondent agreed to the camera (false: they chose not to). */
+  consent?: boolean;
+  /** The camera could not be used: permission refused, no camera, or the browser cannot run the check. */
+  unavailable?: boolean;
+  /** Frame counts the browser worked out on the device (no picture). */
+  summary?: unknown;
 }
 
 export type EntryVerdict =
-  | { ok: true; security: ResolvedSecurity; timeZone: string | null }
+  | { ok: true; security: ResolvedSecurity; timeZone: string | null; camera: CameraConsent | null }
   | { ok: false; check: SecurityKey; status: 'security_reject' | 'duplicate'; reason: string }
-  | { ok: 'captcha'; challenge: string; a: number; b: number; wrong: boolean };
+  | { ok: 'captcha'; challenge: string; a: number; b: number; wrong: boolean }
+  | { ok: 'camera'; challenge: string; checks: CameraCheck[] };
+
+/** What is kept with the response once the respondent agreed to the camera checks. */
+export interface CameraConsent {
+  consent: true;
+  consentAt: string;
+  checks: CameraCheck[];
+  entry: CameraSummary;
+}
+
+const CAMERA_TTL_MS = 30 * 60_000;
+
+/** A signed camera challenge for this survey, respondent id and set of checks: `<checks>.<expires>.<mac>`. */
+export function issueCameraChallenge(surveyId: string, uid: string, checks: CameraCheck[], now = Date.now()) {
+  const body = `${checks.join('+')}.${now + CAMERA_TTL_MS}`;
+  return `${body}.${captchaMac(`camera:${surveyId}:${uid}:${body}`)}`;
+}
+
+/** Whether a camera challenge was issued for this survey, respondent id and these checks, and is not expired. */
+export function validCameraChallenge(surveyId: string, uid: string, checks: CameraCheck[], token: string | undefined, now = Date.now()) {
+  if (!token) return false;
+  const m = /^([A-Za-z+]{1,40})\.(\d{10,16})\.([A-Za-z0-9_-]{43})$/.exec(token);
+  if (!m) return false;
+  const [, list, exp, mac] = m;
+  if (list !== checks.join('+') || Number(exp) < now) return false;
+  const want = Buffer.from(captchaMac(`camera:${surveyId}:${uid}:${list}.${exp}`));
+  const got = Buffer.from(mac!);
+  return want.length === got.length && timingSafeEqual(want, got);
+}
 
 const CAPTCHA_TTL_MS = 15 * 60_000;
 
@@ -91,15 +139,18 @@ export class EntrySecurity {
   constructor(
     private readonly prisma: PrismaService,
     private readonly reputation: NetworkReputationService,
+    private readonly plans: PlanCatalogService,
   ) {}
 
   /**
    * What the checks that need outside setup can use for this organization right now: IPinfo set up in
    * Settings > Integrations (and outside lookups allowed), and the edge network's country header.
    */
-  setup(tenant: { blockExternalProcessors?: boolean | null } | null): SecuritySetup {
+  setup(tenant: { blockExternalProcessors?: boolean | null; plan?: string; featureOverrides?: unknown } | null): SecuritySetup {
     return {
       ipinfo: this.reputation.enabled(),
+      // Camera checks are a plan feature the super admin turns on or off (ADR 0086).
+      cameraChecks: tenant?.plan === undefined ? undefined : tenantHasFeature(this.plans.get(tenant.plan), tenant, 'camera_checks'),
       externalBlocked: !!tenant?.blockExternalProcessors,
       edgeCountry: !!config().GEO_COUNTRY_HEADER,
     };
@@ -107,14 +158,20 @@ export class EntrySecurity {
 
   /** setup() for an organization by id. */
   async setupFor(tenantId: string): Promise<SecuritySetup> {
-    const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { blockExternalProcessors: true } });
+    const t = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { blockExternalProcessors: true, plan: true, featureOverrides: true },
+    });
     return this.setup(t);
   }
 
   /** The effective checks for a respondent of this survey (and vendor). A check whose setup is missing is off. */
   async resolve(survey: EntryEvidence['survey'], vendor: EntryEvidence['vendor']): Promise<ResolvedSecurity> {
     const [tenant, company] = await Promise.all([
-      this.prisma.tenant.findUnique({ where: { id: survey.tenantId }, select: { securityDefaults: true, blockExternalProcessors: true } }),
+      this.prisma.tenant.findUnique({
+        where: { id: survey.tenantId },
+        select: { securityDefaults: true, blockExternalProcessors: true, plan: true, featureOverrides: true },
+      }),
       vendor?.companyId
         ? this.prisma.company.findFirst({ where: { id: vendor.companyId, tenantId: survey.tenantId }, select: { security: true } })
         : null,
@@ -223,6 +280,25 @@ export class EntrySecurity {
       return { ok: 'captcha', ...c, wrong: !!e.captcha?.token };
     }
 
-    return { ok: true, security: sec, timeZone: on('timezone') ? tz : null };
+    // Camera checks last of all (ADR 0086): consent, then the browser looks for a few seconds on the device.
+    // Declining, or a camera that cannot be used, turns the respondent away politely; nothing is kept.
+    const cameraChecks = CAMERA_CHECKS.filter((k) => on(k));
+    let camera: CameraConsent | null = null;
+    if (cameraChecks.length) {
+      const c = e.camera;
+      if (!validCameraChallenge(e.survey.id, e.captchaSubject, cameraChecks, c?.token)) {
+        return { ok: 'camera', challenge: issueCameraChallenge(e.survey.id, e.captchaSubject, cameraChecks), checks: cameraChecks };
+      }
+      const first = cameraChecks.includes('faceCoding') ? 'faceCoding' : 'eyeTracking';
+      if (c?.consent !== true) return refuse(first, 'camera_declined');
+      if (c.unavailable) return refuse(first, 'camera_unavailable');
+      const summary = readCameraSummary(c.summary);
+      if (!summary) return refuse(first, 'camera_no_result');
+      const fail = cameraEntryFailure(summary, { eyeTracking: on('eyeTracking'), faceCoding: on('faceCoding') });
+      if (fail) return refuse(fail.check, fail.reason);
+      camera = { consent: true, consentAt: new Date().toISOString(), checks: cameraChecks, entry: summary };
+    }
+
+    return { ok: true, security: sec, timeZone: on('timezone') ? tz : null, camera };
   }
 }

@@ -334,6 +334,22 @@ export const SYSTEM_MESSAGES = {
   captchaAnswer: 'Your answer',
   captchaWrong: 'That was not right. Please try again.',
   captchaContinue: 'Continue',
+  cameraTitle: 'Camera check',
+  cameraIntro: 'This survey uses your camera to check that a real person is taking part and paying attention.',
+  cameraEye: 'Eye tracking: checks that you are looking at the screen, and keeps the share of time you look at it while you answer.',
+  cameraFace:
+    'Face coding: checks that one person is in front of the screen, and keeps how much you smile, frown, look surprised or raise your eyebrows on each page, as numbers.',
+  cameraPrivacy:
+    'The camera picture stays on your device. It is never recorded, stored or sent. Only these numbers are saved with your answers, and only if you agree. They are kept for as long as the survey organizer keeps survey data.',
+  cameraExperimental: 'Experimental: the camera estimates are approximate.',
+  cameraAgree: 'I agree, turn on the camera',
+  cameraDecline: 'No thanks, leave the survey',
+  cameraStarting: 'Starting the camera… Your browser will ask for permission.',
+  cameraLook: 'Look at the screen for a few seconds, with your face in good light.',
+  cameraOn: 'Camera on. The picture stays on your device.',
+  cameraDeclined: 'Thank you. This survey needs the camera check, so it cannot continue without it. Nothing from your camera was recorded.',
+  cameraFailed:
+    'The camera check could not be completed, so this survey cannot continue. Nothing from your camera was recorded. Thank you for your time.',
   outcomeQualityFail: 'Thank you for your time.',
   outcomeSecurityReject: 'This survey link is not valid.',
   outcomeDuplicate: 'You have already taken part in this survey. Thank you.',

@@ -31,6 +31,8 @@ import {
 import type { AnswerValue, Answers, Theme } from '@zapx/survey-schema';
 import { textDirection } from '@zapx/survey-schema';
 import { eyeTrackingHost } from './eyetracking';
+import { CameraGate, type CameraAnswer, type CameraGateView } from './CameraGate';
+import { FrameCollector, startCameraSampler } from './camera';
 
 interface Look {
   theme: Theme;
@@ -87,6 +89,8 @@ type State =
       progress: number;
       isFirstPage: boolean;
       isTest: boolean;
+      /** Camera checks the respondent agreed to (ADR 0086): sample on the device while answering. */
+      camera?: { checks: string[]; on: string };
     }
   | {
       state: 'finished';
@@ -113,7 +117,9 @@ type State =
       challenge: string;
       wrong: boolean;
       look?: Look;
-    };
+    }
+  /** Camera checks: consent, then a few seconds of looking on the device (ADR 0086). */
+  | (CameraGateView & { look?: Look });
 
 /**
  * Cookie validation (ADR 0075): once a real interview has ended, the browser keeps a cookie for the survey,
@@ -169,6 +175,25 @@ export function App() {
   const [played, setPlayed] = useState<ReadonlySet<string>>(new Set());
   const signals = usePageSignals();
   const { reset: resetSignals } = signals;
+  /** Camera checks (ADR 0086): frames seen on the device since the last page was sent. */
+  const cameraRef = useRef<FrameCollector | null>(null);
+  const [cameraLive, setCameraLive] = useState(false);
+  useEffect(() => () => cameraRef.current?.stop(), []);
+  // Resuming an interview with camera consent (reload, or the session link): the camera starts again quietly
+  // (the browser remembers the permission). If it cannot, the pages are sent without camera numbers.
+  const resumeCamera = view?.state === 'in_progress' && !!view.camera;
+  useEffect(() => {
+    if (!resumeCamera || cameraRef.current) return;
+    let cancelled = false;
+    startCameraSampler()
+      .then((sampler) => {
+        if (cancelled) return sampler.stop();
+        cameraRef.current = new FrameCollector(sampler, 500);
+        setCameraLive(true);
+      })
+      .catch(() => undefined);
+    return () => void (cancelled = true);
+  }, [resumeCamera]);
 
   const show = useCallback(
     (s: State) => {
@@ -176,6 +201,7 @@ export function App() {
       setErrors({});
       if (s.state !== 'unavailable' && s.look) {
         if (s.state === 'password' || s.state === 'captcha') document.title = s.title;
+        if (s.state === 'camera') document.title = s.text.title;
         setLook(s.look);
         document.documentElement.lang = s.look.language;
         document.documentElement.dir = textDirection(s.look.language);
@@ -188,6 +214,12 @@ export function App() {
         document.title = s.survey.title;
         window.scrollTo({ top: 0 });
         requestAnimationFrame(() => document.querySelector<HTMLElement>('.zx-card')?.focus());
+      }
+      // The camera stays on only while an interview with camera consent is in progress.
+      if (s.state !== 'in_progress' || !s.camera) {
+        cameraRef.current?.stop();
+        cameraRef.current = null;
+        setCameraLive(false);
       }
       if (s.state === 'finished') {
         if (!s.isTest) rememberFinished(s.surveyId);
@@ -203,7 +235,7 @@ export function App() {
   const passwordRef = useRef<string | undefined>(undefined);
   /** Enter through an /s/ link; `password` when the open link asks for one, `captcha` to answer the check. */
   const enter = useCallback(
-    async (surveyKey: string, password?: string, captcha?: { token: string; answer: string }) => {
+    async (surveyKey: string, password?: string, captcha?: { token: string; answer: string }, camera?: CameraAnswer) => {
       passwordRef.current = password ?? passwordRef.current;
       const pw = passwordRef.current;
       const query = Object.fromEntries(new URLSearchParams(window.location.search));
@@ -221,6 +253,7 @@ export function App() {
         client,
         ...(pw !== undefined ? { password: pw } : {}),
         ...(captcha ? { captcha } : {}),
+        ...(camera ? { camera } : {}),
       });
       if (data.state === 'in_progress' && data.token) {
         setToken(data.token);
@@ -276,7 +309,11 @@ export function App() {
       const payload = answersToSubmit(view.page.questions, answers, view.context);
       const { status, data } = await api<State & { errors?: Array<{ questionId: string; message: string }>; message?: string }>(
         `/public/r/${token}/answers`,
-        { pageId: view.page.id, answers: payload, signals: signals.read() },
+        {
+          pageId: view.page.id,
+          answers: payload,
+          signals: { ...signals.read(), ...(cameraRef.current && view.camera ? { camera: cameraRef.current.take() } : {}) },
+        },
       );
       if (status === 422 && data.errors) {
         setErrors(Object.fromEntries(data.errors.map((e) => [e.questionId, e.message])));
@@ -423,6 +460,26 @@ export function App() {
               }
             }}
           />
+        ) : view.state === 'camera' ? (
+          <CameraGate
+            key={view.challenge}
+            view={view}
+            busy={busy}
+            onAnswer={async (answer, collector) => {
+              const key = window.location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)/)?.[1];
+              if (!key) return collector?.stop();
+              cameraRef.current = collector;
+              setCameraLive(!!collector);
+              setBusy(true);
+              try {
+                await enter(key, undefined, undefined, answer);
+              } catch {
+                setFatal('We could not load the survey. Please check your connection and try again.');
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
         ) : view.state === 'unavailable' ? (
           <div className="zx-card">
             <p>{view.message}</p>
@@ -470,6 +527,12 @@ export function App() {
             noValidate
           >
             {languageMenu}
+            {view.camera && cameraLive ? (
+              <p className="zx-camera-on" role="status" data-testid="camera-on">
+                <span aria-hidden="true">● </span>
+                {view.camera.on}
+              </p>
+            ) : null}
             {view.isTest ? (
               <p className="zx-test-banner">Test mode: this response is flagged as a test and does not count toward quotas.</p>
             ) : null}
