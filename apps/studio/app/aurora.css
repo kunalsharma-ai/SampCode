@@ -2562,3 +2562,198 @@ button.au-help-tile:hover:not(:disabled) {
   background: transparent;
   border: 1px dashed var(--q-border);
 }
+
+/* Company form: numbered plain-words parts (Concept A). */
+.au-fstep {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, #6366f1 7%, var(--q-surface));
+  border: 1px solid color-mix(in srgb, #6366f1 18%, var(--q-border));
+}
+.au-fstep-n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: #fff;
+  font-weight: 700;
+  background: linear-gradient(135deg, #6366f1, #06b6d4);
+}
+.au-fstep strong {
+  font-size: 15.5px;
+  color: var(--q-text);
+}
+.au-fstep p {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--q-text-muted);
+}
+
+/* Company form: big Client / Vendor choice cards, two-column layout with a progress card. */
+.au-company-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: 22px;
+  align-items: start;
+}
+.au-company-main {
+  min-width: 0;
+}
+.au-company-aside {
+  position: sticky;
+  top: 84px;
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid var(--au-hairline);
+  background: var(--q-surface);
+  box-shadow: 0 16px 34px -26px #4f46e5;
+}
+.au-company-aside > strong {
+  font-size: 16px;
+}
+.au-company-meter {
+  height: 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--q-text) 10%, transparent);
+  overflow: hidden;
+}
+.au-company-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #6366f1, #10b981);
+  transition: width 300ms var(--q-ease-out);
+}
+.au-company-aside p {
+  margin: 0;
+}
+.au-company-aside ol {
+  list-style: none;
+  margin: 4px 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.au-company-aside li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--q-text-muted);
+}
+.au-company-aside li > span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--q-text) 10%, transparent);
+}
+.au-company-aside li.done {
+  color: var(--q-text);
+  font-weight: 600;
+}
+.au-company-aside li.done > span {
+  background: #10b981;
+  color: #fff;
+}
+.au-company-tip {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #f59e0b 12%, var(--q-surface));
+  color: var(--q-text-muted);
+}
+.sc-company-kind:has(.au-kind-card) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.sc-company-kind:has(.au-kind-card) > legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+.au-kind-card {
+  position: relative;
+  display: flex !important;
+  align-items: center;
+  gap: 14px;
+  min-height: 84px;
+  padding: 16px 18px !important;
+  border-radius: 16px;
+  border: 2px solid var(--q-border);
+  background: var(--q-surface);
+  cursor: pointer;
+  transition:
+    border-color 150ms,
+    box-shadow 150ms,
+    transform 150ms;
+}
+.au-kind-card:hover {
+  transform: translateY(calc(-2px * var(--q-move, 1)));
+}
+.au-kind-card.is-on {
+  border-color: #6366f1;
+  box-shadow: 0 14px 30px -20px #6366f1;
+  background: color-mix(in srgb, #6366f1 6%, var(--q-surface));
+}
+.au-kind-card input {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 18px;
+  height: 18px;
+}
+.au-kind-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  color: #fff;
+}
+.au-kind-icon.tone-client {
+  background: linear-gradient(135deg, #3b82f6, #6366f1);
+}
+.au-kind-icon.tone-vendor {
+  background: linear-gradient(135deg, #14b8a6, #0ea5e9);
+}
+.au-kind-text {
+  display: grid;
+  gap: 2px;
+}
+.au-kind-text strong {
+  font-size: 16px;
+}
+.au-kind-text span {
+  font-size: 13px;
+  color: var(--q-text-muted);
+}
+@media (max-width: 1100px) {
+  .au-company-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .au-company-aside {
+    position: static;
+    order: -1;
+  }
+  .au-company-aside ol,
+  .au-company-tip {
+    display: none;
+  }
+}

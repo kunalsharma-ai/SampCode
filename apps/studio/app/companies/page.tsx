@@ -8,7 +8,7 @@
  * Issue #135: clients carry the default survey title and footer of their new surveys.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Building2 } from 'lucide-react';
+import { Briefcase, Building2, Check, Users } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { canDo } from '@/lib/permissions';
@@ -65,6 +65,21 @@ function KindTags({ kind }: { kind: CompanyKind }) {
       {isClientKind(kind) ? <span className="badge sc-tag-client">Client</span> : null}
       {isVendorKind(kind) ? <span className="badge sc-tag-vendor">Vendor</span> : null}
     </span>
+  );
+}
+
+/** Concept A (Kunal 2026-12-31): a numbered, plain-words heading for each part of the company form. */
+function FormStep({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <div className="au-fstep">
+      <span className="au-fstep-n" aria-hidden="true">
+        {n}
+      </span>
+      <div>
+        <strong>{title}</strong>
+        <p>{children}</p>
+      </div>
+    </div>
   );
 }
 
@@ -400,259 +415,341 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
         {d.id ? `Edit ${d.name || 'company'}` : 'New company'}
         <InfoTip k={vendor && !client ? 'section.companyVendor' : 'section.companyClient'} />
       </h2>
-      <fieldset className="sc-company-kind" aria-describedby={shownError('kind') ? 'company-kind-error' : undefined}>
-        <legend>{label('This company is a')}</legend>
-        <label className="check">
-          <input
-            id="company-kind-input"
-            type="checkbox"
-            checked={client}
-            onChange={(e) => {
-              setClient(e.target.checked);
-              leave('kind');
-            }}
-          />
-          Client <span className="muted small">(projects are run for them)</span>
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={vendor}
-            onChange={(e) => {
-              setVendor(e.target.checked);
-              leave('kind');
-            }}
-          />
-          Vendor <span className="muted small">(supplies sample; needs redirect end links)</span>
-        </label>
-        {fieldError('kind')}
-      </fieldset>
-      <div className="sc-company-grid">
-        {/* ids on the inputs let a failed save focus the first wrong field */}
-        <label className="field">
-          {label('Company name', 'name')}
-          <input
-            value={d.name}
-            maxLength={CONTACT_LIMITS.nameMax}
-            autoComplete="organization"
-            onChange={(e) => set({ name: e.target.value })}
-            {...inputProps('name')}
-          />
-          {fieldError('name')}
-        </label>
-        <label className="field">
-          {label('Contact person', 'contactName')}
-          <input
-            value={d.contactName ?? ''}
-            maxLength={CONTACT_LIMITS.contactMax}
-            autoComplete="off"
-            placeholder="First and last name"
-            onChange={(e) => set({ contactName: e.target.value })}
-            {...inputProps('contactName')}
-          />
-          {fieldError('contactName')}
-        </label>
-        <label className="field">
-          {label('Email', 'email')}
-          <input
-            type="email"
-            value={d.email ?? ''}
-            maxLength={CONTACT_LIMITS.emailMax}
-            autoComplete="off"
-            placeholder="name@company.com"
-            onChange={(e) => set({ email: e.target.value })}
-            {...inputProps('email')}
-          />
-          {fieldError('email')}
-        </label>
-        <label className="field">
-          {label('Country', 'country')}
-          <select
-            value={country?.name ?? ''}
-            onChange={(e) => {
-              set({ country: e.target.value });
-              leave('country');
-            }}
-            {...inputProps('country')}
-          >
-            <option value="">Choose a country…</option>
-            {d.country && !country ? <option value={d.country}>{d.country} (not in the list)</option> : null}
-            {countries.map((c) => (
-              <option key={c.code} value={c.name}>
-                {c.name} (+{c.dial})
-              </option>
-            ))}
-          </select>
-          {fieldError('country')}
-        </label>
-        <label className="field">
-          {label('Phone', 'phone')}
-          <span className="sc-phone">
-            <span className="sc-phone-code" aria-hidden="true">
-              {country ? `+${country.dial}` : '+…'}
-            </span>
-            <input
-              type="tel"
-              inputMode="tel"
-              value={d.phone ?? ''}
-              maxLength={24}
-              autoComplete="off"
-              placeholder={country ? 'Digits only' : 'Choose the country first'}
-              onChange={(e) => set({ phone: e.target.value.replace(/[^\d\s()+.-]/g, '') })}
-              {...inputProps('phone')}
-            />
-          </span>
-          {fieldError('phone')}
-        </label>
-        <label className="field">
-          Website
-          <input
-            value={d.website ?? ''}
-            maxLength={CONTACT_LIMITS.websiteMax}
-            placeholder="www.company.com"
-            onChange={(e) => set({ website: e.target.value })}
-            {...inputProps('website')}
-          />
-          {fieldError('website')}
-        </label>
-      </div>
-      {client ? (
-        <section className="stack" aria-label="Project manager and sales person" data-testid="company-client-team">
-          <h3>
-            Project manager and sales person
-            <InfoTip
-              size={13}
-              entry={{
-                title: 'Project manager and sales person',
-                what: 'Who runs this client’s projects and which sales person looks after the client.',
-                how: [
-                  'Type the project manager’s name (team members are suggested).',
-                  'Pick the sales person from the members marked as sales person on Users & permissions.',
-                ],
-                where: 'Both become filters and columns in the Overall, Client, Conversion and Clicks reports.',
-              }}
-            />
-          </h3>
-          <div className="sc-company-grid">
-            <label className="field">
-              Project manager
+      <div className="au-company-layout">
+        <div className="stack au-company-main">
+          <FormStep n={1} title="What kind of company is this?">
+            A <strong>client</strong> is a company you run surveys for. A <strong>vendor</strong> is a panel company that sends you
+            respondents. Tick both if it is both.
+          </FormStep>
+          <fieldset className="sc-company-kind" aria-describedby={shownError('kind') ? 'company-kind-error' : undefined}>
+            <legend>{label('This company is a')}</legend>
+            <label className={`check au-kind-card${client ? ' is-on' : ''}`}>
               <input
-                value={d.projectManager ?? ''}
-                maxLength={120}
-                autoComplete="off"
-                list="company-pm-names"
-                placeholder="First and last name"
-                onChange={(e) => set({ projectManager: e.target.value })}
-                data-testid="company-project-manager"
+                id="company-kind-input"
+                type="checkbox"
+                checked={client}
+                onChange={(e) => {
+                  setClient(e.target.checked);
+                  leave('kind');
+                }}
               />
-              <datalist id="company-pm-names">
-                {(people?.members ?? []).map((n) => (
-                  <option key={n} value={n} />
-                ))}
-              </datalist>
+              <span className="au-kind-icon tone-client" aria-hidden="true">
+                <Briefcase size={20} />
+              </span>
+              <span className="au-kind-text">
+                <strong>Client</strong>
+                <span>You run surveys for them</span>
+              </span>
+            </label>
+            <label className={`check au-kind-card${vendor ? ' is-on' : ''}`}>
+              <input
+                type="checkbox"
+                checked={vendor}
+                onChange={(e) => {
+                  setVendor(e.target.checked);
+                  leave('kind');
+                }}
+              />
+              <span className="au-kind-icon tone-vendor" aria-hidden="true">
+                <Users size={20} />
+              </span>
+              <span className="au-kind-text">
+                <strong>Vendor</strong>
+                <span>They send you respondents (needs end links)</span>
+              </span>
+            </label>
+            {fieldError('kind')}
+          </fieldset>
+          <FormStep n={2} title="Name and who to talk to">
+            The company&apos;s name and the person you deal with there. Pick the country first, then the phone code fills in by itself.
+          </FormStep>
+          <div className="sc-company-grid">
+            {/* ids on the inputs let a failed save focus the first wrong field */}
+            <label className="field">
+              {label('Company name', 'name')}
+              <input
+                value={d.name}
+                maxLength={CONTACT_LIMITS.nameMax}
+                autoComplete="organization"
+                onChange={(e) => set({ name: e.target.value })}
+                {...inputProps('name')}
+              />
+              {fieldError('name')}
             </label>
             <label className="field">
-              Sales person
+              {label('Contact person', 'contactName')}
+              <input
+                value={d.contactName ?? ''}
+                maxLength={CONTACT_LIMITS.contactMax}
+                autoComplete="off"
+                placeholder="First and last name"
+                onChange={(e) => set({ contactName: e.target.value })}
+                {...inputProps('contactName')}
+              />
+              {fieldError('contactName')}
+            </label>
+            <label className="field">
+              {label('Email', 'email')}
+              <input
+                type="email"
+                value={d.email ?? ''}
+                maxLength={CONTACT_LIMITS.emailMax}
+                autoComplete="off"
+                placeholder="name@company.com"
+                onChange={(e) => set({ email: e.target.value })}
+                {...inputProps('email')}
+              />
+              {fieldError('email')}
+            </label>
+            <label className="field">
+              {label('Country', 'country')}
               <select
-                value={d.salesPersonId ?? ''}
-                onChange={(e) => set({ salesPersonId: e.target.value || null })}
-                data-testid="company-sales-person"
+                value={country?.name ?? ''}
+                onChange={(e) => {
+                  set({ country: e.target.value });
+                  leave('country');
+                }}
+                {...inputProps('country')}
               >
-                <option value="">No sales person</option>
-                {d.salesPersonId && people && !people.salesPeople.some((p) => p.id === d.salesPersonId) ? (
-                  <option value={d.salesPersonId}>Current sales person (no longer marked)</option>
-                ) : null}
-                {(people?.salesPeople ?? []).map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
+                <option value="">Choose a country…</option>
+                {d.country && !country ? <option value={d.country}>{d.country} (not in the list)</option> : null}
+                {countries.map((c) => (
+                  <option key={c.code} value={c.name}>
+                    {c.name} (+{c.dial})
                   </option>
                 ))}
               </select>
-              {people && people.salesPeople.length === 0 ? (
-                <span className="muted small">No sales people yet. An admin marks members as sales person on Users &amp; permissions.</span>
-              ) : null}
-            </label>
-          </div>
-        </section>
-      ) : null}
-      <label className="field">
-        Address
-        <textarea
-          rows={2}
-          value={d.address ?? ''}
-          maxLength={CONTACT_LIMITS.addressMax}
-          onChange={(e) => set({ address: e.target.value })}
-        />
-        <span className="muted small">
-          {(d.address ?? '').length}/{CONTACT_LIMITS.addressMax}
-        </span>
-      </label>
-      <label className="field">
-        Notes
-        <textarea rows={2} value={d.notes ?? ''} maxLength={CONTACT_LIMITS.notesMax} onChange={(e) => set({ notes: e.target.value })} />
-        <span className="muted small">
-          {(d.notes ?? '').length}/{CONTACT_LIMITS.notesMax}
-        </span>
-      </label>
-      {vendor ? (
-        <section className="stack" aria-label="Vendor redirects" data-testid="company-vendor">
-          <h3>Vendor ID and redirect end links</h3>
-          <div className="sc-company-grid">
-            <label className="field">
-              {label('Vendor ID (on links as vid=…)')}
-              <input
-                className="mono"
-                value={d.code ?? ''}
-                maxLength={40}
-                onChange={(e) => set({ code: e.target.value.replace(/[^A-Za-z0-9_-]/g, '') })}
-                {...inputProps('code', true)}
-              />
-              {fieldError('code')}
+              {fieldError('country')}
             </label>
             <label className="field">
-              Respondent ID variable (last on links)
-              <input
-                className="mono"
-                value={d.uidParam ?? ''}
-                maxLength={40}
-                placeholder="uid"
-                onChange={(e) => set({ uidParam: e.target.value })}
-                {...inputProps('uidParam')}
-              />
-              {fieldError('uidParam')}
-            </label>
-          </div>
-          <p className="muted small">
-            Where respondents go back to the vendor for each outcome. Use [UID] for the respondent id and [STATUS] for the status word, e.g.
-            https://vendor.example/end?status=[STATUS]&amp;uid=[UID]. They are copied to a survey when you add this vendor there.{' '}
-            <strong>
-              Required: {VENDOR_REQUIRED_LINKS.map(([, l]) => l).join(', ')}
-              <span className="sc-required" aria-hidden="true">
-                {' '}
-                *
+              {label('Phone', 'phone')}
+              <span className="sc-phone">
+                <span className="sc-phone-code" aria-hidden="true">
+                  {country ? `+${country.dial}` : '+…'}
+                </span>
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  value={d.phone ?? ''}
+                  maxLength={24}
+                  autoComplete="off"
+                  placeholder={country ? 'Digits only' : 'Choose the country first'}
+                  onChange={(e) => set({ phone: e.target.value.replace(/[^\d\s()+.-]/g, '') })}
+                  {...inputProps('phone')}
+                />
               </span>
-            </strong>
-            . A vendor with any required detail missing is not offered when adding vendors to a survey.
-          </p>
-          <div data-testid="company-links" onBlur={() => leave('links')}>
-            <StatusTable
-              rules={{ urls: d.staticUrls, words: d.statusWords }}
-              onChange={(r) => set({ staticUrls: r.urls, statusWords: r.words })}
-            />
+              {fieldError('phone')}
+            </label>
+            <label className="field">
+              Website
+              <input
+                value={d.website ?? ''}
+                maxLength={CONTACT_LIMITS.websiteMax}
+                placeholder="www.company.com"
+                onChange={(e) => set({ website: e.target.value })}
+                {...inputProps('website')}
+              />
+              {fieldError('website')}
+            </label>
           </div>
-          {fieldError('links')}
-        </section>
-      ) : null}
-      <p className="muted small">Fields marked * are required.</p>
-      <ErrorNote error={error} />
-      <div className="row">
-        {/* No focus change on mouse down: leaving a field there would show its error, push this button
+          {client ? (
+            <FormStep n={3} title="Your team for this client">
+              Optional. Who runs this client&apos;s projects and who looks after them in sales. Reports can be filtered by both.
+            </FormStep>
+          ) : null}
+          {client ? (
+            <section className="stack" aria-label="Project manager and sales person" data-testid="company-client-team">
+              <h3>
+                Project manager and sales person
+                <InfoTip
+                  size={13}
+                  entry={{
+                    title: 'Project manager and sales person',
+                    what: 'Who runs this client’s projects and which sales person looks after the client.',
+                    how: [
+                      'Type the project manager’s name (team members are suggested).',
+                      'Pick the sales person from the members marked as sales person on Users & permissions.',
+                    ],
+                    where: 'Both become filters and columns in the Overall, Client, Conversion and Clicks reports.',
+                  }}
+                />
+              </h3>
+              <div className="sc-company-grid">
+                <label className="field">
+                  Project manager
+                  <input
+                    value={d.projectManager ?? ''}
+                    maxLength={120}
+                    autoComplete="off"
+                    list="company-pm-names"
+                    placeholder="First and last name"
+                    onChange={(e) => set({ projectManager: e.target.value })}
+                    data-testid="company-project-manager"
+                  />
+                  <datalist id="company-pm-names">
+                    {(people?.members ?? []).map((n) => (
+                      <option key={n} value={n} />
+                    ))}
+                  </datalist>
+                </label>
+                <label className="field">
+                  Sales person
+                  <select
+                    value={d.salesPersonId ?? ''}
+                    onChange={(e) => set({ salesPersonId: e.target.value || null })}
+                    data-testid="company-sales-person"
+                  >
+                    <option value="">No sales person</option>
+                    {d.salesPersonId && people && !people.salesPeople.some((p) => p.id === d.salesPersonId) ? (
+                      <option value={d.salesPersonId}>Current sales person (no longer marked)</option>
+                    ) : null}
+                    {(people?.salesPeople ?? []).map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                  {people && people.salesPeople.length === 0 ? (
+                    <span className="muted small">
+                      No sales people yet. An admin marks members as sales person on Users &amp; permissions.
+                    </span>
+                  ) : null}
+                </label>
+              </div>
+            </section>
+          ) : null}
+          <FormStep n={client ? 4 : 3} title="Anything else (optional)">
+            An address and your own notes. Only your team sees them.
+          </FormStep>
+          <label className="field">
+            Address
+            <textarea
+              rows={2}
+              value={d.address ?? ''}
+              maxLength={CONTACT_LIMITS.addressMax}
+              onChange={(e) => set({ address: e.target.value })}
+            />
+            <span className="muted small">
+              {(d.address ?? '').length}/{CONTACT_LIMITS.addressMax}
+            </span>
+          </label>
+          <label className="field">
+            Notes
+            <textarea rows={2} value={d.notes ?? ''} maxLength={CONTACT_LIMITS.notesMax} onChange={(e) => set({ notes: e.target.value })} />
+            <span className="muted small">
+              {(d.notes ?? '').length}/{CONTACT_LIMITS.notesMax}
+            </span>
+          </label>
+          {vendor ? (
+            <FormStep n={client ? 5 : 4} title="Where respondents go back to the vendor">
+              The vendor gives you these links. When someone finishes, is screened out or the quota is full, SampCode sends them back to the
+              vendor with the right link, so the vendor knows what happened and can pay them. You fill this in once here, and it is copied
+              to every survey you add the vendor to.
+            </FormStep>
+          ) : null}
+          {vendor ? (
+            <section className="stack" aria-label="Vendor redirects" data-testid="company-vendor">
+              <h3>Vendor ID and redirect end links</h3>
+              <div className="sc-company-grid">
+                <label className="field">
+                  {label('Vendor ID (on links as vid=…)')}
+                  <input
+                    className="mono"
+                    value={d.code ?? ''}
+                    maxLength={40}
+                    onChange={(e) => set({ code: e.target.value.replace(/[^A-Za-z0-9_-]/g, '') })}
+                    {...inputProps('code', true)}
+                  />
+                  {fieldError('code')}
+                </label>
+                <label className="field">
+                  Respondent ID variable (last on links)
+                  <input
+                    className="mono"
+                    value={d.uidParam ?? ''}
+                    maxLength={40}
+                    placeholder="uid"
+                    onChange={(e) => set({ uidParam: e.target.value })}
+                    {...inputProps('uidParam')}
+                  />
+                  {fieldError('uidParam')}
+                </label>
+              </div>
+              <p className="muted small">
+                Where respondents go back to the vendor for each outcome. Use [UID] for the respondent id and [STATUS] for the status word,
+                e.g. https://vendor.example/end?status=[STATUS]&amp;uid=[UID]. They are copied to a survey when you add this vendor there.{' '}
+                <strong>
+                  Required: {VENDOR_REQUIRED_LINKS.map(([, l]) => l).join(', ')}
+                  <span className="sc-required" aria-hidden="true">
+                    {' '}
+                    *
+                  </span>
+                </strong>
+                . A vendor with any required detail missing is not offered when adding vendors to a survey.
+              </p>
+              <div data-testid="company-links" onBlur={() => leave('links')}>
+                <StatusTable
+                  rules={{ urls: d.staticUrls, words: d.statusWords }}
+                  onChange={(r) => set({ staticUrls: r.urls, statusWords: r.words })}
+                />
+              </div>
+              {fieldError('links')}
+            </section>
+          ) : null}
+          <p className="muted small">Fields marked * are required.</p>
+          <ErrorNote error={error} />
+          <div className="row">
+            {/* No focus change on mouse down: leaving a field there would show its error, push this button
             down before the click lands and lose the click. Keyboard and the click still work. */}
-        <button className="primary" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={() => void save()}>
-          {busy ? 'Saving…' : 'Save company'}
-        </button>
-        <button onClick={onCancel}>Cancel</button>
+            <button className="primary" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={() => void save()}>
+              {busy ? 'Saving…' : 'Save company'}
+            </button>
+            <button onClick={onCancel}>Cancel</button>
+          </div>
+        </div>
+        <CompanyProgress
+          steps={[
+            { label: 'Kind of company', done: client || vendor },
+            {
+              label: 'Name and contact',
+              done: !!(d.name.trim() && d.contactName?.trim() && d.email?.trim() && d.country && d.phone?.trim()),
+            },
+            ...(client ? [{ label: 'Your team (optional)', done: !!(d.projectManager?.trim() || d.salesPersonId), optional: true }] : []),
+            { label: 'Anything else (optional)', done: !!(d.address?.trim() || d.notes?.trim()), optional: true },
+            ...(vendor
+              ? [{ label: 'Vendor links', done: !!d.code?.trim() && VENDOR_REQUIRED_LINKS.every(([k]) => !!d.staticUrls?.[k]?.trim()) }]
+              : []),
+          ]}
+        />
       </div>
     </section>
+  );
+}
+
+/** Right-hand progress card on the company form: what is filled in so far. Read only, it changes nothing. */
+function CompanyProgress({ steps }: { steps: Array<{ label: string; done: boolean; optional?: boolean }> }) {
+  const needed = steps.filter((s) => !s.optional);
+  const done = needed.filter((s) => s.done).length;
+  return (
+    <aside className="au-company-aside" aria-label="Your progress" data-testid="company-progress">
+      <strong>Your progress</strong>
+      <div className="au-company-meter" aria-hidden="true">
+        <span style={{ width: `${Math.round((done / needed.length) * 100)}%` }} />
+      </div>
+      <p className="muted small">
+        {done === needed.length ? 'Everything needed is filled in. Press Save company.' : `${done} of ${needed.length} needed parts done`}
+      </p>
+      <ol>
+        {steps.map((s, i) => (
+          <li key={s.label} className={s.done ? 'done' : ''}>
+            <span aria-hidden="true">{s.done ? <Check size={13} /> : i + 1}</span>
+            {s.label}
+          </li>
+        ))}
+      </ol>
+      <p className="au-company-tip small">
+        <strong>Tip:</strong> a red box shows what is still missing. Nothing is saved until you press Save company.
+      </p>
+    </aside>
   );
 }

@@ -45,7 +45,8 @@ export function SurveySteps({ tab, shown, onGo }: { tab: string; shown: readonly
               </span>
               <span className="au-steps-label">
                 {s.label}
-                {!s.first ? <small>{s.id === 'build' ? 'Press Edit questions' : 'Opens after Publish'}</small> : null}
+                {/* Hidden from the button's name, so "Publish" still names only the Publish button. */}
+                {!s.first ? <small aria-hidden="true">{s.id === 'build' ? 'Press Edit questions' : 'Opens after Publish'}</small> : null}
               </span>
             </button>
           </li>
