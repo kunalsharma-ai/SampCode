@@ -3,6 +3,8 @@ import type { RouteKit } from '../http/routes';
 import { type PrismaService } from '../common/prisma.service';
 import { type AccessService } from '../common/access.service';
 import type { AuthUser } from '../auth/auth.types';
+import { isViewerMember } from '../common/access.service';
+import { adoptLegacyViewerGrants } from './legacy-grants';
 
 /**
  * Live survey status for viewers (Kunal 2026-12-30, ADR 0080).
@@ -65,8 +67,12 @@ export class ViewerStatusController {
     private readonly access: AccessService,
   ) {}
 
-  /** The surveys the member can see (for a viewer: only those picked for them), with live counts. */
+  /**
+   * The surveys the member can see, with live counts. For a viewer only the surveys ticked for them, and only while
+   * Live, On hold or Closed (ADR 0082, via AccessService.surveys).
+   */
   async surveys(user: AuthUser) {
+    if (isViewerMember(user)) await adoptLegacyViewerGrants(this.prisma, user.tenantId, user.id);
     const [surveys, me] = await Promise.all([
       this.prisma.survey.findMany({
         where: { ...this.access.surveys(user), archivedAt: null },

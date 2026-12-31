@@ -213,8 +213,10 @@ export class AuthGuard implements Authenticator {
     if (key.expiresAt && key.expiresAt.getTime() <= Date.now()) throw new UnauthorizedException('This API key has expired');
     const { disabledAt, ...creator } = key.createdBy;
     const member = { ...creator, superAdmin: false } as MemberRow;
-    // A key never outranks the member who made it, and stops working for interviewers and disabled members.
-    if (creator.tenantId !== key.tenantId || creator.role === 'INTERVIEWER') throw new UnauthorizedException('Invalid API key');
+    // A key never outranks the member who made it, and stops working for interviewers, viewers and disabled members.
+    // Viewer members (ADR 0082) only watch the surveys ticked for them, so a key they made before becoming a viewer stops working.
+    if (creator.tenantId !== key.tenantId || creator.role === 'INTERVIEWER' || creator.role === 'VIEWER')
+      throw new UnauthorizedException('Invalid API key');
     if (disabledAt) throw new UnauthorizedException('The member who created this API key is disabled');
     if (accessPeriodProblem(creator)) throw new UnauthorizedException('The access period of the member who created this API key is over');
     if (!key.lastUsedAt || Date.now() - key.lastUsedAt.getTime() > LAST_USED_GRANULARITY_MS) {

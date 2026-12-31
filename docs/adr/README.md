@@ -85,5 +85,6 @@ they are accepted; a later record supersedes an earlier one.
 | [0078](0078-archived-survey-restore-password.md)         | Archived surveys restored or deleted by an admin with their own password      | Accepted                                               |
 | [0079](0079-support-assistance.md)                       | Support Assistance: FAQ, chat with the support team and support tickets       | Accepted                                               |
 | [0080](0080-viewer-survey-status-dashboard.md)           | Viewers only see a live survey status dashboard                               | Accepted                                               |
+| [0082](0082-viewer-surveys-per-survey.md)                | Viewers see only ticked surveys, and only Live, On hold or Closed             | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.

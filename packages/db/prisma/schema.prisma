@@ -281,6 +281,7 @@ model User {
   capiAssignments   CapiAssignment[]
   capiInterviews    Response[]       @relation("CapiInterviewer")
   projects          ProjectMember[]
+  viewerSurveys     SurveyViewer[]
   apiKeys           ApiKey[]
   /// Milestone 19: the phone the dialer rings for this interviewer (sealed), and its last digits.
   phoneSealed       String?
@@ -383,6 +384,22 @@ model ProjectMember {
   @@index([userId])
 }
 
+/// A survey picked for a viewer member on Users & permissions (ADR 0080, ADR 0081). Viewers see only these surveys,
+/// and only while they are Live, On hold or Closed; project membership gives a viewer nothing.
+model SurveyViewer {
+  id        String   @id @default(cuid()) @map("_id")
+  surveyId  String
+  survey    Survey   @relation(fields: [surveyId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  tenantId  String
+  addedById String?
+  createdAt DateTime @default(now())
+
+  @@unique([surveyId, userId])
+  @@index([userId])
+}
+
 model Survey {
   id              String           @id @default(cuid()) @map("_id")
   tenantId        String
@@ -431,6 +448,7 @@ model Survey {
   catiCases       CatiCase[]
   reports         Report[]
   MediaAsset      MediaAsset[]
+  viewers         SurveyViewer[]
 
   @@index([tenantId, projectId, deletedAt])
 }

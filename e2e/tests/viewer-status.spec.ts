@@ -85,6 +85,8 @@ test('a viewer gets the live status of the surveys picked for them, and nothing 
   const picker = team.getByTestId('viewer-surveys');
   await expect(picker).toContainText('Internal pilot');
   await expect(picker.getByText('Draft', { exact: true })).toBeVisible();
+  // ADR 0082: a draft can be ticked, but the viewer sees it only once it is live.
+  await expect(picker.getByRole('listitem').filter({ hasText: 'Internal pilot' })).toContainText('shown once live');
   // At least one survey is needed.
   await team.getByRole('button', { name: 'Add member' }).click();
   await expect(team.getByRole('alert')).toContainText('Tick at least one survey');

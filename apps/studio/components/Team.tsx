@@ -243,8 +243,12 @@ function permissionSummary(m: Member) {
   return on === 0 ? 'No access' : on === max ? full : `${on} of ${max}`;
 }
 
+/** Survey statuses a viewer may see (ADR 0082; the API enforces the same list). */
+const VIEWER_STATUSES: readonly string[] = ['LIVE', 'PAUSED', 'CLOSED'];
+
 /**
- * ADR 0080: tick the surveys a viewer may watch on their status dashboard. Every survey is listed with its status;
+ * ADR 0080: tick the surveys a viewer may watch on their status dashboard. Every survey is listed with its status (ADR 0082: the
+ * viewer sees it only while Live, On hold or Closed);
  * search narrows the list, and "Tick all shown" / "Clear" work on what is shown.
  */
 export function SurveyPicker({
@@ -260,9 +264,9 @@ export function SurveyPicker({
 }) {
   const [q, setQ] = useState('');
   if (!surveys) return <p className="muted small">Loading surveys…</p>;
+  const picked = new Set(value);
   const term = q.trim().toLowerCase();
   const shown = term ? surveys.filter((s) => s.name.toLowerCase().includes(term)) : surveys;
-  const picked = new Set(value);
   return (
     <fieldset className="sc-survey-picker stack" data-testid="viewer-surveys" aria-label={`Surveys ${who} can see`}>
       <legend className="small">
@@ -296,14 +300,20 @@ export function SurveyPicker({
                 />
                 <span className="sc-survey-picker-name">{s.name}</span>
                 <span className={`badge ${surveyStatusClass(s.status)}`}>{surveyStatusLabel(s.status)}</span>
+                {!VIEWER_STATUSES.includes(s.status) ? (
+                  <span className="muted small" data-testid="viewer-survey-hidden">
+                    {s.status === 'DRAFT' ? 'shown once live' : `hidden while ${surveyStatusLabel(s.status).toLowerCase()}`}
+                  </span>
+                ) : null}
               </label>
             </li>
           ))}
         </ul>
       )}
       <p className="muted small" style={{ margin: 0 }}>
-        They see only status and totals (clicks, completes, terminates, over quota, drop-outs) of these surveys: no vendor or client names,
-        links, respondents, reports or money.
+        They see a ticked survey only while it is Live, On hold or Closed: never as a draft or while it is being invoiced, and never other
+        surveys of the same project. They see only status and totals (clicks, completes, terminates, over quota, drop-outs) of these
+        surveys: no vendor or client names, links, respondents, reports or money.
       </p>
     </fieldset>
   );
