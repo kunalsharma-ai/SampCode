@@ -76,7 +76,8 @@ test('more options, welcome image, RDG, analysis after publish and dashboard wit
 
   // --- Dashboard: no survey preview ---
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /SampCode AI Copilot/ })).toBeVisible();
+  // The command centre is the default dashboard (Kunal 2026-12-31); the AI Copilot card is under Customize.
+  await expect(page.getByTestId('command-centre')).toBeVisible();
   await expect(page.getByRole('heading', { name: /Survey preview/ })).toHaveCount(0);
   await expect(page.getByText('Device preview')).toHaveCount(0);
 

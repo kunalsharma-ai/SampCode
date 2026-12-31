@@ -35,7 +35,7 @@ test('surveys without folders: dashboard list, own vendors tab, own copy, publis
   await expect(page.getByRole('heading', { name: 'New project' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Create project' })).toHaveCount(0);
   await expect(page.getByTestId('kpi-projects')).toHaveCount(0);
-  await expect(page.getByTestId('kpi-surveys')).toContainText('Surveys');
+  await expect(page.getByTestId('band-surveys')).toContainText('Total surveys');
 
   const id = await createSurvey(page, `Wave ${run}`);
   // The survey's address bar trail has no project folder.

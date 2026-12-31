@@ -16,6 +16,7 @@ import './support.css';
 import './aurora.css';
 import './premium.css';
 import './showcase.css';
+import './command.css';
 
 export const metadata = {
   title: 'SampCode',

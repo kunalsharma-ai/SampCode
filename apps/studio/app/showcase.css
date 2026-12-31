@@ -1213,3 +1213,343 @@
     transform: none;
   }
 }
+
+/* =====================================================================
+   4. Main dashboard: "Nebula"
+   A deep-space greeting with drifting stars and a ringed planet, a bento of holographic task tiles
+   (Create a survey is the big feature tile), and KPI cards with a light edge that wakes on hover.
+   ===================================================================== */
+@keyframes sc-stars {
+  to {
+    background-position:
+      -400px 120px,
+      -260px -180px,
+      0 0;
+  }
+}
+@keyframes sc-planet {
+  50% {
+    translate: -10px 6px;
+  }
+}
+@keyframes sc-ribbon {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+.au-start {
+  container-type: inline-size;
+  border-radius: 30px !important;
+}
+.au-start-hero {
+  isolation: isolate;
+  padding: 34px 32px 30px;
+  background:
+    radial-gradient(1.5px 1.5px at 20% 30%, #fff 50%, transparent 51%) 0 0 / 120px 90px,
+    radial-gradient(1px 1px at 70% 60%, rgb(255 255 255 / 0.8) 50%, transparent 51%) 0 0 / 80px 70px,
+    radial-gradient(60% 140% at 85% 20%, rgb(124 58 237 / 0.55), transparent 70%),
+    radial-gradient(50% 120% at 10% 100%, rgb(8 145 178 / 0.5), transparent 70%),
+    linear-gradient(125deg, #050816 0%, #1e1b4b 50%, #0b2a4a 100%);
+  background-size:
+    120px 90px,
+    80px 70px,
+    100% 100%,
+    100% 100%,
+    100% 100%;
+  animation: sc-stars 60s linear infinite;
+}
+.au-start-hero::before {
+  /* Aurora ribbon across the bottom edge. */
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  z-index: 1;
+  background: linear-gradient(90deg, #22d3ee, #a855f7, #ec4899, #f59e0b, #22d3ee) 0 0 / 200% 100%;
+  animation: sc-ribbon 6s linear infinite;
+  pointer-events: none;
+}
+.au-start-hero::after {
+  /* A ringed planet floating at the right. */
+  right: 5%;
+  top: 50%;
+  width: 150px;
+  height: 150px;
+  margin-top: -75px;
+  z-index: -1;
+  background:
+    radial-gradient(circle at 34% 30%, #fde68a 0, #f472b6 30%, #7c3aed 62%, transparent 64%),
+    radial-gradient(ellipse 50% 9% at 50% 52%, transparent 60%, rgb(255 255 255 / 0.55) 62%, transparent 74%);
+  background-size:
+    100% 100%,
+    100% 100%;
+  box-shadow: 0 0 80px -10px rgb(244 114 182 / 0.6);
+  animation: sc-planet 9s ease-in-out infinite;
+}
+@container (max-width: 640px) {
+  .au-start-hero::after {
+    width: 90px;
+    height: 90px;
+    margin-top: 0;
+    top: 14px;
+    right: 14px;
+    opacity: 0.55;
+  }
+}
+.au-start-hero h2 {
+  position: relative;
+  max-width: calc(100% - 170px);
+  font-size: clamp(26px, 3.2vw, 42px);
+  background: linear-gradient(100deg, #fff 0%, #fff 40%, #c4b5fd 70%, #67e8f9 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.au-start-hero p {
+  max-width: min(640px, calc(100% - 170px));
+}
+@container (max-width: 640px) {
+  .au-start-hero h2,
+  .au-start-hero p {
+    max-width: calc(100% - 70px);
+  }
+}
+
+/* Bento of holographic tiles. */
+.au-start-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  padding: 20px;
+}
+.au-start-tile {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: 150px;
+  border-radius: 22px;
+  border-color: color-mix(in srgb, var(--tone-a) 22%, var(--q-border));
+  background: radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--tone-a) 14%, transparent), transparent 60%), var(--q-surface);
+  animation: sc-pop 560ms var(--q-ease-out, ease-out) backwards;
+}
+.au-start-tile:nth-child(2) {
+  animation-delay: 60ms;
+}
+.au-start-tile:nth-child(3) {
+  animation-delay: 120ms;
+}
+.au-start-tile:nth-child(4) {
+  animation-delay: 180ms;
+}
+.au-start-tile:nth-child(5) {
+  animation-delay: 240ms;
+}
+.au-start-tile:nth-child(6) {
+  animation-delay: 300ms;
+}
+.au-start-tile:nth-child(n + 7) {
+  animation-delay: 360ms;
+}
+.au-start-tile::before {
+  /* Holographic sheen that sweeps across on hover. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(115deg, transparent 35%, color-mix(in srgb, var(--tone-a) 22%, transparent) 50%, transparent 65%) -150% 0 /
+    200% 100% no-repeat;
+  transition: background-position 700ms var(--q-ease-out, ease-out);
+  pointer-events: none;
+}
+.au-start-tile:hover::before,
+.au-start-tile:focus-visible::before {
+  background-position: 150% 0;
+}
+.au-start-tile:hover,
+.au-start-tile:focus-visible {
+  transform: perspective(800px) rotateX(4deg) translateY(-4px);
+}
+.au-start-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 17px;
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.45) inset,
+    0 -4px 0 0 rgb(0 0 0 / 0.18) inset,
+    0 12px 22px -10px var(--tone-a);
+  transition: transform 300ms var(--q-ease-out, ease-out);
+}
+.au-start-tile:hover .au-start-icon {
+  transform: perspective(300px) rotateY(-16deg) translateZ(10px);
+}
+/* The first tile (Create a survey) is the feature: wide, lit and white on colour. */
+.au-start-tile:first-child {
+  grid-column: span 2;
+  color: #fff;
+  border-color: transparent;
+  background:
+    radial-gradient(70% 120% at 100% 0%, rgb(255 255 255 / 0.25), transparent 60%),
+    linear-gradient(125deg, var(--tone-a), var(--tone-b) 60%, #ec4899);
+  box-shadow: 0 20px 40px -24px var(--tone-a);
+}
+.au-start-tile:first-child .au-start-text strong {
+  font-size: 20px;
+}
+.au-start-tile:first-child .au-start-text span {
+  color: rgb(255 255 255 / 0.9);
+}
+.au-start-tile:first-child .au-start-icon {
+  background: rgb(255 255 255 / 0.2);
+}
+.au-start-tile:first-child::before {
+  background-image: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 0.3) 50%, transparent 65%);
+}
+/* The tile count changes with a member's access; the last tile stretches so no row ends with a gap. */
+@container (min-width: 861px) {
+  .au-start-tile:first-child:nth-last-child(4n) ~ :last-child {
+    grid-column: span 4;
+  }
+  .au-start-tile:first-child:nth-last-child(4n + 1) ~ :last-child {
+    grid-column: span 3;
+  }
+  .au-start-tile:first-child:nth-last-child(4n + 2) ~ :last-child {
+    grid-column: span 2;
+  }
+}
+@container (min-width: 561px) and (max-width: 860px) {
+  .au-start-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .au-start-tile:first-child {
+    grid-column: 1 / -1;
+  }
+  .au-start-tile:first-child:nth-last-child(3n + 2) ~ :last-child {
+    grid-column: 1 / -1;
+  }
+  .au-start-tile:first-child:nth-last-child(3n) ~ :last-child {
+    grid-column: span 2;
+  }
+}
+@container (max-width: 560px) {
+  .au-start-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 14px;
+    gap: 10px;
+  }
+  .au-start-tile:first-child {
+    grid-column: 1 / -1;
+  }
+  .au-start-tile:first-child:nth-last-child(2n) ~ :last-child {
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width: 380px) {
+  .au-start-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .au-start-tile {
+    grid-column: auto !important;
+    min-height: 0;
+  }
+}
+
+/* KPI cards: a light edge wakes on hover and the number glows in the card's colour. */
+.nx-kpi {
+  border-radius: 24px;
+}
+.nx-kpi::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(from var(--sc-angle), var(--tone), transparent 30%, transparent 70%, var(--tone));
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 300ms;
+  animation: sc-orbit 4s linear infinite;
+  pointer-events: none;
+}
+.nx-kpi:hover::before,
+.nx-kpi:focus-visible::before {
+  opacity: 1;
+}
+.nx-kpi-value {
+  color: color-mix(in srgb, var(--tone) 65%, var(--q-text));
+}
+.nx-kpi:hover .nx-kpi-icon {
+  transform: perspective(300px) rotateY(-14deg) scale(1.05);
+}
+.nx-kpi-icon {
+  transition: transform 260ms var(--q-ease-out, ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .au-start-hero,
+  .au-start-hero::before,
+  .au-start-hero::after,
+  .au-start-tile,
+  .nx-kpi::before {
+    animation: none !important;
+  }
+  .au-start-tile:hover,
+  .au-start-tile:focus-visible,
+  .au-start-tile:hover .au-start-icon,
+  .nx-kpi:hover .nx-kpi-icon {
+    transform: none;
+  }
+}
+[data-q-motion='off'] :is(.au-start-hero, .au-start-hero::before, .au-start-hero::after, .nx-kpi::before) {
+  animation: none !important;
+}
+
+/* No lonely last tile: key status numbers sit in even rows (8 = 4 + 4 or 2 x 4); the tool tiles keep one size and a short
+   last row is centred, so nothing hangs off to one side. */
+.sc-status-cells {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (min-width: 1500px) {
+  .sc-status-cells {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .sc-status-cells {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.nx-caps {
+  --per: 6;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.nx-caps > .nx-cap {
+  flex: 0 0 calc((100% - (var(--per) - 1) * 12px) / var(--per));
+  min-width: 0;
+  border-radius: 20px;
+}
+/* Media queries, not a container query: the card holds a help pop-up that a container would trap. */
+@media (max-width: 1279px) {
+  .nx-caps {
+    --per: 4;
+  }
+}
+@media (max-width: 900px) {
+  .nx-caps {
+    --per: 3;
+  }
+}
+@media (max-width: 520px) {
+  .nx-caps {
+    --per: 2;
+  }
+}

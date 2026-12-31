@@ -200,10 +200,18 @@ const ATTENTION: Record<
   unlaunched: { icon: Rocket, tone: 'info', text: (n) => `${n} draft${n === 1 ? '' : 's'} not launched yet`, tab: 'qa' },
 };
 
-function Attention({ items }: { items: Glance['attention'] }) {
+export function Attention({
+  items,
+  testId = 'glance-attention',
+  title = true,
+}: {
+  items: Glance['attention'];
+  testId?: string;
+  title?: boolean;
+}) {
   return (
-    <div className="au-glance-attn" data-testid="glance-attention">
-      <h3>Needs attention</h3>
+    <div className="au-glance-attn" data-testid={testId}>
+      {title ? <h3>Needs attention</h3> : null}
       {items.length ? (
         <ul>
           {items.map((a) => {
@@ -237,9 +245,9 @@ function Attention({ items }: { items: Glance['attention'] }) {
   );
 }
 
-function LiveProgress({ live }: { live: Glance['live'] }) {
+export function LiveProgress({ live, testId = 'glance-live' }: { live: Glance['live']; testId?: string }) {
   return (
-    <div className="au-glance-live" data-testid="glance-live">
+    <div className="au-glance-live" data-testid={testId}>
       <h3>
         Live surveys <Link href="/surveys?status=LIVE">See all</Link>
       </h3>
@@ -288,10 +296,18 @@ const ACTION: Record<string, string> = {
   'survey.export': 'downloaded the data of',
 };
 
-function Activity({ items }: { items: Glance['activity'] }) {
+export function Activity({
+  items,
+  testId = 'glance-activity',
+  title = true,
+}: {
+  items: Glance['activity'];
+  testId?: string;
+  title?: boolean;
+}) {
   return (
-    <div className="au-glance-activity" data-testid="glance-activity">
-      <h3>Latest activity</h3>
+    <div className="au-glance-activity" data-testid={testId}>
+      {title ? <h3>Latest activity</h3> : null}
       {items.length ? (
         <ol className="au-timeline">
           {items
