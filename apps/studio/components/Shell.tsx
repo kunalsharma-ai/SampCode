@@ -377,10 +377,17 @@ export function Shell({
             );
           })}
         </nav>
-        <div className="au-nav-foot" aria-hidden="true">
-          <span className="au-nav-foot-glow" />
-          <span className="au-nav-foot-text">Write. Run. Ship.</span>
-        </div>
+        {items.some((i) => i.href === '/support') ? (
+          <Link href="/support" className="au-nav-help" data-testid="nav-help-card" onClick={() => setNavOpen(false)}>
+            <strong>Stuck? We&apos;re here.</strong>
+            <span>Guides, answers and a chat with our team.</span>
+          </Link>
+        ) : (
+          <div className="au-nav-foot" aria-hidden="true">
+            <span className="au-nav-foot-glow" />
+            <span className="au-nav-foot-text">Write. Run. Ship.</span>
+          </div>
+        )}
       </aside>
       <div className="nx-scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
       {me ? <WelcomeIntro name={me.name} organization={me.tenant?.name} /> : null}

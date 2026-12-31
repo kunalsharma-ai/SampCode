@@ -2453,3 +2453,93 @@ button.au-help-tile:hover:not(:disabled) {
 .au-steps-tip strong {
   color: var(--q-text);
 }
+
+/* Plain-words glossary (vendor offer: CPI, LOI, IR). */
+.au-plain {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.au-plain > div {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #6366f1 8%, var(--q-surface));
+  border: 1px solid color-mix(in srgb, #6366f1 22%, var(--q-border));
+}
+.au-plain dt {
+  font-weight: 700;
+  color: var(--q-text);
+}
+.au-plain dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--q-text-muted);
+}
+
+/* Menu help card: "Stuck? We're here." opens Support Assistance. */
+.au-nav-help {
+  display: grid;
+  gap: 3px;
+  margin: 10px 12px 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  color: #fff !important;
+  text-decoration: none !important;
+  background: linear-gradient(130deg, #4f46e5, #7c3aed 55%, #0891b2);
+  box-shadow: 0 12px 24px -16px #4f46e5;
+}
+.au-nav-help span {
+  font-size: 12.5px;
+  color: rgb(255 255 255 / 0.9);
+}
+.au-nav-help:hover {
+  filter: brightness(1.07);
+}
+
+/* Integrations: a 1-2-3 "how to connect" strip and a status colour on each card. */
+.au-howto {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.au-howto li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--au-hairline);
+  background: var(--q-surface);
+  font-size: 13.5px;
+  color: var(--q-text-muted);
+}
+.au-howto li strong {
+  display: block;
+  color: var(--q-text);
+  font-size: 15px;
+  margin-bottom: 2px;
+}
+.au-howto li > span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  color: #fff;
+  font-weight: 700;
+  background: linear-gradient(135deg, #6366f1, #06b6d4);
+}
+.au-int-card {
+  border-top: 4px solid color-mix(in srgb, var(--q-text) 14%, transparent) !important;
+}
+.au-int-card.is-on {
+  border-top-color: #10b981 !important;
+}
+.au-int-card.is-warn {
+  border-top-color: #f59e0b !important;
+}

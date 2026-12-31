@@ -142,7 +142,10 @@ function IntegrationCard({ initial }: { initial: Integration }) {
     });
 
   return (
-    <section className="panel stack" data-testid={`integration-${it.key}`}>
+    <section
+      className={`panel stack au-int-card ${it.enabled ? 'is-on' : it.switchedOn ? 'is-warn' : ''}`}
+      data-testid={`integration-${it.key}`}
+    >
       <div className="row" style={{ alignItems: 'baseline' }}>
         <h2 style={{ margin: 0 }}>
           {it.name}
@@ -342,6 +345,29 @@ export default function IntegrationsPage() {
       </PageHeader>
       <SettingsNav />
       <ErrorNote error={error} />
+      <ol className="au-howto" aria-label="How to connect a service" data-testid="integrations-howto">
+        <li>
+          <span aria-hidden="true">1</span>
+          <div>
+            <strong>Get a key</strong>
+            Press Get keys on a card to open that service&apos;s own sign-up page, and copy the key it gives you.
+          </div>
+        </li>
+        <li>
+          <span aria-hidden="true">2</span>
+          <div>
+            <strong>Paste and test</strong>
+            Press Set up (or Edit), paste the key, then press Test connection.
+          </div>
+        </li>
+        <li>
+          <span aria-hidden="true">3</span>
+          <div>
+            <strong>Turn it on</strong>
+            Switch it on and press Save. The badge then says On.
+          </div>
+        </li>
+      </ol>
       <div className="grid2" style={{ marginTop: 16 }}>
         {(items ?? []).map((i) => (
           <IntegrationCard key={i.key} initial={i} />
