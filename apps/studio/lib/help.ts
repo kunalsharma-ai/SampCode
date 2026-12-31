@@ -169,8 +169,8 @@ const entries = {
     what: 'Every archived survey in one place. Only Draft or Closed surveys can be archived; an archived survey is hidden from All surveys and its link turns everyone away. Questions and responses are kept.',
     how: [
       'Search by name, survey ID or URL ending.',
-      'Press Restore on a row (you confirm first) to put the survey back in All surveys with the status it had.',
-      'A draft that was never published or launched also has Delete permanently (you confirm first). It cannot be undone; the operation log records it.',
+      'Admins press Restore on a row and enter their own password to put the survey back in All surveys with the status it had.',
+      'A draft that was never published or launched also has Delete permanently (admins, with their own password). It cannot be undone; the operation log records it.',
     ],
     where: 'Come here to find an old survey again, bring one back, or clear out drafts nobody needs.',
   },
