@@ -1,5 +1,5 @@
 import { ConflictException, NotFoundException, UnprocessableEntityException } from '../http/errors';
-import { vendorCompanyGaps } from '@zapx/survey-schema';
+import { readOffers, vendorCompanyGaps, vendorOfferRowSchema, vendorOfferSchema } from '@zapx/survey-schema';
 import type { Router } from 'express';
 import type { RouteKit } from '../http/routes';
 import { randomBytes } from 'node:crypto';
@@ -74,8 +74,16 @@ const vendorSchema = z
     presetId: z.string().optional(),
     /** The vendor company (Companies page) this vendor was added from. */
     companyId: z.string().min(1).max(64).nullish(),
+    /** The vendor's offer on this survey (ADR 0086). Omit on update to keep what is stored. */
+    contactPerson: z.string().trim().max(120).nullish(),
+    offers: z.array(vendorOfferRowSchema).max(100).optional(),
+    offerNotes: z.string().trim().max(2000).nullish(),
   })
   .superRefine((v, ctx) => {
+    if (v.offers) {
+      const dup = v.offers.find((o, i) => v.offers!.findIndex((x) => x.country === o.country) !== i);
+      if (dup) ctx.addIssue({ code: 'custom', path: ['offers'], message: `${dup.country || 'All countries'} is listed twice` });
+    }
     if (v.uidParam !== 'uid' && RESERVED_PARAMS.includes(v.uidParam))
       ctx.addIssue({ code: 'custom', path: ['uidParam'], message: `${v.uidParam} is used by SampCode links; choose another name` });
     if (v.uidParam === v.dynamicParam)
@@ -89,6 +97,8 @@ const vendorSchema = z
   });
 
 const statusSchema = z.object({ status: z.enum(VENDOR_STATUSES) });
+
+const orderSchema = z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(500) });
 
 const previewSchema = z.object({
   status: z.enum(REDIRECT_STATUSES),
@@ -121,9 +131,18 @@ export function presentVendor(v: Vendor, user: Pick<AuthUser, 'role' | 'superAdm
   return {
     ...rest,
     status: vendorStatus(v),
+    offers: readOffers(v.offers),
     ...(seesVendorSecret(user) ? { secret } : {}),
     partnerSecretSet: !!partnerSecretEnc,
   };
+}
+
+/** Card order: vendors with a position first (by position), then the rest oldest first. */
+export function sortVendors<T extends { sortOrder: number | null; createdAt: Date }>(rows: T[]): T[] {
+  return [...rows].sort(
+    (a, b) =>
+      (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER) || a.createdAt.getTime() - b.createdAt.getTime(),
+  );
 }
 
 /** Sample vendors, their redirect and callback configuration and redirect QA (preview). */
@@ -144,7 +163,7 @@ export class VendorsController {
 
   private toData(input: z.infer<typeof vendorSchema>) {
     const preset = REDIRECT_PRESETS.find((p) => p.id === input.presetId);
-    const { presetId: _presetId, partnerSecret, ...rest } = input;
+    const { presetId: _presetId, partnerSecret, contactPerson, offers, offerNotes, ...rest } = input;
     const merged = preset
       ? { ...rest, staticUrls: { ...preset.staticUrls, ...input.staticUrls }, statusWords: { ...preset.statusWords, ...input.statusWords } }
       : rest;
@@ -154,6 +173,9 @@ export class VendorsController {
       staticUrls: merged.staticUrls as Prisma.InputJsonValue,
       statusWords: merged.statusWords as Prisma.InputJsonValue,
       countryRedirects: merged.countryRedirects as Prisma.InputJsonValue,
+      ...(contactPerson === undefined ? {} : { contactPerson: contactPerson || null }),
+      ...(offerNotes === undefined ? {} : { offerNotes: offerNotes || null }),
+      ...(offers === undefined ? {} : { offers: offers as unknown as Prisma.InputJsonValue }),
       ...(partnerSecret === undefined ? {} : { partnerSecretEnc: partnerSecret === null ? null : this.box.seal(partnerSecret) }),
     };
   }
@@ -181,7 +203,7 @@ export class VendorsController {
       where: { projectId, ...this.access.vendors(user) },
       orderBy: { createdAt: 'asc' },
     });
-    return rows.map((v) => presentVendor(v, user));
+    return sortVendors(rows).map((v) => presentVendor(v, user));
   }
 
   async create(user: AuthUser, projectId: string, body: unknown) {
@@ -200,6 +222,8 @@ export class VendorsController {
         throw new UnprocessableEntityException(
           `${company.name}'s details are not complete on the Companies page. Add: ${gaps.join(', ')}.`,
         );
+      // ADR 0086: the vendor's contact person for this survey; the company's contact person unless another is named.
+      if (!data.contactPerson) data.contactPerson = company.contactName ?? null;
     }
     const taken = await this.prisma.vendor.findUnique({ where: { projectId_code: { projectId, code: data.code } } });
     if (taken) {
@@ -209,11 +233,23 @@ export class VendorsController {
           : 'That vendor ID is already used in this project',
       );
     }
+    const last = await this.prisma.vendor.findFirst({ where: { projectId, sortOrder: { not: null } }, orderBy: { sortOrder: 'desc' } });
     const vendor = await this.prisma.vendor.create({
-      data: { ...data, tenantId: user.tenantId, projectId, secret: randomBytes(32).toString('hex') },
+      data: {
+        ...data,
+        tenantId: user.tenantId,
+        projectId,
+        secret: randomBytes(32).toString('hex'),
+        ...(last?.sortOrder != null ? { sortOrder: last.sortOrder + 1 } : {}),
+      },
     });
     await addVendorToSurveyCountries(this.prisma, user.tenantId, projectId, vendor.id);
-    await this.audit.record(user, 'vendor.create', 'vendor', vendor.id, { code: vendor.code, ...VendorsController.summary(vendor) });
+    await this.audit.record(user, 'vendor.create', 'vendor', vendor.id, {
+      code: vendor.code,
+      ...VendorsController.summary(vendor),
+      contactPerson: vendor.contactPerson,
+      offers: vendor.offers,
+    });
     return presentVendor(vendor, user);
   }
 
@@ -255,6 +291,39 @@ export class VendorsController {
     const vendor = await this.prisma.vendor.update({ where: { id }, data: { status, statusChangedAt: new Date() } });
     await this.audit.record(user, 'vendor.status', 'vendor', id, { code: vendor.code, before: vendorStatus(before), after: status });
     return presentVendor(vendor, user);
+  }
+
+  /**
+   * The vendor's offer on this survey (ADR 0086): contact person, per-country target group, LOI, IR, CPI and
+   * completes, notes. Edited from the vendor's card; asked when the vendor is added.
+   */
+  async setOffer(user: AuthUser, id: string, body: unknown) {
+    const before = await this.own(user, id);
+    const input = parseBody(vendorOfferSchema, body);
+    const vendor = await this.prisma.vendor.update({
+      where: { id },
+      data: { contactPerson: input.contactPerson, offerNotes: input.offerNotes, offers: input.offers as unknown as Prisma.InputJsonValue },
+    });
+    await this.audit.record(user, 'vendor.offer', 'vendor', id, {
+      code: vendor.code,
+      before: { contactPerson: before.contactPerson, offers: before.offers, offerNotes: before.offerNotes },
+      after: { contactPerson: vendor.contactPerson, offers: vendor.offers, offerNotes: vendor.offerNotes },
+    });
+    return presentVendor(vendor, user);
+  }
+
+  /** Card order in the survey's Vendors list (move up/down): ids in the new order; vendors left out keep their place after them. */
+  async reorder(user: AuthUser, projectId: string, body: unknown) {
+    const { ids } = parseBody(orderSchema, body);
+    const rows = sortVendors(await this.prisma.vendor.findMany({ where: { projectId, ...this.access.vendors(user) } }));
+    if (!rows.length) throw new NotFoundException('Project not found');
+    const known = new Set(rows.map((v) => v.id));
+    const unknown = ids.find((i) => !known.has(i));
+    if (unknown) throw new NotFoundException('Vendor not found');
+    const order = [...new Set(ids), ...rows.map((v) => v.id).filter((i) => !ids.includes(i))];
+    await Promise.all(order.map((vid, i) => this.prisma.vendor.update({ where: { id: vid }, data: { sortOrder: i } })));
+    await this.audit.record(user, 'vendor.reorder', 'project', projectId, { ids: order });
+    return this.list(user, projectId);
   }
 
   async rotate(user: AuthUser, id: string) {
@@ -313,6 +382,18 @@ export function vendorsControllerRoutes(r: Router, c: VendorsController, kit: Ro
     '/api/vendors/:id/status',
     ...kit.route({ controller: 'VendorsController', handler: 'setStatus', method: 'put', roles: [...CAN_EDIT] }, (req) =>
       c.setStatus(req.user as AuthUser, req.params.id, req.body),
+    ),
+  );
+  r.put(
+    '/api/vendors/:id/offer',
+    ...kit.route({ controller: 'VendorsController', handler: 'setOffer', method: 'put', roles: [...CAN_EDIT] }, (req) =>
+      c.setOffer(req.user as AuthUser, req.params.id, req.body),
+    ),
+  );
+  r.put(
+    '/api/projects/:projectId/vendors/order',
+    ...kit.route({ controller: 'VendorsController', handler: 'reorder', method: 'put', roles: [...CAN_EDIT] }, (req) =>
+      c.reorder(req.user as AuthUser, req.params.projectId, req.body),
     ),
   );
   r.post(

@@ -38,6 +38,7 @@ import {
   capiAssignmentsControllerRoutes,
 } from './capi/capi.controller';
 import { CapiService } from './capi/capi.service';
+import { MobileInterviewService, mobileInterviewRoutes } from './capi/mobile-interviews';
 import { CaptureController, captureControllerRoutes } from './captures/capture.controller';
 import { CaptureService } from './captures/capture.service';
 import { TranscriptionService } from './captures/transcription.service';
@@ -148,6 +149,7 @@ import { PreferencesController, preferencesControllerRoutes } from './users/pref
 import { AccountController, accountControllerRoutes } from './users/account.controller';
 import { UsersController, usersControllerRoutes } from './users/users.controller';
 import { VendorsController, vendorsControllerRoutes } from './vendors/vendors.controller';
+import { VendorStatsController, vendorStatsControllerRoutes } from './vendors/vendor-stats.controller';
 import { CompaniesController, companiesControllerRoutes } from './companies/companies.controller';
 import { InvoicesController, invoicesControllerRoutes } from './invoices/invoices.controller';
 
@@ -268,6 +270,10 @@ export const PROVIDERS: Array<[Token, Factory]> = [
         get(CaptureService),
       ),
   ],
+  [
+    MobileInterviewService,
+    (get) => new MobileInterviewService(get(PrismaService), get(AuditService), get(InterviewService), get(CaptureService)),
+  ],
   [FieldworkService, (get) => new FieldworkService(get(PrismaService), get(AuditService), get(AccessService), get(QualityService))],
   [DistributionService, (get) => new DistributionService(get(PrismaService), get(AuditService), get(AccessService))],
   [QaService, (get) => new QaService(get(PrismaService), get(SurveysService), get(AuditService))],
@@ -383,6 +389,7 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
     VendorsController,
     (get) => new VendorsController(get(PrismaService), get(AuditService), get(RedirectService), get(SecretBox), get(AccessService)),
   ],
+  [VendorStatsController, (get) => new VendorStatsController(get(PrismaService), get(AccessService))],
   [LibraryController, (get) => new LibraryController(get(PrismaService), get(AuditService))],
   [InterviewController, (get) => new InterviewController(get(InterviewService))],
   [QaController, (get) => new QaController(get(PrismaService), get(SurveysService), get(QaService), get(RdgService))],
@@ -459,6 +466,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => projectsControllerRoutes(r, get(ProjectsController), kit),
   (r, get, kit) => surveysControllerRoutes(r, get(SurveysController), kit),
   (r, get, kit) => vendorsControllerRoutes(r, get(VendorsController), kit),
+  (r, get, kit) => vendorStatsControllerRoutes(r, get(VendorStatsController), kit),
   (r, get, kit) => companiesControllerRoutes(r, get(CompaniesController), kit),
   (r, get, kit) => invoicesControllerRoutes(r, get(InvoicesController), kit),
   (r, get, kit) => securityControllerRoutes(r, get(SecurityController), kit),
@@ -477,6 +485,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => captureControllerRoutes(r, get(CaptureController), kit),
   (r, get, kit) => capiAssignmentsControllerRoutes(r, get(CapiAssignmentsController), kit),
   (r, get, kit) => capiAppControllerRoutes(r, get(CapiAppController), kit),
+  (r, get, kit) => mobileInterviewRoutes(r, get(MobileInterviewService), kit),
   (r, get, kit) => fieldworkControllerRoutes(r, get(FieldworkController), kit),
   (r, get, kit) => distributionControllerRoutes(r, get(DistributionController), kit),
   (r, get, kit) => unsubscribeControllerRoutes(r, get(UnsubscribeController), kit),

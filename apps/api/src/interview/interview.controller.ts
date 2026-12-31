@@ -1,6 +1,7 @@
 import type { Router } from 'express';
 import type { RouteKit } from '../http/routes';
 import { z } from 'zod';
+import { telemetryHintsSchema } from './telemetry';
 
 import { parseBody } from '../common/validation';
 import { type InterviewService } from './interview.service';
@@ -30,6 +31,8 @@ const clientSchema = z.object({
     .record(z.string().max(20), z.union([z.string().max(100), z.number(), z.boolean()]))
     .refine((t) => Object.keys(t).length <= 20, 'Too many traits')
     .optional(),
+  /** Readable device telemetry beside the traits (ADR 0082). */
+  telemetry: telemetryHintsSchema.optional(),
 });
 const captchaSchema = z.object({ token: z.string().max(200), answer: z.string().max(20) });
 const cameraSchema = z.object({

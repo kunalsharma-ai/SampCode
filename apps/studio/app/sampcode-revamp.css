@@ -888,6 +888,12 @@ label.field {
 .sc-team-editor > td {
   background: var(--panel-2, rgba(127, 127, 127, 0.06));
 }
+/* ADR 0084: "Add a team member" and "Add a viewer or interviewer" as two separate boxes. */
+.sc-team-add {
+  border: 1px solid var(--q-border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+}
 .sc-perm-grid {
   gap: 8px;
 }
@@ -1115,5 +1121,229 @@ label.field {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Vendor cards (Vendors & redirects tab, ADR 0086) ---- */
+.sc-vcard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--q-border);
+  border-left: 4px solid var(--q-good, #16a34a);
+  border-radius: var(--radius);
+  background: var(--q-surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+.sc-vcard-hold {
+  border-left-color: var(--q-warn, #d97706);
+}
+.sc-vcard-closed {
+  border-left-color: var(--q-bad, #dc2626);
+}
+.sc-vcard-new {
+  box-shadow: 0 0 0 2px var(--q-accent, var(--q-info));
+}
+.sc-vcard-head {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+.sc-vcard-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.sc-vcard-title strong {
+  font-size: var(--q-text-md, 1rem);
+}
+.sc-vcard-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.sc-vcard-tools .icon {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  display: inline-grid;
+  place-items: center;
+}
+.sc-vcard-tools a.btn.icon.disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.sc-vcard-tools .sc-vcard-danger:not(:disabled) {
+  color: var(--q-bad, #dc2626);
+}
+.sc-vcard-tools [aria-pressed='true'] {
+  background: var(--q-accent-soft, rgb(99 102 241 / 0.12));
+  color: var(--q-accent-text);
+}
+.sc-vcard-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--q-border);
+}
+.sc-vcard-tools [data-tip] {
+  position: relative;
+}
+.sc-vcard-tools [data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: var(--q-text, #111);
+  color: var(--q-surface, #fff);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  z-index: 40;
+}
+.sc-vcard-tools [data-tip]:hover::after,
+.sc-vcard-tools [data-tip]:focus-visible::after {
+  opacity: 1;
+}
+.sc-vcard-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sc-vcard-bar {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--q-surface-2, rgb(0 0 0 / 0.07));
+  overflow: hidden;
+}
+.sc-vcard-bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--q-accent, var(--q-info));
+  transition: width 0.3s ease;
+}
+.sc-vcard-bar-sm {
+  display: block;
+  height: 4px;
+  margin-top: 4px;
+  min-width: 70px;
+}
+.sc-vcard-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 0;
+  margin: 0;
+}
+.sc-vcard-stat {
+  display: flex;
+  flex-direction: column;
+  padding: 0 14px;
+  border-left: 1px solid var(--q-border);
+  min-width: 0;
+}
+.sc-vcard-stat:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+.sc-vcard-stat dt {
+  font-size: var(--q-text-xs);
+  color: var(--q-text-muted);
+  white-space: nowrap;
+}
+.sc-vcard-stat dd {
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.sc-vcard-stat dd.sc-vcard-sub {
+  font-weight: 400;
+}
+.sc-offer-scroll {
+  overflow-x: auto;
+}
+.sc-vcard-table td,
+.sc-offer-table td {
+  vertical-align: middle;
+}
+.sc-offer-table input {
+  width: 100%;
+  min-width: 0;
+}
+.sc-vcard-notes {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.sc-vreport {
+  gap: 10px;
+  padding: 12px;
+  border: 1px dashed var(--q-border);
+  border-radius: var(--radius);
+  background: var(--q-surface-2, transparent);
+}
+.sc-vreport h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--q-text-md, 1rem);
+}
+.sc-vreport-days {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 6px;
+  height: 96px;
+  align-items: end;
+}
+.sc-vreport-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  gap: 2px;
+}
+.sc-vreport-col {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 26px;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--q-accent-soft, rgb(99 102 241 / 0.2));
+  overflow: hidden;
+}
+.sc-vreport-col > span {
+  display: block;
+  width: 100%;
+  background: var(--q-accent, var(--q-info));
+}
+.sc-vreport-date {
+  font-size: 10px;
+  color: var(--q-text-muted);
+}
+/* ADR 0089: "Sales person" tick under a member's role on Users & permissions. */
+.sc-sales-flag {
+  display: flex;
+  margin-top: 4px;
   white-space: nowrap;
 }

@@ -42,10 +42,13 @@ export function SurveySecurity({
   surveyId,
   published,
   readOnly: lockedOut = false,
+  vendorScope,
 }: {
   surveyId: string;
   published: boolean;
   readOnly?: boolean;
+  /** Opened from a vendor card's security button (ADR 0086): show that vendor's checks on this survey. */
+  vendorScope?: { vendorId: string; at: number } | null;
 }) {
   const me = useMe();
   const readOnly = lockedOut || me?.role === 'VIEWER';
@@ -64,6 +67,14 @@ export function SurveySecurity({
   useEffect(() => {
     void load();
   }, [load]);
+
+  // ADR 0086: a vendor card's shield opens this tab with that vendor's override open.
+  useEffect(() => {
+    if (!vendorScope) return;
+    setEditing(vendorScope.vendorId);
+    const t = setTimeout(() => document.querySelector('[data-testid="vendor-security-editor"]')?.scrollIntoView({ block: 'center' }), 400);
+    return () => clearTimeout(t);
+  }, [vendorScope]);
 
   const vendor = data?.vendors.find((v) => v.id === editing) ?? null;
   const surveyInherit = useMemo(() => (data ? resolveLayers(data, [['organization', data.organization]]) : undefined), [data]);
@@ -86,7 +97,7 @@ export function SurveySecurity({
   const onCount = data ? data.checks.filter((c) => data.effective[c.key]?.on).length : 0;
 
   return (
-    <div className="stack" data-testid="survey-security">
+    <div className="stack" id="survey-security" data-testid="survey-security">
       <section className="panel stack">
         <h2 style={{ margin: 0 }}>
           <ShieldCheck size={18} aria-hidden="true" /> Whole survey

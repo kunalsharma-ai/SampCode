@@ -66,6 +66,7 @@ import { checkPassword, entryBlocked, readAccess, validTestLinkKey, withEndVaria
 import { countryEntry, readCountries } from '../surveys/survey-countries';
 import { vendorStatus } from '../vendors/vendor-status';
 import { type CameraConsent, type CameraEvidence, type EntrySecurity } from '../security/entry-security';
+import { buildTelemetry, type Telemetry, type TelemetryHints } from './telemetry';
 
 /** Messages for the public link settings (shown when a visitor is turned away). */
 const ACCESS_MESSAGE = {
@@ -356,7 +357,7 @@ export interface EntryMeta {
   /** Network address, used only as a keyed hash for same-network quality checks. */
   ip?: string;
   acceptLanguage?: string;
-  client?: DeviceHints & { automation?: boolean; cookies?: boolean; traits?: DeviceTraits };
+  client?: DeviceHints & { automation?: boolean; cookies?: boolean; traits?: DeviceTraits; telemetry?: TelemetryHints };
   /** Country from the edge network header (GEO_COUNTRY_HEADER), when configured. */
   geoCountry?: string;
   /** Password typed by a visitor of a password-protected open link. */
@@ -785,6 +786,12 @@ export class InterviewService {
           userAgent: meta.userAgent?.slice(0, 500),
           language: ctx.look.language,
           device,
+          telemetry: buildTelemetry(
+            meta.userAgent,
+            device,
+            meta.client?.traits,
+            meta.client?.telemetry,
+          ) as unknown as Prisma.InputJsonValue,
         },
       });
       // Network reputation runs in the background; it never delays or fails the start.
@@ -829,7 +836,17 @@ export class InterviewService {
    * reads the questions from the same runtime respondents use; the response records mode CATI and
    * the interviewer. Resuming an unfinished interview issues a new session token.
    */
-  async startCati(input: { surveyId: string; uid: string; interviewerId: string; entryParams: Record<string, string> }) {
+  async startCati(input: {
+    surveyId: string;
+    uid: string;
+    interviewerId: string;
+    entryParams: Record<string, string>;
+    /** CAPI: an interviewer runs the survey on their own phone in the interviewer app (ADR 0082). */
+    mode?: 'CATI' | 'CAPI';
+    telemetry?: Telemetry;
+    /** CAPI: whether the interview is voice-recorded (stored like the offline app's `location.audio`). */
+    audio?: 'recorded' | 'declined';
+  }) {
     const survey = await this.prisma.survey.findFirst({ where: { id: input.surveyId, deletedAt: null } });
     if (!survey?.liveVersionId || survey.status !== 'LIVE') throw new ConflictException('This survey is not live');
     const existing = await this.prisma.response.findFirst({ where: { surveyId: survey.id, vendorId: null, uid: input.uid } });
@@ -861,7 +878,7 @@ export class InterviewService {
         surveyId: survey.id,
         versionId: version.id,
         uid: input.uid,
-        mode: 'CATI',
+        mode: input.mode ?? 'CATI',
         interviewerId: input.interviewerId,
         currentPage: firstPage,
         lastPageId: def.pages[firstPage]?.id ?? null,
@@ -870,7 +887,9 @@ export class InterviewService {
         entryParams: input.entryParams as Prisma.InputJsonValue,
         sessionTokenHash: hashToken(token),
         language: ctx.look.language,
-        device: 'desktop',
+        device: input.telemetry?.device ?? 'desktop',
+        ...(input.telemetry ? { telemetry: input.telemetry as unknown as Prisma.InputJsonValue } : {}),
+        ...(input.audio ? { location: { audio: input.audio } } : {}),
       },
     });
     return { token, responseId: response.id, resumed: false };

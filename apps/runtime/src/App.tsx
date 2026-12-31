@@ -148,6 +148,32 @@ function deviceTraits() {
   };
 }
 
+/**
+ * Readable device telemetry (ADR 0082) beside the traits: window size, pixel ratio, connection type and,
+ * where the browser offers client hints (Chromium), the phone model and system version. Coarse values
+ * every website can read; the server keeps them with the response for the device report and export.
+ */
+async function deviceTelemetry() {
+  type Hints = { getHighEntropyValues?: (h: string[]) => Promise<{ model?: string; platformVersion?: string }> };
+  const n = navigator as Navigator & { connection?: { effectiveType?: string }; userAgentData?: Hints };
+  const out: Record<string, string | number> = {
+    viewport: `${window.innerWidth}x${window.innerHeight}`,
+    pixelRatio: Math.round((window.devicePixelRatio || 1) * 100) / 100,
+  };
+  if (n.connection?.effectiveType) out.connection = n.connection.effectiveType.slice(0, 12);
+  try {
+    const high = await Promise.race([
+      n.userAgentData?.getHighEntropyValues?.(['model', 'platformVersion']),
+      new Promise<undefined>((r) => setTimeout(() => r(undefined), 300)),
+    ]);
+    if (high?.model) out.model = high.model.slice(0, 60);
+    if (high?.platformVersion) out.platformVersion = high.platformVersion.slice(0, 30);
+  } catch {
+    // Client hints are optional.
+  }
+  return out;
+}
+
 async function api<T>(path: string, body?: unknown): Promise<{ status: number; data: T }> {
   const res = await fetch(`/api${path}`, {
     method: body === undefined ? 'GET' : 'POST',
@@ -247,6 +273,7 @@ export function App() {
         automation: navigator.webdriver === true,
         cookies: navigator.cookieEnabled,
         traits: deviceTraits(),
+        telemetry: await deviceTelemetry(),
       };
       const { data } = await api<State & { token?: string }>(`/public/s/${surveyKey}/start`, {
         query,

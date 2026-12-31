@@ -23,6 +23,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { CAN_EDIT } from '../auth/decorators';
 import { type EntrySecurity } from './entry-security';
 import { VENDOR_KINDS } from '../companies/companies.controller';
+import { assertNotArchived } from '../surveys/archived';
 
 /** A level's choices as sent by the studio: true = on, false = off, null or missing = inherit. */
 const layerSchema = z
@@ -146,6 +147,7 @@ export class SecurityController {
   private async survey(user: AuthUser, id: string) {
     const s = await this.prisma.survey.findFirst({ where: { id, deletedAt: null, ...this.access.surveys(user) } });
     if (!s) throw new NotFoundException('Survey not found');
+    assertNotArchived(s);
     return s;
   }
 

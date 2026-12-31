@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { Router } from 'express';
 import { z } from 'zod';
-import { NotFoundException, UnauthorizedException } from '../http/errors';
+import { GoneException, NotFoundException, UnauthorizedException } from '../http/errors';
 import type { RouteKit } from '../http/routes';
 import { config } from '../config';
 import { parseBody } from '../common/validation';
@@ -11,6 +11,7 @@ import { type AccessService } from '../common/access.service';
 import type { AuthUser } from '../auth/auth.types';
 import { CAN_EDIT } from '../auth/decorators';
 import { type SurveysService } from './surveys.service';
+import { assertNotArchived } from './archived';
 
 /** PUBLIC: anyone with the link. MEMBERS: only signed-in members of the organization who can see the survey. */
 export const REPORTAL_MODES = ['PUBLIC', 'MEMBERS'] as const;
@@ -76,6 +77,8 @@ export class ReportalController {
   async publicView(token: string) {
     const survey = await this.prisma.survey.findFirst({ where: { reportalToken: token, deletedAt: null } });
     if (!survey || !token) throw new NotFoundException('This reportal link does not exist or was switched off');
+    // Kunal 2026-12-31: an archived survey is not viewable anywhere until an admin restores it.
+    if (survey.archivedAt) throw new GoneException('This report is not available because the survey is archived');
     if (survey.reportalMode === 'MEMBERS')
       throw new UnauthorizedException({ message: 'Sign in to see this report', code: 'REPORTAL_SIGN_IN', statusCode: 401 });
     return this.report(survey.id);
@@ -85,6 +88,7 @@ export class ReportalController {
   async memberView(user: AuthUser, token: string) {
     const survey = await this.prisma.survey.findFirst({ where: { reportalToken: token, ...this.access.surveys(user) } });
     if (!survey || !token) throw new NotFoundException('This reportal link does not exist, was switched off or is not for you');
+    assertNotArchived(survey);
     return this.report(survey.id);
   }
 

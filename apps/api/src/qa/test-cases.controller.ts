@@ -86,6 +86,7 @@ export class TestCasesController {
   }
 
   private async find(user: AuthUser, surveyId: string, caseId: string) {
+    await this.surveys.getSurvey(user, surveyId); // refuses an archived survey until it is restored
     const row = await this.prisma.qaTestCase.findFirst({ where: { id: caseId, surveyId, tenantId: user.tenantId } });
     if (!row) throw new NotFoundException('Test case not found');
     return row;

@@ -13,6 +13,10 @@ export interface Company {
   name: string;
   code: string | null;
   contactName: string | null;
+  /** Clients (ADR 0089): who runs this client's projects; a Reports filter. */
+  projectManager: string | null;
+  /** Clients (ADR 0089): the member marked as sales person who looks after this client; a Reports filter. */
+  salesPersonId: string | null;
   email: string | null;
   phone: string | null;
   website: string | null;
@@ -22,4 +26,10 @@ export interface Company {
   staticUrls: StatusMap;
   statusWords: StatusMap;
   uidParam: string | null;
+}
+
+/** ADR 0089: names for the client form (GET /api/companies/people). */
+export interface CompanyPeople {
+  salesPeople: Array<{ id: string; name: string }>;
+  members: string[];
 }
