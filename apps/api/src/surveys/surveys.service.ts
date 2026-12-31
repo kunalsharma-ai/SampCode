@@ -19,6 +19,7 @@ import { type WebhookService } from '../integrations/webhook.service';
 import { type PlanService } from '../plans/plan.service';
 import type { AuthUser } from '../auth/auth.types';
 import { readCountries } from './survey-countries';
+import { assertNotArchived } from './archived';
 
 /** Error code of a first launch without a country (the Studio opens the country prompt on it). */
 export const COUNTRY_REQUIRED = 'COUNTRY_REQUIRED';
@@ -48,9 +49,14 @@ export class SurveysService {
     private readonly plans: PlanService,
   ) {}
 
-  async getSurvey(user: AuthUser, id: string): Promise<Survey> {
+  /**
+   * The survey, if this member may see it. An archived survey is refused (409 SURVEY_ARCHIVED) until it is restored;
+   * only the archive, restore and permanent delete actions pass `{ archived: true }` to reach it.
+   */
+  async getSurvey(user: AuthUser, id: string, opts: { archived?: boolean } = {}): Promise<Survey> {
     const survey = await this.prisma.survey.findFirst({ where: { id, ...this.access.surveys(user) } });
     if (!survey) throw new NotFoundException('Survey not found');
+    if (!opts.archived) assertNotArchived(survey);
     return survey;
   }
 

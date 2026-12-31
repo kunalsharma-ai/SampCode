@@ -62,7 +62,11 @@ test('Plan & billing: current plan, usage, comparison, request a change, invoice
   await page.reload();
   await expect(page.getByTestId('use-seats')).toContainText('4 of unlimited');
   await expect(page.getByTestId('plan-change-free')).toBeDisabled();
-  await expect(page.getByTestId('plan-blocked-free')).toContainText('4 active team members; this plan allows 3.');
+  await expect(page.getByTestId('plan-blocked-free')).toContainText('You have 4 team members; this plan allows 3. Disable 1 to switch.');
+  await expect(page.getByTestId('plan-blocked-free').getByRole('link', { name: 'Manage team members' })).toHaveAttribute(
+    'href',
+    '/settings/users',
+  );
   await shot(page, 'plan-billing-02-downgrade-blocked');
 
   // Downgrade to Business: a confirm, then a request the operator answers; it can be withdrawn.
