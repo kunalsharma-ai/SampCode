@@ -20,3 +20,4 @@ export * from './suggest-cases.js';
 export * from './cleaning.js';
 export * from './page-break.js';
 export * from './skip-logic.js';
+export * from './question-type.js';

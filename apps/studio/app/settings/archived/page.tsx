@@ -95,20 +95,15 @@ export default function ArchivedSurveysPage() {
     await load();
   };
 
-  const crumbs = (
-    <>
-      <Link href="/">Dashboard</Link> / <span>Archived surveys</span>
-    </>
-  );
   if (me && me.role === 'INTERVIEWER')
     return (
-      <Shell crumbs={crumbs}>
+      <Shell>
         <p className="muted">Interviewers do not see archived surveys.</p>
       </Shell>
     );
 
   return (
-    <Shell crumbs={crumbs}>
+    <Shell>
       <PageHeader icon={Archive} tone={3} title="Archived surveys" help="page.archived">
         Surveys archived from All surveys (only Draft or Closed surveys can be archived). An admin restores one to bring it back, after
         entering their own password; a draft that was never published can also be deleted permanently.
