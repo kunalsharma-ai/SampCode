@@ -100,6 +100,7 @@ const entries = {
     how: [
       'Pick a report under Reports in the left menu, or switch report at the top.',
       'Choose the dates and the report’s filters (each report has its own, for example client, vendor, project, response status or country).',
+      'The Columns row follows your filters: picking a client, vendor, project or sample option shows the columns that fit it. Clear the filters to get your usual columns back.',
       'Add or remove columns, then click "Run report". Download the result as Excel or CSV.',
     ],
     where:
