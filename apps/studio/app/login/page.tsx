@@ -1,7 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { Suspense, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { ArrowRight, Building2, CircleCheck, KeyRound, Loader2, LockKeyhole, Mail, ShieldCheck, UserRound } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { ErrorNote } from '@/components/Shell';
@@ -18,17 +17,23 @@ type Key = 'email' | 'password' | 'name' | 'organization' | 'confirm';
  * when it looks right, red with a reason when not), a strength bar and a repeat check for new passwords
  * (checked here only; the server keeps its own rules), and a green confirmation before the page changes.
  */
+/** The address's query (?next=, ?sso_error=), read in the browser only. */
+const query = () => new URLSearchParams(window.location.search);
+
 function LoginForm() {
-  const params = useSearchParams();
   const [mode, setMode] = useState<Mode>('login');
   const [form, setForm] = useState({ email: '', password: '', name: '', organization: '', confirm: '' });
   const [touched, setTouched] = useState<Partial<Record<Key, boolean>>>({});
-  const ssoError = params.get('sso_error');
-  const [error, setError] = useState<unknown>(ssoError ? new Error(ssoError) : null);
+  const [error, setError] = useState<unknown>(null);
   const [badCredentials, setBadCredentials] = useState(false);
   const [attempts, setAttempts] = useState(0);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  // A failed single sign-on comes back here with ?sso_error=.
+  useEffect(() => {
+    const ssoError = query().get('sso_error');
+    if (ssoError) setError(new Error(ssoError));
+  }, []);
   const set = (k: Key) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setForm({ ...form, [k]: e.target.value });
     if (k === 'email' || k === 'password') setBadCredentials(false);
@@ -73,7 +78,7 @@ function LoginForm() {
         });
       setDone(true);
       markIntroPending();
-      const next = params.get('next');
+      const next = query().get('next');
       // A short green confirmation, then the next page.
       setTimeout(() => {
         window.location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
@@ -96,7 +101,7 @@ function LoginForm() {
     }
     setBusy(true);
     try {
-      const { url } = await api<{ url: string }>('/auth/sso/start', { body: { email: form.email, next: params.get('next') ?? '/' } });
+      const { url } = await api<{ url: string }>('/auth/sso/start', { body: { email: form.email, next: query().get('next') ?? '/' } });
       markIntroPending();
       window.location.href = url;
     } catch (err) {
@@ -261,10 +266,10 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
+    // No Suspense boundary: the form is sent with the page and hydrated in one pass, so a quick click never
+    // leaves a second, hidden copy of the form behind (seen in end-to-end runs with a streamed boundary).
     <AuthFrame>
-      <Suspense>
-        <LoginForm />
-      </Suspense>
+      <LoginForm />
     </AuthFrame>
   );
 }
