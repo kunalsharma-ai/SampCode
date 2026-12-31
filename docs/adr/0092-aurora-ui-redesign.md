@@ -46,6 +46,13 @@ behaviour or data structure changes. It ships as stacked pull requests, one per 
   `WelcomeIntro`: about 5 s after a sign-in (flag in sessionStorage set by the sign-in form), Skip intro /
   Escape / Enter, switch in Application view settings, calm 1.6 s version for reduced motion, never in
   automated browsers (`navigator.webdriver`) so e2e tests are not covered. e2e sign-up steps fill "Type it again".
+- **Phase 5, every section.** Page headers, tabs and empty states take each area's colours (left light ribbon,
+  3D icon tile, floating orb, lit selected tab, glossy orb above empty messages). Areas get their own treatment
+  through `data-section` only: Reports (analysis) a data ribbon on panels and zebra tables, surveys a row edge on
+  hover, Companies and Question bank a corner light, Settings/Account/Users calmer panels for clarity, Automation a
+  dashed flow line, Fieldwork calls a live pulse. Support Assistance > FAQ opens as a help centre: "How can we
+  help?" with a 3D scene and four quick ways in (Start here, Screen guides, Account help, Talk to us) that use the
+  existing area filter and chat; content stays in `lib/supportFaq.ts`.
 
 ## Consequences
 
