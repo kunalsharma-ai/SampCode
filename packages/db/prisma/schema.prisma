@@ -603,6 +603,10 @@ model Response {
   networkFlags String[]  @default([])
   /// Browser time zone (IANA name), recorded when the Timezone tracking security check is on (ADR 0075).
   timeZone     String?
+  /// Device telemetry at entry (ADR 0082): {os, osVersion, browser, browserVersion, model?, screen, viewport,
+  /// pixelRatio, languages, timeZone, touchPoints, cores?, memoryGb?, connection?, app?}. Readable, coarse values
+  /// every site can read; no network address, no hardware id.
+  telemetry    Json?
   /// CAPI: {start?, end?: {lat, lon, accuracy, at}} and {audioConsent?}. Rounded to about a metre.
   location     Json?
   captures     Capture[]

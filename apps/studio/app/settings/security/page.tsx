@@ -32,14 +32,9 @@ export default function SecuritySettingsPage() {
     void load();
   }, [load]);
 
-  const crumbs = (
-    <>
-      <Link href="/">Projects</Link> / <Link href="/settings">Settings</Link>
-    </>
-  );
   const admin = me?.role === 'ADMIN';
   return (
-    <Shell crumbs={crumbs}>
+    <Shell>
       <PageHeader icon={ShieldCheck} tone={3} title="Security checks" help="page.securityChecks">
         Defaults for every survey of the organization. A vendor company (on the <Link href="/companies">Companies</Link> page), a survey or
         one vendor on a survey (the survey's Security checks tab) can turn each check on or off for itself; the most specific saved choice

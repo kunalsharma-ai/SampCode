@@ -8,7 +8,6 @@
  * sent to the super admin as a request. A downgrade that the current usage does not fit is refused until the
  * usage is below the smaller plan's limits. Card details and Stripe keys never reach this page.
  */
-import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowDownCircle, ArrowUpCircle, Check, CreditCard, Download, FileText, Gauge, Minus, Sparkles } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -274,17 +273,12 @@ export default function PlanBillingPage() {
     }
   };
 
-  const crumbs = (
-    <>
-      <Link href="/">Projects</Link> / <Link href="/settings">Settings</Link>
-    </>
-  );
   const month = o ? new Date(o.periodStart).toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
   const requested = o?.request ? o.plans.find((p) => p.code === o.request!.plan) : null;
   const admin = me?.role === 'ADMIN';
 
   return (
-    <Shell crumbs={crumbs}>
+    <Shell>
       <PageHeader icon={CreditCard} tone={2} title="Plan & billing" help="page.planBilling">
         Your current plan, how much of it you have used, every plan side by side to upgrade or downgrade, and the invoices of your current
         plan.

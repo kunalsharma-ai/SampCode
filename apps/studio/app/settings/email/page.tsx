@@ -489,14 +489,9 @@ export default function EmailSettingsPage() {
       return null;
     });
 
-  const crumbs = (
-    <>
-      <Link href="/">Dashboard</Link> / <Link href="/settings">Settings</Link> / <span>Email (SMTP)</span>
-    </>
-  );
   if (me && me.role !== 'ADMIN')
     return (
-      <Shell crumbs={crumbs}>
+      <Shell>
         <p className="muted">Only administrators can change the email settings.</p>
       </Shell>
     );
@@ -505,7 +500,7 @@ export default function EmailSettingsPage() {
   const label = (e: string) => s?.events.find((x) => x.key === e)?.label ?? (e === 'test' ? 'Test email' : e);
 
   return (
-    <Shell crumbs={crumbs}>
+    <Shell>
       <PageHeader icon={Mail} tone={2} title="Email (SMTP)" help="page.email">
         The mail server your organization&apos;s emails are sent from, and which survey events send a notification or acknowledgement email.
       </PageHeader>

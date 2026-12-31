@@ -137,3 +137,31 @@ export interface Notification {
   read: boolean;
   createdAt: string;
 }
+
+/** A survey assigned to the signed-in interviewer (ADR 0082). */
+export interface InterviewerSurvey {
+  id: string;
+  name: string;
+  projectName: string;
+  status: string;
+  live: boolean;
+  launch: 'online' | 'phone';
+  target: number | null;
+  completes: number;
+  interviews: number;
+  today: number;
+  /** What the interviewer reads to the respondent before recording. */
+  consentText: string;
+}
+
+/** One of the interviewer's own interviews on a survey. */
+export interface MyInterview {
+  id: string;
+  uid: string;
+  respondent: string | null;
+  status: 'IN_PROGRESS' | 'COMPLETE' | 'TERMINATED' | 'QUOTA_FULL' | string;
+  startedAt: string;
+  completedAt: string | null;
+  durationMs: number | null;
+  recording: 'saved' | 'missing' | 'off';
+}

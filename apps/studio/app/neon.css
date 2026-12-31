@@ -212,8 +212,58 @@
   padding: 12px 24px;
   border-bottom-color: color-mix(in srgb, var(--q-accent) 22%, var(--q-border));
 }
-.nx-crumbs a {
+/* Breadcrumb: small text path at the top left of the page content (Kunal 2026-12-31). */
+.nx-breadcrumb {
+  margin: -8px 0 10px;
+  font-size: 12.5px;
+  line-height: 1.4;
   color: var(--q-text-muted);
+}
+.nx-breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nx-breadcrumb li {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.nx-breadcrumb a,
+.nx-breadcrumb button.link {
+  max-width: 42ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--q-text-muted);
+  font: inherit;
+  padding: 1px 3px;
+  border-radius: 4px;
+  text-decoration: none;
+}
+.nx-breadcrumb a:hover,
+.nx-breadcrumb button.link:hover:not(:disabled) {
+  color: var(--q-accent-text);
+  text-decoration: underline;
+  background: none;
+}
+.nx-breadcrumb [aria-current='page'] {
+  padding: 1px 3px;
+  color: var(--q-text);
+  font-weight: 500;
+  max-width: 42ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-breadcrumb-sep {
+  opacity: 0.6;
+  flex: none;
 }
 .nx-container {
   max-width: 1680px;
@@ -467,9 +517,6 @@ button.nx-user[aria-expanded='true'] .nx-profile-chevron {
   }
 }
 @media (max-width: 640px) {
-  .nx-crumbs {
-    display: none;
-  }
   .nx-search {
     min-width: 0;
     flex: 1 1 auto;

@@ -12,6 +12,7 @@ import {
 import { writeSav } from './sav';
 import { aoiDwellShares, codes, variables } from '@zapx/analysis-core';
 import { computeVariables, prepareSurvey } from '@zapx/logic-engine';
+import { TELEMETRY_COLUMNS } from '../interview/telemetry';
 
 export interface Column {
   key: string;
@@ -59,6 +60,8 @@ export type ExportRow = Pick<
   vendor: { code: string } | null;
   interviewer?: { email: string; name?: string } | null;
   version: { version: number };
+  /** Device telemetry at entry (ADR 0082). */
+  telemetry?: unknown;
 };
 
 /** Prevent spreadsheet formula injection from respondent-typed text. */
@@ -82,6 +85,15 @@ export class ExportService {
       { key: 'country', label: 'Country', get: (r) => r.country },
       { key: 'language', label: 'Language', get: (r) => r.language },
       { key: 'device', label: 'Device', get: (r) => r.device },
+      // ADR 0082: what the respondent's device reported at entry (system, browser, model, screen, time zone).
+      ...TELEMETRY_COLUMNS.map((t): Column => ({
+        key: t.column,
+        label: `${t.label} (device telemetry)`,
+        get: (r) => {
+          const v = ((r.telemetry ?? {}) as Record<string, unknown>)[t.key];
+          return typeof v === 'string' || typeof v === 'number' ? v : null;
+        },
+      })),
       { key: 'status', label: 'Status', get: (r) => r.status.toLowerCase() },
       { key: 'outcome_reason', label: 'Termination or quota that ended the interview', get: (r) => r.outcomeReason },
       { key: 'survey_version', label: 'Survey version answered', get: (r) => r.version.version },

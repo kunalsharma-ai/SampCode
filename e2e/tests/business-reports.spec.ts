@@ -99,18 +99,56 @@ test('reports: one left menu entry, overall report with filters and columns, oth
   await page.getByRole('dialog', { name: 'Vendor' }).getByText('Quick Panel').click();
   await page.getByRole('dialog', { name: 'Vendor' }).getByRole('button', { name: 'Done' }).click();
   await expect(page.getByTestId('filter-vendors')).toContainText('Quick Panel');
+  // The Columns row follows the filter (Kunal 2026-12-31): a vendor pick shows the vendor side of the numbers.
+  const chips = page.getByTestId('report-columns');
+  await expect(page.getByTestId('columns-synced')).toContainText('Vendor');
+  await expect(chips.getByRole('button', { name: 'Remove column Vendor ID', exact: true })).toBeVisible();
+  await expect(chips.getByRole('button', { name: 'Remove column Terminate', exact: true })).toBeVisible();
+  await expect(chips.getByRole('button', { name: 'Remove column Revenue', exact: true })).toHaveCount(0);
+  await expect(result).toContainText('Settings changed');
   await page.getByTestId('run-report').click();
   await expect(result.getByRole('row', { name: /PanelCo/ })).toHaveCount(0);
   await expect(result.getByRole('row', { name: /Quick Panel/ })).toBeVisible();
+  await expect(result.getByRole('columnheader', { name: 'Vendor ID' })).toBeVisible();
+  await expect(result).not.toContainText('Settings changed');
 
-  // Columns: remove one, add one; the table follows after Run report.
+  // Columns: still removable and addable by hand after they followed the filter; the table follows after Run report.
   await page.getByRole('button', { name: 'Remove column Payout' }).click();
   await page.getByRole('button', { name: 'Add column' }).click();
-  await page.getByRole('menuitem', { name: /Terminate/ }).click();
+  await page.getByRole('menuitem', { name: /Avg LOI/ }).click();
+  await page.getByRole('button', { name: 'Add column' }).click(); // close the list
   await page.getByTestId('run-report').click();
-  await expect(result.getByRole('columnheader', { name: 'Terminate' })).toBeVisible();
+  await expect(result.getByRole('columnheader', { name: 'Avg LOI (min)' })).toBeVisible();
   await expect(result.getByRole('columnheader', { name: 'Payout' })).toHaveCount(0);
   await shot(page, 'reports-02-filtered-columns', true);
+
+  // Only "Survey link (no vendor)" plus a sample option (Kunal's screenshot): no vendor ID or payout, Sample Option shown.
+  await page.getByTestId('filter-vendors').click();
+  const vendorBox = page.getByRole('dialog', { name: 'Vendor' });
+  await vendorBox.getByText('Quick Panel').click();
+  await vendorBox.getByText('Survey link (no vendor)').click();
+  await vendorBox.getByRole('button', { name: 'Done' }).click();
+  await page.getByTestId('filter-categories').click();
+  await page.getByRole('dialog', { name: 'Sample options' }).getByText('B2C').click();
+  await page.getByRole('dialog', { name: 'Sample options' }).getByRole('button', { name: 'Done' }).click();
+  await expect(chips.getByRole('button', { name: 'Remove column Sample Option', exact: true })).toBeVisible();
+  await expect(chips.getByRole('button', { name: 'Remove column Vendor ID', exact: true })).toHaveCount(0);
+  await expect(chips.getByRole('button', { name: 'Remove column Payout', exact: true })).toHaveCount(0);
+  await expect(chips.getByRole('button', { name: 'Remove column Revenue', exact: true })).toBeVisible();
+  await shot(page, 'reports-02b-survey-link-b2c-columns', true);
+
+  // Clearing the filters brings back the usual columns.
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page.getByTestId('columns-synced')).toHaveCount(0);
+  await expect(chips.getByRole('button', { name: 'Remove column Payout', exact: true })).toBeVisible();
+  await expect(chips.getByRole('button', { name: 'Remove column Sample Option', exact: true })).toHaveCount(0);
+  await expect(chips.getByRole('button', { name: 'Remove column Vendor ID', exact: true })).toHaveCount(0);
+  // Back to Quick Panel for the downloads below.
+  await page.getByTestId('filter-vendors').click();
+  await page.getByRole('dialog', { name: 'Vendor' }).getByText('Quick Panel').click();
+  await page.getByRole('dialog', { name: 'Vendor' }).getByRole('button', { name: 'Done' }).click();
+  await page.getByTestId('run-report').click();
+  await expect(result.getByRole('row', { name: /Quick Panel/ })).toBeVisible();
 
   // Downloads carry the same columns and filters.
   const [csv] = await Promise.all([page.waitForEvent('download'), page.getByTestId('download-csv').click()]);

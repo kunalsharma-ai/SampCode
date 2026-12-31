@@ -136,16 +136,19 @@ export function T({
   style,
   size,
   bold,
+  testID,
 }: {
   children: ReactNode;
   muted?: boolean;
   style?: StyleProp<TextStyle>;
   size?: number;
   bold?: boolean;
+  testID?: string;
 }) {
   const p = usePalette();
   return (
     <Text
+      testID={testID}
       style={[
         { color: muted ? p.muted : p.text, fontSize: size ?? 14, lineHeight: (size ?? 14) * 1.4, fontWeight: bold ? '700' : '400' },
         style,
