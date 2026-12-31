@@ -365,7 +365,7 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
   ],
   [CompaniesController, (get) => new CompaniesController(get(PrismaService), get(AuditService))],
   [InvoicesController, (get) => new InvoicesController(get(PrismaService), get(AuditService), get(AccessService))],
-  [SecurityController, (get) => new SecurityController(get(PrismaService), get(AuditService), get(AccessService))],
+  [SecurityController, (get) => new SecurityController(get(PrismaService), get(AuditService), get(AccessService), get(EntrySecurity))],
   [
     VendorsController,
     (get) => new VendorsController(get(PrismaService), get(AuditService), get(RedirectService), get(SecretBox), get(AccessService)),

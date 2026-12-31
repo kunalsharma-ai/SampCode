@@ -2049,6 +2049,27 @@ input.nx-rule-message {
   padding: 4px 10px;
   font-size: 0.85rem;
 }
+/* A check whose setup is missing (IPinfo): greyed out, On cannot be chosen until the setup is done. */
+.sec-unavailable .sec-label > svg,
+.sec-unavailable .sec-label strong,
+.sec-unavailable .sec-label .muted,
+.sec-unavailable .sec-control {
+  opacity: 0.55;
+}
+.sec-unavailable .sec-control .segmented button:disabled {
+  cursor: not-allowed;
+}
+.sec-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  vertical-align: middle;
+  color: var(--warn, #b45309);
+  border: 1px solid currentColor;
+}
 @media (max-width: 560px) {
   .sec-grid {
     grid-template-columns: 1fr;

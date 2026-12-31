@@ -6,7 +6,9 @@ import {
   finishedCookieName,
   readSecurityLayer,
   resolveSecurity,
+  securityUnavailable,
   timezoneMatches,
+  unavailableSecurity,
 } from './security.js';
 
 describe('security check layers', () => {
@@ -32,11 +34,32 @@ describe('security check layers', () => {
       survey: { captcha: true, tor: false },
       vendor: { captcha: false },
     });
-    expect(r.captcha).toEqual({ on: false, from: 'vendor' });
-    expect(r.tor).toEqual({ on: false, from: 'survey' });
-    expect(r.gate).toEqual({ on: false, from: 'company' });
-    expect(r.duplicates).toEqual({ on: true, from: 'organization' });
-    expect(r.cookies).toEqual({ on: false, from: 'default' });
+    expect(r.captcha).toEqual({ on: false, from: 'vendor', wanted: false });
+    expect(r.tor).toEqual({ on: false, from: 'survey', wanted: false });
+    expect(r.gate).toEqual({ on: false, from: 'company', wanted: false });
+    expect(r.duplicates).toEqual({ on: true, from: 'organization', wanted: true });
+    expect(r.cookies).toEqual({ on: false, from: 'default', wanted: false });
+  });
+});
+
+describe('checks that need setup', () => {
+  it('TOR detection needs IPinfo; Geolocation needs IPinfo or the edge country', () => {
+    expect(unavailableSecurity({ ipinfo: false })).toEqual({
+      tor: expect.stringMatching(/IPinfo/),
+      geolocation: expect.stringMatching(/IPinfo/),
+    });
+    expect(unavailableSecurity({ ipinfo: false, edgeCountry: true })).toEqual({ tor: expect.any(String) });
+    expect(unavailableSecurity({ ipinfo: true })).toEqual({});
+    expect(securityUnavailable('tor', { ipinfo: true, externalBlocked: true })).toMatch(/outside data processors/);
+    expect(securityUnavailable('captcha', { ipinfo: false })).toBeNull();
+    expect(unavailableSecurity(undefined)).toEqual({});
+  });
+
+  it('a check saved On whose setup is missing is off, keeping what was saved and why', () => {
+    const r = resolveSecurity({ survey: { tor: true, captcha: true } }, { ipinfo: false });
+    expect(r.tor).toEqual({ on: false, from: 'survey', wanted: true, unavailable: expect.stringMatching(/IPinfo/) });
+    expect(r.captcha).toEqual({ on: true, from: 'survey', wanted: true });
+    expect(resolveSecurity({ survey: { tor: true } }, { ipinfo: true }).tor).toEqual({ on: true, from: 'survey', wanted: true });
   });
 });
 

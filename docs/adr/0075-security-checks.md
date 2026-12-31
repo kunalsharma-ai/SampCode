@@ -65,7 +65,15 @@ at entry, and none had organization or vendor defaults.
   determined ones. A provider such as Cloudflare Turnstile can be added later as an integration (keys in
   Settings › Integrations, per the rule that API keys live in the database).
 - TOR detection and IP-based location need IPinfo; the studio says so next to those checks when it is not
-  set up. Time zone and duplicate checks rely on browser traits, which a respondent can change: they are
+  set up.
+- **Checks without their setup are disabled (Kunal, 2026-12-30).** A check that needs outside setup
+  (`securityUnavailable` in quality-core) is greyed out at every level, with the reason and a link to
+  Settings › Integrations, and its On choice is disabled. TOR detection needs IPinfo; Geolocation needs
+  IPinfo or the edge country header (GEO_COUNTRY_HEADER); both count as missing when the organization
+  blocks outside data processors. The API refuses (422) turning such a check on; a check saved On before
+  the setup was removed stays saved (so other changes still save), is shown as "Inactive", and counts as
+  off at entry (`resolveSecurity(layers, setup)` gives `on: false, wanted: true, unavailable`). The
+  captcha is built in and needs no setup. Time zone and duplicate checks rely on browser traits, which a respondent can change: they are
   deterrents, recorded in the audit log, not proof.
 - Gate survey refuses integrations that start interviews through the public API without the survey page;
   leave it off for those vendors.
