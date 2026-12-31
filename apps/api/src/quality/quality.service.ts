@@ -26,6 +26,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { type CaptureService } from '../captures/capture.service';
 import { signingKey } from '../common/signing-keys';
 import { createManySkipDuplicates } from '../common/mongo-compat';
+import { assertNotArchived } from '../surveys/archived';
 
 type Db = Prisma.TransactionClient | PrismaService;
 
@@ -171,6 +172,7 @@ export class QualityService {
   private async survey(user: AuthUser, surveyId: string) {
     const s = await this.prisma.survey.findFirst({ where: { id: surveyId, ...this.access.surveys(user) } });
     if (!s) throw new NotFoundException('Survey not found');
+    assertNotArchived(s);
     return s;
   }
 

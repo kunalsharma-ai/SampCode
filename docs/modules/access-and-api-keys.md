@@ -71,6 +71,8 @@ syncs, members, project access, API keys, webhooks and settings.
 
 - Users & permissions (admins) has its own entry in the left menu, directly above Settings
   (`/settings/users`, since 2026-12-30; before that it was a Settings tab).
+- An archived survey cannot be opened or viewed until it is restored: every API call for it answers 409
+  `SURVEY_ARCHIVED` (except archive, restore and permanent delete), and search leaves it out (ADR 0078 addendum).
 - Settings → Archived surveys (`/settings/archived`, everyone but interviewers) lists archived surveys,
   just before Operation log. All surveys has no Archived tab. Only a **Draft or Closed** survey can be
   archived, after a confirmation (`POST /api/surveys/:id/archive` answers 409 for Live or Hold);

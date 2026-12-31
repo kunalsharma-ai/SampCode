@@ -24,6 +24,7 @@ import {
   readOffers,
 } from '@zapx/survey-schema';
 import { SimplePdf } from './simple-pdf';
+import { assertNotArchived } from '../surveys/archived';
 
 const READERS = ['ADMIN', 'PROGRAMMER', 'VIEWER'] as const;
 export const INVOICE_STATUSES = ['DRAFT', 'SENT', 'PAID', 'CANCELLED'] as const;
@@ -133,6 +134,7 @@ export class InvoicesController {
   private async survey(user: AuthUser, id: string) {
     const s = await this.prisma.survey.findFirst({ where: { id, deletedAt: null, ...this.access.surveys(user) } });
     if (!s) throw new NotFoundException('Survey not found');
+    assertNotArchived(s);
     return s;
   }
 

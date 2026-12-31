@@ -249,7 +249,8 @@ export class DashboardController {
       }),
       this.prisma.survey.findMany({
         // Surveys are filed by client (issue #141), so a survey is found by its client's name too.
-        where: { ...this.access.surveys(user), OR: [{ name: contains }, { project: { client: contains } }] },
+        // Archived surveys are not found here: they open only after an admin restores them (Settings > Archived surveys).
+        where: { ...this.access.surveys(user), archivedAt: null, OR: [{ name: contains }, { project: { client: contains } }] },
         select: { id: true, name: true, status: true, projectId: true, project: { select: { name: true, client: true } } },
         orderBy: { updatedAt: 'desc' },
         take: 8,

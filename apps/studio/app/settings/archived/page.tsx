@@ -6,6 +6,8 @@
  * Kunal 2026-12-30: a survey that was only ever a draft (never published or launched in any market) can also be
  * removed permanently here, after a confirmation. The API checks the same rule and writes it to the operation log.
  * Kunal 2026-12-30 (ADR 0078): only an admin restores or deletes here, after entering their own current password.
+ * Kunal 2026-12-31: an archived survey cannot be opened or viewed until it is restored, so names here are plain text
+ * (no link to the survey) and the API refuses every other call for it (409 SURVEY_ARCHIVED).
  */
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -107,6 +109,10 @@ export default function ArchivedSurveysPage() {
         entering their own password; a draft that was never published can also be deleted permanently.
       </PageHeader>
       <SettingsNav />
+      <p className="small muted" data-testid="archived-restore-note">
+        Archived surveys cannot be opened or viewed. To view one, restore it first: it goes back to <Link href="/surveys">All surveys</Link>{' '}
+        with the status it had.
+      </p>
       <ErrorNote error={error} />
       {me && !canRestore ? (
         <p className="small muted" data-testid="archived-admin-only">
@@ -186,7 +192,10 @@ export default function ArchivedSurveysPage() {
               {data.items.map((s) => (
                 <tr key={s.id}>
                   <td data-label="Survey">
-                    <Link href={`/surveys/${s.id}`}>{s.name}</Link>
+                    {/* Plain text: the survey opens only after it is restored (Kunal, 2026-12-31). */}
+                    <span className="sc-archived-name" data-testid="archived-name">
+                      {s.name}
+                    </span>
                     <div className="small muted mono">{s.id}</div>
                   </td>
                   <td data-label="Status">

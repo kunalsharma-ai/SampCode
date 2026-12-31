@@ -136,7 +136,7 @@ describe('usage against a plan', () => {
   it('blocks on members, interviewers and live surveys; warns on completes and single sign-on', () => {
     const free = usageIssues(PLANS.free.limits, usage);
     expect(free.blockers.map((b) => b.limit)).toEqual(['seats']);
-    expect(free.blockers[0]!.message).toBe('4 active team members; this plan allows 3.');
+    expect(free.blockers[0]!.message).toBe('You have 4 team members; this plan allows 3. Disable 1 to switch.');
     expect(free.warnings.map((w) => w.limit)).toEqual(['completesPerMonth', 'sso']);
     expect(usageIssues(PLANS.enterprise.limits, usage)).toEqual({ blockers: [], warnings: [] });
   });
@@ -199,7 +199,7 @@ describe('Settings > Plan & billing', () => {
     expect(free.blockers).toEqual([expect.objectContaining({ limit: 'seats', used: 4, allowed: 3 })]);
     const res = await http.post('/api/billing/change').set(admin).send({ plan: 'free' }).expect(409);
     expect(res.body).toMatchObject({ code: 'PLAN_USAGE_OVER' });
-    expect(res.body.message).toContain('4 active team members; this plan allows 3.');
+    expect(res.body.message).toContain('You have 4 team members; this plan allows 3. Disable 1 to switch.');
     expect((await tenant()).plan).toBe('business');
   });
 

@@ -28,6 +28,13 @@ export const canArchive = (s: string): boolean => s === 'DRAFT' || s === 'CLOSED
 export const archiveConfirm = (name: string) => ({
   title: `Archive ${name}?`,
   message:
-    'The survey leaves All surveys and its link turns everyone away. Its questions and responses are kept: find it under Settings > Archived surveys to restore it.',
+    'The survey leaves All surveys, cannot be opened, and its link turns everyone away. Its questions and responses are kept: an admin restores it under Settings > Archived surveys to open it again.',
   confirmLabel: 'Archive survey',
 });
+
+/** The API's answer for an archived survey (Kunal, 2026-12-31): it opens only after an admin restores it. */
+export const SURVEY_ARCHIVED = 'SURVEY_ARCHIVED';
+
+/** True when an API error says the survey is archived. */
+export const isArchivedError = (e: unknown): boolean =>
+  !!e && typeof e === 'object' && (e as { body?: { code?: unknown } }).body?.code === SURVEY_ARCHIVED;

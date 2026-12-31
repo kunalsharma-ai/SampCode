@@ -1,7 +1,9 @@
 /**
  * Kunal 2026-12-30: no "Archived" tab on All surveys; the row's Archive button works only for Draft or Closed
  * surveys and asks first; archived surveys are listed under Settings > Archived surveys (before Operation log),
- * where an admin restores them after entering their own password (ADR 0078); a never-published draft can also be deleted permanently. Set SHOTS=<folder> to also save screenshots.
+ * where an admin restores them after entering their own password (ADR 0078); a never-published draft can also be deleted permanently.
+ * Kunal 2026-12-31: an archived survey cannot be opened until it is restored (plain-text names, direct URL shows a notice).
+ * Set SHOTS=<folder> to also save screenshots.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { ensureLaunchCountry } from './confirm-helper';
@@ -78,7 +80,20 @@ test('archive only Draft or Closed surveys, list and restore them under Settings
   await expect(page).toHaveURL(/\/settings\/archived$/);
   const archived = page.getByTestId('archived-surveys');
   await expect(archived.locator('tbody tr')).toHaveCount(2);
+  // Names are plain text, not links: an archived survey opens only after it is restored.
+  await expect(archived.getByRole('link')).toHaveCount(0);
+  expect((await archived.getByTestId('archived-name').allInnerTexts()).sort()).toEqual(['Draft study', 'Live study']);
+  await expect(page.getByTestId('archived-restore-note')).toContainText('restore it first');
   await shot(page, 'settings-archived-surveys');
+
+  // Opening it by its address shows why and where to restore it, never the survey.
+  await page.goto(`/surveys/${liveId}`);
+  const notice = page.getByTestId('survey-archived');
+  await expect(notice).toContainText('This survey is archived');
+  await expect(page.getByRole('tab', { name: 'Build' })).toHaveCount(0);
+  await shot(page, 'archived-survey-direct-url');
+  await notice.getByRole('link', { name: 'Go to Archived surveys' }).click();
+  await expect(page).toHaveURL(/\/settings\/archived$/);
 
   // Restore puts it back in All surveys with the status it had, after the admin's own password (ADR 0078).
   await archived.getByRole('button', { name: 'Restore Draft study' }).click();
@@ -109,8 +124,19 @@ test('archive only Draft or Closed surveys, list and restore them under Settings
   await expect(archived.getByText('Scratch study', { exact: true })).toHaveCount(0);
   expect((await page.request.get(`/api/surveys/${scratch}`)).status()).toBe(404);
 
+  // Restored Live study (it was Closed) comes back to All surveys as Closed and opens again.
+  await archived.getByRole('button', { name: 'Restore Live study' }).click();
+  await pw.getByTestId('confirm-password').fill('e2e-password-123');
+  await pw.getByRole('button', { name: 'Restore survey' }).click();
+  await expect(page.getByTestId('archived-notice')).toContainText('Live study');
+
   await page.goto('/surveys');
-  await expect(page.getByTestId('survey-table').getByText('Draft study', { exact: true })).toBeVisible();
+  const all = page.getByTestId('survey-table');
+  await expect(all.getByText('Draft study', { exact: true })).toBeVisible();
+  await expect(all.locator('tr', { hasText: 'Live study' }).locator('.badge.closed')).toBeVisible();
+  await page.goto(`/surveys/${liveId}`);
+  await expect(page.getByTestId('survey-archived')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /Live study/ }).first()).toBeVisible();
 
   // The old dashboard link (?archived=1) opens the Settings list.
   await page.goto('/surveys?archived=1');

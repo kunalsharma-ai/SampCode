@@ -163,6 +163,7 @@ function Usage({ label, used, max }: { label: string; used: number; max: number 
           <div style={{ width: `${pct}%` }} />
         </div>
       ) : null}
+      {max !== null && used > max ? <span className="plan-chip">{(used - max).toLocaleString()} over your plan's limit</span> : null}
     </div>
   );
 }
@@ -187,8 +188,8 @@ function PlanCard({ plan }: { plan: Account['plan'] }) {
       <Usage label="Interviewers" used={usage.interviewers} max={limits.interviewers} />
       <Usage label="Live surveys at a time" used={usage.liveSurveys} max={limits.liveSurveys} />
       <div className="acct-chips">
-        <span className={`badge ${limits.sso ? 'good' : 'closed'}`}>Single sign-on {limits.sso ? 'included' : 'not included'}</span>
-        <span className={`badge ${limits.scim ? 'good' : 'closed'}`}>SCIM {limits.scim ? 'included' : 'not included'}</span>
+        <span className={`badge${limits.sso ? ' good' : ''}`}>Single sign-on {limits.sso ? 'included' : 'not included'}</span>
+        <span className={`badge${limits.scim ? ' good' : ''}`}>SCIM {limits.scim ? 'included' : 'not included'}</span>
       </div>
       <details className="acct-features" data-testid="account-features">
         <summary>
