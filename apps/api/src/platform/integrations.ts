@@ -30,6 +30,7 @@ export const INTEGRATION_KEYS = [
   'twilio',
   'smtp',
   'sendgrid',
+  'support_mailbox',
   'stripe',
   's3',
   'sampleon',
@@ -93,6 +94,9 @@ const json = (schema: z.ZodType, example: string) => (v: string) => {
 };
 const pattern = (re: RegExp, message: string) => (v: string) => (re.test(v) ? null : message);
 const maxLen = (n: number) => (v: string) => (v.length <= n ? null : `must be at most ${n} characters`);
+
+/** The SampCode support address: tickets go to it and members' support emails come from it (ADR 0087). */
+export const SUPPORT_MAILBOX = 'support@sampledge.com';
 
 /** Zoho Mail (India data centre, organization accounts) over SSL/TLS: the transport Kunal asked for. */
 export const SMTP_DEFAULTS = { host: 'smtppro.zoho.in', port: '465', security: 'ssl' } as const;
@@ -364,6 +368,67 @@ export const INTEGRATIONS: Record<IntegrationKey, IntegrationDef> = {
         check: maxLen(100),
       },
     ],
+  },
+  support_mailbox: {
+    key: 'support_mailbox',
+    name: 'Support mailbox (support@sampledge.com)',
+    category: 'Email and SMS',
+    purpose:
+      'The SampCode support address. Every support ticket is emailed to support@sampledge.com through this mailbox, and members get their emails from it: "we received your ticket" with the ticket number, ticket status updates and support chat replies. Without it, SampCode uses the platform operator\'s Email (SMTP) server or the shared SMTP / SendGrid account, so the From address is not support@sampledge.com.',
+    privacy:
+      "Members' email addresses, ticket details and attached files are sent to the support mailbox's SMTP server (Zoho Mail by default).",
+    signupUrl: 'https://www.zoho.com/mail/help/zoho-smtp.html',
+    fields: [
+      {
+        name: 'host',
+        label: 'SMTP server',
+        help: 'smtppro.zoho.in for Zoho Mail organization accounts in India (smtppro.zoho.com elsewhere).',
+        placeholder: 'smtppro.zoho.in',
+        fallback: () => SMTP_DEFAULTS.host,
+        check: (v) => smtpHostProblem(v),
+      },
+      {
+        name: 'port',
+        label: 'Port',
+        kind: 'select',
+        options: ['465', '587'],
+        help: "465 with SSL/TLS (Zoho's default), or 587 with STARTTLS.",
+        fallback: () => SMTP_DEFAULTS.port,
+        check: (v) => (['465', '587'].includes(v) ? null : 'must be 465 or 587'),
+      },
+      {
+        name: 'security',
+        label: 'Encryption',
+        kind: 'select',
+        options: ['ssl', 'starttls'],
+        help: 'ssl with port 465, starttls with port 587. Both are always encrypted.',
+        fallback: () => SMTP_DEFAULTS.security,
+        check: (v) => (v === 'ssl' || v === 'starttls' ? null : 'must be ssl or starttls'),
+      },
+      {
+        name: 'user',
+        label: 'Support mailbox (SMTP user)',
+        help: 'The mailbox that signs in to the SMTP server. Emails to members come from this address.',
+        placeholder: SUPPORT_MAILBOX,
+        fallback: () => SUPPORT_MAILBOX,
+        check: pattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'is not an email address'),
+      },
+      {
+        name: 'password',
+        label: 'Password',
+        help: "The support mailbox's password. For Zoho with two-factor sign-in, an application-specific password (Zoho Accounts > Security > App passwords).",
+        secret: true,
+        required: true,
+        check: maxLen(300),
+      },
+      {
+        name: 'fromName',
+        label: 'From name',
+        fallback: () => 'SampCode Support',
+        check: maxLen(100),
+      },
+    ],
+    validate: (v) => ((v.port === '465') === (v.security === 'ssl') ? null : 'Use port 465 with ssl, or port 587 with starttls.'),
   },
   stripe: {
     key: 'stripe',

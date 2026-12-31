@@ -32,6 +32,13 @@ export interface TicketView {
   attachments: Array<{ id: string; name: string; contentType: string; size: number }>;
   emailState: 'SENT' | 'FAILED' | 'NOT_CONFIGURED';
   emailError: string | null;
+  /** The last email to the member from support@sampledge.com (ADR 0087), null before any. */
+  memberEmail: {
+    kind: 'RECEIVED' | 'STATUS';
+    state: 'SENT' | 'FAILED' | 'NOT_CONFIGURED';
+    error: string | null;
+    sentAt: string | null;
+  } | null;
   createdAt: string;
   message?: string;
 }
@@ -48,6 +55,8 @@ const size = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 102
 interface EmailStatus {
   ready: boolean;
   to: string;
+  /** The support mailbox is set up: the member's emails come from support@sampledge.com itself. */
+  mailbox?: boolean;
   message: string | null;
 }
 
@@ -153,8 +162,8 @@ export function TicketForm({
         <div>
           <h2 style={{ margin: 0 }}>Raise a support ticket</h2>
           <p className="muted small" style={{ margin: 0 }}>
-            The ticket is emailed to {mail?.to ?? 'support@sampledge.com'} with your details and files. Our team will connect with you
-            within 24 to 48 hours with a resolution.
+            The ticket is emailed to {mail?.to ?? 'support@sampledge.com'} with your details and files, and you get a confirmation email
+            with your ticket number. Our team will connect with you within 24 to 48 hours with a resolution.
           </p>
         </div>
       </div>
@@ -345,6 +354,11 @@ function TicketRaised({ ticket, onClose }: { ticket: TicketView; onClose: () => 
             {ticket.phone ? ` or call ${ticket.phone}` : ''}. Keep the ticket number {ticket.number} for reference; you can follow it under
             My tickets.
           </p>
+          {ticket.memberEmail?.state === 'SENT' ? (
+            <p className="small" style={{ margin: 0 }} data-testid="ticket-raised-confirmation">
+              A confirmation with ticket number {ticket.number} was emailed to {ticket.email} from support@sampledge.com.
+            </p>
+          ) : null}
           {ticket.emailState !== 'SENT' ? (
             <div className="support-warn small" data-testid="ticket-raised-warning">
               <AlertTriangle size={16} aria-hidden="true" />

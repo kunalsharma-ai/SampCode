@@ -41,8 +41,15 @@ test('integrations are set up in the CRM by the operator only', async ({ page, b
   await page.goto('/settings');
   await page.getByTestId('integrations-link').click();
   await expect(page.getByRole('heading', { name: 'Integrations' })).toBeVisible();
-  for (const key of ['anthropic', 'ipinfo', 'deepgram', 'twilio', 'smtp', 'sendgrid', 'stripe', 's3', 'sampleon', 'cdn'])
+  for (const key of ['anthropic', 'ipinfo', 'deepgram', 'twilio', 'smtp', 'sendgrid', 'support_mailbox', 'stripe', 's3', 'sampleon', 'cdn'])
     await expect(page.getByTestId(`integration-${key}`)).toBeVisible();
+  // The support mailbox (ADR 0087): support@sampledge.com, only its password has to be entered.
+  const mailbox = page.getByTestId('integration-support_mailbox');
+  await expect(mailbox).toContainText('Support mailbox (support@sampledge.com)');
+  await mailbox.getByRole('button', { name: 'Set up' }).click();
+  await expect(mailbox.getByLabel(/Support mailbox \(SMTP user\)/)).toHaveAttribute('placeholder', 'support@sampledge.com (default)');
+  if (process.env.SHOTS) await mailbox.screenshot({ path: `${process.env.SHOTS}/integrations-support-mailbox.png` });
+  await mailbox.getByRole('button', { name: 'Cancel' }).click();
 
   const ipinfo = page.getByTestId('integration-ipinfo');
   await expect(ipinfo.getByTestId('integration-status')).toHaveText('Not set up');

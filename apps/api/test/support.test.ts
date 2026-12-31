@@ -39,7 +39,11 @@ let interviewer: Record<string, string>;
 let other: Record<string, string>; // another customer member
 let viewer: Record<string, string>; // outside viewer (ADR 0080)
 let agentTenant: string;
-const mails: Array<{ to: string[]; raw: string }> = [];
+const mails: Array<{ to: string[]; raw: string; user: string }> = [];
+// The support mailbox (ADR 0087): support@sampledge.com signs in with its own password.
+const SUPPORT_PASSWORD = 'support-mailbox-password-0123'; // secret-scan:allow (fake test value)
+const toSupport = () => mails.filter((m) => m.to.includes(SUPPORT_EMAIL));
+const toAddress = (a: string) => mails.filter((m) => m.to.includes(a));
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 1)]);
 
@@ -87,13 +91,14 @@ beforeAll(async () => {
     logger: false,
     size: 30 * 1024 * 1024,
     onAuth(a, _s, cb) {
-      return a.username === SENDER && a.password === PASSWORD ? cb(null, { user: a.username }) : cb(new Error('Authentication Failed'));
+      const ok = (a.username === SENDER && a.password === PASSWORD) || (a.username === SUPPORT_EMAIL && a.password === SUPPORT_PASSWORD);
+      return ok ? cb(null, { user: a.username }) : cb(new Error('Authentication Failed'));
     },
     onData(stream, session, cb) {
       let raw = '';
       stream.on('data', (c: Buffer) => (raw += c.toString()));
       stream.on('end', () => {
-        mails.push({ to: session.envelope.rcptTo.map((r) => r.address), raw });
+        mails.push({ to: session.envelope.rcptTo.map((r) => r.address), raw, user: String(session.user) });
         cb();
       });
     },
@@ -106,7 +111,7 @@ beforeAll(async () => {
   await app.init();
   http = request(app.getHttpServer());
   prisma = app.get(PrismaService);
-  await clearIntegrations(prisma, 'smtp', 'sendgrid');
+  await clearIntegrations(prisma, 'smtp', 'sendgrid', 'support_mailbox');
 
   const support = await register('Sampledge');
   agent = support.auth;
@@ -127,7 +132,7 @@ afterAll(async () => {
   if (prisma) {
     await prisma.tenant.updateMany({ data: { platformOperator: false } });
     await prisma.tenant.updateMany({ where: { id: { in: operatorsBefore } }, data: { platformOperator: true } });
-    await clearIntegrations(prisma, 'smtp', 'sendgrid');
+    await clearIntegrations(prisma, 'smtp', 'sendgrid', 'support_mailbox');
   }
   await app?.close();
   await new Promise<void>((r) => (smtp ? smtp.close(() => r()) : r()));
@@ -281,8 +286,10 @@ describe('Support tickets', () => {
         .expect(201)
     ).body;
     expect(t.emailState).toBe('SENT');
-    expect(mails).toHaveLength(1);
-    const mail = mails[0]!;
+    // One email to support@sampledge.com and the confirmation to the member.
+    expect(mails).toHaveLength(2);
+    expect(t.memberEmail).toMatchObject({ kind: 'RECEIVED', state: 'SENT' });
+    const mail = toSupport()[0]!;
     expect(mail.to).toEqual([SUPPORT_EMAIL]);
     expect(mail.raw).toMatch(new RegExp(`^Subject: \\[${t.number}\\] \\[High\\] Vendor links`, 'm'));
     expect(mail.raw).not.toMatch(/^Bcc:/m);
@@ -304,10 +311,18 @@ describe('Support tickets', () => {
     );
     const resent = (await http.post(`/api/support/inbox/tickets/${notSent.id}/resend`).set(agent).expect(200)).body;
     expect(resent.emailState).toBe('SENT');
-    expect(mails).toHaveLength(2);
-    expect(mails[1]!.raw).toContain('filename="screen shot.png"');
+    // The ticket email and the confirmation the member never got.
+    expect(resent.memberEmail).toMatchObject({ kind: 'RECEIVED', state: 'SENT' });
+    expect(mails).toHaveLength(4);
+    expect(toSupport()[1]!.raw).toContain('filename="screen shot.png"');
+    // Without the support mailbox, members' emails come from the shared server and replies go to support@.
+    const ack = toAddress('asha@acme-research.example')[0]!;
+    expect(ack.user).toBe(SENDER);
+    expect(ack.raw).toMatch(/^Reply-To: support@sampledge.com/m);
     const done = (await http.patch(`/api/support/inbox/tickets/${t.id}`).set(agent).send({ status: 'RESOLVED' }).expect(200)).body;
     expect(done.status).toBe('RESOLVED');
+    expect(done.memberEmail).toMatchObject({ kind: 'STATUS', state: 'SENT' });
+    expect(mails).toHaveLength(5);
     await http.patch(`/api/support/inbox/tickets/${t.id}`).set(member).send({ status: 'CLOSED' }).expect(403);
   });
 
@@ -318,5 +333,100 @@ describe('Support tickets', () => {
     expect(t.emailError).toMatch(/rejected the sender email or password/);
     expect(t.emailError).not.toContain('wrong-password-123');
     expect(await prisma.supportTicket.count({ where: { id: t.id } })).toBe(1);
+  });
+});
+
+describe('Support mailbox support@sampledge.com (ADR 0087)', () => {
+  it('is a platform integration: only the operator admins see it, the password is sealed and never shown', async () => {
+    const list = (await http.get('/api/platform/integrations').set(agent).expect(200)).body.integrations;
+    const box = list.find((i: { key: string }) => i.key === 'support_mailbox');
+    expect(box).toBeTruthy();
+    expect(JSON.stringify(box)).toContain(SUPPORT_EMAIL);
+    await http.get('/api/platform/integrations').set(member).expect(403);
+
+    await http
+      .put('/api/platform/integrations/support_mailbox')
+      .set(agent)
+      .send({ enabled: true, values: { password: SUPPORT_PASSWORD } })
+      .expect(200);
+    const row = await prisma.platformIntegration.findUnique({ where: { key: 'support_mailbox' } });
+    expect(JSON.stringify(row)).not.toContain(SUPPORT_PASSWORD);
+    const after = (await http.get('/api/platform/integrations').set(agent).expect(200)).body.integrations;
+    expect(JSON.stringify(after)).not.toContain(SUPPORT_PASSWORD);
+    const tested = (await http.post('/api/platform/integrations/support_mailbox/test').set(agent).send({}).expect(200)).body;
+    expect(tested).toMatchObject({ ok: true });
+    expect(tested.message).toContain(`Support emails will come from ${SUPPORT_EMAIL}`);
+  });
+
+  it('tickets go to support@ and the member gets a confirmation with the ticket number from support@', async () => {
+    await saveIntegration(prisma, 'smtp', { user: SENDER, password: PASSWORD });
+    await saveIntegration(prisma, 'support_mailbox', { password: SUPPORT_PASSWORD });
+    const status = (await http.get('/api/support/email-status').set(member).expect(200)).body;
+    expect(status).toMatchObject({ ready: true, mailbox: true, to: SUPPORT_EMAIL });
+    mails.length = 0;
+
+    const t = (await ticket(member).expect(201)).body;
+    expect(t).toMatchObject({ emailState: 'SENT', memberEmail: { kind: 'RECEIVED', state: 'SENT' } });
+    expect(mails).toHaveLength(2);
+    const inbound = toSupport()[0]!;
+    expect(inbound.user).toBe(SUPPORT_EMAIL);
+    expect(inbound.raw).toMatch(/^Reply-To: asha@acme-research.example/m);
+
+    const ack = toAddress('asha@acme-research.example')[0]!;
+    expect(ack.user).toBe(SUPPORT_EMAIL);
+    expect(ack.raw).toMatch(/^From: SampCode Support <support@sampledge.com>/m);
+    expect(ack.raw).toMatch(new RegExp(`^Subject: \\[${t.number}\\] We received your support ticket`, 'm'));
+    expect(ack.raw).toContain(`Ticket number: ${t.number}`);
+    expect(ack.raw).toContain('within 24 to 48 hours');
+    expect(ack.raw).not.toMatch(/^Reply-To:/m); // replies go straight to the From address, support@
+    expect(ack.raw).not.toContain(SUPPORT_PASSWORD);
+
+    // A status change with a message emails the member; notify: false changes it quietly.
+    const moving = (
+      await http
+        .patch(`/api/support/inbox/tickets/${t.id}`)
+        .set(agent)
+        .send({ status: 'IN_PROGRESS', note: 'Fixing the vendor link now.' })
+        .expect(200)
+    ).body;
+    expect(moving.memberEmail).toMatchObject({ kind: 'STATUS', state: 'SENT' });
+    const update = toAddress('asha@acme-research.example')[1]!;
+    expect(update.user).toBe(SUPPORT_EMAIL);
+    expect(update.raw).toMatch(new RegExp(`^Subject: \\[${t.number}\\] Your support ticket is in progress`, 'm'));
+    expect(update.raw).toContain('Fixing the vendor link now.');
+    await http.patch(`/api/support/inbox/tickets/${t.id}`).set(agent).send({ status: 'RESOLVED', notify: false }).expect(200);
+    expect(toAddress('asha@acme-research.example')).toHaveLength(2);
+    const bell = await prisma.notification.findFirst({ where: { title: { contains: `${t.number}: resolved` } } });
+    expect(bell).toBeTruthy();
+  });
+
+  it('a support chat reply is emailed to the member from support@', async () => {
+    mails.length = 0;
+    await http.post('/api/support/chat/messages').set(other).send({ body: 'Is there a way to export to SPSS?' }).expect(201);
+    const conv = (await http.get('/api/support/inbox/chats').set(agent).expect(200)).body.find(
+      (c: { member: { email: string } }) => c.member.email === `prog-${run}@test.zapx`,
+    );
+    await http
+      .post(`/api/support/inbox/chats/${conv.id}/messages`)
+      .set(agent)
+      .send({ body: 'Yes: Data > Export > SPSS (.sav).' })
+      .expect(201);
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.to).toEqual([`prog-${run}@test.zapx`]);
+    expect(mails[0]!.user).toBe(SUPPORT_EMAIL);
+    expect(mails[0]!.raw).toContain('Subject: SampCode Support replied to your message');
+    expect(mails[0]!.raw).toContain('Data > Export > SPSS (.sav).');
+    // A second reply before the member reads the first: no second email.
+    await http.post(`/api/support/inbox/chats/${conv.id}/messages`).set(agent).send({ body: 'And Excel too.' }).expect(201);
+    expect(mails).toHaveLength(1);
+  });
+
+  it('a wrong support mailbox password keeps the ticket and says why', async () => {
+    await saveIntegration(prisma, 'support_mailbox', { password: 'wrong-support-password' });
+    const t = (await ticket(member).expect(201)).body;
+    expect(t.emailState).toBe('FAILED');
+    expect(t.memberEmail).toMatchObject({ kind: 'RECEIVED', state: 'FAILED' });
+    expect(t.emailError).not.toContain('wrong-support-password');
+    await clearIntegrations(prisma, 'support_mailbox');
   });
 });

@@ -12,6 +12,13 @@
  *   is still saved (emailState NOT_CONFIGURED) and the support team sees it in the inbox; the email can be
  *   sent again from there.
  *
+ * - Support mailbox (Kunal 2026-12-31, ADR 0087): support@sampledge.com is set up in Settings > Integrations >
+ *   Support mailbox (SMTP, password sealed in the database). When it is on, tickets are emailed to
+ *   support@sampledge.com through it, and members get their support emails from it: "we received your ticket"
+ *   (ticket number + the 24 to 48 hour promise), every status change (with an optional message from the
+ *   support team) and support chat replies. When it is off, the server above sends them, with reply-to
+ *   support@sampledge.com.
+ *
  * Text is plain (never HTML), stripped of control characters and limited in length. Emails and logs never
  * carry secrets: no tokens, keys or passwords are read here.
  */
@@ -23,7 +30,8 @@ import { type AuditService } from '../common/audit.service';
 import { type FileStore } from '../jobs/file-store';
 import { type IntegrationSettingsService } from '../platform/integration-settings.service';
 import { type EmailSettingsService } from '../notifications/email-settings.service';
-import { EmailError, type EmailAttachment } from '../distribution/mailer';
+import { EmailError, supportMailboxProvider, type EmailAttachment, type EmailProvider, type OutgoingEmail } from '../distribution/mailer';
+import { SUPPORT_MAILBOX } from '../platform/integrations';
 import { parseBody } from '../common/validation';
 import { config } from '../config';
 import { Logger } from '../http/logger';
@@ -37,8 +45,9 @@ import {
 } from '../http/errors';
 import { ACCEPTED_TEXT, MAX_FILE_MB, MAX_FILES, MAX_TOTAL_MB, safeFileName, sniffAttachment } from './support-files';
 
-/** Where tickets are emailed. */
-export const SUPPORT_EMAIL = 'support@sampledge.com';
+/** Where tickets are emailed, and where members' support emails come from (ADR 0087). */
+export const SUPPORT_EMAIL = SUPPORT_MAILBOX;
+const SUPPORT_FROM_NAME = 'SampCode Support';
 /** What the member is told after raising a ticket. */
 export const RESPONSE_PROMISE = 'Our support team will connect with you within 24 to 48 hours with a resolution.';
 
@@ -46,6 +55,16 @@ export const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] as const;
 export const TICKET_STATUSES = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'] as const;
 export const CHAT_STATUSES = ['OPEN', 'RESOLVED'] as const;
 const PRIORITY_LABEL: Record<(typeof PRIORITIES)[number], string> = { LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High', URGENT: 'Urgent' };
+const TICKET_STATUS_LABEL: Record<(typeof TICKET_STATUSES)[number], string> = {
+  OPEN: 'Open',
+  IN_PROGRESS: 'In progress',
+  RESOLVED: 'Resolved',
+  CLOSED: 'Closed',
+};
+type EmailState = 'SENT' | 'FAILED' | 'NOT_CONFIGURED';
+/** The last email to the member about a ticket: the "we received it" confirmation or a status change. */
+type MemberEmailKind = 'RECEIVED' | 'STATUS';
+const studioUrl = () => config().STUDIO_URL.replace(/\/$/, '');
 
 /** Messages a member may send in a minute, and tickets in an hour (on top of the per-address route limits). */
 const MAX_TICKETS_PER_HOUR = 10;
@@ -89,7 +108,17 @@ export const ticketInput = z.object({
   priority: z.enum(PRIORITIES, 'Choose a priority: Low, Medium, High or Urgent'),
 });
 
-const ticketUpdate = z.object({ status: z.enum(TICKET_STATUSES) });
+const ticketUpdate = z.object({
+  status: z.enum(TICKET_STATUSES),
+  /** Optional message to the member, sent in the status email. */
+  note: z
+    .string()
+    .optional()
+    .transform((v) => cleanText(v ?? ''))
+    .pipe(z.string().max(MAX_MESSAGE, `At most ${MAX_MESSAGE} characters`)),
+  /** false: change the status without emailing the member. */
+  notify: z.boolean().optional(),
+});
 const chatUpdate = z.object({ status: z.enum(CHAT_STATUSES) });
 
 interface UploadedFile {
@@ -187,12 +216,14 @@ export class SupportService {
   async emailStatus(user: AuthUser) {
     SupportService.human(user);
     try {
-      await this.sender();
-      return { ready: true, to: SUPPORT_EMAIL, message: null };
+      const sender = await this.sender();
+      // mailbox: replies to the member come from support@sampledge.com itself, not from another server.
+      return { ready: true, to: SUPPORT_EMAIL, mailbox: sender.mailbox, message: null };
     } catch (e) {
       return {
         ready: false,
         to: SUPPORT_EMAIL,
+        mailbox: false,
         message: e instanceof EmailError ? e.message : 'The mail server is not set up yet.',
       };
     }
@@ -353,8 +384,10 @@ export class SupportService {
       where: { id: conv.id },
       data: { lastMessageAt: now, unreadForUser: { increment: 1 }, unreadForSupport: 0, supportReadAt: now },
     });
-    if (updated.unreadForUser === 1)
+    if (updated.unreadForUser === 1) {
       await this.notify([{ id: conv.userId, tenantId: conv.tenantId }], 'Support replied', textBody.slice(0, 300), '/support?tab=chat');
+      await this.emailChatReply(conv, textBody);
+    }
     await this.audit.record(user, 'support.chat_reply', 'support_conversation', conv.id, { tenantId: conv.tenantId });
     return this.messageView(m);
   }
@@ -384,6 +417,9 @@ export class SupportService {
       emailState: t.emailState,
       emailError: t.emailError,
       emailedAt: t.emailedAt,
+      memberEmail: t.memberEmailState
+        ? { kind: t.memberEmailKind, state: t.memberEmailState, error: t.memberEmailError, sentAt: t.memberEmailedAt }
+        : null,
       createdAt: t.createdAt,
       updatedAt: t.updatedAt,
       ...extra,
@@ -460,7 +496,15 @@ export class SupportService {
       priority: ticket.priority,
       attachments: attachments.length,
     });
-    const sent = await this.sendTicketEmail(ticket, checked);
+    // The email to support@sampledge.com and the confirmation to the member go out together.
+    const [toSupport, toMember] = await Promise.all([this.sendTicketEmail(ticket, checked), this.emailMember(ticket, 'RECEIVED')]);
+    const sent = {
+      ...toSupport,
+      memberEmailKind: toMember.memberEmailKind,
+      memberEmailState: toMember.memberEmailState,
+      memberEmailError: toMember.memberEmailError,
+      memberEmailedAt: toMember.memberEmailedAt,
+    };
     const org = await this.prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true } });
     await this.notify(
       await this.agents(),
@@ -499,17 +543,24 @@ export class SupportService {
 
   async setTicketStatus(user: AuthUser, id: string, body: unknown) {
     await this.agent(user);
-    const { status } = parseBody(ticketUpdate, body);
+    const { status, note, notify } = parseBody(ticketUpdate, body);
     const t = await this.ticket(id);
-    const updated = await this.prisma.supportTicket.update({ where: { id }, data: { status } });
-    await this.audit.record(user, 'support.ticket_status', 'support_ticket', id, { number: t.number, from: t.status, to: status });
-    if (status !== t.status)
+    let updated = await this.prisma.supportTicket.update({ where: { id }, data: { status } });
+    await this.audit.record(user, 'support.ticket_status', 'support_ticket', id, {
+      number: t.number,
+      from: t.status,
+      to: status,
+      note: !!note,
+    });
+    if (status !== t.status || note) {
       await this.notify(
         [{ id: t.userId, tenantId: t.tenantId }],
-        `Ticket ${t.number}: ${status.replace('_', ' ').toLowerCase()}`,
-        t.subject,
+        `Ticket ${t.number}: ${TICKET_STATUS_LABEL[status].toLowerCase()}`,
+        note ? note.slice(0, 300) : t.subject,
         '/support?tab=tickets',
       );
+      if (notify !== false) updated = await this.emailMember(updated, 'STATUS', note || undefined);
+    }
     return this.ticketView(updated);
   }
 
@@ -524,7 +575,9 @@ export class SupportService {
         data: await this.store.get(a.storageKey),
       })),
     );
-    const sent = await this.sendTicketEmail(t, files);
+    let sent = t.emailState === 'SENT' ? t : await this.sendTicketEmail(t, files);
+    // A confirmation that never reached the member goes out again too.
+    if (t.memberEmailState !== 'SENT' && (t.memberEmailKind ?? 'RECEIVED') === 'RECEIVED') sent = await this.emailMember(sent, 'RECEIVED');
     await this.audit.record(user, 'support.ticket_resend', 'support_ticket', id, { number: t.number, emailState: sent.emailState });
     return this.ticketView(sent);
   }
@@ -541,24 +594,46 @@ export class SupportService {
 
   // ---- Email ----------------------------------------------------------------------------------
 
-  /** The operator organization's mail server (Settings > Email), else SampCode's shared server (Integrations). */
-  private async sender() {
+  /**
+   * How support emails go out (ADR 0087): the support mailbox (Settings > Integrations > Support mailbox,
+   * support@sampledge.com) when it is on; otherwise the operator organization's Settings > Email server,
+   * else SampCode's shared server. Throws EmailError when there is none.
+   */
+  private async sender(): Promise<{ provider: EmailProvider; mailbox: boolean; replyTo: string | null }> {
+    const mailbox = supportMailboxProvider();
+    if (mailbox) return { provider: mailbox.provider, mailbox: true, replyTo: null };
     const operator = await this.prisma.tenant.findFirst({ where: { platformOperator: true }, select: { id: true } });
-    if (operator) return this.email.sender(operator.id);
-    return this.email.sender('__no_operator__', null);
+    const fallback = operator ? await this.email.sender(operator.id) : await this.email.sender('__no_operator__', null);
+    // Members answer to the support address even when another server sends the email.
+    return { provider: fallback.provider, mailbox: false, replyTo: SUPPORT_EMAIL };
   }
 
-  private async sendTicketEmail(t: Ticket, files: Array<{ name: string; contentType: string; data: Buffer }>): Promise<Ticket> {
+  /** Sends one email with a time limit. Resolves to null when sent, else the reason (never thrown). */
+  private async deliver(
+    mail: Omit<OutgoingEmail, 'fromName' | 'replyTo'> & { replyTo?: string | null },
+  ): Promise<{ state: EmailState; error: string | null }> {
     let sender;
     try {
       sender = await this.sender();
     } catch (e) {
-      const reason = e instanceof EmailError ? e.message : 'The mail server is not set up.';
-      return this.prisma.supportTicket.update({
-        where: { id: t.id },
-        data: { emailState: 'NOT_CONFIGURED', emailError: reason.slice(0, 300) },
-      });
+      return { state: 'NOT_CONFIGURED', error: (e instanceof EmailError ? e.message : 'The mail server is not set up.').slice(0, 300) };
     }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30_000);
+    try {
+      await sender.provider.send(
+        { ...mail, fromName: SUPPORT_FROM_NAME, replyTo: mail.replyTo === undefined ? sender.replyTo : mail.replyTo },
+        controller.signal,
+      );
+      return { state: 'SENT', error: null };
+    } catch (e) {
+      return { state: 'FAILED', error: (e instanceof EmailError ? e.message : 'The email could not be sent.').slice(0, 300) };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async sendTicketEmail(t: Ticket, files: Array<{ name: string; contentType: string; data: Buffer }>): Promise<Ticket> {
     const [member, org] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: t.userId }, select: { name: true, email: true, role: true } }),
       this.prisma.tenant.findUnique({ where: { id: t.tenantId }, select: { name: true } }),
@@ -586,33 +661,112 @@ export class SupportService {
         : 'Attachments: none',
       '',
       `Reply to this email to answer ${t.email} directly. The ticket is also in SampCode > Support Assistance > Support inbox:`,
-      `${config().STUDIO_URL.replace(/\/$/, '')}/support?tab=inbox&ticket=${t.id}`,
+      `${studioUrl()}/support?tab=inbox&ticket=${t.id}`,
     ];
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 30_000);
-    try {
-      await sender.provider.send(
-        {
-          to: { email: SUPPORT_EMAIL, name: 'SampCode support' },
-          subject: `[${t.number}] [${priority}] ${t.subject}`.slice(0, 250),
-          text: lines.join('\n'),
-          fromName: 'SampCode support',
-          replyTo: t.email,
-          attachments,
-        },
-        controller.signal,
-      );
-      return this.prisma.supportTicket.update({
-        where: { id: t.id },
-        data: { emailState: 'SENT', emailError: null, emailedAt: new Date() },
-      });
-    } catch (e) {
-      const reason = (e instanceof EmailError ? e.message : 'The email could not be sent.').slice(0, 300);
-      // Never the email text or addresses in the log: the ticket number is enough to find it.
-      this.log.warn(`Support ticket ${t.number} was saved but its email failed: ${reason}`);
-      return this.prisma.supportTicket.update({ where: { id: t.id }, data: { emailState: 'FAILED', emailError: reason } });
-    } finally {
-      clearTimeout(timer);
-    }
+    const r = await this.deliver({
+      to: { email: SUPPORT_EMAIL, name: 'SampCode support' },
+      subject: `[${t.number}] [${priority}] ${t.subject}`.slice(0, 250),
+      text: lines.join('\n'),
+      replyTo: t.email,
+      attachments,
+    });
+    // Never the email text or addresses in the log: the ticket number is enough to find it.
+    if (r.state === 'FAILED') this.log.warn(`Support ticket ${t.number} was saved but its email failed: ${r.error}`);
+    return this.prisma.supportTicket.update({
+      where: { id: t.id },
+      data:
+        r.state === 'SENT' ? { emailState: 'SENT', emailError: null, emailedAt: new Date() } : { emailState: r.state, emailError: r.error },
+    });
+  }
+
+  /**
+   * Emails the member who raised a ticket, at the address they gave on the ticket, from the support mailbox
+   * (ADR 0087): "we received your ticket" and every status change. The outcome is kept on the ticket.
+   */
+  private async emailMember(t: Ticket, kind: MemberEmailKind, note?: string): Promise<Ticket> {
+    const member = await this.prisma.user.findUnique({ where: { id: t.userId }, select: { name: true } });
+    const status = TICKET_STATUS_LABEL[t.status as keyof typeof TICKET_STATUS_LABEL] ?? t.status;
+    const priority = PRIORITY_LABEL[t.priority as keyof typeof PRIORITY_LABEL] ?? t.priority;
+    const link = `${studioUrl()}/support?tab=tickets`;
+    const hello = `Hello ${member?.name ?? 'there'},`;
+    const footer = [
+      '',
+      `Follow your ticket in SampCode > Support Assistance > My tickets: ${link}`,
+      `Reply to this email to add details. Please keep the ticket number ${t.number} in the subject.`,
+      '',
+      'SampCode Support',
+      SUPPORT_EMAIL,
+    ];
+    const mail =
+      kind === 'RECEIVED'
+        ? {
+            subject: `[${t.number}] We received your support ticket: ${t.subject}`,
+            lines: [
+              hello,
+              '',
+              `Thank you for contacting SampCode Support. We received your ticket.`,
+              '',
+              `Ticket number: ${t.number}`,
+              `Subject: ${t.subject}`,
+              `Priority: ${priority}`,
+              `Status: ${status}`,
+              '',
+              RESPONSE_PROMISE,
+              ...footer,
+            ],
+          }
+        : {
+            subject: `[${t.number}] Your support ticket is ${status.toLowerCase()}: ${t.subject}`,
+            lines: [
+              hello,
+              '',
+              `The status of your support ticket ${t.number} changed to ${status}.`,
+              '',
+              `Subject: ${t.subject}`,
+              ...(note ? ['', 'Message from the support team:', note] : []),
+              ...(t.status === 'RESOLVED'
+                ? ['', 'If the problem is not solved, reply to this email or raise a new ticket and mention this number.']
+                : []),
+              ...footer,
+            ],
+          };
+    const r = await this.deliver({
+      to: { email: t.email, name: member?.name ?? null },
+      subject: mail.subject.slice(0, 250),
+      text: mail.lines.join('\n'),
+    });
+    if (r.state === 'FAILED') this.log.warn(`Support ticket ${t.number}: the email to the member failed: ${r.error}`);
+    return this.prisma.supportTicket.update({
+      where: { id: t.id },
+      data: {
+        memberEmailKind: kind,
+        memberEmailState: r.state,
+        memberEmailError: r.error,
+        ...(r.state === 'SENT' ? { memberEmailedAt: new Date() } : {}),
+      },
+    });
+  }
+
+  /** Tells a member by email that support answered in the chat (once per unread run, like the bell). */
+  private async emailChatReply(conv: { userId: string }, body: string) {
+    const member = await this.prisma.user.findUnique({ where: { id: conv.userId }, select: { name: true, email: true, disabledAt: true } });
+    if (!member?.email || member.disabledAt) return;
+    const r = await this.deliver({
+      to: { email: member.email, name: member.name },
+      subject: 'SampCode Support replied to your message',
+      text: [
+        `Hello ${member.name},`,
+        '',
+        'The SampCode support team replied in your support chat:',
+        '',
+        body.length > 1500 ? `${body.slice(0, 1500)}…` : body,
+        '',
+        `Open the chat to answer: ${studioUrl()}/support?tab=chat`,
+        '',
+        'SampCode Support',
+        SUPPORT_EMAIL,
+      ].join('\n'),
+    });
+    if (r.state === 'FAILED') this.log.warn(`Support chat reply email failed: ${r.error}`);
   }
 }

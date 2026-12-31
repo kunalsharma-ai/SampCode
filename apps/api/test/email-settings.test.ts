@@ -206,6 +206,7 @@ describe('Settings > Email (SMTP)', () => {
       ['own', 'off'],
       ['shared_smtp', 'off'],
       ['sendgrid', 'off'],
+      ['support_mailbox', 'off'],
     ]);
   });
 

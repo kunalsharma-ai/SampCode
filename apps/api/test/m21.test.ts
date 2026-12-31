@@ -146,6 +146,7 @@ describe('who can manage integrations', () => {
       'twilio',
       'smtp',
       'sendgrid',
+      'support_mailbox',
       'stripe',
       's3',
       'sampleon',

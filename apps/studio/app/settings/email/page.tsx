@@ -43,7 +43,7 @@ interface EventView {
 }
 
 interface MailAccount {
-  id: 'own' | 'shared_smtp' | 'sendgrid';
+  id: 'own' | 'shared_smtp' | 'sendgrid' | 'support_mailbox';
   name: string;
   setUpIn: string;
   state: Status | 'standby';
