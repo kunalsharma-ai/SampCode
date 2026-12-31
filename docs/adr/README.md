@@ -81,6 +81,7 @@ they are accepted; a later record supersedes an earlier one.
 | [0074](0074-email-smtp-settings-and-notifications.md)    | Email (SMTP) settings and notification emails per organization                | Accepted                                               |
 | [0075](0075-security-checks.md)                          | Security checks at entry with organization, vendor and survey levels          | Accepted                                               |
 | [0076](0076-role-change-password-confirmation.md)        | Role changes confirmed with the admin's own password                          | Accepted                                               |
+| [0077](0077-plan-and-billing-section.md)                 | Plan & billing section: plan comparison, plan changes and invoices            | Accepted                                               |
 | [0078](0078-archived-survey-restore-password.md)         | Archived surveys restored or deleted by an admin with their own password      | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.

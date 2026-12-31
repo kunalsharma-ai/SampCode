@@ -7,12 +7,36 @@ import { parseBody } from '../common/validation';
 import type { AuthUser } from '../auth/auth.types';
 
 import { type BillingService, StripeSignatureError } from './billing.service';
+import { type PlanBillingService } from './plan-billing.service';
 
 const checkoutSchema = z.object({ plan: z.enum(['free', 'team', 'business', 'enterprise']) });
+// Plan codes are set by the super admin (any code), so a change names any short code.
+const changeSchema = z.object({ plan: z.string().trim().min(1).max(64) });
 
 /** Billing (Milestone 13): admins buy and manage the plan; Stripe reports subscription changes. */
 export class BillingController {
-  constructor(private readonly billing: BillingService) {}
+  constructor(
+    private readonly billing: BillingService,
+    private readonly planBilling: PlanBillingService,
+  ) {}
+
+  /** Settings > Plan & billing: current plan, every plan side by side, usage, billing state. */
+  overview(user: AuthUser) {
+    return this.planBilling.overview(user);
+  }
+
+  change(user: AuthUser, body: unknown) {
+    return this.planBilling.change(user, parseBody(changeSchema, body).plan);
+  }
+
+  async withdraw(user: AuthUser) {
+    await this.planBilling.withdrawRequest(user);
+    return { ok: true };
+  }
+
+  invoices(user: AuthUser) {
+    return this.planBilling.invoices(user);
+  }
 
   summary(user: AuthUser) {
     return this.billing.summary(user.tenantId);
@@ -44,6 +68,30 @@ export function billingControllerRoutes(r: Router, c: BillingController, kit: Ro
     '/api/billing',
     ...kit.route({ controller: 'BillingController', handler: 'summary', method: 'get', roles: ['ADMIN'] }, (req) =>
       c.summary(req.user as AuthUser),
+    ),
+  );
+  r.get(
+    '/api/billing/overview',
+    ...kit.route({ controller: 'BillingController', handler: 'overview', method: 'get', roles: ['ADMIN'] }, (req) =>
+      c.overview(req.user as AuthUser),
+    ),
+  );
+  r.post(
+    '/api/billing/change',
+    ...kit.route({ controller: 'BillingController', handler: 'change', method: 'post', status: 200, roles: ['ADMIN'] }, (req) =>
+      c.change(req.user as AuthUser, req.body),
+    ),
+  );
+  r.delete(
+    '/api/billing/change',
+    ...kit.route({ controller: 'BillingController', handler: 'withdraw', method: 'delete', status: 200, roles: ['ADMIN'] }, (req) =>
+      c.withdraw(req.user as AuthUser),
+    ),
+  );
+  r.get(
+    '/api/billing/invoices',
+    ...kit.route({ controller: 'BillingController', handler: 'invoices', method: 'get', roles: ['ADMIN'] }, (req) =>
+      c.invoices(req.user as AuthUser),
     ),
   );
   r.post(

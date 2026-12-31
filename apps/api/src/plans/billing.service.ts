@@ -58,7 +58,7 @@ export class BillingService {
   }
 
   /** Plan code -> Stripe price ID, for the plans that can be bought. */
-  private prices(): Partial<Record<PlanCode, string>> {
+  prices(): Partial<Record<PlanCode, string>> {
     try {
       return JSON.parse(integration('stripe').values.prices || '{}') as Partial<Record<PlanCode, string>>;
     } catch {
@@ -71,7 +71,8 @@ export class BillingService {
     return null;
   }
 
-  private async stripe<T>(method: 'GET' | 'POST', path: string, form?: Record<string, string>): Promise<T> {
+  /** A call to the Stripe API with the secret key from Settings > Integrations (never sent to the browser). */
+  async stripe<T>(method: 'GET' | 'POST', path: string, form?: Record<string, string>): Promise<T> {
     const s = integration('stripe').values;
     if (!s.secretKey) throw new ServiceUnavailableException('Billing is not configured');
     const res = await fetch(`${config().STRIPE_API_BASE.replace(/\/$/, '')}${path}`, {
@@ -135,8 +136,8 @@ export class BillingService {
       'metadata[tenantId]': user.tenantId,
       'subscription_data[metadata][tenantId]': user.tenantId,
       ...(t.billingCustomerId ? { customer: t.billingCustomerId } : { customer_email: user.email }),
-      success_url: this.studio('/settings?billing=success'),
-      cancel_url: this.studio('/settings?billing=cancelled'),
+      success_url: this.studio('/settings/plan?billing=success'),
+      cancel_url: this.studio('/settings/plan?billing=cancelled'),
     });
     await this.audit.record(user, 'billing.checkout', 'tenant', user.tenantId, { plan, checkoutSession: session.id });
     return { url: session.url };
@@ -149,7 +150,7 @@ export class BillingService {
     if (!t.billingCustomerId) throw new BadRequestException('Buy a plan first');
     const s = await this.stripe<{ url: string }>('POST', '/v1/billing_portal/sessions', {
       customer: t.billingCustomerId,
-      return_url: this.studio('/settings'),
+      return_url: this.studio('/settings/plan'),
     });
     return { url: s.url };
   }
@@ -208,7 +209,7 @@ export class BillingService {
   }
 
   /** Read the subscription from Stripe and set the plan it pays for. */
-  private async sync(tenantId: string, subscriptionId: string): Promise<string> {
+  async sync(tenantId: string, subscriptionId: string): Promise<string> {
     const sub = await this.stripe<StripeSubscription>('GET', `/v1/subscriptions/${encodeURIComponent(subscriptionId)}`);
     const item = sub.items?.data?.[0];
     const paidPlan = this.planForPrice(item?.price?.id);

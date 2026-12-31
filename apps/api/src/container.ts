@@ -100,6 +100,7 @@ import { MediaService } from './media/media.service';
 import { MobileController, mobileControllerRoutes } from './mobile/mobile.controller';
 import { BillingController, billingControllerRoutes } from './plans/billing.controller';
 import { BillingService } from './plans/billing.service';
+import { PlanBillingService } from './plans/plan-billing.service';
 import { PlanService } from './plans/plan.service';
 import { IntegrationSettingsService } from './platform/integration-settings.service';
 import { PlatformIntegrationsController, platformIntegrationsControllerRoutes } from './platform/integrations.controller';
@@ -190,6 +191,10 @@ export const PROVIDERS: Array<[Token, Factory]> = [
   [PasswordResetService, (get) => new PasswordResetService(get(PrismaService))],
   [SamlService, (get) => new SamlService(get(PrismaService))],
   [BillingService, (get) => new BillingService(get(PrismaService), get(AuditService))],
+  [
+    PlanBillingService,
+    (get) => new PlanBillingService(get(PrismaService), get(AuditService), get(BillingService), get(PlanService), get(PlanCatalogService)),
+  ],
   [ScimGuard, (get) => new ScimGuard(get(PrismaService), get(PlanService))],
   [
     SurveysService,
@@ -357,7 +362,7 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
   [SsoController, (get) => new SsoController(get(SsoService), get(JwtService), get(SamlService))],
   [ScimController, (get) => new ScimController(get(PrismaService), get(AuditService), get(PlanService))],
   [ScimAdminController, (get) => new ScimAdminController(get(PrismaService), get(AuditService), get(PlanService))],
-  [BillingController, (get) => new BillingController(get(BillingService))],
+  [BillingController, (get) => new BillingController(get(BillingService), get(PlanBillingService))],
   [ProjectsController, (get) => new ProjectsController(get(PrismaService), get(AuditService), get(AccessService))],
   [
     SurveysController,

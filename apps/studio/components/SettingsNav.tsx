@@ -4,11 +4,11 @@
  * settings" (themes and appearance, for every member), integrations, archived surveys and the operation log.
  * Each member sees only the sections their role can open.
  * Kunal 2026-12-30: "Users & permissions" moved to the left menu (just above Settings); "Archived surveys"
- * sits before "Operation log" (the audit log, renamed).
+ * sits before "Operation log" (the audit log, renamed). "Plan & billing" (plan, usage, invoices) follows Organization.
  */
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Archive, KeyRound, Mail, Monitor, Plug, ScrollText, Settings, ShieldCheck } from 'lucide-react';
+import { Archive, CreditCard, KeyRound, Mail, Monitor, Plug, ScrollText, Settings, ShieldCheck } from 'lucide-react';
 import { hasFeature } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { canDo } from '@/lib/permissions';
@@ -20,6 +20,8 @@ export function SettingsNav() {
   const on = (key: string) => hasFeature(me, key);
   const items: Array<{ href: string; label: string; icon: typeof Settings }> = [];
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings', label: 'Organization', icon: Settings });
+  // Kunal 2026-12-30: the plan, plan comparison, usage, upgrade/downgrade and invoices have their own section.
+  if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/plan', label: 'Plan & billing', icon: CreditCard });
   // ADR 0075: organization defaults of the security checks at survey entry.
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/security', label: 'Security checks', icon: ShieldCheck });
   if (me.role === 'PROGRAMMER' && on('api_keys') && canDo(me, 'api_keys'))

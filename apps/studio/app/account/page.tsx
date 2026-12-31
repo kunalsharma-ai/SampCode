@@ -251,7 +251,7 @@ function SubscriptionCard({ sub }: { sub: Account['subscription'] }) {
         </Row>
       </dl>
       {sub.canManage ? (
-        <Link href="/settings#billing" className="acct-link" data-testid="account-manage-plan">
+        <Link href="/settings/plan" className="acct-link" data-testid="account-manage-plan">
           Manage plan
         </Link>
       ) : (
