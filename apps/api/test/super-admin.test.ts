@@ -267,6 +267,34 @@ describe('features follow the plan, the organization and the member', () => {
     await http.patch(`/api/super/users/${adminId}`).set(superAdmin).send({ mobileAccess: true }).expect(200);
   });
 
+  it("a role or super admin change needs the super admin's own password (ADR 0076)", async () => {
+    const other = await register('rolepw');
+    const none = await http.patch(`/api/super/users/${other.userId}`).set(superAdmin).send({ role: 'VIEWER' }).expect(400);
+    expect(none.body.code).toBe('PASSWORD_CONFIRM_REQUIRED');
+    const wrong = await http
+      .patch(`/api/super/users/${other.userId}`)
+      .set(superAdmin)
+      .send({ role: 'VIEWER', currentPassword: 'not-my-password' })
+      .expect(400);
+    expect(wrong.body.code).toBe('PASSWORD_CONFIRM_WRONG');
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: other.userId } })).role).toBe('ADMIN');
+    await http
+      .patch(`/api/super/users/${other.userId}`)
+      .set(superAdmin)
+      .send({ role: 'VIEWER', currentPassword: 'super-password-1' })
+      .expect(200);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: other.userId } })).role).toBe('VIEWER');
+    // Granting super admin access is confirmed the same way; other changes need no password.
+    expect((await http.patch(`/api/super/users/${other.userId}`).set(superAdmin).send({ superAdmin: true }).expect(400)).body.code).toBe(
+      'PASSWORD_CONFIRM_REQUIRED',
+    );
+    await http.patch(`/api/super/users/${other.userId}`).set(superAdmin).send({ mobileAccess: false }).expect(200);
+    const logged = await prisma.auditEvent.findMany({ where: { entityId: other.userId, action: 'super.member_updated' } });
+    expect(logged.length).toBeGreaterThan(0);
+    expect(JSON.stringify(logged.map((e) => e.data))).not.toContain('super-password-1');
+    expect(JSON.stringify(logged.map((e) => e.data))).not.toContain('currentPassword');
+  });
+
   it('streams changes as server-sent events', async () => {
     const server = app.getHttpServer();
     if (!server.listening) await new Promise<void>((r) => server.listen(0, r));

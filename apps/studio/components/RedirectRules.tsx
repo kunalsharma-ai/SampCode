@@ -170,15 +170,41 @@ export function CountryOverrides({
   );
 }
 
-/** A complete level editor (URLs, words, countries) with its own save button. */
-export function LayerEditor({ initial, onSave, scope }: { initial: Layer; onSave: (l: Layer) => Promise<void>; scope: string }) {
+/**
+ * A complete level editor (URLs, words, countries) with its own save button.
+ * `countries={false}` hides the country overrides (the organization level has none in the UI);
+ * overrides saved earlier are kept and still apply until the user removes them from the notice.
+ */
+export function LayerEditor({
+  initial,
+  onSave,
+  scope,
+  countries = true,
+}: {
+  initial: Layer;
+  onSave: (l: Layer) => Promise<void>;
+  scope: string;
+  countries?: boolean;
+}) {
   const [layer, setLayer] = useState<Layer>(initial);
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="stack">
       <StatusTable rules={layer} onChange={(r) => setLayer({ ...layer, ...r })} />
-      <CountryOverrides scope={scope} countries={layer.countries} onChange={(countries) => setLayer({ ...layer, countries })} />
+      {countries ? (
+        <CountryOverrides scope={scope} countries={layer.countries} onChange={(c) => setLayer({ ...layer, countries: c })} />
+      ) : Object.keys(layer.countries).length > 0 ? (
+        <div className="row" data-testid={`old-country-overrides-${scope}`}>
+          <span className="muted small">
+            Country rules saved earlier still apply: <span className="mono">{Object.keys(layer.countries).join(', ')}</span>.
+          </span>
+          <button className="danger" onClick={() => setLayer({ ...layer, countries: {} })}>
+            Remove them
+          </button>
+          <span className="muted small">(then Save defaults)</span>
+        </div>
+      ) : null}
       {error ? (
         <p className="error-text" role="alert">
           {error}

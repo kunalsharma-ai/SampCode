@@ -42,6 +42,9 @@ test('project access, API keys, webhooks and the audit log', async ({ page, brow
 
   // --- API key: shown once, then revoked ---
   await page.goto('/settings');
+  // Organization redirect defaults have no "Country overrides" editor.
+  await expect(page.getByTestId('org-redirect-defaults')).toBeVisible();
+  await expect(page.getByTestId('country-overrides-organization')).toHaveCount(0);
   const keys = page.getByTestId('api-keys');
   await keys.getByLabel('Key label').fill('Nightly export');
   await keys.getByLabel('Key role').selectOption('VIEWER');

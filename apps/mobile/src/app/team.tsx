@@ -38,6 +38,16 @@ function TeamBody() {
   const [open, setOpen] = useState<string | null>(null);
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'VIEWER' as Role });
   const a = useAction();
+  // ADR 0076: a role change waits until the admin confirms it with their own password.
+  const [pending, setPending] = useState<{ id: string; role: Role } | null>(null);
+  const [pw, setPw] = useState('');
+  const confirmRole = (m: Member, role: Role) =>
+    a.run(async () => {
+      await api.patch(`/users/${m.id}`, { role, currentPassword: pw });
+      setPending(null);
+      setPw('');
+      await q.reload();
+    });
   const update = (m: Member, body: Record<string, unknown>) =>
     a.run(async () => (await api.patch(`/users/${m.id}`, body), await q.reload()));
   const add = () =>
@@ -70,7 +80,26 @@ function TeamBody() {
                 />
                 {open === m.id ? (
                   <View style={{ gap: 8, paddingBottom: 12 }}>
-                    <Segmented value={m.role} onChange={(role) => void update(m, { role })} options={ROLES} />
+                    <Segmented
+                      value={pending?.id === m.id ? pending.role : m.role}
+                      onChange={(role) => {
+                        setPw('');
+                        setPending(role === m.role ? null : { id: m.id, role });
+                      }}
+                      options={ROLES}
+                    />
+                    {pending?.id === m.id ? (
+                      <Card>
+                        <T>
+                          Change {m.name} from {m.role.toLowerCase()} to {pending.role.toLowerCase()}? Enter your own password to confirm.
+                        </T>
+                        <Field label="Your current password" value={pw} onChangeText={setPw} secureTextEntry autoCapitalize="none" />
+                        <View style={{ flexDirection: 'row', gap: 8 }}>
+                          <Button small kind="secondary" title="Cancel" onPress={() => (setPending(null), setPw(''))} />
+                          <Button small title="Change role" disabled={!pw} onPress={() => void confirmRole(m, pending.role)} />
+                        </View>
+                      </Card>
+                    ) : null}
                     <Button
                       small
                       kind={m.disabledAt ? 'secondary' : 'danger'}

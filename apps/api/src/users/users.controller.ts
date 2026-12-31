@@ -9,6 +9,7 @@ import { type AuditService } from '../common/audit.service';
 import { parseBody } from '../common/validation';
 import type { AuthUser } from '../auth/auth.types';
 import { ACTIONS, OPTION_KEYS, periodRole, readGrid, storedGrid } from '../auth/permissions';
+import { assertCurrentPassword, currentPasswordField } from '../auth/confirm-password';
 
 /** Issue #145 keys, still accepted from older clients and read as the matching grid. */
 const LEGACY_KEYS = ['survey.create', 'survey.edit', 'survey.publish', 'survey.delete', 'data.export', 'reportal.manage'] as const;
@@ -51,6 +52,8 @@ const updateSchema = z
     /** ADR 0072: a viewer's or interviewer's access period; null = no limit. */
     accessStartsAt: dateSchema.optional(),
     accessExpiresAt: dateSchema.optional(),
+    /** ADR 0076: the admin's own current password, needed when `role` changes. Never stored or logged. */
+    currentPassword: currentPasswordField,
   })
   .refine(
     (v) =>
@@ -174,6 +177,8 @@ export class UsersController {
     if (!before) throw new NotFoundException('Member not found');
     if (id === user.id && input.role && input.role !== 'ADMIN') throw new BadRequestException('You cannot remove your own admin role');
     if (id === user.id && input.disabled) throw new BadRequestException('You cannot disable yourself');
+    // ADR 0076: a role change is confirmed with the admin's own current password (checked before anything else changes).
+    if (input.role && input.role !== before.role) await assertCurrentPassword(this.prisma, user, input.currentPassword, 'Changing a role');
     const role = input.role ?? before.role;
     const projectScope = scopeFor(role, input.projectScope ?? before.projectScope);
     const disabledAt = input.disabled === undefined ? before.disabledAt : input.disabled ? (before.disabledAt ?? new Date()) : null;

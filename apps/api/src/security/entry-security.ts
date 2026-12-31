@@ -15,7 +15,9 @@ import {
   timezoneMatches,
   type ResolvedSecurity,
   type SecurityKey,
+  type SecuritySetup,
 } from '@zapx/quality-core';
+import { config } from '../config';
 import type { Survey, Vendor } from '@zapx/db';
 import { type PrismaService } from '../common/prisma.service';
 import { signingKey } from '../common/signing-keys';
@@ -91,20 +93,41 @@ export class EntrySecurity {
     private readonly reputation: NetworkReputationService,
   ) {}
 
-  /** The effective checks for a respondent of this survey (and vendor). */
+  /**
+   * What the checks that need outside setup can use for this organization right now: IPinfo set up in
+   * Settings > Integrations (and outside lookups allowed), and the edge network's country header.
+   */
+  setup(tenant: { blockExternalProcessors?: boolean | null } | null): SecuritySetup {
+    return {
+      ipinfo: this.reputation.enabled(),
+      externalBlocked: !!tenant?.blockExternalProcessors,
+      edgeCountry: !!config().GEO_COUNTRY_HEADER,
+    };
+  }
+
+  /** setup() for an organization by id. */
+  async setupFor(tenantId: string): Promise<SecuritySetup> {
+    const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { blockExternalProcessors: true } });
+    return this.setup(t);
+  }
+
+  /** The effective checks for a respondent of this survey (and vendor). A check whose setup is missing is off. */
   async resolve(survey: EntryEvidence['survey'], vendor: EntryEvidence['vendor']): Promise<ResolvedSecurity> {
     const [tenant, company] = await Promise.all([
-      this.prisma.tenant.findUnique({ where: { id: survey.tenantId }, select: { securityDefaults: true } }),
+      this.prisma.tenant.findUnique({ where: { id: survey.tenantId }, select: { securityDefaults: true, blockExternalProcessors: true } }),
       vendor?.companyId
         ? this.prisma.company.findFirst({ where: { id: vendor.companyId, tenantId: survey.tenantId }, select: { security: true } })
         : null,
     ]);
-    return resolveSecurity({
-      vendor: vendor?.security,
-      survey: survey.security,
-      company: company?.security,
-      organization: tenant?.securityDefaults,
-    });
+    return resolveSecurity(
+      {
+        vendor: vendor?.security,
+        survey: survey.security,
+        company: company?.security,
+        organization: tenant?.securityDefaults,
+      },
+      this.setup(tenant),
+    );
   }
 
   async check(e: EntryEvidence): Promise<EntryVerdict> {

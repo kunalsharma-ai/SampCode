@@ -171,7 +171,10 @@ export const PROVIDERS: Array<[Token, Factory]> = [
     WebhookService,
     (get) => new WebhookService(get(PrismaService), get(HttpDelivery), get(SecretBox), get(AutomationQueue), get(EmailSettingsService)),
   ],
-  [EmailSettingsService, (get) => new EmailSettingsService(get(PrismaService), get(SecretBox), get(AuditService))],
+  [
+    EmailSettingsService,
+    (get) => new EmailSettingsService(get(PrismaService), get(SecretBox), get(AuditService), get(IntegrationSettingsService)),
+  ],
   [
     SupportService,
     (get) =>
@@ -369,7 +372,7 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
   ],
   [CompaniesController, (get) => new CompaniesController(get(PrismaService), get(AuditService))],
   [InvoicesController, (get) => new InvoicesController(get(PrismaService), get(AuditService), get(AccessService))],
-  [SecurityController, (get) => new SecurityController(get(PrismaService), get(AuditService), get(AccessService))],
+  [SecurityController, (get) => new SecurityController(get(PrismaService), get(AuditService), get(AccessService), get(EntrySecurity))],
   [
     VendorsController,
     (get) => new VendorsController(get(PrismaService), get(AuditService), get(RedirectService), get(SecretBox), get(AccessService)),
