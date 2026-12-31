@@ -73,7 +73,7 @@ test('a viewer gets the live status of the surveys picked for them, and nothing 
   // --- Users & permissions: add the viewer with email, surveys and an access period; no grid ---
   await page.goto('/settings/users');
   const team = page.getByTestId('team');
-  // ADR 0083: viewers are added in "Add a viewer or interviewer", which has no permissions grid.
+  // ADR 0084: viewers are added in "Add a viewer or interviewer", which has no permissions grid.
   const guest = team.getByTestId('add-viewer-interviewer');
   await guest.getByLabel('Name', { exact: true }).fill('Riya Client');
   await guest.getByLabel('Password', { exact: true }).fill('client-password-1');

@@ -79,7 +79,7 @@ test('users with a permissions grid, an access period and the survey reportal li
   await call(`/surveys/${survey.id}/target`, { targetCompletes: 50 }, 'put');
 
   // --- A viewer (ADR 0080): email, the surveys they may see and an access period ending in 7 days; no grid ---
-  // ADR 0083: viewers are added in their own form.
+  // ADR 0084: viewers are added in their own form.
   const guest = team.getByTestId('add-viewer-interviewer');
   await guest.getByLabel('Viewer or interviewer').selectOption('VIEWER');
   await guest.getByLabel('Name', { exact: true }).fill('Vic Viewer');

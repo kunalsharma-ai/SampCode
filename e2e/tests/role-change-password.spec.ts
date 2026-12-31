@@ -26,7 +26,7 @@ test('a role change is confirmed with the admin password', async ({ page }) => {
   expect(made.ok(), await made.text()).toBe(true);
   await page.getByRole('complementary', { name: 'Main' }).getByRole('link', { name: 'Users & permissions' }).click();
   const team = page.getByTestId('team');
-  // ADR 0083: viewers are added in "Add a viewer or interviewer".
+  // ADR 0084: viewers are added in "Add a viewer or interviewer".
   const guest = team.getByTestId('add-viewer-interviewer');
   await guest.getByLabel('Name', { exact: true }).fill('Rita Role');
   await guest.getByLabel('Viewer email (they sign in with it)').fill(`rita-${run}@test.zapx`);

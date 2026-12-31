@@ -31,7 +31,7 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   // Issue #145: team members are on Settings > Users & permissions.
   await page.goto('/settings/users');
   const team = page.getByTestId('team');
-  // ADR 0083: interviewers are added in "Add a viewer or interviewer" (no permissions grid).
+  // ADR 0084: interviewers are added in "Add a viewer or interviewer" (no permissions grid).
   const guest = team.getByTestId('add-viewer-interviewer');
   await guest.getByLabel('Viewer or interviewer').selectOption('INTERVIEWER');
   await guest.getByLabel('Name', { exact: true }).fill('Ana Field');

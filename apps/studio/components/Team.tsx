@@ -3,7 +3,7 @@
  * Users & permissions (administrators): list, add, and change a member's role, survey access, what they may do in
  * each option of SampCode (ADR 0072: Access, Edit and Delete per option, full access in one click), and for
  * viewers and interviewers an access period that ends on its own. Changes apply to the member's next request.
- * ADR 0083: team members (administrators and programmers, with the grid) and viewers or interviewers (surveys and an
+ * ADR 0084: team members (administrators and programmers, with the grid) and viewers or interviewers (surveys and an
  * access period, no grid) are added in two separate forms.
  */
 import { Fragment, useCallback, useEffect, useState } from 'react';
@@ -63,7 +63,7 @@ const ROLE_HELP: Record<Role, string> = {
   INTERVIEWER: 'the SampCode mobile app (My surveys, with voice recording) and the offline CAPI app, for surveys assigned to them',
 };
 
-/** ADR 0083: roles added with "Add a team member" (permission grid) and with "Add a viewer or interviewer" (no grid). */
+/** ADR 0084: roles added with "Add a team member" (permission grid) and with "Add a viewer or interviewer" (no grid). */
 const TEAM_ROLES = ['ADMIN', 'PROGRAMMER'] as const;
 const GUEST_ROLES = ['VIEWER', 'INTERVIEWER'] as const;
 type TeamRole = (typeof TEAM_ROLES)[number];
@@ -334,7 +334,7 @@ export function Team() {
   const confirm = useConfirm();
   const me = useMe();
   const [members, setMembers] = useState<Member[]>([]);
-  // ADR 0083: "Add a team member" is for administrators and programmers only, with the permissions grid.
+  // ADR 0084: "Add a team member" is for administrators and programmers only, with the permissions grid.
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -343,7 +343,7 @@ export function Team() {
     projectScope: 'ALL' as Scope,
     grid: fullGrid(),
   });
-  // ADR 0083: viewers and interviewers are added in their own form: surveys and an access period, no grid.
+  // ADR 0084: viewers and interviewers are added in their own form: surveys and an access period, no grid.
   const [guest, setGuest] = useState({
     name: '',
     email: '',

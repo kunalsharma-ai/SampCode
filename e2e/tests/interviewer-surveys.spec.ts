@@ -49,7 +49,7 @@ test('surveys are assigned to an interviewer on Users & permissions and reach th
   // --- Add the interviewer with one survey ticked ---
   await page.goto('/settings/users');
   const team = page.getByTestId('team');
-  // ADR 0083: interviewers are added in "Add a viewer or interviewer".
+  // ADR 0084: interviewers are added in "Add a viewer or interviewer".
   const guest = team.getByTestId('add-viewer-interviewer');
   await guest.getByLabel('Viewer or interviewer').selectOption('INTERVIEWER');
   await guest.getByLabel('Name', { exact: true }).fill('Simran Field');
