@@ -12,14 +12,49 @@ interface Member {
   name: string;
   email: string;
   role: Role;
+  /** ADR 0089/0090: a programmer marked as sales person shows as the "Sales person" role. */
+  salesPerson?: boolean;
   disabledAt: string | null;
 }
-const ROLES: Array<{ key: Role; label: string }> = [
+/** ADR 0090: the role as picked here; SALES = a programmer marked as sales person (as on the studio's Users & permissions). */
+type Pick = Role | 'SALES';
+const ROLES: Array<{ key: Pick; label: string }> = [
   { key: 'ADMIN', label: 'Admin' },
   { key: 'PROGRAMMER', label: 'Programmer' },
+  { key: 'SALES', label: 'Sales person' },
   { key: 'VIEWER', label: 'Viewer' },
   { key: 'INTERVIEWER', label: 'Interviewer' },
 ];
+const LABEL = Object.fromEntries(ROLES.map((r) => [r.key, r.label.toLowerCase()])) as Record<Pick, string>;
+const pickOf = (m: Member): Pick => (m.salesPerson && m.role === 'PROGRAMMER' ? 'SALES' : m.role);
+const roleOf = (p: Pick): Role => (p === 'SALES' ? 'PROGRAMMER' : p);
+/**
+ * The sales person pages a new sales person starts with (same as the studio's "Sales person pages"): dashboard,
+ * surveys and analysis to look at, clients on Companies, invoices and Reports. Change them in the studio.
+ */
+const SALES_ACCESS = {
+  dashboard: ['view'],
+  surveys: ['view'],
+  launch: [],
+  vendors: [],
+  phone: [],
+  fieldwork: [],
+  analysis: ['view'],
+  exports: [],
+  reportal: [],
+  invoices: ['view'],
+  companies: ['view', 'edit'],
+  library: [],
+  automation: [],
+  reports: ['view'],
+  api_keys: [],
+};
+/** The PATCH or POST body for a pick: a sales person is a programmer marked as sales person. */
+const roleBody = (p: Pick, from?: Pick) => ({
+  role: roleOf(p),
+  salesPerson: p === 'SALES',
+  ...(p === 'SALES' && from !== 'SALES' ? { access: SALES_ACCESS } : {}),
+});
 
 export default function Team() {
   return (
@@ -36,14 +71,14 @@ function TeamBody() {
   const { api, member: me } = useSession();
   const q = useApi<Member[]>('/users');
   const [open, setOpen] = useState<string | null>(null);
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'VIEWER' as Role });
+  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'VIEWER' as Pick });
   const a = useAction();
   // ADR 0076: a role change waits until the admin confirms it with their own password.
-  const [pending, setPending] = useState<{ id: string; role: Role } | null>(null);
+  const [pending, setPending] = useState<{ id: string; role: Pick } | null>(null);
   const [pw, setPw] = useState('');
-  const confirmRole = (m: Member, role: Role) =>
+  const confirmRole = (m: Member, role: Pick) =>
     a.run(async () => {
-      await api.patch(`/users/${m.id}`, { role, currentPassword: pw });
+      await api.patch(`/users/${m.id}`, { ...roleBody(role, pickOf(m)), currentPassword: pw });
       setPending(null);
       setPw('');
       await q.reload();
@@ -52,7 +87,8 @@ function TeamBody() {
     a.run(async () => (await api.patch(`/users/${m.id}`, body), await q.reload()));
   const add = () =>
     a.run(async () => {
-      await api.post('/users', form);
+      const { role, ...rest } = form;
+      await api.post('/users', { ...rest, ...roleBody(role) });
       setForm({ name: '', email: '', password: '', role: 'VIEWER' });
       await q.reload();
     });
@@ -75,23 +111,25 @@ function TeamBody() {
                 <Row
                   title={m.name}
                   subtitle={m.email}
-                  right={<Pill label={m.disabledAt ? 'disabled' : m.role} tone={m.disabledAt ? 'danger' : undefined} />}
+                  right={<Pill label={m.disabledAt ? 'disabled' : LABEL[pickOf(m)]} tone={m.disabledAt ? 'danger' : undefined} />}
                   onPress={m.id === me.id ? undefined : () => setOpen(open === m.id ? null : m.id)}
                 />
                 {open === m.id ? (
                   <View style={{ gap: 8, paddingBottom: 12 }}>
                     <Segmented
-                      value={pending?.id === m.id ? pending.role : m.role}
+                      value={pending?.id === m.id ? pending.role : pickOf(m)}
                       onChange={(role) => {
                         setPw('');
-                        setPending(role === m.role ? null : { id: m.id, role });
+                        setPending(role === pickOf(m) ? null : { id: m.id, role });
                       }}
                       options={ROLES}
                     />
                     {pending?.id === m.id ? (
                       <Card>
                         <T>
-                          Change {m.name} from {m.role.toLowerCase()} to {pending.role.toLowerCase()}? Enter your own password to confirm.
+                          Change {m.name} from {LABEL[pickOf(m)]} to {LABEL[pending.role]}?
+                          {pending.role === 'SALES' ? ' Their permissions are set to the sales person pages.' : ''} Enter your own password
+                          to confirm.
                         </T>
                         <Field label="Your current password" value={pw} onChangeText={setPw} secureTextEntry autoCapitalize="none" />
                         <View style={{ flexDirection: 'row', gap: 8 }}>

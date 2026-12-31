@@ -631,11 +631,11 @@ export const FAQS: FaqItem[] = [
     answer: 'Administrators add members in Users & permissions.',
     steps: [
       'Open Users & permissions and go to Add a team member, below the team list.',
-      'Enter the name, email and role, and choose all surveys or only assigned ones.',
+      'Enter the name, email and role (admin, programmer or sales person), and choose all surveys or only assigned ones. A sales person starts with the sales person pages ticked; change any of them before you add.',
       'Share the sign-in details. Members can change their password in My account.',
     ],
     link: { href: '/settings/users', label: 'Open Users & permissions' },
-    keywords: 'invite add user member team',
+    keywords: 'invite add user member team sales person salesperson role',
     images: [
       {
         file: 'invite',

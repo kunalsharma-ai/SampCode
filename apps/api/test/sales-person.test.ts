@@ -66,7 +66,19 @@ describe('sales person on Users & permissions', () => {
 
     const other = await member('PROGRAMMER');
     expect(other.salesPerson).toBe(false);
-    const marked = (await http.patch(`/api/users/${other.id}`).set(admin).send({ salesPerson: true }).expect(200)).body;
+    // ADR 0090: sales person is shown as a role, so marking or unmarking needs the admin's password like a role change.
+    await http.patch(`/api/users/${other.id}`).set(admin).send({ salesPerson: true }).expect(400);
+    await http.patch(`/api/users/${other.id}`).set(admin).send({ salesPerson: true, currentPassword: 'wrong-password-1' }).expect(400);
+    // Sending the flag it already has is no change and needs no password.
+    await http.patch(`/api/users/${seller.id}`).set(admin).send({ salesPerson: true, projectScope: 'ALL' }).expect(200);
+    const marked = (
+      await http
+        .patch(`/api/users/${other.id}`)
+        .set(admin)
+        .send({ role: 'PROGRAMMER', salesPerson: true, access: { automation: [] }, currentPassword: 'correct-horse-battery' })
+        .expect(200)
+    ).body;
+    expect(marked.access).toMatchObject({ automation: [] });
     expect(marked.salesPerson).toBe(true);
     const audit = (await http.get('/api/audit').query({ action: 'user.sales_person_update' }).set(admin).expect(200)).body;
     expect(JSON.stringify(audit)).toContain(other.id);
@@ -104,7 +116,11 @@ describe('project manager and sales person on client companies', () => {
       .expect(400);
 
     // Unmarking the sales person later keeps them on the client until it is changed.
-    await http.patch(`/api/users/${seller.id}`).set(admin).send({ salesPerson: false }).expect(200);
+    await http
+      .patch(`/api/users/${seller.id}`)
+      .set(admin)
+      .send({ salesPerson: false, currentPassword: 'correct-horse-battery' })
+      .expect(200);
     const kept = (
       await http
         .put(`/api/companies/${c.id}`)

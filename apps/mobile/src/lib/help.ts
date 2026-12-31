@@ -152,7 +152,10 @@ const entries = {
   'h.addMember': {
     title: 'Add a member',
     what: 'Invite a colleague and give them a role.',
-    how: ['Enter their email, choose a role and add them.'],
+    how: [
+      'Enter their email, choose a role and add them.',
+      'Sales person is a programmer who sells: they start with the sales person pages and can be picked as the sales person of a client.',
+    ],
     where: 'Use it when someone joins the team.',
   },
   'h.outcome': {
