@@ -43,7 +43,8 @@ test('the super admin controls an organization’s features live', async ({ page
   // A customer organization, signed in in another browser.
   const customer = await (await browser.newContext()).newPage();
   await signUp(customer, 'customer');
-  await expect(customer.getByRole('link', { name: 'Question bank' })).toBeVisible();
+  // The left menu link (the dashboard also has a Question bank quick action).
+  await expect(customer.getByRole('complementary', { name: 'Main' }).getByRole('link', { name: 'Question bank' })).toBeVisible();
 
   await page.goto('/super-admin');
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();

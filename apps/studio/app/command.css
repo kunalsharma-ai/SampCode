@@ -818,3 +818,127 @@
 [data-q-motion='off'] :is([data-section] .nx-head.pm-section-head::after, [data-section] .nx-head.pm-section-head .nx-head-icon) {
   animation: none !important;
 }
+
+/* =====================================================================
+   5. Header: always on screen, a lit glass bar (Kunal 2026-12-31: "persistent, very attractive, animated")
+   ===================================================================== */
+.nx-topbar {
+  position: sticky;
+  isolation: isolate;
+  background:
+    radial-gradient(40% 180% at 0% 0%, color-mix(in srgb, #2563eb 12%, transparent), transparent 70%),
+    radial-gradient(30% 180% at 100% 100%, color-mix(in srgb, #22d3ee 12%, transparent), transparent 70%),
+    color-mix(in srgb, var(--q-surface) 72%, transparent);
+}
+.nx-topbar::before {
+  /* An edge of light that slowly circles the bar. */
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(from var(--sc-angle), transparent 0 55%, #2563eb 70%, #7c3aed 78%, #22d3ee 86%, transparent 95%);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: sc-orbit 9s linear infinite;
+  pointer-events: none;
+}
+.nx-topbar .nx-search input {
+  transition:
+    box-shadow 240ms,
+    border-color 240ms,
+    background-color 240ms;
+}
+.nx-topbar .nx-search input:focus {
+  border-color: color-mix(in srgb, #4f46e5 55%, var(--q-border));
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, #4f46e5 16%, transparent),
+    0 10px 26px -14px #4f46e5;
+}
+.nx-topbar .nx-search-icon {
+  transition:
+    color 200ms,
+    rotate 300ms var(--q-ease-out, ease-out);
+}
+.nx-topbar .nx-search:focus-within .nx-search-icon {
+  color: #4f46e5;
+  rotate: -12deg;
+}
+.nx-topbar button.nx-quick-create-btn {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(120deg, #2563eb, #4f46e5 55%, #7c3aed);
+  box-shadow: 0 10px 22px -10px #4f46e5;
+}
+.nx-topbar button.nx-quick-create-btn::after {
+  /* A shine crosses the + button every few seconds. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.45) 50%, transparent 65%) -150% 0 / 200% 100% no-repeat;
+  animation: cc-shine 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+.nx-topbar button.nx-quick-create-btn svg {
+  transition: rotate 300ms var(--q-ease-out, ease-out);
+}
+.nx-topbar button.nx-quick-create-btn:hover svg,
+.nx-topbar button.nx-quick-create-btn[aria-expanded='true'] svg {
+  rotate: 90deg;
+}
+@keyframes cc-shine {
+  0%,
+  65% {
+    background-position: -150% 0;
+  }
+  100% {
+    background-position: 150% 0;
+  }
+}
+.nx-topbar .nx-avatar {
+  isolation: isolate;
+  position: relative;
+  box-shadow: 0 0 0 2px var(--q-surface);
+}
+.nx-topbar .nx-avatar::before {
+  /* A turning colour ring around the avatar. */
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  z-index: -1;
+  background: conic-gradient(from var(--sc-angle), #2563eb, #7c3aed, #22d3ee, #2563eb);
+  animation: sc-orbit 5s linear infinite;
+}
+.nx-topbar .nx-profile > button,
+.nx-topbar .nx-mode-trigger {
+  transition:
+    background-color 180ms,
+    box-shadow 200ms,
+    translate 200ms var(--q-ease-out, ease-out);
+}
+.nx-topbar .nx-profile > button:hover,
+.nx-topbar .nx-mode-trigger:hover {
+  translate: 0 -1px;
+  box-shadow: 0 8px 18px -12px #4f46e5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-topbar::before,
+  .nx-topbar button.nx-quick-create-btn::after,
+  .nx-topbar .nx-avatar::before {
+    animation: none !important;
+  }
+}
+[data-q-motion='off'] :is(.nx-topbar::before, .nx-topbar button.nx-quick-create-btn::after, .nx-topbar .nx-avatar::before) {
+  animation: none !important;
+}
+
+/* A pop-up opened from a page's top card (Copy survey, status changes...) must sit above the sticky survey tabs:
+   the top card is its own stacking layer, so lift the whole card while it holds an open dialog. */
+.nx-head:has(.nx-modal-backdrop, [role='dialog']) {
+  z-index: 60;
+}
