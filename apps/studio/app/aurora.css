@@ -1,0 +1,391 @@
+/*
+ * SampCode Aurora design layer (2026-12-31 UI redesign). Loaded last, so it refines every earlier
+ * stylesheet without touching any screen's markup or behaviour. Built only on Quantum tokens (--q-*)
+ * from the theme engine, so all theme presets, light and dark, high contrast and reduced motion work.
+ *
+ *   1. Tokens: type scale, radii, elevation, motion curves, section colours
+ *   2. Page backdrop: multicolour aurora light
+ *   3. Surfaces, buttons, inputs, tables
+ *   4. Overlays: dropdowns, dialogs, toasts
+ *   5. Motion: page entrance, staggered cards, theme switch
+ *
+ * Section colours (--sec-a / --sec-b) are decorative only: icons, ribbons and glows. Text never sits
+ * on them, so contrast stays with the theme engine's checked tokens.
+ */
+
+/* ---------------------------------------------------------------- 1. Tokens */
+:root {
+  --radius: 14px;
+  --radius-sm: 10px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --q-text-2xl: clamp(22px, 1.4vw + 12px, 28px);
+  --q-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --q-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --au-hairline: color-mix(in srgb, var(--q-text) 9%, transparent);
+  --au-hairline-strong: color-mix(in srgb, var(--q-accent) 34%, var(--q-border));
+  --au-lift: 0 1px 0 0 color-mix(in srgb, #fff 7%, transparent) inset, 0 24px 48px -28px color-mix(in srgb, var(--q-accent) 55%, #000);
+  --au-lift-hover:
+    0 1px 0 0 color-mix(in srgb, #fff 9%, transparent) inset, 0 30px 60px -26px color-mix(in srgb, var(--q-accent) 70%, #000);
+  /* Default section colours: the theme's own. Each area below mixes in its own hue. */
+  --sec-a: var(--q-accent);
+  --sec-b: var(--q-accent-3);
+}
+[data-q-scheme='light'] {
+  --au-lift: 0 1px 2px rgb(16 24 40 / 0.05), 0 18px 40px -24px color-mix(in srgb, var(--q-accent) 38%, rgb(16 24 40 / 0.4));
+  --au-lift-hover: 0 2px 4px rgb(16 24 40 / 0.06), 0 26px 50px -24px color-mix(in srgb, var(--q-accent) 48%, rgb(16 24 40 / 0.45));
+}
+
+/* Each area of the application has its own pair of colours, blended with the active theme. */
+[data-section='dashboard'] {
+  --sec-a: var(--q-accent);
+  --sec-b: var(--q-accent-3);
+}
+[data-section='surveys'] {
+  --sec-a: color-mix(in oklab, #6366f1 60%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #22d3ee 60%, var(--q-accent-3));
+}
+[data-section='companies'] {
+  --sec-a: color-mix(in oklab, #0ea5e9 60%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #14b8a6 60%, var(--q-accent-3));
+}
+[data-section='library'] {
+  --sec-a: color-mix(in oklab, #f59e0b 60%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #ec4899 60%, var(--q-accent-2));
+}
+[data-section='calls'] {
+  --sec-a: color-mix(in oklab, #10b981 60%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #22d3ee 60%, var(--q-accent-3));
+}
+[data-section='automation'] {
+  --sec-a: color-mix(in oklab, #8b5cf6 60%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #06b6d4 60%, var(--q-accent-3));
+}
+[data-section='reports'] {
+  --sec-a: color-mix(in oklab, #f97316 60%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #eab308 60%, var(--q-accent-2));
+}
+[data-section='users'] {
+  --sec-a: color-mix(in oklab, #ec4899 60%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #8b5cf6 60%, var(--q-accent-2));
+}
+[data-section='settings'] {
+  --sec-a: color-mix(in oklab, #64748b 50%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #6366f1 55%, var(--q-accent-3));
+}
+[data-section='support'] {
+  --sec-a: color-mix(in oklab, #14b8a6 60%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #a3e635 55%, var(--q-accent-3));
+}
+[data-section='super-admin'] {
+  --sec-a: color-mix(in oklab, #ef4444 60%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #f59e0b 60%, var(--q-accent-2));
+}
+[data-q-contrast='high'] [data-section],
+[data-q-contrast='high'][data-section] {
+  --sec-a: var(--q-accent);
+  --sec-b: var(--q-accent);
+}
+
+/* ---------------------------------------------------------------- 2. Page backdrop */
+html,
+body {
+  font-feature-settings: 'cv11', 'ss01', 'ss03';
+  text-rendering: optimizeLegibility;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+h1 {
+  font-weight: 720;
+  letter-spacing: -0.028em;
+}
+h2 {
+  font-weight: 660;
+  letter-spacing: -0.015em;
+}
+p {
+  text-wrap: pretty;
+}
+
+/*
+ * Four soft colour fields (the theme's accents) plus a faint grain of light dots. Fixed and painted
+ * once; the slow drift is a transform on a separate layer, so scrolling never repaints it.
+ */
+body::before {
+  background:
+    radial-gradient(55vw 60vh at 0% 0%, var(--q-mesh-1), transparent 70%),
+    radial-gradient(45vw 55vh at 100% 6%, var(--q-mesh-2), transparent 70%),
+    radial-gradient(60vw 55vh at 60% 112%, var(--q-mesh-3), transparent 72%),
+    radial-gradient(40vw 40vh at 18% 92%, var(--q-mesh-4, transparent), transparent 70%);
+}
+body::after {
+  content: '';
+  position: fixed;
+  inset: -20vmax;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.55;
+  background:
+    radial-gradient(30vmax 22vmax at 70% 30%, var(--q-mesh-2), transparent 70%),
+    radial-gradient(26vmax 20vmax at 25% 65%, var(--q-mesh-4, transparent), transparent 70%);
+  animation: au-drift 38s var(--q-ease-in-out) infinite alternate;
+  will-change: transform;
+}
+[data-q-motion='off'] body::after,
+[data-q-motion='subtle'] body::after,
+[data-q-contrast='high'] body::after {
+  animation: none;
+}
+[data-q-contrast='high'] body::after {
+  display: none;
+}
+@keyframes au-drift {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(-6vmax, 4vmax, 0) rotate(8deg);
+  }
+}
+
+/* Gradient text helpers. */
+.au-aurora-text {
+  background: var(--q-gradient-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---------------------------------------------------------------- 3. Surfaces */
+.panel {
+  border-color: var(--au-hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--au-lift);
+  transition:
+    box-shadow var(--q-dur-base) var(--q-ease),
+    border-color var(--q-dur-base) var(--q-ease),
+    transform var(--q-dur-base) var(--q-ease-out);
+}
+/* A thin light line along the top edge of each panel: the "glass" catching light. */
+.panel:not(.nx-hero, .nx-auth-card) {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--sec-a) 6%, transparent), transparent 120px);
+}
+[data-q-contrast='high'] .panel {
+  background-image: none;
+}
+
+/* Cards that are links or dashboard cards lift a little on hover. */
+.nx-card:hover,
+a.panel:hover,
+.nx-kpi:hover {
+  box-shadow: var(--au-lift-hover);
+  border-color: var(--au-hairline-strong);
+}
+
+/* Primary buttons: a light sweep runs across on hover. */
+:where(button, .btn).primary {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  letter-spacing: 0.005em;
+}
+:where(button, .btn).primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.28) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0ms;
+  pointer-events: none;
+}
+:where(button, .btn).primary:hover:not(:disabled)::after {
+  transform: translateX(120%);
+  transition: transform calc(var(--q-dur-slow) * 2.4) var(--q-ease-out);
+}
+[data-q-contrast='high'] :where(button, .btn).primary::after {
+  display: none;
+}
+:where(button:not([class*='zx-']), .btn):focus-visible {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--q-focus) 25%, transparent);
+}
+
+/* Inputs: soft glow ring on focus. */
+input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']):focus,
+select:focus,
+textarea:focus {
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--q-accent) 22%, transparent),
+    0 6px 18px -10px color-mix(in srgb, var(--q-accent) 60%, transparent);
+}
+
+/* Tables: rows highlight with the section colour. */
+table.data tbody tr {
+  transition: background-color var(--q-dur-fast) var(--q-ease);
+}
+table.data tbody tr:hover {
+  background: color-mix(in srgb, var(--sec-a) 7%, transparent);
+}
+
+/* Scrollbars that match the theme. */
+* {
+  scrollbar-color: color-mix(in srgb, var(--q-text) 22%, transparent) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--q-text) 20%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--q-accent) 55%, transparent);
+}
+
+/* Long words, links and numbers wrap instead of overflowing their box. */
+.panel,
+.nx-card,
+td,
+th,
+li,
+dd {
+  overflow-wrap: anywhere;
+}
+td.num,
+th.num,
+.mono {
+  overflow-wrap: normal;
+}
+
+/* ---------------------------------------------------------------- 4. Overlays */
+.nx-modal,
+[role='dialog'].nx-confirm,
+.nx-mode-panel,
+.nx-profile-panel,
+.nx-notif-panel,
+.au-pop {
+  animation: au-pop-in var(--q-dur-base) var(--q-ease-out) both;
+  transform-origin: top center;
+}
+@keyframes au-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-6px * var(--q-move))) scale(calc(1 - 0.03 * var(--q-move)));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------- 5. Motion */
+/* Each page fades and rises in when it opens (the wrapper is keyed by address in the shell). */
+.au-page {
+  animation: au-page-in var(--q-dur-slow) var(--q-ease-out) both;
+  min-width: 0;
+}
+@keyframes au-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(10px * var(--q-move)));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Dashboard cards and KPI tiles arrive one after another. */
+.au-page .nx-dash-cards > *,
+.au-page .nx-kpis > *,
+.au-page .nx-rail > * {
+  animation: au-page-in var(--q-dur-slow) var(--q-ease-out) both;
+}
+.au-page .nx-dash-cards > :nth-child(2),
+.au-page .nx-kpis > :nth-child(2),
+.au-page .nx-rail > :nth-child(2) {
+  animation-delay: 40ms;
+}
+.au-page .nx-dash-cards > :nth-child(3),
+.au-page .nx-kpis > :nth-child(3) {
+  animation-delay: 80ms;
+}
+.au-page .nx-dash-cards > :nth-child(4),
+.au-page .nx-kpis > :nth-child(4) {
+  animation-delay: 120ms;
+}
+.au-page .nx-dash-cards > :nth-child(n + 5),
+.au-page .nx-kpis > :nth-child(n + 5) {
+  animation-delay: 160ms;
+}
+/* Some e2e helpers and screen readers need the final state at once when motion is off. */
+[data-q-motion='off'] .au-page,
+[data-q-motion='off'] .au-page .nx-dash-cards > *,
+[data-q-motion='off'] .au-page .nx-kpis > *,
+[data-q-motion='off'] .au-page .nx-rail > * {
+  animation-duration: 0ms !important;
+  animation-delay: 0ms !important;
+}
+
+/* Theme switch: colours cross-fade for a moment (class set by the theme provider). */
+html.au-theme-switch,
+html.au-theme-switch *,
+html.au-theme-switch *::before,
+html.au-theme-switch *::after {
+  transition:
+    background-color var(--q-dur-slow) var(--q-ease),
+    border-color var(--q-dur-slow) var(--q-ease),
+    color var(--q-dur-slow) var(--q-ease),
+    fill var(--q-dur-slow) var(--q-ease),
+    box-shadow var(--q-dur-slow) var(--q-ease) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::after,
+  .au-page,
+  .au-page .nx-dash-cards > *,
+  .au-page .nx-kpis > *,
+  .au-page .nx-rail > * {
+    animation: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------- Theme shortcut (top bar) */
+.au-theme-quick {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+  padding: 10px 4px 6px;
+  margin-top: 6px;
+  border-top: 1px solid var(--q-border);
+}
+button.au-theme-dot {
+  min-height: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, var(--q-text) 14%, transparent);
+  color: #fff;
+  box-shadow: 0 4px 12px -6px rgb(0 0 0 / 0.5);
+  transition:
+    transform var(--q-dur-fast) var(--q-ease-spring),
+    border-color var(--q-dur-fast) var(--q-ease);
+}
+button.au-theme-dot:hover:not(:disabled) {
+  transform: scale(calc(1 + 0.12 * var(--q-move)));
+  border-color: var(--q-text);
+  background-image: none;
+}
+button.au-theme-dot.on {
+  border-color: var(--q-text);
+  box-shadow:
+    0 0 0 2px var(--q-surface),
+    0 0 0 4px var(--q-accent-text);
+}

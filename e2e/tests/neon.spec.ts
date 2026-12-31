@@ -16,8 +16,8 @@ test('dashboard: real numbers, create a survey from the hero, find it with searc
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
-  // Neon AI is the default theme.
-  await expect(page.locator('html')).toHaveAttribute('data-q-theme', 'neon-ai');
+  // Midnight Aurora is the default theme (2026-12-31 redesign).
+  await expect(page.locator('html')).toHaveAttribute('data-q-theme', 'midnight-aurora');
   await expect(page.getByTestId('kpi-surveys')).toContainText('0');
   await expect(page.getByTestId('kpi-responses')).toContainText('0');
 

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_APPEARANCE,
   PRESET_LIST,
+  PRESETS,
+  SIGNATURE_PRESET_IDS,
   THEME_BOOT_SCRIPT,
   buildThemeCache,
   contrast,
@@ -101,8 +103,8 @@ describe('theme engine', () => {
 });
 
 describe('appearance settings', () => {
-  it('defaults to the Neon AI theme in dark mode', () => {
-    expect(DEFAULT_APPEARANCE).toMatchObject({ preset: 'neon-ai', mode: 'dark' });
+  it('defaults to the Midnight Aurora theme in dark mode (2026-12-31 redesign)', () => {
+    expect(DEFAULT_APPEARANCE).toMatchObject({ preset: 'midnight-aurora', mode: 'dark' });
     expect(buildThemeCache(DEFAULT_APPEARANCE, false).light.attrs['data-q-scheme']).toBe('dark');
   });
 
@@ -133,5 +135,33 @@ describe('appearance settings', () => {
     expect(sanitizeAppearance({ preset: 'neon-ai' })).not.toHaveProperty('modules');
     expect(validateAppearance({ modules: { analysis: 'arctic-glass' } })).toEqual([]);
     expect(validateAppearance({ modules: { analysis: 'x', y: 'neon-ai' } })).toHaveLength(2);
+  });
+
+  it('stores the welcome intro switch only when it is off', () => {
+    expect(sanitizeAppearance({ preset: 'cosmic-dark' })).not.toHaveProperty('intro');
+    expect(sanitizeAppearance({ intro: true })).not.toHaveProperty('intro');
+    expect(sanitizeAppearance({ intro: false }).intro).toBe(false);
+    expect(sanitizeAppearance({ glass: 10 }, { ...DEFAULT_APPEARANCE, intro: false }).intro).toBe(false);
+    expect(validateAppearance({ intro: false })).toEqual([]);
+    expect(validateAppearance({ intro: 'no' })).toEqual(['intro must be true or false']);
+  });
+});
+
+describe('signature themes (2026-12-31 redesign)', () => {
+  it('lists eight known presets, each with a multicolour aurora', () => {
+    expect(SIGNATURE_PRESET_IDS).toHaveLength(8);
+    for (const id of SIGNATURE_PRESET_IDS) {
+      expect(PRESETS[id]).toBeDefined();
+      for (const mode of ['light', 'dark'] as const) {
+        const t = resolveTheme({ ...DEFAULT_APPEARANCE, preset: id, mode }, { prefersDark: false, prefersReducedMotion: false });
+        expect(t.vars['--q-aurora']).toMatch(/^linear-gradient/);
+        expect(t.vars['--q-accent-4']).toMatch(/^#/);
+      }
+    }
+  });
+
+  it('drops the aurora to a solid accent in high contrast', () => {
+    const t = resolveTheme({ ...DEFAULT_APPEARANCE, highContrast: true }, { prefersDark: true, prefersReducedMotion: false });
+    expect(t.vars['--q-aurora']).toBe(t.palette.accent);
   });
 });

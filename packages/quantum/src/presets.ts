@@ -25,6 +25,14 @@ export const PRESET_IDS = [
   'classic-blue',
   'lavender-white',
   'corporate-slate',
+  // 2026-12-31 UI redesign: the eight signature multicolour themes.
+  'midnight-aurora',
+  'oceanic-glass',
+  'emerald-luxe',
+  'cyber-neon',
+  'royal-purple',
+  'arctic-minimal',
+  'cosmic-dark',
 ] as const;
 
 export type PresetId = (typeof PRESET_IDS)[number];
@@ -49,6 +57,11 @@ export interface ThemePreset {
   light: SchemeSeed;
   /** True when the person's custom accent drives the theme (Adaptive Dynamic). */
   usesCustomAccent?: boolean;
+  /**
+   * Signature themes (2026-12-31 redesign): a fourth colour for the multicolour aurora backdrop and
+   * gradient highlights. Decorative only; text never sits on it without a solid panel.
+   */
+  glow?: string;
 }
 
 export const PRESETS: Record<PresetId, ThemePreset> = {
@@ -173,9 +186,10 @@ export const PRESETS: Record<PresetId, ThemePreset> = {
   'sunset-fusion': {
     id: 'sunset-fusion',
     name: 'Sunset Fusion',
-    description: 'Dusky plum fading into coral, orange and rose.',
+    description: 'Dusky plum fading into coral, orange, pink and purple.',
     native: 'dark',
     accents: ['#fb7185', '#f97316', '#c026d3'],
+    glow: '#f472b6',
     dark: { bg: '#170a14', surface: '#24111f', text: '#fbecef' },
     light: { bg: '#fdf4f3', surface: '#ffffff', text: '#2a1220', accent: '#be123c' },
   },
@@ -225,6 +239,90 @@ export const PRESETS: Record<PresetId, ThemePreset> = {
     dark: { bg: '#0d1117', surface: '#161b22', text: '#e6edf3', accent: '#7aa2f7' },
     light: { bg: '#f3f4f6', surface: '#ffffff', text: '#111827', accent: '#1e3a8a' },
   },
+
+  // ---- 2026-12-31 UI redesign: signature multicolour themes ----
+  'midnight-aurora': {
+    id: 'midnight-aurora',
+    name: 'Midnight Aurora',
+    description: 'Deep navy lit by violet, purple and cyan aurora light.',
+    native: 'dark',
+    accents: ['#7b6bff', '#22d3ee', '#c084fc'],
+    glow: '#3b82f6',
+    dark: { bg: '#050a1c', surface: '#0c1431', text: '#eaf0ff' },
+    light: { bg: '#f1f3ff', surface: '#ffffff', text: '#101634', accent: '#4f46e5' },
+  },
+  'oceanic-glass': {
+    id: 'oceanic-glass',
+    name: 'Oceanic Glass',
+    description: 'Blue, turquoise and teal behind translucent glass panels.',
+    native: 'dark',
+    accents: ['#0ea5e9', '#2dd4bf', '#6366f1'],
+    glow: '#14b8a6',
+    dark: { bg: '#03131f', surface: '#0a2132', text: '#e3f4fb' },
+    light: { bg: '#edf8fb', surface: '#ffffff', text: '#06202e', accent: '#0369a1' },
+  },
+  'emerald-luxe': {
+    id: 'emerald-luxe',
+    name: 'Emerald Luxe',
+    description: 'Emerald and forest green with polished gold highlights.',
+    native: 'dark',
+    accents: ['#10b981', '#e0b23c', '#0d9488'],
+    glow: '#84cc16',
+    dark: { bg: '#03110c', surface: '#0a2018', text: '#e8f6ee' },
+    light: { bg: '#f1f8f3', surface: '#ffffff', text: '#0b2118', accent: '#047857' },
+  },
+  'cyber-neon': {
+    id: 'cyber-neon',
+    name: 'Cyber Neon',
+    description: 'Electric blue, violet and magenta on a near-black stage.',
+    native: 'dark',
+    accents: ['#3b82f6', '#e040fb', '#8b5cf6'],
+    glow: '#22d3ee',
+    dark: { bg: '#04030d', surface: '#0f0b22', text: '#eeeaff' },
+    light: { bg: '#f5f4ff', surface: '#ffffff', text: '#130f2a', accent: '#4338ca' },
+  },
+  'royal-purple': {
+    id: 'royal-purple',
+    name: 'Royal Purple',
+    description: 'Lavender, violet and indigo in soft, rich gradients.',
+    native: 'light',
+    accents: ['#8b5cf6', '#6366f1', '#d8b4fe'],
+    glow: '#f0abfc',
+    dark: { bg: '#100a22', surface: '#1b1338', text: '#f1edff', accent: '#a78bfa' },
+    light: { bg: '#f6f3ff', surface: '#ffffff', text: '#1c1438', accent: '#6d28d9' },
+  },
+  'arctic-minimal': {
+    id: 'arctic-minimal',
+    name: 'Arctic Minimal',
+    description: 'White, icy blue and silver with soft, quiet shadows.',
+    native: 'light',
+    accents: ['#2f80ed', '#94a3b8', '#7dd3fc'],
+    glow: '#c7d2fe',
+    dark: { bg: '#0a111b', surface: '#121b28', text: '#e8eef6', accent: '#6cb4f5' },
+    light: { bg: '#f6f9fc', surface: '#ffffff', text: '#0f1a2a', accent: '#1d6fd8' },
+  },
+  'cosmic-dark': {
+    id: 'cosmic-dark',
+    name: 'Cosmic Dark',
+    description: 'Deep black space with indigo and purple ambient light.',
+    native: 'dark',
+    accents: ['#6366f1', '#a855f7', '#4338ca'],
+    glow: '#ec4899',
+    dark: { bg: '#020207', surface: '#0b0a17', text: '#ecebff' },
+    light: { bg: '#f4f4fb', surface: '#ffffff', text: '#12112a', accent: '#4338ca' },
+  },
 };
 
 export const PRESET_LIST: ThemePreset[] = PRESET_IDS.map((id) => PRESETS[id]);
+
+/** The eight signature themes, shown first in theme pickers (Sunset Fusion is an existing preset). */
+export const SIGNATURE_PRESET_IDS: readonly PresetId[] = [
+  'midnight-aurora',
+  'oceanic-glass',
+  'sunset-fusion',
+  'emerald-luxe',
+  'cyber-neon',
+  'royal-purple',
+  'arctic-minimal',
+  'cosmic-dark',
+];

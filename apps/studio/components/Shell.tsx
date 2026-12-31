@@ -34,6 +34,7 @@ import { ViewerStatus } from '@/components/ViewerStatus';
 import { QuickCreate } from '@/components/QuickCreate';
 import { Breadcrumbs, trailFor, type Crumb } from '@/components/Breadcrumbs';
 import { canDo, type OptionKey } from '@/lib/permissions';
+import { sectionFor } from '@/lib/sections';
 
 interface NavItem {
   href: string;
@@ -261,7 +262,11 @@ export function Shell({
   const menuClass = menu.hidden ? ' menu-hidden' : '';
 
   return (
-    <div className={`nx-app${menuClass}${navOpen ? ' nav-open' : ''}${resizing ? ' nx-resizing' : ''}`} data-testid="app-shell">
+    <div
+      className={`nx-app${menuClass}${navOpen ? ' nav-open' : ''}${resizing ? ' nx-resizing' : ''}`}
+      data-testid="app-shell"
+      data-section={sectionFor(path)}
+    >
       <aside className="nx-sidebar" aria-label="Main" id="nx-main-menu">
         <div className="nx-sidebar-head">
           <Link href="/" className="nx-logo" aria-label="SampCode home">
@@ -325,7 +330,8 @@ export function Shell({
           {me && me.role !== 'INTERVIEWER' && me.role !== 'VIEWER' ? <NotificationBell /> : null}
           {me ? <ProfileMenu me={me} /> : null}
         </header>
-        <main className="container nx-container">
+        {/* Keyed by address: each page fades and rises in when it opens (aurora.css .au-page). */}
+        <main className="container nx-container au-page" key={path}>
           {me?.role === 'INTERVIEWER' && !forInterviewers ? (
             <section className="panel" data-testid="interviewer-notice">
               <h1>Use the interviewer app</h1>

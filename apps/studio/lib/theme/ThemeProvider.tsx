@@ -70,6 +70,17 @@ function apply(a: Appearance, env: Environment, base: Appearance = a): ResolvedT
   return t;
 }
 
+let fadeTimer: ReturnType<typeof setTimeout> | undefined;
+/** 2026-12-31 redesign: colours cross-fade for a moment when the person changes the theme (aurora.css). */
+function crossFade() {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  if (root.getAttribute('data-q-motion') === 'off') return;
+  root.classList.add('au-theme-switch');
+  clearTimeout(fadeTimer);
+  fadeTimer = setTimeout(() => root.classList.remove('au-theme-switch'), 450);
+}
+
 async function call(path: string, method: string, body?: unknown): Promise<Response> {
   // Plain fetch rather than lib/api: a signed-out page (login) must not be redirected from here.
   return fetch(`/api${path}`, {
@@ -169,6 +180,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const update = useCallback(
     (patch: Partial<Appearance>) => {
+      crossFade();
       const next = sanitizeAppearance({ ...current.current, ...patch }, current.current);
       current.current = next;
       setAppearance(next);

@@ -152,6 +152,7 @@ export function resolveTheme(a: Appearance, env: Environment): ResolvedTheme {
   const glass = hc ? 0 : a.glass / 100;
   const meshStrength = hc ? 0 : (a.background / 100) * (dark ? 0.55 : 0.32);
   const [, accent2, accent3] = preset.accents;
+  const accent4 = preset.glow ?? mix(accent2, accent3, 0.5);
   const accentForMesh = p.accent;
 
   const vars: Record<string, string> = {
@@ -179,6 +180,10 @@ export function resolveTheme(a: Appearance, env: Environment): ResolvedTheme {
     '--q-mesh-1': withAlpha(accentForMesh, meshStrength),
     '--q-mesh-2': withAlpha(accent2, meshStrength * 0.8),
     '--q-mesh-3': withAlpha(accent3, meshStrength * 0.6),
+    '--q-mesh-4': withAlpha(accent4, meshStrength * 0.55),
+    '--q-accent-4': accent4,
+    // 2026-12-31 redesign: the multicolour "aurora" sweep for decorative highlights (never behind text).
+    '--q-aurora': hc ? p.accent : `linear-gradient(120deg, ${p.accent} 0%, ${accent3} 34%, ${accent2} 68%, ${accent4} 100%)`,
     '--q-focus': p.focus,
     '--q-good': p.good,
     '--q-warn': p.warn,
