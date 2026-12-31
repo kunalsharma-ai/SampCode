@@ -45,6 +45,8 @@ import { Globe, Robot } from '@/components/neon/Illustrations';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { useDashboardLayout } from '@/lib/dashboardLayout';
 import { DashGreeting } from '@/components/neon/DashGreeting';
+import { DashStart } from '@/components/neon/DashStart';
+import { NextSteps } from '@/components/neon/NextSteps';
 import { Scene3D } from '@/components/neon/Scene3D';
 import { DashboardCustomize } from '@/components/neon/DashboardCustomize';
 
@@ -205,17 +207,20 @@ export default function DashboardPage() {
     { label: 'Analyze survey results', icon: BarChart3, action: () => undefined, href: tabLink('analysis') },
   ];
 
+  const greeting = (
+    <DashGreeting
+      name={me?.name}
+      live={data?.surveys.byStatus.LIVE}
+      startsLast7={data ? last7 : undefined}
+      inReview={data?.responses.pendingReview}
+    />
+  );
   return (
     <Shell>
       <div className={`nx-dash${layout.shown('copilot') || layout.shown('recent') ? '' : ' no-rail'}`}>
         <div className="nx-dash-main">
           <div className="au-dash-top">
-            <DashGreeting
-              name={me?.name}
-              live={data?.surveys.byStatus.LIVE}
-              startsLast7={data ? last7 : undefined}
-              inReview={data?.responses.pendingReview}
-            />
+            {layout.shown('start') ? <span /> : greeting}
             <DashboardCustomize
               layout={layout}
               // Welcome banner and Surveys list both closed: keep starting a survey one click away.
@@ -223,6 +228,17 @@ export default function DashboardPage() {
             />
           </div>
           <div className="nx-dash-cards">
+            {/* ---- Start panel: plain-language tasks ---- */}
+            {layout.shown('start') ? (
+              <div {...cell('start')}>
+                <DashStart me={me} onCreate={canCreate ? () => setDialog('blank') : undefined} greeting={greeting} />
+              </div>
+            ) : null}
+            {layout.shown('next') ? (
+              <div {...cell('next')}>
+                <NextSteps />
+              </div>
+            ) : null}
             {/* ---- Hero ---- */}
             {layout.shown('welcome') ? (
               <div {...cell('welcome')}>

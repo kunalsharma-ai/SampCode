@@ -46,7 +46,7 @@ export interface Appearance {
 export const DEFAULT_APPEARANCE: Appearance = {
   version: 1,
   preset: 'midnight-aurora',
-  mode: 'dark',
+  mode: 'light',
   accent: null,
   background: 55,
   glass: 45,

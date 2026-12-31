@@ -1,4 +1,5 @@
 'use client';
+import { SurveySteps } from '@/components/neon/SurveySteps';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -592,6 +593,10 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   };
   /** Tabs hidden while the live survey is locked (Kunal, 2026-12-26). */
   const hiddenTab = (t: Tab) => (locked && (LIVE_HIDDEN_TABS as readonly string[]).includes(t)) || !tabAllowed(t);
+  // Fieldwork and data tabs appear once the survey is published (live); the editing tabs then hide until Edit questions.
+  const shownTabs = TAB_NAMES.filter(
+    ([k]) => (isLive || !AFTER_PUBLISH.includes(k)) && !hiddenTab(k) && (k !== 'invoice' || (!!survey && invoiceable(survey.status))),
+  );
   // A hidden tab can't stay open (default tab, deep link, voice command, or the lock coming back after publishing).
   useEffect(() => {
     if (hiddenTab(tab)) setTab(isLive ? 'share' : 'build');
@@ -904,19 +909,17 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       {/* Share & manage has its own live bar with the same buttons. */}
       {locked && tab !== 'share' ? <LiveLockBanner canEdit={!readOnly} onUnlock={() => void unlock()} /> : null}
 
+      <SurveySteps tab={tab} shown={shownTabs.map(([k]) => k)} onGo={(k) => void goTab(k as Tab)} />
       <div className="tabs nx-tabs nx-sticky-tabs" role="tablist" aria-label="Survey sections">
-        {TAB_NAMES
-          // Fieldwork and data tabs appear once the survey is published (live); the editing tabs then hide until Edit questions.
-          .filter(([k]) => (isLive || !AFTER_PUBLISH.includes(k)) && !hiddenTab(k) && (k !== 'invoice' || invoiceable(survey.status)))
-          .map(([k, label]) => {
-            const Icon = TAB_ICONS[k] ?? ClipboardCheck;
-            return (
-              <button key={k} role="tab" aria-selected={tab === k} onClick={() => void goTab(k)}>
-                <Icon size={15} aria-hidden="true" />
-                {label}
-              </button>
-            );
-          })}
+        {shownTabs.map(([k, label]) => {
+          const Icon = TAB_ICONS[k] ?? ClipboardCheck;
+          return (
+            <button key={k} role="tab" aria-selected={tab === k} onClick={() => void goTab(k)}>
+              <Icon size={15} aria-hidden="true" />
+              {label}
+            </button>
+          );
+        })}
       </div>
       <div className="nx-tab-help">
         <InfoTip key={tab} k={`tab.${tab}` as const} label="What is this tab for?" />

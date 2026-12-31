@@ -2152,3 +2152,304 @@ button.au-help-tile:hover:not(:disabled) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------------------------------------------------------------- Ease of use (Concept A, Kunal 2026-12-31) */
+/* Dashboard start panel: a bright hero ("What would you like to do today?") and big plain-language task tiles. */
+.au-start {
+  padding: 0 !important;
+  overflow: hidden;
+}
+.au-start-hero {
+  position: relative;
+  padding: 24px 26px 22px;
+  color: #fff;
+  background: linear-gradient(120deg, #4f46e5 0%, #7c3aed 45%, #0891b2 100%);
+  overflow: hidden;
+}
+.au-start-hero::after {
+  content: '';
+  position: absolute;
+  right: -50px;
+  top: -70px;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, rgb(255 255 255 / 0.42), transparent 62%);
+  pointer-events: none;
+}
+.au-start-hero .au-greet {
+  margin: 0;
+}
+.au-start-hero .au-greet-hello,
+.au-start-hero .au-greet-hello .au-aurora-text {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff;
+  background: none;
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+.au-start-hero .au-greet-sub {
+  color: rgb(255 255 255 / 0.85) !important;
+  margin: 2px 0 0;
+}
+.au-start-hero h2 {
+  margin: 10px 0 6px;
+  font-size: clamp(24px, 2.6vw, 34px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.au-start-hero p {
+  margin: 0;
+  max-width: 640px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: rgb(255 255 255 / 0.95);
+}
+.au-start-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+  padding: 18px;
+}
+.au-start-tile {
+  --tone-a: var(--q-accent);
+  --tone-b: var(--q-accent-3);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 150px;
+  padding: 18px;
+  border-radius: 18px;
+  border: 1px solid var(--q-border);
+  background: var(--q-surface);
+  color: var(--q-text);
+  text-align: left;
+  text-decoration: none;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    transform var(--q-dur-fast, 150ms) var(--q-ease-out),
+    box-shadow var(--q-dur-fast, 150ms) var(--q-ease-out),
+    border-color var(--q-dur-fast, 150ms);
+}
+.au-start-tile:hover,
+.au-start-tile:focus-visible {
+  transform: translateY(calc(-3px * var(--q-move, 1)));
+  border-color: color-mix(in srgb, var(--tone-a) 45%, var(--q-border));
+  box-shadow: 0 18px 36px -20px color-mix(in srgb, var(--tone-a) 75%, #000);
+  text-decoration: none;
+}
+.au-start-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--tone-a), var(--tone-b));
+  box-shadow: 0 10px 20px -10px var(--tone-a);
+}
+.au-start-text {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.au-start-text strong {
+  font-size: 16px;
+}
+.au-start-text span {
+  color: var(--q-text-muted);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.au-start-tile.tone-violet {
+  --tone-a: #8b5cf6;
+  --tone-b: #6366f1;
+}
+.au-start-tile.tone-blue {
+  --tone-a: #3b82f6;
+  --tone-b: #6366f1;
+}
+.au-start-tile.tone-cyan {
+  --tone-a: #06b6d4;
+  --tone-b: #3b82f6;
+}
+.au-start-tile.tone-teal {
+  --tone-a: #14b8a6;
+  --tone-b: #0ea5e9;
+}
+.au-start-tile.tone-amber {
+  --tone-a: #f59e0b;
+  --tone-b: #f97316;
+}
+.au-start-tile.tone-pink {
+  --tone-a: #ec4899;
+  --tone-b: #a855f7;
+}
+.au-start-tile.tone-green {
+  --tone-a: #10b981;
+  --tone-b: #14b8a6;
+}
+
+/* "Your surveys, and what to do next": five stages per survey and one next-step button. */
+.au-next {
+  padding: 20px 22px !important;
+}
+.au-next-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.au-next-head h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.au-next-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.au-next-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--au-hairline);
+  background: color-mix(in srgb, var(--q-surface-2) 60%, transparent);
+}
+.au-next-name {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.au-next-stages {
+  flex: 2 1 320px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 6px;
+}
+.au-next-stages li {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--q-text-muted);
+}
+.au-next-stages .bar {
+  width: 100%;
+  height: 7px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--q-text) 12%, transparent);
+}
+.au-next-stages li.done .bar {
+  background: #10b981;
+}
+.au-next-stages li.now .bar {
+  background: linear-gradient(90deg, #6366f1, #a855f7);
+}
+.au-next-stages li.now {
+  color: var(--q-text);
+  font-weight: 700;
+}
+.au-next-go {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 11px;
+  background: #4f46e5;
+  color: #fff !important;
+  font-weight: 600;
+  font-size: 13.5px;
+  white-space: nowrap;
+  text-decoration: none !important;
+}
+.au-next-go:hover {
+  filter: brightness(1.08);
+}
+
+/* Survey step bar: Build, Test, Launch, Vendors, Results, above the section tabs. */
+.au-steps {
+  margin: 4px 0 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--au-hairline);
+  background: var(--q-surface);
+}
+.au-steps ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.au-steps li {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.au-steps button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--q-text) 5%, transparent);
+  color: var(--q-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.au-steps button:hover {
+  border-color: color-mix(in srgb, #6366f1 40%, var(--q-border));
+}
+.au-steps-dot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 13px;
+  background: color-mix(in srgb, var(--q-text) 12%, transparent);
+}
+.au-steps li.done .au-steps-dot {
+  background: #10b981;
+  color: #fff;
+}
+.au-steps li.now button {
+  background: linear-gradient(120deg, #4f46e5, #7c3aed);
+  color: #fff;
+  box-shadow: 0 10px 22px -14px #4f46e5;
+}
+.au-steps li.now .au-steps-dot {
+  background: rgb(255 255 255 / 0.25);
+  color: #fff;
+}
+.au-steps-tip {
+  margin: 10px 2px 0;
+  font-size: 14px;
+  color: var(--q-text-muted);
+}
+.au-steps-tip strong {
+  color: var(--q-text);
+}

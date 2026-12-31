@@ -103,9 +103,9 @@ describe('theme engine', () => {
 });
 
 describe('appearance settings', () => {
-  it('defaults to the Midnight Aurora theme in dark mode (2026-12-31 redesign)', () => {
-    expect(DEFAULT_APPEARANCE).toMatchObject({ preset: 'midnight-aurora', mode: 'dark' });
-    expect(buildThemeCache(DEFAULT_APPEARANCE, false).light.attrs['data-q-scheme']).toBe('dark');
+  it('defaults to the Midnight Aurora theme in light mode (2026-12-31 redesign, Concept A)', () => {
+    expect(DEFAULT_APPEARANCE).toMatchObject({ preset: 'midnight-aurora', mode: 'light' });
+    expect(buildThemeCache(DEFAULT_APPEARANCE, true).dark.attrs['data-q-scheme']).toBe('light');
   });
 
   it('sanitizes stored settings', () => {

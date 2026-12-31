@@ -67,6 +67,11 @@ const groupsKey = (userId?: string) => `sampcode.menu.groups${userId ? `.${userI
 /** Support Assistance is for every member, whatever their role or permissions (ADR 0079). */
 const SUPPORT_ITEM: NavItem = { href: '/support', label: 'Support Assistance', icon: LifeBuoy };
 
+/** The addresses this member's left menu offers (used by the dashboard's start panel to show only those). */
+export function menuHrefs(me: Me | null): Set<string> {
+  return new Set(navFor(me).map((i) => i.href));
+}
+
 function navFor(me: Me | null): NavItem[] {
   if (!me) return [];
   // Entries whose feature the super admin switched off for this organization or member are hidden.
