@@ -225,7 +225,13 @@ describe('survey management', () => {
     await enter(links.testUrl);
     await http.delete(`/api/surveys/${draft}/permanent`).set(auth).expect(409); // not archived yet
     await http.post(`/api/surveys/${draft}/archive`).set(auth).expect(200);
-    await http.delete(`/api/surveys/${draft}/permanent`).set(auth).expect(204);
+    // ADR 0078: the admin's own current password confirms it.
+    const noPw = await http.delete(`/api/surveys/${draft}/permanent`).set(auth).expect(400);
+    expect(noPw.body.code).toBe('PASSWORD_CONFIRM_REQUIRED');
+    const badPw = await http.delete(`/api/surveys/${draft}/permanent`).set(auth).send({ currentPassword: 'wrong-password' }).expect(400);
+    expect(badPw.body.code).toBe('PASSWORD_CONFIRM_WRONG');
+    await http.get(`/api/surveys/${draft}`).set(auth).expect(200);
+    await http.delete(`/api/surveys/${draft}/permanent`).set(auth).send({ currentPassword: 'correct-horse-battery' }).expect(204);
     await http.get(`/api/surveys/${draft}`).set(auth).expect(404);
     const log = (await http.get('/api/audit?action=survey.delete_permanent').set(auth).expect(200)).body;
     expect(log.items.find((e: { entityId: string }) => e.entityId === draft)?.data).toMatchObject({ name: `Scratch draft ${run}` });
@@ -234,7 +240,7 @@ describe('survey management', () => {
     const once = await newPublishedSurvey(`Published once ${run}`);
     await http.post(`/api/surveys/${once}/status`).set(auth).send({ status: 'CLOSED' }).expect(201);
     await http.post(`/api/surveys/${once}/archive`).set(auth).expect(200);
-    await http.delete(`/api/surveys/${once}/permanent`).set(auth).expect(409);
+    await http.delete(`/api/surveys/${once}/permanent`).set(auth).send({ currentPassword: 'correct-horse-battery' }).expect(409);
     await http.get(`/api/surveys/${once}`).set(auth).expect(200);
   });
 
@@ -280,7 +286,10 @@ describe('survey management', () => {
         .expect(200)
     ).body;
     expect(arch.items.map((i: { id: string }) => i.id)).toEqual([id]);
-    await http.post(`/api/surveys/${id}/restore`).set(auth).expect(200);
+    // ADR 0078: restoring needs the admin's own current password.
+    expect((await http.post(`/api/surveys/${id}/restore`).set(auth).send({}).expect(400)).body.code).toBe('PASSWORD_CONFIRM_REQUIRED');
+    await http.post(`/api/surveys/${id}/restore`).set(auth).send({ currentPassword: 'nope-nope' }).expect(400);
+    await http.post(`/api/surveys/${id}/restore`).set(auth).send({ currentPassword: 'correct-horse-battery' }).expect(200);
 
     const filtered = (await http.get('/api/surveys?status=draft&sort=name&pageSize=2&page=1').set(auth).expect(200)).body;
     expect(filtered.pageSize).toBe(2);

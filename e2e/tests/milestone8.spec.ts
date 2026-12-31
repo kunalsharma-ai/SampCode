@@ -28,12 +28,12 @@ test('single sign-on, SCIM token, plan usage and disabling members', async ({ pa
   await page.getByLabel('Password').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
-  await page.getByRole('link', { name: 'Settings' }).click();
-
-  // --- Plan and usage ---
-  const plan = page.getByTestId('plan-usage');
-  await expect(plan.getByRole('heading', { name: 'Plan: Enterprise' })).toBeVisible();
-  await expect(plan.getByTestId('usage-Team members')).toContainText('1 (unlimited)');
+  // --- Plan and usage (Kunal 2026-12-30: Settings > Plan & billing, no longer on the Organization page) ---
+  await page.goto('/settings/plan');
+  await expect(page.getByTestId('plan-current-name')).toHaveText('Enterprise');
+  await expect(page.getByTestId('use-seats')).toContainText('1 of unlimited');
+  await page.goto('/settings');
+  await expect(page.getByTestId('plan-usage')).toHaveCount(0);
 
   // --- Single sign-on ---
   const sso = page.getByTestId('sso-settings');
@@ -66,8 +66,10 @@ test('single sign-on, SCIM token, plan usage and disabling members', async ({ pa
   await expect(dana).toContainText('active');
   await dana.getByRole('button', { name: 'Disable Dana Leaver' }).click();
   await expect(dana).toContainText('disabled');
+  // A disabled member frees the seat: usage counts only active members.
+  await page.goto('/settings/plan');
+  await expect(page.getByTestId('use-seats')).toContainText('1 of unlimited');
   await page.goto('/settings');
-  await expect(plan.getByTestId('usage-Team members')).toBeVisible();
 
   // --- A new person signs in with SSO and is created as a viewer ---
   idp.nextLogin = { claims: { sub: `idp-${run}`, email: `newcomer@${domain}`, name: 'Nia Newcomer' } };

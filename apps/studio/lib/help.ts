@@ -148,6 +148,17 @@ const entries = {
     how: ['Create a key, give it a clear name and copy it straight away (it is shown only once).', 'Revoke keys that are no longer used.'],
     where: 'Use it when a developer connects SampCode to another tool.',
   },
+  'page.planBilling': {
+    title: 'Plan & billing',
+    what: 'Your current plan, how much of each limit you have used so far, every plan side by side, and the invoices of your current plan.',
+    how: [
+      'Read Usage so far to see how close you are to each limit.',
+      'In Compare plans press Upgrade or Downgrade. With online billing you pay in Stripe; otherwise the change goes to your SampCode operator as a request.',
+      'A downgrade is possible only when your team members, interviewers and live surveys fit the smaller plan.',
+      'Download each invoice as a PDF from the Invoices row.',
+    ],
+    where: 'Settings › Plan & billing, for administrators.',
+  },
   'page.securityChecks': {
     title: 'Security checks',
     what: 'Checks at survey entry that turn away bots, duplicates and respondents from the wrong place: gate survey, prescreening, URL protection, geolocation, browser fingerprinting, captcha, duplicate detection, browser language, time zone, TOR and cookies.',
@@ -170,8 +181,8 @@ const entries = {
     what: 'Every archived survey in one place. Only Draft or Closed surveys can be archived; an archived survey is hidden from All surveys and its link turns everyone away. Questions and responses are kept.',
     how: [
       'Search by name, survey ID or URL ending.',
-      'Press Restore on a row (you confirm first) to put the survey back in All surveys with the status it had.',
-      'A draft that was never published or launched also has Delete permanently (you confirm first). It cannot be undone; the operation log records it.',
+      'Admins press Restore on a row and enter their own password to put the survey back in All surveys with the status it had.',
+      'A draft that was never published or launched also has Delete permanently (admins, with their own password). It cannot be undone; the operation log records it.',
     ],
     where: 'Come here to find an old survey again, bring one back, or clear out drafts nobody needs.',
   },
@@ -1046,7 +1057,7 @@ const entries = {
   'section.plan': {
     title: 'Plan',
     what: 'Your subscription and how much of it you use: members, interviewers, live surveys and completes this month.',
-    how: ['Read the meters; ask your SampCode contact or use Billing to change plan.'],
+    how: ['Read the meters; change the plan under Compare plans on this page.'],
     where: 'Check it before a big study so you do not run out of completes mid-fieldwork.',
   },
   'section.billing': {

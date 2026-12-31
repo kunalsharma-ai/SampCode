@@ -63,7 +63,11 @@ test('SAML single sign-on from the login page, and the billing panel', async ({ 
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
   await page.getByRole('link', { name: 'Settings' }).click();
 
-  await expect(page.getByTestId('billing')).toContainText('Online billing is not turned on for this SampCode installation.');
+  // Kunal 2026-12-30: billing is on Settings > Plan & billing, not on the Organization page.
+  await expect(page.getByTestId('billing')).toHaveCount(0);
+  await page.goto('/settings/plan');
+  await expect(page.getByTestId('invoices-empty')).toContainText('Online billing is not turned on for this SampCode installation');
+  await page.goto('/settings');
 
   const sso = page.getByTestId('sso-settings');
   await sso.getByRole('radio', { name: 'SAML 2.0' }).check();

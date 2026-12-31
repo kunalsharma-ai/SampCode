@@ -158,6 +158,9 @@ model Tenant {
   /// Stripe subscription status (active, trialing, past_due, canceled, ...).
   billingStatus           String?
   billingPeriodEnd        DateTime?
+  /// Settings > Plan & billing: a plan change an administrator asked for when the plan cannot be bought online,
+  /// {plan, requestedAt, requestedById, requestedByName, requestedByEmail}. Cleared when the super admin changes the plan.
+  planChangeRequest       Json?
   /// Quantum Design System: the organization's default appearance for members who have not chosen their own.
   appearanceDefaults      Json            @default("{}")
   /// Blueprint phase 5: saved workspace presets, [{id, name, appearance, modules}], shared with members.

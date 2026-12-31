@@ -14,7 +14,7 @@ import { ApiKeys } from '@/components/ApiKeys';
 import { canDo } from '@/lib/permissions';
 import { Webhooks } from '@/components/Webhooks';
 import { DataGovernance } from '@/components/DataGovernance';
-import { Billing, PlanUsage, ScimSettings, SsoSettings } from '@/components/Identity';
+import { ScimSettings, SsoSettings } from '@/components/Identity';
 import { PageHeader } from '@/components/neon/PageHeader';
 import { KeyRound, Settings } from 'lucide-react';
 import { InfoTip } from '@/components/neon/InfoTip';
@@ -312,8 +312,7 @@ export default function SettingsPage() {
         </section>
 
         <DataGovernance />
-        <PlanUsage />
-        <Billing />
+        {/* Kunal 2026-12-30: the plan and billing moved to their own section, Settings › Plan & billing. */}
         <section className="panel stack" data-testid="team-moved">
           <h2 style={{ margin: 0 }}>Users and permissions</h2>
           <p className="muted small" style={{ margin: 0 }}>

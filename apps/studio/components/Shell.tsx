@@ -77,6 +77,7 @@ function navFor(me: Me | null): NavItem[] {
   // operation log (was "Audit log") and archived surveys stay under Settings only.
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/users', label: 'Users & permissions', icon: UserCog });
   const viewSettings = [
+    '/settings/plan',
     '/settings/appearance',
     '/settings/email',
     '/settings/security',
