@@ -7,7 +7,7 @@
  * - Skip button (and Escape or Enter) ends it at once. The person can switch it off in Settings >
  *   Application view settings > Welcome animation (`Appearance.intro`).
  * - Reduced motion or Animation "off": a calm 1.6-second fade with the same words, no movement.
- * - Automated browsers (end-to-end tests, `navigator.webdriver`) skip it so they are never covered.
+ * - Automated browsers (end-to-end tests: `navigator.webdriver` or a headless browser) skip it so they are never covered.
  * - Visual only: it sits above the page while the page loads behind it; nothing waits for it.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -58,7 +58,7 @@ export function WelcomeIntro({ name, organization }: { name?: string; organizati
     if (!name) return;
     if (!takeIntroFlag()) return;
     if (appearance.intro === false) return;
-    if (typeof navigator !== 'undefined' && navigator.webdriver) return;
+    if (typeof navigator !== 'undefined' && (navigator.webdriver || /HeadlessChrome/.test(navigator.userAgent))) return;
     setWhen(moment(new Date()));
     setShow(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
