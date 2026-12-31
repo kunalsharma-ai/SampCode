@@ -37,4 +37,3 @@ export function sectionFor(path: string): SectionId {
   for (const [prefix, id] of PREFIXES) if (path === prefix || path.startsWith(`${prefix}/`)) return id;
   return 'dashboard';
 }
-
