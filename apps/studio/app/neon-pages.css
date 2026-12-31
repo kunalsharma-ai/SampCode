@@ -2049,6 +2049,23 @@ input.nx-rule-message {
   padding: 4px 10px;
   font-size: 0.85rem;
 }
+/* Security checks tab: the open vendor override sits in its own box under the vendor list. */
+.sec-vendor-editor {
+  padding: 14px 16px;
+  border: 1px solid var(--q-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--q-accent) 4%, transparent);
+}
+.sec-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  line-height: 0;
+}
+.sec-vendor-list tr[aria-selected='true'] > td {
+  background: color-mix(in srgb, var(--q-accent) 8%, transparent);
+}
 /* A check whose setup is missing (IPinfo): greyed out, On cannot be chosen until the setup is done. */
 .sec-unavailable .sec-label > svg,
 .sec-unavailable .sec-label strong,
