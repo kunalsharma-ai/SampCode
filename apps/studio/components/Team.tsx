@@ -5,6 +5,8 @@
  * viewers and interviewers an access period that ends on its own. Changes apply to the member's next request.
  * ADR 0084: team members (administrators and programmers, with the grid) and viewers or interviewers (surveys and an
  * access period, no grid) are added in two separate forms.
+ * ADR 0091: "sales person" is a choice in the role lists. It is stored as a programmer marked as sales person
+ * (User.salesPerson, ADR 0089), and a new sales person starts with the sales person pages in the grid.
  */
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
@@ -59,15 +61,41 @@ interface SurveyOption {
   status: string;
 }
 
-const ROLE_HELP: Record<Role, string> = {
+/**
+ * ADR 0091: the role as picked on this page. "Sales person" (SALES) is a programmer marked as sales person; an
+ * administrator marked as sales person before ADR 0091 shows as ADMIN_SALES ("admin (sales person)").
+ */
+type RolePick = Role | 'SALES' | 'ADMIN_SALES';
+
+const ROLE_HELP: Record<RolePick, string> = {
   ADMIN: 'everything, including settings and team',
+  ADMIN_SALES: 'everything, and can be picked as the sales person of client companies and in the Reports filters',
   PROGRAMMER: 'builds, publishes and reviews surveys',
+  SALES:
+    'picked as the sales person of client companies and in the Reports filters; starts with the sales person pages (dashboard, surveys and analysis to look at, clients, invoices and Reports), which you can change',
   VIEWER: 'an outside person who only sees the live status of the surveys you tick',
   INTERVIEWER: 'the SampCode mobile app (My surveys, with voice recording) and the offline CAPI app, for surveys assigned to them',
 };
 
+const PICK_LABEL: Record<RolePick, string> = {
+  ADMIN: 'admin',
+  ADMIN_SALES: 'admin (sales person)',
+  PROGRAMMER: 'programmer',
+  SALES: 'sales person',
+  VIEWER: 'viewer',
+  INTERVIEWER: 'interviewer',
+};
+/** ADR 0091: the choices of a member's role list; "admin (sales person)" only for a member who already is one. */
+const MEMBER_PICKS = ['ADMIN', 'PROGRAMMER', 'SALES', 'VIEWER', 'INTERVIEWER'] as const satisfies readonly RolePick[];
+/** A member's role as this page shows it. */
+const pickOf = (m: { role: Role; salesPerson?: boolean }): RolePick =>
+  m.salesPerson && m.role === 'PROGRAMMER' ? 'SALES' : m.salesPerson && m.role === 'ADMIN' ? 'ADMIN_SALES' : m.role;
+/** The stored role of a pick. */
+const roleOf = (p: RolePick): Role => (p === 'SALES' ? 'PROGRAMMER' : p === 'ADMIN_SALES' ? 'ADMIN' : p);
+const salesPick = (p: RolePick) => p === 'SALES' || p === 'ADMIN_SALES';
+
 /** ADR 0084: roles added with "Add a team member" (permission grid) and with "Add a viewer or interviewer" (no grid). */
-const TEAM_ROLES = ['ADMIN', 'PROGRAMMER'] as const;
+const TEAM_ROLES = ['ADMIN', 'PROGRAMMER', 'SALES'] as const;
 const GUEST_ROLES = ['VIEWER', 'INTERVIEWER'] as const;
 type TeamRole = (typeof TEAM_ROLES)[number];
 type GuestRole = (typeof GUEST_ROLES)[number];
@@ -79,8 +107,6 @@ const listRole = (role: Role) => role === 'VIEWER' || role === 'INTERVIEWER';
 const scoped = (role: Role) => role === 'PROGRAMMER';
 /** Roles with a permissions grid (ADR 0072). Viewers have none (ADR 0080): they only see survey status. */
 const gridRole = (role: Role) => role === 'PROGRAMMER';
-/** ADR 0089: only studio members (admins and programmers) can be sales people. */
-const salesRole = (role: Role) => role === 'ADMIN' || role === 'PROGRAMMER';
 /** Roles with an access period (ADR 0072). */
 const periodRole = (role: Role) => role === 'VIEWER' || role === 'INTERVIEWER';
 
@@ -89,6 +115,8 @@ const forRole = (g: Grid, role: Role): Grid =>
   role === 'VIEWER' ? (Object.fromEntries(OPTION_DEFS.map((o) => [o.key, g[o.key].filter((a) => a === 'view')])) as Grid) : g;
 /** Full access for the role: everything for a programmer, Access to every option for a viewer. */
 const fullFor = (role: Role) => forRole(fullGrid(), role);
+/** ADR 0091: where the grid of a new team member starts: the sales person pages for a sales person, else full access. */
+const startGrid = (pick: RolePick) => (pick === 'SALES' ? salesGrid() : fullFor(roleOf(pick)));
 
 /** The grid as the API stores it: null when it is the role's full access. */
 const toBody = (g: Grid, role: Role): Grid | null => {
@@ -101,7 +129,20 @@ const toBody = (g: Grid, role: Role): Grid | null => {
  * The permissions grid of one member (or of the new member form): one row per option with Access, Edit and
  * Delete, "Full" per row, and full access or no access for everything in one click.
  */
-export function PermissionGrid({ value, onChange, role, who }: { value: Grid; onChange: (next: Grid) => void; role: Role; who: string }) {
+export function PermissionGrid({
+  value,
+  onChange,
+  role,
+  who,
+  sales = false,
+}: {
+  value: Grid;
+  onChange: (next: Grid) => void;
+  role: Role;
+  who: string;
+  /** ADR 0091: a sales person's grid offers "Sales person pages" to go back to where a new sales person starts. */
+  sales?: boolean;
+}) {
   const viewer = role === 'VIEWER';
   const usable = (key: OptionKey, a: (typeof ACTIONS)[number]) =>
     OPTION_DEFS.find((o) => o.key === key)!.actions.includes(a) && !(viewer && a !== 'view');
@@ -117,7 +158,7 @@ export function PermissionGrid({ value, onChange, role, who }: { value: Grid; on
         <button type="button" onClick={() => onChange(emptyGrid())} data-testid="grid-no-access">
           No access
         </button>
-        {viewer ? null : (
+        {viewer || !sales ? null : (
           <button
             type="button"
             onClick={() => onChange(salesGrid())}
@@ -366,7 +407,6 @@ export function Team() {
     role: 'PROGRAMMER' as TeamRole,
     projectScope: 'ALL' as Scope,
     grid: fullGrid(),
-    salesPerson: false,
   });
   // ADR 0084: viewers and interviewers are added in their own form: surveys and an access period, no grid.
   const [guest, setGuest] = useState({
@@ -391,7 +431,7 @@ export function Team() {
   const [error, setError] = useState<unknown>(null);
   const [note, setNote] = useState<string | null>(null);
   // ADR 0076: the role change waiting for the admin's password confirmation.
-  const [roleChange, setRoleChange] = useState<{ m: Member; role: Role } | null>(null);
+  const [roleChange, setRoleChange] = useState<{ m: Member; pick: RolePick } | null>(null);
   const [resetLink, setResetLink] = useState<{ name: string; url: string; expiresAt: string; emailed: boolean } | null>(null);
 
   const load = useCallback(async () => {
@@ -433,11 +473,24 @@ export function Team() {
     }
   };
 
-  /** ADR 0076: saves a role change with the admin's own password; throws so the dialog can show a wrong password. */
-  const saveRole = async (m: Member, role: Role, currentPassword: string) => {
-    await api(`/users/${m.id}`, { method: 'PATCH', body: { role, currentPassword } });
+  /**
+   * ADR 0076: saves a role change with the admin's own password; throws so the dialog can show a wrong password.
+   * ADR 0091: "sales person" is a programmer marked as sales person; becoming one starts the grid at the sales person pages.
+   */
+  const saveRole = async (m: Member, pick: RolePick, currentPassword: string) => {
+    const role = roleOf(pick);
+    const becomesSales = pick === 'SALES' && pickOf(m) !== 'SALES';
+    await api(`/users/${m.id}`, {
+      method: 'PATCH',
+      body: {
+        role,
+        salesPerson: salesPick(pick),
+        currentPassword,
+        ...(becomesSales ? { access: toBody(salesGrid(), 'PROGRAMMER') } : {}),
+      },
+    });
     setRoleChange(null);
-    setNote(`Changed ${m.name}'s role from ${m.role.toLowerCase()} to ${role.toLowerCase()}. It applies to their next action.`);
+    setNote(`Changed ${m.name}'s role from ${PICK_LABEL[pickOf(m)]} to ${PICK_LABEL[pick]}. It applies to their next action.`);
     await load();
     // ADR 0080: a new viewer needs the surveys they may see, so their list opens at once (ADR 0082: interviewers too).
     if (listRole(role)) setEditing({ id: m.id, kind: 'surveys', surveyIds: m.surveyIds ?? [] });
@@ -504,35 +557,24 @@ export function Team() {
                     <td className="mono small">{m.email}</td>
                     <td>
                       {self ? (
-                        <span className="badge">{m.role.toLowerCase()} (you)</span>
+                        <span className="badge">{PICK_LABEL[pickOf(m)]} (you)</span>
                       ) : (
                         <select
                           aria-label={`Role of ${m.name}`}
-                          value={m.role}
+                          value={pickOf(m)}
                           onChange={(e) => {
                             setError(null);
                             setNote(null);
-                            if (e.target.value !== m.role) setRoleChange({ m, role: e.target.value as Role });
+                            if (e.target.value !== pickOf(m)) setRoleChange({ m, pick: e.target.value as RolePick });
                           }}
                         >
-                          {(Object.keys(ROLE_HELP) as Role[]).map((r) => (
+                          {(pickOf(m) === 'ADMIN_SALES' ? (['ADMIN_SALES', ...MEMBER_PICKS] as RolePick[]) : MEMBER_PICKS).map((r) => (
                             <option key={r} value={r}>
-                              {r.toLowerCase()}
+                              {PICK_LABEL[r]}
                             </option>
                           ))}
                         </select>
                       )}
-                      {salesRole(m.role) ? (
-                        <label className="check small sc-sales-flag" data-testid="member-sales-person">
-                          <input
-                            type="checkbox"
-                            checked={!!m.salesPerson}
-                            aria-label={`${m.name} is a sales person`}
-                            onChange={(e) => void change(m, { salesPerson: e.target.checked })}
-                          />
-                          Sales person
-                        </label>
-                      ) : null}
                     </td>
                     <td>
                       {listRole(m.role) ? (
@@ -657,6 +699,7 @@ export function Team() {
                             <PermissionGrid
                               who={m.name}
                               role={m.role}
+                              sales={!!m.salesPerson}
                               value={open.grid}
                               onChange={(grid) => setEditing({ ...open, grid })}
                             />
@@ -716,21 +759,26 @@ export function Team() {
           message={
             <div className="stack" style={{ gap: 6 }} data-testid="role-change-summary">
               <span>
-                {roleChange.m.name} ({roleChange.m.email}) goes from <strong>{roleChange.m.role.toLowerCase()}</strong> to{' '}
-                <strong>{roleChange.role.toLowerCase()}</strong>: {ROLE_HELP[roleChange.role]}.
+                {roleChange.m.name} ({roleChange.m.email}) goes from <strong>{PICK_LABEL[pickOf(roleChange.m)]}</strong> to{' '}
+                <strong>{PICK_LABEL[roleChange.pick]}</strong>: {ROLE_HELP[roleChange.pick]}.
               </span>
-              {gridRole(roleChange.m.role) && !gridRole(roleChange.role) && roleChange.m.access ? (
+              {gridRole(roleChange.m.role) && !gridRole(roleOf(roleChange.pick)) && roleChange.m.access ? (
                 <span>Their per-option permissions are removed.</span>
               ) : null}
+              {roleChange.pick === 'SALES' ? (
+                <span>Their permissions are set to the sales person pages. Change them after with Permissions.</span>
+              ) : pickOf(roleChange.m) === 'SALES' && roleChange.pick === 'PROGRAMMER' ? (
+                <span>Their permissions stay as they are, and they are no longer offered as a sales person on client companies.</span>
+              ) : null}
               {periodRole(roleChange.m.role) &&
-              !periodRole(roleChange.role) &&
+              !periodRole(roleOf(roleChange.pick)) &&
               (roleChange.m.accessStartsAt || roleChange.m.accessExpiresAt) ? (
                 <span>Their access period is removed.</span>
               ) : null}
               <span>Enter your own password to confirm.</span>
             </div>
           }
-          onConfirm={(pw) => saveRole(roleChange.m, roleChange.role, pw)}
+          onConfirm={(pw) => saveRole(roleChange.m, roleChange.pick, pw)}
           onCancel={() => setRoleChange(null)}
           onError={(e) => {
             setRoleChange(null);
@@ -770,16 +818,19 @@ export function Team() {
           setTeamError(null);
           setNote(null);
           try {
-            const { grid, salesPerson, ...rest } = form;
+            const { grid, role: pick, ...rest } = form;
+            const role = roleOf(pick);
             const m = await api<Member>('/users', {
               body: {
                 ...rest,
-                ...(salesPerson ? { salesPerson: true } : {}),
-                ...(gridRole(rest.role) ? { access: toBody(grid, rest.role) } : {}),
+                role,
+                // ADR 0091: a sales person is a programmer marked as sales person.
+                ...(pick === 'SALES' ? { salesPerson: true } : {}),
+                ...(gridRole(role) ? { access: toBody(grid, role) } : {}),
               },
             });
             setNote(`Added ${m.email}`);
-            setForm({ ...form, name: '', email: '', password: '', grid: fullFor(form.role), salesPerson: false });
+            setForm({ ...form, name: '', email: '', password: '', grid: startGrid(form.role) });
             await load();
           } catch (err) {
             setTeamError(err);
@@ -788,7 +839,7 @@ export function Team() {
       >
         <strong className="small">Add a team member</strong>
         <span className="muted small">
-          Administrators and programmers. To add an outside viewer or a field interviewer, use the form below.
+          Administrators, programmers and sales people. To add an outside viewer or a field interviewer, use the form below.
         </span>
         <div className="row" style={{ flexWrap: 'wrap' }}>
           <label className="field">
@@ -816,17 +867,18 @@ export function Team() {
               value={form.role}
               onChange={(e) => {
                 const role = e.target.value as TeamRole;
-                setForm({ ...form, role, grid: role === 'PROGRAMMER' && form.salesPerson ? salesGrid() : fullFor(role) });
+                // ADR 0091: a sales person starts with the sales person pages ticked below; every cell can still change.
+                setForm({ ...form, role, grid: startGrid(role) });
               }}
             >
               {TEAM_ROLES.map((r) => (
                 <option key={r} value={r}>
-                  {r.toLowerCase()}
+                  {PICK_LABEL[r]}
                 </option>
               ))}
             </select>
           </label>
-          {scoped(form.role) ? (
+          {scoped(roleOf(form.role)) ? (
             <label className="field">
               Survey access
               <select
@@ -840,32 +892,11 @@ export function Team() {
             </label>
           ) : null}
         </div>
-        {salesRole(form.role) ? (
-          <label className="check small" data-testid="new-member-sales-person">
-            <input
-              type="checkbox"
-              checked={form.salesPerson}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  salesPerson: e.target.checked,
-                  // A new programmer who sells starts with the sales person pages; every cell can still change.
-                  ...(form.role === 'PROGRAMMER' ? { grid: e.target.checked ? salesGrid() : fullFor(form.role) } : {}),
-                })
-              }
-            />
-            Sales person{' '}
-            <span className="muted">
-              (picked on client companies and in the Reports filters
-              {form.role === 'PROGRAMMER' ? '; the page permissions below start with the sales person pages' : ''})
-            </span>
-          </label>
-        ) : null}
-        {gridRole(form.role) ? (
-          <PermissionGrid who="the new member" role={form.role} value={form.grid} onChange={(grid) => setForm({ ...form, grid })} />
+        {gridRole(roleOf(form.role)) ? (
+          <PermissionGrid who="the new member" role={roleOf(form.role)} value={form.grid} onChange={(grid) => setForm({ ...form, grid })} />
         ) : null}
         <p className="muted small" style={{ margin: 0 }}>
-          {form.role.toLowerCase()}: {ROLE_HELP[form.role]}.{' '}
+          {PICK_LABEL[form.role]}: {ROLE_HELP[form.role]}.{' '}
           {form.role === 'ADMIN' ? 'Administrators always have full access, so there are no permissions to set. ' : ''}Passwords need at
           least 10 characters; share them privately.
         </p>

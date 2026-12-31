@@ -51,7 +51,10 @@ const updateSchema = z
     projectScope: z.enum(['ALL', 'ASSIGNED']).optional(),
     /** Disable (true) or re-enable (false) the member. Disabled members cannot sign in. */
     disabled: z.boolean().optional(),
-    /** ADR 0089: mark or unmark an admin or programmer as a sales person. */
+    /**
+     * ADR 0089: mark or unmark an admin or programmer as a sales person. ADR 0091: the studio shows this as the
+     * "sales person" role, so a change needs `currentPassword` like a role change.
+     */
     salesPerson: z.boolean().optional(),
     /** ADR 0072: what a programmer or viewer may do per option; null = full access. */
     access: accessSchema.optional(),
@@ -62,7 +65,7 @@ const updateSchema = z
     accessExpiresAt: dateSchema.optional(),
     /** ADR 0080: replace the surveys a viewer may watch. */
     surveyIds: surveyIdsSchema.optional(),
-    /** ADR 0076: the admin's own current password, needed when `role` changes. Never stored or logged. */
+    /** ADR 0076: the admin's own current password, needed when `role` (or, ADR 0091, `salesPerson`) changes. Never stored or logged. */
     currentPassword: currentPasswordField,
   })
   .refine(
@@ -285,13 +288,15 @@ export class UsersController {
     if (!before) throw new NotFoundException('Member not found');
     if (id === user.id && input.role && input.role !== 'ADMIN') throw new BadRequestException('You cannot remove your own admin role');
     if (id === user.id && input.disabled) throw new BadRequestException('You cannot disable yourself');
-    // ADR 0076: a role change is confirmed with the admin's own current password (checked before anything else changes).
-    if (input.role && input.role !== before.role) await assertCurrentPassword(this.prisma, user, input.currentPassword, 'Changing a role');
     const role = input.role ?? before.role;
-    const projectScope = scopeFor(role, input.projectScope ?? before.projectScope);
     if (input.salesPerson && !salesRole(role)) throw new BadRequestException('Only admins and programmers can be sales people');
     // A sales person who becomes a viewer or interviewer stops being one.
     const salesPerson = salesRole(role) ? (input.salesPerson ?? before.salesPerson) : false;
+    // ADR 0091: "sales person" is a role on Users & permissions, so becoming or stopping being one is a role change too.
+    const roleChanged = role !== before.role || (input.salesPerson !== undefined && salesPerson !== before.salesPerson);
+    // ADR 0076: a role change is confirmed with the admin's own current password (checked before anything else changes).
+    if (roleChanged) await assertCurrentPassword(this.prisma, user, input.currentPassword, 'Changing a role');
+    const projectScope = scopeFor(role, input.projectScope ?? before.projectScope);
     const disabledAt = input.disabled === undefined ? before.disabledAt : input.disabled ? (before.disabledAt ?? new Date()) : null;
     // The grid belongs to programmers and viewers; a role change keeps it only while it still applies.
     const picked = pickedGrid(input);
@@ -330,10 +335,12 @@ export class UsersController {
           ? input.disabled
             ? 'user.disable'
             : 'user.enable'
-          : picked !== undefined
-            ? 'user.permissions_update'
-            : input.salesPerson !== undefined && input.role === undefined && input.projectScope === undefined
-              ? 'user.sales_person_update'
+          : roleChanged
+            ? role !== before.role
+              ? 'user.update'
+              : 'user.sales_person_update'
+            : picked !== undefined
+              ? 'user.permissions_update'
               : input.accessStartsAt !== undefined || input.accessExpiresAt !== undefined
                 ? 'user.access_period_update'
                 : 'user.update',
