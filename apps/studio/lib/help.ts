@@ -180,9 +180,10 @@ const entries = {
   },
   'page.archived': {
     title: 'Archived surveys',
-    what: 'Every archived survey in one place. Only Draft or Closed surveys can be archived; an archived survey is hidden from All surveys and its link turns everyone away. Questions and responses are kept.',
+    what: 'Every archived survey in one place. Only Draft or Closed surveys can be archived; an archived survey is hidden from All surveys, cannot be opened or viewed, and its link turns everyone away. Questions and responses are kept.',
     how: [
       'Search by name, survey ID or URL ending.',
+      'To view an archived survey, restore it first: it opens again from All surveys.',
       'Admins press Restore on a row and enter their own password to put the survey back in All surveys with the status it had.',
       'A draft that was never published or launched also has Delete permanently (admins, with their own password). It cannot be undone; the operation log records it.',
     ],

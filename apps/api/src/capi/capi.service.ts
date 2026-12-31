@@ -13,6 +13,7 @@ import type { RedirectStatus } from '@zapx/redirect-core';
 import type { AuthUser } from '../auth/auth.types';
 import { type QualityService } from '../quality/quality.service';
 import { type CaptureService } from '../captures/capture.service';
+import { assertNotArchived } from '../surveys/archived';
 
 export interface UploadedInterview {
   clientId: string;
@@ -81,6 +82,7 @@ export class CapiService {
   private async survey(user: AuthUser, surveyId: string) {
     const s = await this.prisma.survey.findFirst({ where: { id: surveyId, ...this.access.surveys(user) } });
     if (!s) throw new NotFoundException('Survey not found');
+    assertNotArchived(s);
     return s;
   }
 
@@ -136,7 +138,12 @@ export class CapiService {
   /** Everything the offline app needs: the live version of each assigned survey, with its presentation. */
   async package(user: AuthUser) {
     const list = await this.prisma.capiAssignment.findMany({
-      where: { interviewerId: user.id, tenantId: user.tenantId, active: true, survey: { deletedAt: null, liveVersionId: { not: null } } },
+      where: {
+        interviewerId: user.id,
+        tenantId: user.tenantId,
+        active: true,
+        survey: { deletedAt: null, archivedAt: null, liveVersionId: { not: null } },
+      },
       include: { survey: true },
       orderBy: { createdAt: 'asc' },
     });

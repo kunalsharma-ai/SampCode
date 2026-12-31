@@ -28,6 +28,7 @@ import {
   type RuleInput,
 } from './automation-rules';
 import { claim } from '../common/mongo-compat';
+import { assertNotArchived } from '../surveys/archived';
 
 const BATCH = 50;
 const MAX_RECIPIENTS = 50;
@@ -91,13 +92,17 @@ export class AutomationService {
 
   private async checkSurvey(user: AuthUser, surveyId: string | null) {
     if (!surveyId) return;
-    const s = await this.prisma.survey.findFirst({ where: { id: surveyId, ...this.access.surveys(user) }, select: { id: true } });
+    const s = await this.prisma.survey.findFirst({
+      where: { id: surveyId, ...this.access.surveys(user) },
+      select: { id: true, archivedAt: true },
+    });
     if (!s) throw new NotFoundException('Survey not found');
+    assertNotArchived(s);
   }
 
   async surveys(user: AuthUser) {
     const rows = await this.prisma.survey.findMany({
-      where: this.access.surveys(user),
+      where: { ...this.access.surveys(user), archivedAt: null },
       select: { id: true, name: true, status: true, project: { select: { name: true } } },
       orderBy: { createdAt: 'desc' },
       take: 500,
