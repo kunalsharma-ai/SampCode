@@ -1010,7 +1010,8 @@ const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #2f5be
 
 /** Logos are embedded as small data URLs (PNG, JPEG or WebP only; SVG can carry script). */
 export const LOGO_MAX_BYTES = 200_000;
-const logoDataUrl = z
+/** Exported for company logos too (Kunal 2026-12-31). */
+export const logoDataUrl = z
   .string()
   .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/, 'Logo must be a PNG, JPEG or WebP image')
   .refine((v) => Math.floor(((v.length - v.indexOf(',') - 1) * 3) / 4) <= LOGO_MAX_BYTES, 'Logo must be 200 KB or smaller');
