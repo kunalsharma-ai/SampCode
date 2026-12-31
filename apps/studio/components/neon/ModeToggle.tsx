@@ -8,7 +8,7 @@
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Check, ChevronDown, Monitor, Moon, Settings2, Sun, type LucideIcon } from 'lucide-react';
-import type { ThemeMode } from '@zapx/quantum';
+import { PRESETS, SIGNATURE_PRESET_IDS, type ThemeMode } from '@zapx/quantum';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 
 const MODES: Array<{ mode: ThemeMode; label: string; hint: string; icon: LucideIcon }> = [
@@ -112,6 +112,30 @@ export function ModeToggle() {
                     </span>
                   </span>
                   {on ? <Check size={15} aria-hidden className="nx-mode-check" /> : null}
+                </button>
+              );
+            })}
+          </div>
+          {/* 2026-12-31 redesign: the eight signature themes, one click away. */}
+          <div className="au-theme-quick" role="radiogroup" aria-label="Theme" data-testid="quick-themes">
+            {SIGNATURE_PRESET_IDS.map((id) => {
+              const p = PRESETS[id];
+              const on = appearance.preset === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  aria-label={p.name}
+                  title={p.name}
+                  className={`au-theme-dot${on ? ' on' : ''}`}
+                  style={{
+                    background: `linear-gradient(135deg, ${p.accents[0]}, ${p.accents[2]} 55%, ${p.accents[1]})`,
+                  }}
+                  onClick={() => update({ preset: id })}
+                >
+                  {on ? <Check size={13} aria-hidden /> : null}
                 </button>
               );
             })}

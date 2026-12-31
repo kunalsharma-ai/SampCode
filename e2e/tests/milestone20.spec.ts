@@ -31,9 +31,11 @@ test('security headers, weak passwords and sign out everywhere', async ({ page, 
   await page.getByLabel('Your name').fill('E2E Admin');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('password123');
+  await page.getByLabel('Type it again').fill('password123');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByText(/too common/)).toBeVisible();
   await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Type it again').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 

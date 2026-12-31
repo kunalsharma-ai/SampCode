@@ -1,0 +1,2759 @@
+/*
+ * SampCode Aurora design layer (2026-12-31 UI redesign). Loaded last, so it refines every earlier
+ * stylesheet without touching any screen's markup or behaviour. Built only on Quantum tokens (--q-*)
+ * from the theme engine, so all theme presets, light and dark, high contrast and reduced motion work.
+ *
+ *   1. Tokens: type scale, radii, elevation, motion curves, section colours
+ *   2. Page backdrop: multicolour aurora light
+ *   3. Surfaces, buttons, inputs, tables
+ *   4. Overlays: dropdowns, dialogs, toasts
+ *   5. Motion: page entrance, staggered cards, theme switch
+ *
+ * Section colours (--sec-a / --sec-b) are decorative only: icons, ribbons and glows. Text never sits
+ * on them, so contrast stays with the theme engine's checked tokens.
+ */
+
+/* ---------------------------------------------------------------- 1. Tokens */
+:root {
+  --radius: 14px;
+  --radius-sm: 10px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --q-text-2xl: clamp(22px, 1.4vw + 12px, 28px);
+  --q-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --q-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --au-hairline: color-mix(in srgb, var(--q-text) 9%, transparent);
+  --au-hairline-strong: color-mix(in srgb, var(--q-accent) 34%, var(--q-border));
+  --au-lift: 0 1px 0 0 color-mix(in srgb, #fff 7%, transparent) inset, 0 24px 48px -28px color-mix(in srgb, var(--q-accent) 55%, #000);
+  --au-lift-hover:
+    0 1px 0 0 color-mix(in srgb, #fff 9%, transparent) inset, 0 30px 60px -26px color-mix(in srgb, var(--q-accent) 70%, #000);
+  /* Default section colours: the theme's own. Each area below mixes in its own hue. */
+  --sec-a: var(--q-accent);
+  --sec-b: var(--q-accent-3);
+}
+[data-q-scheme='light'] {
+  --au-lift: 0 1px 2px rgb(16 24 40 / 0.05), 0 18px 40px -24px color-mix(in srgb, var(--q-accent) 38%, rgb(16 24 40 / 0.4));
+  --au-lift-hover: 0 2px 4px rgb(16 24 40 / 0.06), 0 26px 50px -24px color-mix(in srgb, var(--q-accent) 48%, rgb(16 24 40 / 0.45));
+}
+
+/* Each area of the application has its own pair of colours, blended with the active theme. */
+[data-section='dashboard'] {
+  --sec-a: var(--q-accent);
+  --sec-b: var(--q-accent-3);
+}
+[data-section='surveys'] {
+  --sec-a: color-mix(in oklab, #6366f1 60%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #22d3ee 60%, var(--q-accent-3));
+}
+[data-section='companies'] {
+  --sec-a: color-mix(in oklab, #0ea5e9 60%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #14b8a6 60%, var(--q-accent-3));
+}
+[data-section='library'] {
+  --sec-a: color-mix(in oklab, #f59e0b 60%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #ec4899 60%, var(--q-accent-2));
+}
+[data-section='calls'] {
+  --sec-a: color-mix(in oklab, #10b981 60%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #22d3ee 60%, var(--q-accent-3));
+}
+[data-section='automation'] {
+  --sec-a: color-mix(in oklab, #8b5cf6 60%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #06b6d4 60%, var(--q-accent-3));
+}
+[data-section='reports'] {
+  --sec-a: color-mix(in oklab, #f97316 60%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #eab308 60%, var(--q-accent-2));
+}
+[data-section='users'] {
+  --sec-a: color-mix(in oklab, #ec4899 60%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #8b5cf6 60%, var(--q-accent-2));
+}
+[data-section='settings'] {
+  --sec-a: color-mix(in oklab, #64748b 50%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #6366f1 55%, var(--q-accent-3));
+}
+[data-section='support'] {
+  --sec-a: color-mix(in oklab, #14b8a6 60%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #a3e635 55%, var(--q-accent-3));
+}
+[data-section='super-admin'] {
+  --sec-a: color-mix(in oklab, #ef4444 60%, var(--q-accent));
+  --sec-b: color-mix(in oklab, #f59e0b 60%, var(--q-accent-2));
+}
+[data-q-contrast='high'] [data-section],
+[data-q-contrast='high'][data-section] {
+  --sec-a: var(--q-accent);
+  --sec-b: var(--q-accent);
+}
+
+/* ---------------------------------------------------------------- 2. Page backdrop */
+html,
+body {
+  font-feature-settings: 'cv11', 'ss01', 'ss03';
+  text-rendering: optimizeLegibility;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+h1 {
+  font-weight: 720;
+  letter-spacing: -0.028em;
+}
+h2 {
+  font-weight: 660;
+  letter-spacing: -0.015em;
+}
+p {
+  text-wrap: pretty;
+}
+
+/*
+ * Four soft colour fields (the theme's accents) plus a faint grain of light dots. Fixed and painted
+ * once; the slow drift is a transform on a separate layer, so scrolling never repaints it.
+ */
+body::before {
+  background:
+    radial-gradient(55vw 60vh at 0% 0%, var(--q-mesh-1), transparent 70%),
+    radial-gradient(45vw 55vh at 100% 6%, var(--q-mesh-2), transparent 70%),
+    radial-gradient(60vw 55vh at 60% 112%, var(--q-mesh-3), transparent 72%),
+    radial-gradient(40vw 40vh at 18% 92%, var(--q-mesh-4, transparent), transparent 70%);
+}
+body::after {
+  content: '';
+  position: fixed;
+  inset: -20vmax;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.55;
+  background:
+    radial-gradient(30vmax 22vmax at 70% 30%, var(--q-mesh-2), transparent 70%),
+    radial-gradient(26vmax 20vmax at 25% 65%, var(--q-mesh-4, transparent), transparent 70%);
+  animation: au-drift 38s var(--q-ease-in-out) infinite alternate;
+  will-change: transform;
+}
+[data-q-motion='off'] body::after,
+[data-q-motion='subtle'] body::after,
+[data-q-contrast='high'] body::after {
+  animation: none;
+}
+[data-q-contrast='high'] body::after {
+  display: none;
+}
+@keyframes au-drift {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(-6vmax, 4vmax, 0) rotate(8deg);
+  }
+}
+
+/* Gradient text helpers. */
+.au-aurora-text {
+  background: var(--q-gradient-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---------------------------------------------------------------- 3. Surfaces */
+.panel {
+  border-color: var(--au-hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--au-lift);
+  transition:
+    box-shadow var(--q-dur-base) var(--q-ease),
+    border-color var(--q-dur-base) var(--q-ease),
+    transform var(--q-dur-base) var(--q-ease-out);
+}
+/* A thin light line along the top edge of each panel: the "glass" catching light. */
+.panel:not(.nx-hero, .nx-auth-card) {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--sec-a) 6%, transparent), transparent 120px);
+}
+[data-q-contrast='high'] .panel {
+  background-image: none;
+}
+
+/* Cards that are links or dashboard cards lift a little on hover. */
+.nx-card:hover,
+a.panel:hover,
+.nx-kpi:hover {
+  box-shadow: var(--au-lift-hover);
+  border-color: var(--au-hairline-strong);
+}
+
+/* Primary buttons: a light sweep runs across on hover. */
+:where(button, .btn).primary {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  letter-spacing: 0.005em;
+}
+:where(button, .btn).primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.28) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0ms;
+  pointer-events: none;
+}
+:where(button, .btn).primary:hover:not(:disabled)::after {
+  transform: translateX(120%);
+  transition: transform calc(var(--q-dur-slow) * 2.4) var(--q-ease-out);
+}
+[data-q-contrast='high'] :where(button, .btn).primary::after {
+  display: none;
+}
+:where(button:not([class*='zx-']), .btn):focus-visible {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--q-focus) 25%, transparent);
+}
+
+/* Inputs: soft glow ring on focus. */
+input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']):focus,
+select:focus,
+textarea:focus {
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--q-accent) 22%, transparent),
+    0 6px 18px -10px color-mix(in srgb, var(--q-accent) 60%, transparent);
+}
+
+/* Tables: rows highlight with the section colour. */
+table.data tbody tr {
+  transition: background-color var(--q-dur-fast) var(--q-ease);
+}
+table.data tbody tr:hover {
+  background: color-mix(in srgb, var(--sec-a) 7%, transparent);
+}
+
+/* Scrollbars that match the theme. */
+* {
+  scrollbar-color: color-mix(in srgb, var(--q-text) 22%, transparent) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--q-text) 20%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--q-accent) 55%, transparent);
+}
+
+/* Long words, links and numbers wrap instead of overflowing their box. */
+.panel,
+.nx-card,
+td,
+th,
+li,
+dd {
+  overflow-wrap: break-word;
+}
+td.num,
+th.num,
+.mono {
+  overflow-wrap: normal;
+}
+
+/* ---------------------------------------------------------------- 4. Overlays */
+.nx-modal,
+[role='dialog'].nx-confirm,
+.nx-mode-panel,
+.nx-profile-panel,
+.nx-notif-panel,
+.au-pop {
+  animation: au-pop-in var(--q-dur-base) var(--q-ease-out) both;
+  transform-origin: top center;
+}
+@keyframes au-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-6px * var(--q-move))) scale(calc(1 - 0.03 * var(--q-move)));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------- 5. Motion */
+/* Each page fades and rises in when it opens (the wrapper is keyed by address in the shell). */
+.au-page {
+  /* Fade only: a transform here would make pop-ups opened during the entrance sit off-centre. */
+  animation: au-fade-in var(--q-dur-slow) var(--q-ease-out) both;
+  min-width: 0;
+}
+@keyframes au-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes au-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(10px * var(--q-move)));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Dashboard cards and KPI tiles arrive one after another. */
+.au-page .nx-kpis > * {
+  animation: au-page-in var(--q-dur-slow) var(--q-ease-out) both;
+}
+/* Cards that can open pop-ups fade without moving. */
+.au-page .nx-dash-cards > *,
+.au-page .nx-rail > * {
+  animation: au-fade-in var(--q-dur-slow) var(--q-ease-out) both;
+}
+.au-page .nx-dash-cards > :nth-child(2),
+.au-page .nx-kpis > :nth-child(2),
+.au-page .nx-rail > :nth-child(2) {
+  animation-delay: 40ms;
+}
+.au-page .nx-dash-cards > :nth-child(3),
+.au-page .nx-kpis > :nth-child(3) {
+  animation-delay: 80ms;
+}
+.au-page .nx-dash-cards > :nth-child(4),
+.au-page .nx-kpis > :nth-child(4) {
+  animation-delay: 120ms;
+}
+.au-page .nx-dash-cards > :nth-child(n + 5),
+.au-page .nx-kpis > :nth-child(n + 5) {
+  animation-delay: 160ms;
+}
+/* Some e2e helpers and screen readers need the final state at once when motion is off. */
+[data-q-motion='off'] .au-page,
+[data-q-motion='off'] .au-page .nx-dash-cards > *,
+[data-q-motion='off'] .au-page .nx-kpis > *,
+[data-q-motion='off'] .au-page .nx-rail > * {
+  animation-duration: 0ms !important;
+  animation-delay: 0ms !important;
+}
+
+/* Theme switch: colours cross-fade for a moment (class set by the theme provider). */
+html.au-theme-switch,
+html.au-theme-switch *,
+html.au-theme-switch *::before,
+html.au-theme-switch *::after {
+  transition:
+    background-color var(--q-dur-slow) var(--q-ease),
+    border-color var(--q-dur-slow) var(--q-ease),
+    color var(--q-dur-slow) var(--q-ease),
+    fill var(--q-dur-slow) var(--q-ease),
+    box-shadow var(--q-dur-slow) var(--q-ease) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::after,
+  .au-page,
+  .au-page .nx-dash-cards > *,
+  .au-page .nx-kpis > *,
+  .au-page .nx-rail > * {
+    animation: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------- Theme shortcut (top bar) */
+.au-theme-quick {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+  padding: 10px 4px 6px;
+  margin-top: 6px;
+  border-top: 1px solid var(--q-border);
+}
+button.au-theme-dot {
+  min-height: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, var(--q-text) 14%, transparent);
+  color: #fff;
+  box-shadow: 0 4px 12px -6px rgb(0 0 0 / 0.5);
+  transition:
+    transform var(--q-dur-fast) var(--q-ease-spring),
+    border-color var(--q-dur-fast) var(--q-ease);
+}
+button.au-theme-dot:hover:not(:disabled) {
+  transform: scale(calc(1 + 0.12 * var(--q-move)));
+  border-color: var(--q-text);
+  background-image: none;
+}
+button.au-theme-dot.on {
+  border-color: var(--q-text);
+  box-shadow:
+    0 0 0 2px var(--q-surface),
+    0 0 0 4px var(--q-accent-text);
+}
+
+/* ================================================================ Phase 3: shell */
+/* ---- Sidebar ---- */
+.nx-app {
+  background: none;
+}
+.nx-sidebar {
+  gap: 10px;
+  padding: 18px 12px 14px;
+  background:
+    radial-gradient(120% 40% at 0% 0%, color-mix(in srgb, var(--q-accent) 20%, transparent), transparent 70%),
+    radial-gradient(120% 30% at 100% 100%, color-mix(in srgb, var(--q-accent-2) 16%, transparent), transparent 70%),
+    color-mix(in srgb, var(--q-surface) 78%, transparent);
+  border-right: 1px solid var(--au-hairline);
+  box-shadow: 1px 0 40px -18px var(--nx-glow-a);
+  backdrop-filter: blur(var(--q-glass-blur));
+}
+.nx-sidebar-head {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--au-hairline);
+}
+.au-nav {
+  gap: 8px;
+  flex: 1;
+}
+.au-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+button.au-nav-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 0;
+  width: 100%;
+  padding: 6px 10px 4px;
+  border: 0;
+  background: none;
+  color: var(--q-text-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+button.au-nav-group-head:hover:not(:disabled) {
+  background: none;
+  color: var(--q-text);
+}
+button.au-nav-group-head:disabled {
+  opacity: 1;
+  cursor: default;
+}
+button.au-nav-group-head:disabled .au-nav-chevron {
+  opacity: 0.35;
+}
+.au-nav-chevron {
+  transition: transform var(--q-dur-base) var(--q-ease);
+  transform: rotate(-90deg);
+}
+.au-nav-group.open .au-nav-chevron {
+  transform: none;
+}
+.au-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.au-nav-list:not([hidden]) {
+  animation: au-page-in var(--q-dur-base) var(--q-ease-out) both;
+}
+.nx-nav-item {
+  position: relative;
+  gap: 11px;
+  padding: 6px 10px 6px 6px;
+  border-radius: 13px;
+  font-weight: 560;
+  color: var(--q-text-muted);
+  transition:
+    background-color var(--q-dur-fast) var(--q-ease),
+    color var(--q-dur-fast) var(--q-ease),
+    transform var(--q-dur-base) var(--q-ease-out);
+}
+.au-nav-icon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: color-mix(in oklab, var(--sec-a) 70%, var(--q-text));
+  background: color-mix(in srgb, var(--sec-a) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sec-a) 24%, transparent);
+  transition:
+    background var(--q-dur-base) var(--q-ease),
+    color var(--q-dur-base) var(--q-ease),
+    box-shadow var(--q-dur-base) var(--q-ease),
+    transform var(--q-dur-base) var(--q-ease-spring);
+}
+[data-q-scheme='light'] .au-nav-icon {
+  color: color-mix(in oklab, var(--sec-a) 80%, #000);
+}
+.au-nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.nx-nav-item:hover {
+  color: var(--q-text);
+  background: color-mix(in srgb, var(--sec-a) 10%, transparent);
+  transform: translateX(calc(2px * var(--q-move)));
+}
+.nx-nav-item:hover .au-nav-icon {
+  transform: scale(calc(1 + 0.06 * var(--q-move)));
+}
+/* Active page: a tinted pill in the section's colours, a glowing edge and a filled icon tile. */
+.nx-nav-item.active {
+  color: var(--q-text);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sec-a) 22%, transparent), color-mix(in srgb, var(--sec-b) 8%, transparent));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--sec-a) 36%, transparent) inset,
+    0 10px 26px -14px var(--sec-a);
+  font-weight: 650;
+}
+.nx-nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 8px;
+  bottom: 8px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: linear-gradient(180deg, var(--sec-a), var(--sec-b));
+  box-shadow: 0 0 14px var(--sec-a);
+  animation: au-bar-in var(--q-dur-slow) var(--q-ease-out) both;
+}
+@keyframes au-bar-in {
+  from {
+    transform: scaleY(0.2);
+    opacity: 0;
+  }
+}
+.nx-nav-item.active .au-nav-icon {
+  color: #fff;
+  background: linear-gradient(135deg, var(--sec-a), var(--sec-b));
+  border-color: transparent;
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.35) inset,
+    0 6px 16px -6px var(--sec-a);
+}
+[data-q-contrast='high'] .nx-nav-item.active {
+  background: var(--q-accent-soft);
+  box-shadow: 0 0 0 2px var(--q-accent-text) inset;
+}
+.au-nav-foot {
+  position: relative;
+  margin-top: 6px;
+  padding: 12px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--au-hairline);
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--q-text-muted);
+}
+.au-nav-foot-glow {
+  position: absolute;
+  inset: 0;
+  background: var(--q-aurora);
+  opacity: 0.16;
+}
+.au-nav-foot-text {
+  position: relative;
+}
+
+/* ---- Top bar: only the essentials ---- */
+.nx-topbar {
+  min-height: 64px;
+  padding: 10px 22px;
+  gap: 10px;
+  background: color-mix(in srgb, var(--q-surface) 62%, transparent);
+  backdrop-filter: blur(calc(var(--q-glass-blur) + 8px)) saturate(1.3);
+  border-bottom: 1px solid var(--au-hairline);
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+.nx-topbar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--q-aurora);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.au-topbar-brand {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--q-text);
+  font-weight: 750;
+  font-size: 17px;
+  flex: none;
+}
+.au-topbar-brand:hover {
+  text-decoration: none;
+}
+.nx-app.menu-hidden .au-topbar-brand {
+  display: inline-flex;
+}
+@media (max-width: 1023px) {
+  .au-topbar-brand {
+    display: inline-flex;
+  }
+}
+@media (max-width: 520px) {
+  .au-topbar-word {
+    display: none;
+  }
+}
+/* The colour button shows only its icon; the name is in its menu and its label. */
+.nx-mode-trigger-name {
+  display: none;
+}
+.nx-topbar .nx-icon-btn,
+.nx-topbar button.nx-mode-trigger {
+  border-radius: 12px;
+}
+
+/* ---- 3D scenes (components/neon/Scene3D.tsx) ---- */
+.au-scene {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 18px 30px color-mix(in srgb, var(--q-accent) 30%, transparent));
+}
+.au-float,
+.au-float-d1,
+.au-float-d2,
+.au-float-slow {
+  animation: au-float 6s var(--q-ease-in-out) infinite;
+  transform-box: fill-box;
+}
+.au-float-d1 {
+  animation-delay: -2s;
+  animation-duration: 7s;
+}
+.au-float-d2 {
+  animation-delay: -4s;
+  animation-duration: 8s;
+}
+.au-float-slow {
+  animation-duration: 10s;
+}
+@keyframes au-float {
+  50% {
+    transform: translateY(calc(-7px * var(--q-move)));
+  }
+}
+.au-spin-slow {
+  animation: au-spin 40s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes au-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.au-dash {
+  animation: au-dash 2.4s linear infinite;
+}
+@keyframes au-dash {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+[data-q-motion='off'] :is(.au-float, .au-float-d1, .au-float-d2, .au-float-slow, .au-spin-slow, .au-dash),
+[data-q-motion='subtle'] :is(.au-float, .au-float-d1, .au-float-d2, .au-float-slow, .au-spin-slow, .au-dash) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.au-float, .au-float-d1, .au-float-d2, .au-float-slow, .au-spin-slow, .au-dash) {
+    animation: none;
+  }
+}
+
+/* ================================================================ Phase 3: dashboard */
+.au-dash-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.au-dash-top .nx-dash-toolbar {
+  margin: 0;
+}
+.au-greet {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.au-greet-hello {
+  margin: 0;
+  font-size: clamp(22px, 1.6vw + 10px, 30px);
+  font-weight: 760;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.au-greet-sub {
+  margin: 4px 0 0;
+}
+
+/* Hero: copy gets the room it needs; the art is a 3D scene with the copilot robot in front. */
+.nx-hero {
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.9fr);
+  border-radius: var(--radius-xl);
+  padding: 30px 32px;
+  border-color: var(--au-hairline-strong);
+}
+.nx-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--q-aurora);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.6;
+  pointer-events: none;
+}
+.nx-hero-actions .nx-ghost {
+  min-height: 38px;
+  padding: 0 14px !important;
+  font-size: 13.5px;
+}
+.nx-hero-actions .nx-cta {
+  min-height: 42px !important;
+}
+.au-hero-scene {
+  position: absolute;
+  inset: auto;
+  z-index: 0;
+  opacity: 0.95;
+}
+.nx-hero-robot {
+  margin-top: -16px;
+}
+
+/* KPI tiles: glass cards lit by their own colour, with a 3D icon block and a large number. */
+.nx-kpi {
+  position: relative;
+  overflow: hidden;
+  padding: 16px 14px 14px;
+  border-radius: 20px;
+  isolation: isolate;
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--tone) 30%, transparent), transparent 60%),
+    radial-gradient(90% 90% at 0% 100%, color-mix(in srgb, var(--tone) 12%, transparent), transparent 70%), var(--q-glass);
+  transition:
+    transform var(--q-dur-base) var(--q-ease-out),
+    box-shadow var(--q-dur-base) var(--q-ease);
+}
+.nx-kpi::after {
+  content: '';
+  position: absolute;
+  right: -26px;
+  top: -26px;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  z-index: -1;
+  background: radial-gradient(
+    circle at 32% 30%,
+    rgb(255 255 255 / 0.5),
+    color-mix(in srgb, var(--tone) 70%, transparent) 30%,
+    transparent 70%
+  );
+  opacity: 0.45;
+  transition: transform var(--q-dur-slow) var(--q-ease-out);
+}
+a.nx-kpi:hover {
+  transform: translateY(calc(-3px * var(--q-move)));
+}
+a.nx-kpi:hover::after {
+  transform: scale(calc(1 + 0.18 * var(--q-move)));
+}
+.nx-kpi-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.4) inset,
+    0 -3px 0 0 rgb(0 0 0 / 0.18) inset,
+    0 10px 20px -8px var(--tone);
+}
+.nx-kpi-value {
+  font-size: clamp(24px, 1.2vw + 14px, 32px);
+  font-variant-numeric: tabular-nums;
+}
+[data-q-contrast='high'] .nx-kpi::after {
+  display: none;
+}
+
+/* Dashboard cards: their icons and card heads pick up the dashboard colours. */
+.nx-card-head h2 svg,
+.nx-card h2 svg {
+  color: var(--sec-b);
+}
+
+@media (max-width: 860px) {
+  .nx-hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 22px;
+  }
+  .au-hero-scene {
+    display: none;
+  }
+  .nx-hero-robot {
+    margin-top: 0;
+  }
+}
+/* The feature chips sit in a wrapping row under the art, so they never overlap at any width. */
+.nx-hero-art {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.nx-hero-art .nx-orbit {
+  position: relative;
+  inset: auto;
+  order: 2;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.nx-hero-art .nx-orbit-chip {
+  position: static;
+  padding: 5px 10px;
+  font-size: 12px;
+  backdrop-filter: blur(8px);
+}
+.nx-hero-art .nx-orbit-chip.c4,
+.nx-hero-art .nx-orbit-chip.c5 {
+  display: none;
+}
+.nx-hero-art .au-hero-scene {
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.nx-hero-art .nx-hero-robot {
+  margin-top: 10px;
+}
+.nx-cta {
+  background: var(--q-gradient) !important;
+}
+[data-q-scheme='light'] .nx-kpi::after {
+  opacity: 0.25;
+}
+@media (max-width: 520px) {
+  /* Phones: the search box is a round icon button until it is used; the hint text does not peek out. */
+  .nx-topbar .nx-search input:not(:focus)::placeholder {
+    color: transparent;
+  }
+  .nx-topbar {
+    padding: 8px 12px;
+    gap: 6px;
+  }
+}
+
+/* ================================================================ Phase 4: brand motion */
+/* ---- Animated mark (components/neon/AnimatedLogo.tsx) ---- */
+.au-mark {
+  overflow: visible;
+  flex: none;
+}
+.au-mark-l,
+.au-mark-r,
+.au-mark-core,
+.au-mark-ring,
+.au-mark-glow {
+  transform-box: view-box;
+  transform-origin: 32px 32px;
+}
+.au-mark-ring {
+  stroke-dasharray: 70 30;
+}
+.au-mark-reveal .au-mark-l {
+  animation: au-mark-l 900ms var(--q-ease-out) both;
+}
+.au-mark-reveal .au-mark-r {
+  animation: au-mark-r 900ms var(--q-ease-out) both;
+}
+.au-mark-reveal .au-mark-core {
+  animation:
+    au-mark-core 700ms 650ms var(--q-ease-spring) both,
+    au-mark-pulse 2.8s 1.4s ease-in-out infinite;
+}
+.au-mark-reveal .au-mark-ring {
+  animation:
+    au-mark-ring-in 1200ms 300ms var(--q-ease-out) both,
+    au-spin 9s 1.5s linear infinite;
+}
+.au-mark-reveal .au-mark-glow {
+  animation: au-mark-glow 1400ms var(--q-ease-out) both;
+}
+.au-mark-loop .au-mark-ring {
+  animation: au-spin 1.6s linear infinite;
+}
+.au-mark-loop .au-mark-core {
+  animation: au-mark-pulse 1.4s ease-in-out infinite;
+}
+.au-mark-loop .au-mark-l {
+  animation: au-mark-breathe-l 1.4s ease-in-out infinite;
+}
+.au-mark-loop .au-mark-r {
+  animation: au-mark-breathe-r 1.4s ease-in-out infinite;
+}
+.au-mark-loop .au-mark-glow {
+  animation: au-mark-pulse 1.4s ease-in-out infinite;
+}
+.au-mark-still .au-mark-glow {
+  opacity: 0.45;
+}
+@keyframes au-mark-l {
+  from {
+    transform: translateX(-18px) scale(0.85);
+    opacity: 0;
+  }
+}
+@keyframes au-mark-r {
+  from {
+    transform: translateX(18px) scale(0.85);
+    opacity: 0;
+  }
+}
+@keyframes au-mark-core {
+  from {
+    transform: scale(0) rotate(-90deg);
+    opacity: 0;
+  }
+}
+@keyframes au-mark-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes au-mark-ring-in {
+  from {
+    stroke-dasharray: 0 100;
+    opacity: 0;
+  }
+}
+@keyframes au-mark-glow {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+@keyframes au-mark-breathe-l {
+  50% {
+    transform: translateX(-2.5px);
+  }
+}
+@keyframes au-mark-breathe-r {
+  50% {
+    transform: translateX(2.5px);
+  }
+}
+[data-q-motion='off'] .au-mark *,
+[data-q-motion='subtle'] .au-mark-reveal *,
+[data-q-motion='subtle'] .au-mark-loop .au-mark-l,
+[data-q-motion='subtle'] .au-mark-loop .au-mark-r {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .au-mark * {
+    animation: none !important;
+  }
+}
+/* The sidebar mark gets a soft glow on hover. */
+.nx-logo:hover .au-logo-mark,
+.au-topbar-brand:hover .au-logo-mark {
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--q-accent) 70%, transparent));
+}
+.au-spin {
+  animation: au-spin 0.9s linear infinite;
+}
+
+/* ---- Full-screen loader ---- */
+.au-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: radial-gradient(60% 60% at 50% 45%, color-mix(in srgb, var(--q-accent) 16%, transparent), transparent 70%), var(--q-bg);
+  animation: au-fade-in 240ms 120ms var(--q-ease) both;
+}
+.au-loader-word {
+  font-size: 22px;
+  font-weight: 760;
+  letter-spacing: -0.02em;
+}
+.au-loader-bar {
+  width: 140px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--q-aurora);
+  background-size: 200% 100%;
+  animation: au-shimmer 1.4s linear infinite;
+}
+@keyframes au-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes au-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- Welcome animation after sign-in (components/neon/WelcomeIntro.tsx) ---- */
+.au-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: #fff;
+  background: #05060f;
+  animation: au-fade-in 380ms var(--q-ease) both;
+  transition:
+    opacity 600ms var(--q-ease),
+    transform 650ms var(--q-ease-in-out),
+    filter 650ms var(--q-ease);
+}
+.au-intro.leaving {
+  opacity: 0;
+  transform: scale(1.06);
+  filter: blur(6px);
+  pointer-events: none;
+}
+.au-intro.calm.leaving {
+  transform: none;
+  filter: none;
+  transition-duration: 150ms;
+}
+.au-intro-sky {
+  position: absolute;
+  inset: 0;
+}
+.au-intro-aurora {
+  position: absolute;
+  width: 70vmax;
+  height: 70vmax;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.5;
+  mix-blend-mode: screen;
+  animation: au-aurora 6s var(--q-ease-in-out) both;
+}
+.au-intro-aurora.a1 {
+  background: var(--q-accent);
+  left: -20vmax;
+  top: -25vmax;
+}
+.au-intro-aurora.a2 {
+  background: var(--q-accent-2);
+  right: -25vmax;
+  top: -10vmax;
+  animation-delay: -1.5s;
+}
+.au-intro-aurora.a3 {
+  background: var(--q-accent-4, var(--q-accent-3));
+  left: 10vmax;
+  bottom: -40vmax;
+  animation-delay: -3s;
+}
+@keyframes au-aurora {
+  0% {
+    transform: scale(0.6) translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1.1) translate3d(4vmax, 3vmax, 0);
+  }
+}
+.au-intro-sky::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(60% 55% at 50% 48%, transparent, rgb(3 4 12 / 0.75));
+}
+.au-intro-grid {
+  position: absolute;
+  inset: -50% -10% 0;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.07) 1px, transparent 1px);
+  background-size: 56px 56px;
+  transform: perspective(600px) rotateX(62deg) translateY(30%);
+  mask-image: linear-gradient(to top, #000 10%, transparent 70%);
+  animation: au-grid 6s linear both;
+}
+@keyframes au-grid {
+  to {
+    background-position: 0 112px;
+  }
+}
+.au-intro-spark {
+  position: absolute;
+  left: calc(5% + (var(--i) * 5.3%));
+  bottom: -10px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 10px 2px color-mix(in srgb, var(--q-accent-3) 80%, #fff);
+  opacity: 0;
+  animation: au-spark 4.6s calc(var(--i) * 0.17s) var(--q-ease-out) both;
+}
+@keyframes au-spark {
+  10% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(calc(-60vh - var(--i) * 1.6vh));
+    opacity: 0;
+  }
+}
+.au-intro-stage {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 24px;
+  max-width: min(760px, 92vw);
+}
+.au-intro-mark {
+  filter: drop-shadow(0 0 40px color-mix(in srgb, var(--q-accent) 70%, transparent));
+}
+.au-intro-brand {
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  animation: au-rise 700ms 700ms var(--q-ease-out) both;
+}
+.au-intro-brand .sc-word,
+.au-intro-brand .sc-word * {
+  color: #fff;
+}
+.au-intro-when {
+  margin: 6px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.72);
+  animation: au-rise 700ms 1100ms var(--q-ease-out) both;
+}
+.au-intro-title {
+  margin: 4px 0 0;
+  font-size: clamp(26px, 4.2vw, 52px);
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  color: #fff;
+  animation: au-rise-blur 900ms 1400ms var(--q-ease-out) both;
+}
+.au-intro-name {
+  background: linear-gradient(
+    100deg,
+    #fff,
+    color-mix(in srgb, var(--q-accent-3) 60%, #fff),
+    color-mix(in srgb, var(--q-accent-2) 60%, #fff)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.au-intro-words {
+  display: flex;
+  gap: 14px;
+  margin: 8px 0 0;
+  font-size: clamp(16px, 1.8vw, 22px);
+  font-weight: 700;
+}
+.au-intro-words span {
+  opacity: 0;
+  animation: au-word 600ms var(--q-ease-out) both;
+  text-shadow: 0 0 24px color-mix(in srgb, var(--q-accent) 80%, transparent);
+}
+.au-intro-words span:nth-child(1) {
+  animation-delay: 2.3s;
+}
+.au-intro-words span:nth-child(2) {
+  animation-delay: 2.65s;
+}
+.au-intro-words span:nth-child(3) {
+  animation-delay: 3s;
+}
+.au-intro-msg {
+  margin: 4px 0 0;
+  color: rgb(255 255 255 / 0.78);
+  font-size: 15px;
+  animation: au-rise 700ms 3.3s var(--q-ease-out) both;
+}
+@keyframes au-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes au-rise-blur {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+    filter: blur(10px);
+  }
+}
+@keyframes au-word {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+button.au-intro-skip {
+  position: absolute;
+  z-index: 2;
+  right: clamp(14px, 3vw, 32px);
+  top: clamp(14px, 3vw, 28px);
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  color: #fff;
+  font-weight: 650;
+  background: rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(255 255 255 / 0.35);
+  backdrop-filter: blur(10px);
+}
+button.au-intro-skip:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.22);
+  border-color: #fff;
+}
+button.au-intro-skip:focus-visible {
+  outline: 2px solid #fff;
+}
+.au-intro-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: var(--q-aurora);
+  transform-origin: left;
+  animation: au-progress 5.2s linear both;
+}
+@keyframes au-progress {
+  from {
+    transform: scaleX(0);
+  }
+}
+/* Calm version: words appear together, nothing moves. */
+.au-intro.calm *,
+.au-intro.calm {
+  animation-duration: 0ms !important;
+  animation-delay: 0ms !important;
+}
+.au-intro.calm .au-intro-words span {
+  opacity: 1;
+}
+.au-intro.calm .au-intro-progress {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .au-intro *,
+  .au-intro {
+    animation-duration: 0ms !important;
+    animation-delay: 0ms !important;
+  }
+  .au-intro-words span {
+    opacity: 1;
+  }
+}
+
+/* ================================================================ Phase 4: sign-in pages */
+.au-auth {
+  position: relative;
+  max-width: 1320px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: clamp(24px, 4vw, 64px);
+  padding: 72px clamp(16px, 5vw, 64px) 40px;
+  isolation: isolate;
+}
+.au-auth-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.au-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.5;
+  animation: au-blob 18s var(--q-ease-in-out) infinite alternate;
+}
+.au-blob.b1 {
+  width: 44vmax;
+  height: 44vmax;
+  left: -12vmax;
+  top: -14vmax;
+  background: var(--q-mesh-1);
+}
+.au-blob.b2 {
+  width: 36vmax;
+  height: 36vmax;
+  right: -10vmax;
+  top: 10vh;
+  background: var(--q-mesh-2);
+  animation-delay: -6s;
+}
+.au-blob.b3 {
+  width: 40vmax;
+  height: 40vmax;
+  left: 30vw;
+  bottom: -22vmax;
+  background: var(--q-mesh-4, var(--q-mesh-3));
+  animation-delay: -12s;
+}
+@keyframes au-blob {
+  to {
+    transform: translate3d(5vmax, -4vmax, 0) scale(1.12);
+  }
+}
+.au-auth-grid {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(color-mix(in srgb, var(--q-text) 14%, transparent) 1px, transparent 1px);
+  background-size: 26px 26px;
+  mask-image: radial-gradient(70% 60% at 30% 40%, #000, transparent 75%);
+  opacity: 0.5;
+}
+[data-q-motion='off'] .au-blob,
+[data-q-motion='subtle'] .au-blob {
+  animation: none;
+}
+.au-auth-toolbar {
+  position: absolute;
+  top: 18px;
+  right: clamp(12px, 3vw, 40px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 5;
+}
+.au-auth-dots {
+  display: flex;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--q-surface) 60%, transparent);
+  border: 1px solid var(--au-hairline);
+  backdrop-filter: blur(10px);
+}
+.au-auth-dots button.au-theme-dot {
+  width: 18px;
+  height: 18px;
+  aspect-ratio: auto;
+  border-width: 1.5px;
+}
+button.au-auth-help-btn {
+  min-height: 36px;
+  border-radius: 999px;
+  padding: 0 14px;
+  background: color-mix(in srgb, var(--q-surface) 60%, transparent);
+  border-color: var(--au-hairline-strong);
+  backdrop-filter: blur(10px);
+}
+.au-auth-story {
+  gap: 18px;
+  min-width: 0;
+}
+.au-auth-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.au-auth-logo-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+.au-auth-word {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.au-auth-by {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--q-text-muted);
+}
+.au-auth-hero {
+  margin: 6px 0 0;
+  font-size: clamp(40px, 5.4vw, 76px);
+  line-height: 0.98;
+  font-weight: 850;
+  letter-spacing: -0.045em;
+}
+.au-word {
+  display: inline-block;
+  background: var(--q-gradient-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: au-rise-blur 900ms var(--q-ease-out) both;
+}
+.au-word.w1 {
+  color: var(--q-text);
+  background: none;
+  animation-delay: 150ms;
+}
+.au-word.w2 {
+  animation-delay: 350ms;
+}
+.au-word.w3 {
+  animation-delay: 550ms;
+  background: linear-gradient(110deg, var(--q-accent-text), color-mix(in oklab, var(--q-accent-text) 50%, var(--q-text)));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.au-auth-lead {
+  margin: 0;
+  font-size: clamp(15px, 1.2vw, 18px);
+  color: var(--q-text-muted);
+  max-width: 560px;
+}
+.au-rotator {
+  display: block !important;
+  display: inline-block;
+  vertical-align: bottom;
+  overflow: hidden;
+  height: 1.5em;
+  font-weight: 700;
+  color: var(--q-text);
+}
+.au-rotator-item {
+  display: inline-block;
+  animation: au-rotate-in 500ms var(--q-ease-out) both;
+}
+@keyframes au-rotate-in {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+.au-auth-scene {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin: -6px 0 -10px;
+}
+.au-auth-scene .au-scene {
+  width: min(420px, 100%);
+}
+.au-auth-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.au-auth-steps li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--au-hairline);
+  background: color-mix(in srgb, var(--q-surface) 58%, transparent);
+  backdrop-filter: blur(var(--q-glass-blur));
+  animation: au-rise 700ms calc(700ms + var(--i) * 140ms) var(--q-ease-out) both;
+  min-width: 0;
+}
+.au-auth-steps li > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.au-step-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--q-accent), var(--q-accent-3));
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.35) inset,
+    0 8px 18px -8px var(--q-accent);
+}
+.au-auth-steps li:nth-child(2) .au-step-icon {
+  background: linear-gradient(135deg, var(--q-accent-3), var(--q-accent-2));
+}
+.au-auth-steps li:nth-child(3) .au-step-icon {
+  background: linear-gradient(135deg, var(--q-accent-2), var(--q-accent-4, var(--q-accent)));
+}
+.au-auth-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+/* Form card */
+.au-auth-form {
+  position: sticky;
+  top: 72px;
+}
+.au-auth-card {
+  max-width: 440px;
+  gap: 14px !important;
+  padding: 30px !important;
+  border-radius: var(--radius-xl) !important;
+  backdrop-filter: blur(calc(var(--q-glass-blur) + 6px));
+  animation: au-rise 700ms 200ms var(--q-ease-out) both;
+  position: relative;
+}
+.au-auth-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--q-aurora);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.7;
+  pointer-events: none;
+}
+.au-auth-card.is-done::before {
+  background: var(--q-good);
+  opacity: 1;
+}
+.au-auth-card-head p {
+  margin: 4px 0 0;
+}
+.au-auth-brand {
+  gap: 8px;
+}
+.au-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.au-field-label {
+  font-size: 13px;
+  font-weight: 620;
+}
+.au-field-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.au-field-icon {
+  position: absolute;
+  left: 13px;
+  color: var(--q-text-muted);
+  pointer-events: none;
+  transition: color var(--q-dur-fast) var(--q-ease);
+}
+.au-field-box input {
+  width: 100%;
+  min-height: 46px !important;
+  padding-left: 40px !important;
+  padding-right: 70px !important;
+  border-radius: 13px !important;
+  background: color-mix(in srgb, var(--q-surface) 80%, transparent) !important;
+}
+.au-field-box:focus-within .au-field-icon {
+  color: var(--q-accent-text);
+}
+.au-field-mark {
+  position: absolute;
+  right: 44px;
+  animation: au-mark-core 360ms var(--q-ease-spring) both;
+}
+.au-field:not(:has(.au-field-eye)) .au-field-mark {
+  right: 14px;
+}
+.au-field-mark.good {
+  color: var(--q-good);
+}
+.au-field-mark.bad {
+  color: var(--q-bad);
+}
+button.au-field-eye {
+  position: absolute;
+  right: 6px;
+  min-height: 0;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--q-text-muted);
+}
+button.au-field-eye:hover:not(:disabled) {
+  background: var(--q-surface-2);
+  color: var(--q-text);
+}
+.au-field.is-valid .au-field-box input {
+  border-color: var(--q-good) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--q-good) 18%, transparent) !important;
+}
+.au-field.is-invalid .au-field-box input {
+  border-color: var(--q-bad) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--q-bad) 20%, transparent) !important;
+  background: color-mix(in srgb, var(--q-bad-soft) 60%, var(--q-surface)) !important;
+}
+.au-field.is-invalid .au-field-icon {
+  color: var(--q-bad);
+}
+.au-field.is-valid .au-field-icon {
+  color: var(--q-good);
+}
+.au-field-box.shake-a {
+  animation: au-shake-a 420ms var(--q-ease) both;
+}
+.au-field-box.shake-b {
+  animation: au-shake-b 420ms var(--q-ease) both;
+}
+@keyframes au-shake-a {
+  20%,
+  60% {
+    transform: translateX(calc(-6px * var(--q-move)));
+  }
+  40%,
+  80% {
+    transform: translateX(calc(6px * var(--q-move)));
+  }
+}
+@keyframes au-shake-b {
+  20%,
+  60% {
+    transform: translateX(calc(-6px * var(--q-move)));
+  }
+  40%,
+  80% {
+    transform: translateX(calc(6px * var(--q-move)));
+  }
+}
+.au-field-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--q-text-muted);
+  animation: au-rise 240ms var(--q-ease-out) both;
+}
+.au-field-note.invalid {
+  color: var(--q-bad);
+  font-weight: 560;
+}
+.au-field-note.valid {
+  color: var(--q-good);
+}
+.au-strength {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--q-text-muted);
+}
+.au-strength-bars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  width: 120px;
+}
+.au-strength-bars i {
+  height: 5px;
+  border-radius: 4px;
+  background: var(--q-surface-3);
+  transition: background var(--q-dur-base) var(--q-ease);
+}
+.au-strength.s1 .au-strength-bars i:nth-child(-n + 1) {
+  background: var(--q-bad);
+}
+.au-strength.s2 .au-strength-bars i:nth-child(-n + 2) {
+  background: var(--q-warn);
+}
+.au-strength.s3 .au-strength-bars i:nth-child(-n + 3) {
+  background: color-mix(in oklab, var(--q-good) 70%, var(--q-warn));
+}
+.au-strength.s4 .au-strength-bars i {
+  background: var(--q-good);
+}
+.au-auth-error .error-text {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--q-bad) 45%, transparent);
+  background: var(--q-bad-soft);
+  animation: au-rise 260ms var(--q-ease-out) both;
+}
+button.au-auth-submit {
+  min-height: 48px;
+  border-radius: 14px;
+  font-size: 15.5px;
+}
+button.au-auth-submit.is-done,
+button.au-auth-submit.is-done:disabled {
+  opacity: 1;
+  background: var(--q-good);
+  color: #fff;
+  box-shadow: 0 10px 26px -10px var(--q-good);
+}
+[data-q-scheme='light'] button.au-auth-submit.is-done {
+  color: #fff;
+}
+.au-auth-success {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -4px 0 0;
+  color: var(--q-good);
+  font-weight: 600;
+  font-size: 13.5px;
+  animation: au-rise 260ms var(--q-ease-out) both;
+}
+button.au-auth-sso {
+  min-height: 44px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--q-surface) 70%, transparent);
+}
+.au-auth-links {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Help panel on the sign-in pages */
+.au-help-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(3px);
+  display: flex;
+  justify-content: flex-end;
+  animation: au-fade-in 200ms var(--q-ease) both;
+}
+.au-help-panel {
+  width: min(460px, 100%);
+  height: 100%;
+  overflow-y: auto;
+  padding: 22px;
+  background: var(--q-surface);
+  border-left: 1px solid var(--au-hairline);
+  box-shadow: var(--q-shadow-pop);
+  animation: au-slide-in 320ms var(--q-ease-out) both;
+}
+@keyframes au-slide-in {
+  from {
+    transform: translateX(calc(40px * var(--q-move)));
+    opacity: 0;
+  }
+}
+.au-help-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.au-help-head h2 {
+  margin: 0;
+  flex: 1;
+}
+.au-help-icon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--q-accent), var(--q-accent-3));
+}
+.au-help-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.au-help-item {
+  border: 1px solid var(--au-hairline);
+  border-radius: 14px;
+  padding: 10px 14px;
+  background: var(--q-surface-2);
+}
+.au-help-item summary {
+  cursor: pointer;
+  font-weight: 620;
+}
+.au-help-item[open] summary {
+  color: var(--q-accent-text);
+}
+.au-help-item ol {
+  padding-left: 20px;
+  margin: 6px 0;
+}
+
+@media (max-width: 1000px) {
+  .au-auth {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 76px;
+  }
+  .au-auth-form {
+    position: static;
+    order: -1;
+  }
+  .au-auth-scene {
+    display: none;
+  }
+  .au-auth-hero {
+    font-size: clamp(34px, 9vw, 56px);
+  }
+}
+@media (max-width: 640px) {
+  .au-auth-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .au-auth-dots {
+    display: none;
+  }
+  .au-auth-card {
+    padding: 22px !important;
+  }
+}
+
+/* ================================================================ Phase 5: every section */
+/* ---- Page header: each area's own colours, a light ribbon and floating orbs ---- */
+.nx-head {
+  position: relative;
+  isolation: isolate;
+  border-color: color-mix(in srgb, var(--sec-a) 30%, var(--au-hairline));
+  background:
+    radial-gradient(60% 160% at 0% 0%, color-mix(in srgb, var(--sec-a) 22%, transparent), transparent 70%),
+    radial-gradient(45% 140% at 100% 0%, color-mix(in srgb, var(--sec-b) 16%, transparent), transparent 70%), var(--q-glass);
+  box-shadow:
+    0 1px 0 0 color-mix(in srgb, #fff 6%, transparent) inset,
+    0 18px 44px -28px var(--sec-a);
+}
+.nx-head::before {
+  content: '';
+  position: absolute;
+  border-radius: inherit;
+  clip-path: inset(0 calc(100% - 4px) 0 0);
+  width: auto;
+  right: 0;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, var(--sec-a), var(--sec-b));
+  pointer-events: none;
+}
+/* Two glossy orbs drift at the right edge, behind the actions (decoration only). */
+.nx-head::after {
+  content: '';
+  position: absolute;
+  right: 14px;
+  top: calc(50% - 30px);
+  width: 60px;
+  height: 60px;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 30% 28%, rgb(255 255 255 / 0.55), transparent 22%),
+    radial-gradient(circle at 40% 40%, var(--sec-a), transparent 62%),
+    radial-gradient(circle at 78% 76%, color-mix(in srgb, var(--sec-b) 80%, transparent) 0 12%, transparent 13%);
+  opacity: 0.35;
+  animation: au-float 9s var(--q-ease-in-out) infinite;
+}
+[data-q-scheme='light'] .nx-head::after {
+  opacity: 0.22;
+}
+[data-q-motion='off'] .nx-head::after,
+[data-q-motion='subtle'] .nx-head::after {
+  animation: none;
+}
+[data-q-contrast='high'] .nx-head::after {
+  display: none;
+}
+.nx-head-icon,
+.nx-head-icon[class*='tone-'] {
+  background: linear-gradient(135deg, var(--sec-a), var(--sec-b));
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.4) inset,
+    0 -3px 0 0 rgb(0 0 0 / 0.16) inset,
+    0 10px 24px -8px var(--sec-a);
+}
+.nx-head-compact {
+  padding: 12px 16px 12px 18px;
+}
+
+/* ---- Tabs: the selected tab is lit in the area's colours ---- */
+.tabs {
+  border-color: color-mix(in srgb, var(--sec-a) 24%, var(--q-border));
+}
+.tabs button {
+  transition:
+    background-color var(--q-dur-fast) var(--q-ease),
+    color var(--q-dur-fast) var(--q-ease),
+    box-shadow var(--q-dur-base) var(--q-ease);
+}
+.tabs button[aria-selected='true'] {
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--sec-a) 32%, transparent), color-mix(in srgb, var(--sec-b) 20%, transparent)),
+    var(--q-surface-2);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--sec-a) 50%, transparent) inset,
+    0 6px 18px -8px var(--sec-a);
+  animation: au-pop-in var(--q-dur-base) var(--q-ease-out);
+}
+.tabs button[aria-selected='true'] svg {
+  color: color-mix(in oklab, var(--sec-a) 60%, var(--q-text));
+}
+[data-q-contrast='high'] .tabs button[aria-selected='true'] {
+  background: var(--q-accent-soft);
+  box-shadow: 0 0 0 2px var(--q-accent-text) inset;
+}
+
+/* ---- Empty states: a glossy 3D orb above the message ---- */
+.sc-empty,
+.empty-state {
+  position: relative;
+  text-align: center;
+  padding-top: 92px !important;
+}
+.sc-empty::before,
+.empty-state::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 22px;
+  width: 54px;
+  height: 54px;
+  margin-left: -27px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, #fff 0 8%, transparent 24%),
+    radial-gradient(circle at 40% 40%, var(--sec-a), color-mix(in srgb, var(--sec-b) 80%, #000) 80%);
+  box-shadow:
+    0 14px 24px -10px var(--sec-a),
+    0 0 0 8px color-mix(in srgb, var(--sec-a) 10%, transparent);
+  animation: au-float 6s var(--q-ease-in-out) infinite;
+}
+[data-q-motion='off'] .sc-empty::before,
+[data-q-motion='off'] .empty-state::before {
+  animation: none;
+}
+
+/* ---- Area identities ---- */
+/* Analysis areas (Reports, survey analysis): a data ribbon on every panel and calmer, zebra tables. */
+[data-section='reports'] .panel {
+  background-image: linear-gradient(90deg, var(--sec-a), var(--sec-b));
+  background-size: 100% 3px;
+  background-repeat: no-repeat;
+}
+[data-section='reports'] table.data tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--sec-a) 4%, transparent);
+}
+/* Survey work: rows rise slightly on hover, status badges glow softly. */
+[data-section='surveys'] table.data tbody tr:hover {
+  box-shadow: inset 3px 0 0 var(--sec-a);
+}
+[data-section='surveys'] .badge,
+[data-section='dashboard'] .badge {
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent) inset;
+}
+/* Companies and Question bank: card-like panels with a coloured corner light. */
+[data-section='companies'] .panel,
+[data-section='library'] .panel {
+  background-image: radial-gradient(70% 80px at 100% 0%, color-mix(in srgb, var(--sec-b) 12%, transparent), transparent 70%);
+}
+/* Settings and account: clarity first, so less light and glow. */
+[data-section='settings'] .panel,
+[data-section='account'] .panel,
+[data-section='users'] .panel {
+  background-image: none;
+  box-shadow: var(--q-shadow);
+}
+[data-section='settings'] .nx-head::after,
+[data-section='account'] .nx-head::after {
+  opacity: 0.18;
+}
+/* Automation: a flowing dashed line under the page header. */
+[data-section='automation'] .nx-head {
+  background-image:
+    radial-gradient(60% 160% at 0% 0%, color-mix(in srgb, var(--sec-a) 22%, transparent), transparent 70%),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--sec-b) 30%, transparent) 0 10px, transparent 10px 20px);
+  background-size:
+    auto,
+    100% 2px;
+  background-position:
+    0 0,
+    0 100%;
+  background-repeat: no-repeat;
+}
+/* Fieldwork calls: a live green pulse on the header icon. */
+[data-section='calls'] .nx-head-icon {
+  animation: au-live 2.4s ease-in-out infinite;
+}
+@keyframes au-live {
+  50% {
+    box-shadow:
+      0 1px 0 0 rgb(255 255 255 / 0.4) inset,
+      0 0 0 6px color-mix(in srgb, var(--sec-a) 22%, transparent),
+      0 10px 24px -8px var(--sec-a);
+  }
+}
+[data-q-motion='off'] [data-section='calls'] .nx-head-icon {
+  animation: none;
+}
+
+/* ---- Help centre (Support Assistance > FAQ) ---- */
+.au-help-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: -4px -4px 0;
+  padding: 6px 6px 0;
+}
+.au-help-hero-copy {
+  min-width: 0;
+}
+.au-help-hero-title {
+  margin: 0 0 4px;
+  font-size: clamp(22px, 1.4vw + 12px, 30px);
+  font-weight: 780;
+  letter-spacing: -0.03em;
+}
+.au-help-hero-copy p {
+  margin: 0;
+  max-width: 560px;
+}
+.au-help-hero-art {
+  flex: none;
+  margin: -14px 0 -18px;
+}
+.au-help-quick {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+button.au-help-tile {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: 16px;
+  border-color: var(--au-hairline);
+  background: color-mix(in srgb, var(--q-surface-2) 70%, transparent);
+  font-weight: 500;
+  transition:
+    transform var(--q-dur-base) var(--q-ease-out),
+    border-color var(--q-dur-fast) var(--q-ease),
+    box-shadow var(--q-dur-base) var(--q-ease);
+}
+button.au-help-tile:hover:not(:disabled) {
+  transform: translateY(calc(-2px * var(--q-move)));
+  border-color: var(--au-hairline-strong);
+  box-shadow: var(--au-lift-hover);
+}
+.au-help-tile-icon {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--sec-a), var(--sec-b));
+  box-shadow: 0 8px 18px -8px var(--sec-a);
+}
+.au-help-tile.t1 .au-help-tile-icon {
+  background: linear-gradient(135deg, var(--q-accent), var(--q-accent-3));
+}
+.au-help-tile.t2 .au-help-tile-icon {
+  background: linear-gradient(135deg, var(--q-accent-3), var(--q-accent-2));
+}
+.au-help-tile.t3 .au-help-tile-icon {
+  background: linear-gradient(135deg, var(--q-accent-2), var(--q-accent-4, var(--q-accent)));
+}
+.au-help-tile-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .au-help-quick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .au-help-hero-art {
+    display: none;
+  }
+  .au-help-quick {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------------------------------------------------------------- Ease of use (Concept A, Kunal 2026-12-31) */
+/* Dashboard start panel: a bright hero ("What would you like to do today?") and big plain-language task tiles. */
+.au-start {
+  padding: 0 !important;
+  overflow: hidden;
+}
+.au-start-hero {
+  position: relative;
+  padding: 24px 26px 22px;
+  color: #fff;
+  background: linear-gradient(120deg, #4f46e5 0%, #7c3aed 45%, #0891b2 100%);
+  overflow: hidden;
+}
+.au-start-hero::after {
+  content: '';
+  position: absolute;
+  right: -50px;
+  top: -70px;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, rgb(255 255 255 / 0.42), transparent 62%);
+  pointer-events: none;
+}
+.au-start-hero .au-greet {
+  margin: 0;
+}
+.au-start-hero .au-greet-hello,
+.au-start-hero .au-greet-hello .au-aurora-text {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff;
+  background: none;
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+.au-start-hero .au-greet-sub {
+  color: rgb(255 255 255 / 0.85) !important;
+  margin: 2px 0 0;
+}
+.au-start-hero h2 {
+  margin: 10px 0 6px;
+  font-size: clamp(24px, 2.6vw, 34px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.au-start-hero p {
+  margin: 0;
+  max-width: 640px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: rgb(255 255 255 / 0.95);
+}
+.au-start-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+  padding: 18px;
+}
+.au-start-tile {
+  --tone-a: var(--q-accent);
+  --tone-b: var(--q-accent-3);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 150px;
+  padding: 18px;
+  border-radius: 18px;
+  border: 1px solid var(--q-border);
+  background: var(--q-surface);
+  color: var(--q-text);
+  text-align: left;
+  text-decoration: none;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    transform var(--q-dur-fast, 150ms) var(--q-ease-out),
+    box-shadow var(--q-dur-fast, 150ms) var(--q-ease-out),
+    border-color var(--q-dur-fast, 150ms);
+}
+.au-start-tile:hover,
+.au-start-tile:focus-visible {
+  transform: translateY(calc(-3px * var(--q-move, 1)));
+  border-color: color-mix(in srgb, var(--tone-a) 45%, var(--q-border));
+  box-shadow: 0 18px 36px -20px color-mix(in srgb, var(--tone-a) 75%, #000);
+  text-decoration: none;
+}
+.au-start-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--tone-a), var(--tone-b));
+  box-shadow: 0 10px 20px -10px var(--tone-a);
+}
+.au-start-text {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.au-start-text strong {
+  font-size: 16px;
+}
+.au-start-text span {
+  color: var(--q-text-muted);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.au-start-tile.tone-violet {
+  --tone-a: #8b5cf6;
+  --tone-b: #6366f1;
+}
+.au-start-tile.tone-blue {
+  --tone-a: #3b82f6;
+  --tone-b: #6366f1;
+}
+.au-start-tile.tone-cyan {
+  --tone-a: #06b6d4;
+  --tone-b: #3b82f6;
+}
+.au-start-tile.tone-teal {
+  --tone-a: #14b8a6;
+  --tone-b: #0ea5e9;
+}
+.au-start-tile.tone-amber {
+  --tone-a: #f59e0b;
+  --tone-b: #f97316;
+}
+.au-start-tile.tone-pink {
+  --tone-a: #ec4899;
+  --tone-b: #a855f7;
+}
+.au-start-tile.tone-green {
+  --tone-a: #10b981;
+  --tone-b: #14b8a6;
+}
+
+/* "Your surveys, and what to do next": five stages per survey and one next-step button. */
+.au-next {
+  padding: 20px 22px !important;
+}
+.au-next-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.au-next-head h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.au-next-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.au-next-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--au-hairline);
+  background: color-mix(in srgb, var(--q-surface-2) 60%, transparent);
+}
+.au-next-name {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.au-next-stages {
+  flex: 2 1 240px;
+  min-width: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 6px;
+}
+.au-next-stages li {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  overflow-wrap: break-word;
+  color: var(--q-text-muted);
+}
+.au-next-stages .bar {
+  width: 100%;
+  height: 7px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--q-text) 12%, transparent);
+}
+.au-next-stages li.done .bar {
+  background: #10b981;
+}
+.au-next-stages li.now .bar {
+  background: linear-gradient(90deg, #6366f1, #a855f7);
+}
+.au-next-stages li.now {
+  color: var(--q-text);
+  font-weight: 700;
+}
+.au-next-go {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 11px;
+  background: #4f46e5;
+  color: #fff !important;
+  font-weight: 600;
+  font-size: 13.5px;
+  white-space: nowrap;
+  text-decoration: none !important;
+}
+.au-next-go:hover {
+  filter: brightness(1.08);
+}
+
+/* Survey step bar: Build, Test, Launch, Vendors, Results, above the section tabs. */
+.au-steps {
+  margin: 4px 0 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--au-hairline);
+  background: var(--q-surface);
+}
+.au-steps ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.au-steps li {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.au-steps button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--q-text) 5%, transparent);
+  color: var(--q-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.au-steps button:hover {
+  border-color: color-mix(in srgb, #6366f1 40%, var(--q-border));
+}
+.au-steps-dot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 13px;
+  background: color-mix(in srgb, var(--q-text) 12%, transparent);
+}
+.au-steps li.done .au-steps-dot {
+  background: #10b981;
+  color: #fff;
+}
+.au-steps li.now button {
+  background: linear-gradient(120deg, #4f46e5, #7c3aed);
+  color: #fff;
+  box-shadow: 0 10px 22px -14px #4f46e5;
+}
+.au-steps li.now .au-steps-dot {
+  background: rgb(255 255 255 / 0.25);
+  color: #fff;
+}
+.au-steps-tip {
+  margin: 10px 2px 0;
+  font-size: 14px;
+  color: var(--q-text-muted);
+}
+.au-steps-tip strong {
+  color: var(--q-text);
+}
+
+/* Plain-words glossary (vendor offer: CPI, LOI, IR). */
+.au-plain {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.au-plain > div {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #6366f1 8%, var(--q-surface));
+  border: 1px solid color-mix(in srgb, #6366f1 22%, var(--q-border));
+}
+.au-plain dt {
+  font-weight: 700;
+  color: var(--q-text);
+}
+.au-plain dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--q-text-muted);
+}
+
+/* Menu help card: "Stuck? We're here." opens Support Assistance. */
+.au-nav-help {
+  display: grid;
+  gap: 3px;
+  margin: 10px 12px 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  color: #fff !important;
+  text-decoration: none !important;
+  background: linear-gradient(130deg, #4f46e5, #7c3aed 55%, #0891b2);
+  box-shadow: 0 12px 24px -16px #4f46e5;
+}
+.au-nav-help span {
+  font-size: 12.5px;
+  color: rgb(255 255 255 / 0.9);
+}
+.au-nav-help:hover {
+  filter: brightness(1.07);
+}
+
+/* Integrations: a 1-2-3 "how to connect" strip and a status colour on each card. */
+.au-howto {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.au-howto li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--au-hairline);
+  background: var(--q-surface);
+  font-size: 13.5px;
+  color: var(--q-text-muted);
+}
+.au-howto li strong {
+  display: block;
+  color: var(--q-text);
+  font-size: 15px;
+  margin-bottom: 2px;
+}
+.au-howto li > span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  color: #fff;
+  font-weight: 700;
+  background: linear-gradient(135deg, #6366f1, #06b6d4);
+}
+.au-int-card {
+  border-top: 4px solid color-mix(in srgb, var(--q-text) 14%, transparent) !important;
+}
+.au-int-card.is-on {
+  border-top-color: #10b981 !important;
+}
+.au-int-card.is-warn {
+  border-top-color: #f59e0b !important;
+}
+.au-steps-label {
+  display: grid;
+  text-align: left;
+  line-height: 1.2;
+}
+.au-steps-label small {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.75;
+}
+.au-steps li.later button {
+  cursor: default;
+  opacity: 0.6;
+  background: transparent;
+  border: 1px dashed var(--q-border);
+}
+
+/* Company form: numbered plain-words parts (Concept A). */
+.au-fstep {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, #6366f1 7%, var(--q-surface));
+  border: 1px solid color-mix(in srgb, #6366f1 18%, var(--q-border));
+}
+.au-fstep-n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: #fff;
+  font-weight: 700;
+  background: linear-gradient(135deg, #6366f1, #06b6d4);
+}
+.au-fstep strong {
+  font-size: 15.5px;
+  color: var(--q-text);
+}
+.au-fstep p {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--q-text-muted);
+}
+
+/* Company form: big Client / Vendor choice cards, two-column layout with a progress card. */
+.au-company-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: 22px;
+  align-items: start;
+}
+.au-company-main {
+  min-width: 0;
+}
+.au-company-aside {
+  position: sticky;
+  top: 84px;
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid var(--au-hairline);
+  background: var(--q-surface);
+  box-shadow: 0 16px 34px -26px #4f46e5;
+}
+.au-company-aside > strong {
+  font-size: 16px;
+}
+.au-company-meter {
+  height: 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--q-text) 10%, transparent);
+  overflow: hidden;
+}
+.au-company-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #6366f1, #10b981);
+  transition: width 300ms var(--q-ease-out);
+}
+.au-company-aside p {
+  margin: 0;
+}
+.au-company-aside ol {
+  list-style: none;
+  margin: 4px 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.au-company-aside li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--q-text-muted);
+}
+.au-company-aside li > span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--q-text) 10%, transparent);
+}
+.au-company-aside li.done {
+  color: var(--q-text);
+  font-weight: 600;
+}
+.au-company-aside li.done > span {
+  background: #10b981;
+  color: #fff;
+}
+.au-company-tip {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #f59e0b 12%, var(--q-surface));
+  color: var(--q-text-muted);
+}
+.sc-company-kind:has(.au-kind-card) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.sc-company-kind:has(.au-kind-card) > legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+.au-kind-card {
+  position: relative;
+  display: flex !important;
+  align-items: center;
+  gap: 14px;
+  min-height: 84px;
+  padding: 16px 18px !important;
+  border-radius: 16px;
+  border: 2px solid var(--q-border);
+  background: var(--q-surface);
+  cursor: pointer;
+  transition:
+    border-color 150ms,
+    box-shadow 150ms,
+    transform 150ms;
+}
+.au-kind-card:hover {
+  transform: translateY(calc(-2px * var(--q-move, 1)));
+}
+.au-kind-card.is-on {
+  border-color: #6366f1;
+  box-shadow: 0 14px 30px -20px #6366f1;
+  background: color-mix(in srgb, #6366f1 6%, var(--q-surface));
+}
+.au-kind-card input {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 18px;
+  height: 18px;
+}
+.au-kind-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  color: #fff;
+}
+.au-kind-icon.tone-client {
+  background: linear-gradient(135deg, #3b82f6, #6366f1);
+}
+.au-kind-icon.tone-vendor {
+  background: linear-gradient(135deg, #14b8a6, #0ea5e9);
+}
+.au-kind-text {
+  display: grid;
+  gap: 2px;
+}
+.au-kind-text strong {
+  font-size: 16px;
+}
+.au-kind-text span {
+  font-size: 13px;
+  color: var(--q-text-muted);
+}
+@media (max-width: 1100px) {
+  .au-company-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .au-company-aside {
+    position: static;
+    order: -1;
+  }
+  .au-company-aside ol,
+  .au-company-tip {
+    display: none;
+  }
+}

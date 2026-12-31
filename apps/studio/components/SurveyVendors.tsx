@@ -490,6 +490,20 @@ function VendorDetails({
         vendor and how many completes you want from it. The vendor&apos;s card tracks its completes against this, and the invoice uses the
         CPI for the vendor&apos;s payout.
       </p>
+      <dl className="au-plain" aria-label="What these words mean" data-testid="offer-plain-words">
+        <div>
+          <dt>CPI</dt>
+          <dd>What you pay the vendor for each person who finishes the survey.</dd>
+        </div>
+        <div>
+          <dt>LOI</dt>
+          <dd>How many minutes the survey takes, so the vendor can tell respondents.</dd>
+        </div>
+        <div>
+          <dt>IR</dt>
+          <dd>Out of 100 people who start, about how many qualify. Lower IR costs more.</dd>
+        </div>
+      </dl>
       <OfferForm
         vendorName={c.name}
         countries={countries}

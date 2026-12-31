@@ -36,12 +36,17 @@ export interface Appearance {
   motion: MotionLevel;
   /** Blueprint phase 5: a different theme family in some studio areas (mode, accent and the rest stay). */
   modules?: Partial<Record<ModuleId, PresetId>>;
+  /**
+   * 2026-12-31 redesign: the short animated welcome after signing in. Shown unless this is false (only
+   * stored when switched off, so older saved settings read the same).
+   */
+  intro?: boolean;
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
   version: 1,
-  preset: 'neon-ai',
-  mode: 'dark',
+  preset: 'midnight-aurora',
+  mode: 'light',
   accent: null,
   background: 55,
   glass: 45,
@@ -82,6 +87,7 @@ export function sanitizeAppearance(input: unknown, base: Appearance = DEFAULT_AP
     highContrast: typeof v.highContrast === 'boolean' ? v.highContrast : base.highContrast,
     motion: pick(v.motion, MOTIONS, base.motion),
     ...modulesOf(v.modules, base.modules),
+    ...((typeof v.intro === 'boolean' ? v.intro : base.intro) === false ? { intro: false } : {}),
   };
 }
 
@@ -117,6 +123,7 @@ export function validateAppearance(input: unknown): string[] {
     'highContrast',
     'motion',
     'modules',
+    'intro',
   ]);
   for (const k of Object.keys(v)) if (!known.has(k)) issues.push(`Unknown setting: ${k}`);
   if (v.version !== undefined && v.version !== 1) issues.push('version must be 1');
@@ -131,6 +138,7 @@ export function validateAppearance(input: unknown): string[] {
     issues.push('density must be compact, comfortable or spacious');
   if (v.highContrast !== undefined && typeof v.highContrast !== 'boolean') issues.push('highContrast must be true or false');
   if (v.motion !== undefined && !(MOTIONS as unknown[]).includes(v.motion)) issues.push('motion must be system, full, subtle or off');
+  if (v.intro !== undefined && typeof v.intro !== 'boolean') issues.push('intro must be true or false');
   if (v.modules !== undefined) {
     if (!v.modules || typeof v.modules !== 'object' || Array.isArray(v.modules)) issues.push('modules must be an object');
     else

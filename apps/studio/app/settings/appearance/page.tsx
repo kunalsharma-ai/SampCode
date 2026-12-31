@@ -4,6 +4,7 @@ import {
   Accessibility,
   Bookmark,
   Building2,
+  Clapperboard,
   Layers,
   Check,
   CloudOff,
@@ -18,8 +19,10 @@ import {
 import {
   MODULE_IDS,
   MODULE_NAMES,
+  DEFAULT_APPEARANCE,
   PRESET_LIST,
   PRESETS,
+  SIGNATURE_PRESET_IDS,
   contrastReport,
   resolveTheme,
   type Appearance,
@@ -66,6 +69,7 @@ function Swatch({ appearance }: { appearance: Appearance }) {
       <i style={{ left: '16%', top: '48%', width: '24%', height: 4, borderRadius: 3, background: v['--q-text-muted'] }} />
       <i style={{ left: '16%', top: '60%', width: '22%', height: 9, borderRadius: 4, background: v['--q-gradient'] }} />
       <i style={{ right: '8%', top: '22%', width: '14%', height: '56%', borderRadius: 6, background: v['--q-accent-soft'] }} />
+      <i style={{ left: 0, right: 0, bottom: 0, height: 4, background: v['--q-aurora'] }} />
     </span>
   );
 }
@@ -154,14 +158,35 @@ export default function AppearancePage() {
                 ]}
               />
             </div>
+            <h3 className="q-subtitle">Signature themes</h3>
+            <p className="muted small" style={{ marginTop: 0 }}>
+              Multicolour looks with their own gradients and background light, each in a light and a dark version.
+            </p>
+            <SelectionCards
+              label="Signature themes"
+              layout={layout}
+              value={SIGNATURE_PRESET_IDS.includes(appearance.preset) ? appearance.preset : null}
+              onChange={(preset) => update({ preset })}
+              minWidth={150}
+              data-testid="signature-presets"
+              options={SIGNATURE_PRESET_IDS.map((id) => PRESETS[id]).map((p) => ({
+                value: p.id,
+                label: p.name,
+                description: p.description,
+                visual: <Swatch appearance={{ ...appearance, preset: p.id, mode: scheme, accent: null }} />,
+              }))}
+            />
+            <h3 className="q-subtitle" style={{ marginTop: 18 }}>
+              More themes
+            </h3>
             <SelectionCards
               label="Theme"
               layout={layout}
-              value={appearance.preset}
+              value={SIGNATURE_PRESET_IDS.includes(appearance.preset) ? null : appearance.preset}
               onChange={(preset) => update({ preset })}
               minWidth={150}
               data-testid="theme-presets"
-              options={PRESET_LIST.map((p) => ({
+              options={PRESET_LIST.filter((p) => !SIGNATURE_PRESET_IDS.includes(p.id)).map((p) => ({
                 value: p.id,
                 label: p.name,
                 description: p.description,
@@ -274,6 +299,19 @@ export default function AppearancePage() {
 
           <Surface>
             <h2 className="q-section-title">
+              <Clapperboard size={18} aria-hidden /> Welcome animation
+            </h2>
+            <Switch
+              checked={appearance.intro !== false}
+              onChange={(on) => update({ intro: on })}
+              label="Play the welcome animation after signing in"
+              description="A short animated welcome (about 5 seconds, with a Skip button) right after you sign in. Never shown while you move between pages."
+              data-testid="intro-switch"
+            />
+          </Surface>
+
+          <Surface>
+            <h2 className="q-section-title">
               <Accessibility size={18} aria-hidden /> Accessibility
               <InfoTip k="section.appAccess" />
             </h2>
@@ -325,7 +363,7 @@ export default function AppearancePage() {
             <p className="muted small" style={{ marginTop: 0 }}>
               {organizationDefault
                 ? `${me?.tenant.name ?? 'Your organization'} uses ${PRESETS[organizationDefault.preset].name} (${organizationDefault.mode}) for members who have not chosen their own.`
-                : 'No organization default is set, so members start with Neon AI.'}
+                : `No organization default is set, so members start with ${PRESETS[DEFAULT_APPEARANCE.preset].name}.`}
             </p>
             <div className="row">
               {source === 'personal' ? (

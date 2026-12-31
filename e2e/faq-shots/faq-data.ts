@@ -79,6 +79,7 @@ export async function createDemo(page: Page, run: string): Promise<Demo> {
   await page.getByLabel('Your name').fill('Priya Sharma');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByLabel('Type it again').fill(PASSWORD);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 

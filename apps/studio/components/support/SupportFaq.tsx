@@ -5,7 +5,8 @@
  */
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { ChevronDown, MessageCircle, Search, Ticket } from 'lucide-react';
+import { BookOpen, ChevronDown, Compass, MessageCircle, Search, Ticket, UserRound } from 'lucide-react';
+import { Scene3D } from '@/components/neon/Scene3D';
 import { FAQ_AREAS, allFaqs, searchFaqs, type FaqItem } from '@/lib/supportFaq';
 import { FaqPictures } from './FaqPictures';
 
@@ -34,6 +35,36 @@ export function SupportFaq({
   return (
     <div className="stack" style={{ gap: 14 }} data-testid="support-faq">
       <div className="panel stack support-search" style={{ gap: 10 }}>
+        {/* 2026-12-31 redesign: help centre welcome with quick ways in (they use the same area filter). */}
+        <div className="au-help-hero">
+          <div className="au-help-hero-copy">
+            <h2 className="au-help-hero-title">How can we help?</h2>
+            <p className="muted small">
+              Guides for every part of SampCode, answers to common questions, and the support team when you need them.
+            </p>
+          </div>
+          <Scene3D kind="support" size={170} className="au-help-hero-art" />
+        </div>
+        <div className="au-help-quick">
+          {(
+            [
+              ['Start here', 'First steps and setup order', Compass, () => setArea('start')],
+              ['Screen guides', 'What each page and tab does', BookOpen, () => setArea('guide')],
+              ['Account help', 'Sign-in, password, plan, theme', UserRound, () => setArea('account')],
+              ['Talk to us', 'Chat with the support team', MessageCircle, onChat],
+            ] as const
+          ).map(([label, hint, Icon, act], i) => (
+            <button key={label} type="button" className={`au-help-tile t${i}`} onClick={act}>
+              <span className="au-help-tile-icon" aria-hidden="true">
+                <Icon size={18} />
+              </span>
+              <span className="au-help-tile-text">
+                <strong>{label}</strong>
+                <span className="muted small">{hint}</span>
+              </span>
+            </button>
+          ))}
+        </div>
         <label className="support-search-box" htmlFor="support-search">
           <Search size={18} aria-hidden="true" />
           <span className="sr-only">Search the FAQ</span>

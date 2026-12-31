@@ -42,6 +42,7 @@ test('record calls, Phone button with confirmation, and phone app surveys with t
   await page.getByLabel('Your name').fill('E2E Admin');
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
+  await page.getByLabel('Type it again').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
@@ -132,6 +133,7 @@ test('top bar phone icon and the online or phone launch choice', async ({ page }
   await page.getByLabel('Your name').fill('E2E Admin');
   await page.getByLabel('Email').fill(`launch-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
+  await page.getByLabel('Type it again').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 

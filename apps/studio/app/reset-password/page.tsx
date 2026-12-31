@@ -1,14 +1,26 @@
 'use client';
 /** Set a new password from a one-time reset link (/reset-password?token=…). */
 import Link from 'next/link';
-import { Suspense, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useState, useSyncExternalStore } from 'react';
 import { api } from '@/lib/api';
 import { ErrorNote } from '@/components/Shell';
 import { AuthBrand, AuthFrame } from '@/components/neon/AuthFrame';
 
+const noSubscribe = () => () => {};
+/**
+ * The link's ?token=, read in the browser (null while the page is still being prepared). No Suspense boundary is
+ * needed, so the form is hydrated in one pass and a quick click never leaves a hidden second copy behind.
+ */
+function useResetToken(): string | null {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => new URLSearchParams(window.location.search).get('token') ?? '',
+    () => null,
+  );
+}
+
 function ResetForm() {
-  const token = useSearchParams().get('token') ?? '';
+  const token = useResetToken();
   const [form, setForm] = useState({ password: '', repeat: '' });
   const [error, setError] = useState<unknown>(null);
   const [done, setDone] = useState(false);
@@ -23,7 +35,7 @@ function ResetForm() {
     }
     setBusy(true);
     try {
-      await api('/auth/reset-password', { body: { token, password: form.password } });
+      await api('/auth/reset-password', { body: { token: token ?? '', password: form.password } });
       setDone(true);
     } catch (err) {
       setError(err);
@@ -36,7 +48,7 @@ function ResetForm() {
     <form className="panel stack nx-auth-card" onSubmit={submit}>
       <AuthBrand />
       <h1>Set a new password</h1>
-      {!token ? (
+      {token === '' ? (
         <p className="error-text" role="alert">
           This link is incomplete. Open the full link from the email, or ask for a new one.
         </p>
@@ -82,9 +94,7 @@ function ResetForm() {
 export default function ResetPasswordPage() {
   return (
     <AuthFrame>
-      <Suspense>
-        <ResetForm />
-      </Suspense>
+      <ResetForm />
     </AuthFrame>
   );
 }

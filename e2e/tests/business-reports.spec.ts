@@ -27,6 +27,7 @@ test('reports: one left menu entry, overall report with filters and columns, oth
   await page.getByLabel('Your name').fill('E2E Admin');
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
+  await page.getByLabel('Type it again').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
@@ -73,7 +74,7 @@ test('reports: one left menu entry, overall report with filters and columns, oth
   const menu = page.getByRole('complementary', { name: 'Main' });
   const reportsLink = menu.getByRole('link', { name: 'Reports', exact: true });
   await expect(reportsLink).toBeVisible();
-  const names = (await page.locator('nav.nx-nav > a').allInnerTexts()).map((l) => l.trim());
+  const names = (await page.locator('nav.nx-nav a').allInnerTexts()).map((l) => l.trim());
   expect(names.indexOf('Reports')).toBe(names.indexOf('Automation') + 1);
   for (const t of ['Overall report', 'Conversion report', 'Client report', 'Vendor report', 'Clicks report'])
     await expect(menu.getByRole('link', { name: t })).toHaveCount(0);

@@ -13,6 +13,7 @@ import './reports.css';
 import './sampcode-revamp.css';
 import './survey-status.css';
 import './support.css';
+import './aurora.css';
 
 export const metadata = {
   title: 'SampCode',

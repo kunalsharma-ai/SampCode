@@ -19,6 +19,7 @@ test('team members and viewers or interviewers are added in separate forms', asy
   await page.getByLabel('Your name').fill('E2E Admin');
   await page.getByLabel('Email').fill(`admin-${run}@test.zapx`);
   await page.getByLabel('Password').fill('e2e-password-123');
+  await page.getByLabel('Type it again').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
   const made = await page.request.post('/api/surveys', { data: { name: 'Door to door wave' }, headers: { 'x-zapx-csrf': '1' } });

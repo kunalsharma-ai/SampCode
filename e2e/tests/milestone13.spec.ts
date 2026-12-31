@@ -59,6 +59,7 @@ test('SAML single sign-on from the login page, and the billing panel', async ({ 
   await page.getByLabel('Your name').fill('E2E Admin');
   await page.getByLabel('Email').fill(`admin@${domain}`);
   await page.getByLabel('Password').fill('e2e-password-123');
+  await page.getByLabel('Type it again').fill('e2e-password-123');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
   await page.getByRole('link', { name: 'Settings' }).click();
