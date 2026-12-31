@@ -73,7 +73,7 @@ beforeAll(async () => {
   other = await register('b');
   tenantId = (await http.get('/api/auth/me').set(admin).expect(200)).body.tenant.id;
 
-  // ADR 0085: a member marked as sales person looks after Acme; Acme and Globex have project managers.
+  // ADR 0089: a member marked as sales person looks after Acme; Acme and Globex have project managers.
   const seller = await prisma.user.create({
     data: { tenantId, email: `seller-${run}@test.zapx`, name: 'Sam Seller', passwordHash: 'x', salesPerson: true },
   });
@@ -179,7 +179,7 @@ describe('business reports', () => {
     expect(theirs.filters.salesPeople).toEqual([]);
   });
 
-  it('filters and shows project manager and sales person from the client company (ADR 0085)', async () => {
+  it('filters and shows project manager and sales person from the client company (ADR 0089)', async () => {
     const cols = 'clientName,projectManager,salesPerson,complete';
     const byPm = (
       await http
@@ -466,6 +466,13 @@ describe('business reports', () => {
       vendor: ['vendors', 'projects'],
       clicks: ['vendors', 'responseStatuses', 'projects', 'countries'],
     });
+  });
+  it('sends the column rules for each filter so the Columns row can follow the filters', async () => {
+    const o = (await http.get('/api/business-reports/options').set(admin).expect(200)).body;
+    const overall = o.kinds.find((k: { value: string }) => k.value === 'overall');
+    expect(overall.filterColumns.vendors.add).toContain('vendorCode');
+    expect(overall.filterColumns['vendors:direct'].drop).toContain('payout');
+    expect(overall.filterColumns.categories.add).toContain('category');
   });
 
   it('never shows another organization’s data', async () => {

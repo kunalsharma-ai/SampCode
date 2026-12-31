@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { Activity, Building2, CreditCard, LayoutGrid, PlugZap, ShieldCheck, Users, Workflow } from 'lucide-react';
 import { PageHeader } from '@/components/neon/PageHeader';
 import { Shell } from '@/components/Shell';
+import type { Crumb } from '@/components/Breadcrumbs';
 import { useMe } from '@/lib/useMe';
 
 const SECTIONS = [
@@ -39,11 +40,11 @@ export function SuperAdminFrame({
 }) {
   const me = useMe();
   const path = usePathname() ?? '';
-  const crumbs = (
-    <>
-      <Link href="/super-admin">Super admin</Link> / {title}
-    </>
-  );
+  // Super admin / section / page (an organization's own page sits under Organizations).
+  const section = SECTIONS.find((x) => x.href !== '/super-admin' && (path === x.href || path.startsWith(`${x.href}/`)));
+  const crumbs: Crumb[] = [{ label: 'Super admin', href: '/super-admin' }];
+  if (section) crumbs.push({ label: section.label, href: section.href });
+  if (section && path !== section.href) crumbs.push({ label: title });
   if (me && !me.superAdmin)
     return (
       <Shell crumbs={crumbs}>

@@ -157,6 +157,10 @@
   flex-direction: column;
   gap: 2px;
 }
+/* Long lists scroll; without this the items squash into each other inside the 260px box. */
+.br-pick-list > * {
+  flex-shrink: 0;
+}
 .br-pick-item {
   padding: 5px 6px;
   border-radius: 8px;
@@ -329,4 +333,7 @@ button.br-chip-add {
 }
 .br-empty {
   padding: 18px 0;
+}
+.br-synced {
+  margin: 0;
 }

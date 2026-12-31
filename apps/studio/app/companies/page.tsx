@@ -293,7 +293,7 @@ function CompanyEditor({ initial, onCancel, onSaved }: { initial: Draft; onCance
   // Errors show for a field once it was left, and for every field after a save attempt.
   const [touched, setTouched] = useState<Partial<Record<ContactField | ExtraField, boolean>>>({});
   const [tried, setTried] = useState(false);
-  // ADR 0085: sales people (members marked on Users & permissions) and team names suggested for Project manager.
+  // ADR 0089: sales people (members marked on Users & permissions) and team names suggested for Project manager.
   const [people, setPeople] = useState<CompanyPeople | null>(null);
   useEffect(() => {
     if (!client || people) return;

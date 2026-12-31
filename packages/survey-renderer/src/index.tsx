@@ -1786,7 +1786,7 @@ p.zx-intro-instructions{padding-left:16px;white-space:pre-line;}
 .zx-lang{display:flex;justify-content:flex-end;margin:0 0 8px;}
 .zx-lang select{font:inherit;padding:4px 8px;border:1px solid var(--zx-border);border-radius:8px;background:var(--zx-card);color:var(--zx-text);}
 .zx-test-banner{background:#fff4d6;color:#5c4400;border-radius:8px;padding:6px 10px;font-size:.85rem;margin:0 0 12px;}
-.zx-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+.zx-sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;}
 .zx-option-row{display:flex;align-items:center;gap:10px;}
 .zx-image-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;}
 .zx-option.zx-has-image{flex-direction:column;align-items:stretch;padding:8px;}

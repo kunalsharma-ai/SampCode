@@ -73,26 +73,29 @@ test('a viewer gets the live status of the surveys picked for them, and nothing 
   // --- Users & permissions: add the viewer with email, surveys and an access period; no grid ---
   await page.goto('/settings/users');
   const team = page.getByTestId('team');
-  await team.getByLabel('Member name').fill('Riya Client');
-  await team.getByLabel('Initial password').fill('client-password-1');
-  await team.getByLabel('Role', { exact: true }).selectOption('VIEWER');
-  await expect(team.getByRole('group', { name: 'Permissions of the new member' })).toHaveCount(0);
-  await expect(team.getByTestId('grid-full-access')).toHaveCount(0);
-  await team.getByLabel('Viewer email (they sign in with it)').fill(vicEmail);
+  // ADR 0084: viewers are added in "Add a viewer or interviewer", which has no permissions grid.
+  const guest = team.getByTestId('add-viewer-interviewer');
+  await guest.getByLabel('Name', { exact: true }).fill('Riya Client');
+  await guest.getByLabel('Password', { exact: true }).fill('client-password-1');
+  await expect(guest.getByRole('group', { name: 'Permissions of the new member' })).toHaveCount(0);
+  await expect(guest.getByTestId('grid-full-access')).toHaveCount(0);
+  await guest.getByLabel('Viewer email (they sign in with it)').fill(vicEmail);
   const inAMonth = new Date(Date.now() + 30 * 86_400_000);
   const until = `${inAMonth.getFullYear()}-${String(inAMonth.getMonth() + 1).padStart(2, '0')}-${String(inAMonth.getDate()).padStart(2, '0')}`;
-  await team.getByTestId('access-period').getByLabel('Access until').fill(until);
+  await guest.getByTestId('access-period').getByLabel('Access until').fill(until);
   const picker = team.getByTestId('viewer-surveys');
   await expect(picker).toContainText('Internal pilot');
   await expect(picker.getByText('Draft', { exact: true })).toBeVisible();
+  // ADR 0085: a draft can be ticked, but the viewer sees it only once it is live.
+  await expect(picker.getByRole('listitem').filter({ hasText: 'Internal pilot' })).toContainText('shown once live');
   // At least one survey is needed.
-  await team.getByRole('button', { name: 'Add member' }).click();
+  await guest.getByRole('button', { name: 'Add viewer' }).click();
   await expect(team.getByRole('alert')).toContainText('Tick at least one survey');
   await picker.getByRole('checkbox', { name: /Coffee habits wave 2/ }).check();
   await picker.getByRole('checkbox', { name: /Internal pilot/ }).check();
   await expect(picker).toContainText('2 of 3 ticked');
   await shot(page, 'add-viewer-form', true);
-  await team.getByRole('button', { name: 'Add member' }).click();
+  await guest.getByRole('button', { name: 'Add viewer' }).click();
   const row = team.getByRole('row', { name: /Riya Client/ });
   await expect(row.getByTestId('member-permissions')).toContainText('Survey status only');
   await expect(row.getByTestId('member-surveys')).toContainText('2 surveys');

@@ -41,9 +41,9 @@ export const companySchema = z
       .nullish()
       .or(z.literal('').transform(() => null)),
     contactName: optionalText(120),
-    /** Clients (ADR 0085): who runs this client's projects; shown and filtered in Reports. */
+    /** Clients (ADR 0089): who runs this client's projects; shown and filtered in Reports. */
     projectManager: optionalText(120),
-    /** Clients (ADR 0085): a team member marked as a sales person on Users & permissions. */
+    /** Clients (ADR 0089): a team member marked as a sales person on Users & permissions. */
     salesPersonId: z
       .string()
       .trim()
@@ -133,7 +133,7 @@ export class CompaniesController {
       throw new ConflictException('Another vendor already uses that vendor ID');
   }
 
-  /** ADR 0085: the sales person must be a member of this organization marked as a sales person. */
+  /** ADR 0089: the sales person must be a member of this organization marked as a sales person. */
   private async assertSalesPerson(user: AuthUser, input: z.infer<typeof companySchema>, before?: Company) {
     if (!input.salesPersonId || !isClient(input.kind) || input.salesPersonId === before?.salesPersonId) return;
     const member = await this.prisma.user.findFirst({
@@ -145,7 +145,7 @@ export class CompaniesController {
   }
 
   /**
-   * ADR 0085: names for the client form. `salesPeople` = members marked as sales person (the Sales person list);
+   * ADR 0089: names for the client form. `salesPeople` = members marked as sales person (the Sales person list);
    * `members` = every enabled studio member's name, suggested for Project manager.
    */
   async people(user: AuthUser) {

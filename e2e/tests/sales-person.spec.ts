@@ -1,5 +1,5 @@
 /**
- * ADR 0085 (Kunal 2026-12-31): a member is marked as sales person on Users & permissions (with the sales person
+ * ADR 0089 (Kunal 2026-12-31): a member is marked as sales person on Users & permissions (with the sales person
  * pages as permissions), a client company gets a project manager and that sales person, and both are filters and
  * columns in Reports. Set SHOTS=<folder> to also save screenshots.
  */
@@ -100,10 +100,11 @@ test('sales person on Users & permissions, project manager and sales person on a
   await sp.getByText('Sam Seller').click();
   await sp.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByTestId('filter-salesPeople')).toContainText('Sam Seller');
+  // Picking a sales person adds the Sales Person column by itself (columns follow the filters).
+  await expect(page.getByTestId('report-columns')).toContainText('Sales Person');
   await page.getByRole('button', { name: 'Add column' }).click();
-  await page.getByRole('menuitem', { name: /Sales Person/ }).click();
   await page.getByRole('menuitem', { name: /Project Manager/ }).click();
-  await page.getByRole('button', { name: 'Add column' }).click();
+  if (await page.getByRole('menu').isVisible()) await page.getByRole('button', { name: 'Add column' }).click();
   await page.getByTestId('run-report').click();
   await expect(page.getByTestId('report-result').getByRole('columnheader', { name: 'Sales Person' })).toBeVisible();
   await expect(page.getByTestId('report-result').getByRole('columnheader', { name: 'Project Manager' })).toBeVisible();
@@ -113,10 +114,11 @@ test('sales person on Users & permissions, project manager and sales person on a
   await shot(page, 'sales-04-reports', true);
   // Client report: one row per client with its project manager and sales person.
   await page.goto('/reports/client');
-  await page.getByRole('button', { name: 'Add column' }).click();
-  await page.getByRole('menuitem', { name: /Project Manager/ }).click();
-  await page.getByRole('menuitem', { name: /Sales Person/ }).click();
-  await page.getByRole('button', { name: 'Add column' }).click();
+  for (const name of [/Project Manager/, /Sales Person/]) {
+    await page.getByRole('button', { name: 'Add column' }).click();
+    await page.getByRole('menuitem', { name }).click();
+    if (await page.getByRole('menu').isVisible()) await page.getByRole('button', { name: 'Add column' }).click();
+  }
   await page.getByTestId('run-report').click();
   await expect(page.getByTestId('report-result').getByRole('row', { name: /Acme Foods/ })).toContainText('Sam Seller');
   await shot(page, 'sales-05-client-report', true);

@@ -56,7 +56,7 @@ button. Until now SampCode only had per-survey analysis and the dashboard's tota
   contact person (contact name of the client company), vendor (vendor company, or the vendor name for
   vendors not added from Companies, plus "Survey link" for respondents without a vendor), sample options /
   project category (project category B2B / B2C / Healthcare), project, response status, conversion status
-  and country. The API also accepts survey, mode and survey status filters. Project manager and sales person were shown disabled at first; since ADR 0085 they come
+  and country. The API also accepts survey, mode and survey status filters. Project manager and sales person were shown disabled at first; since ADR 0089 they come
   from the client company (Project manager field, and a sales person picked from members marked on Users & permissions).
 - **Scope and permissions.** Every query starts from `AccessService.surveys(user)` (tenant + assigned
   projects) and every raw aggregation matches `tenantId`. Admins, programmers and viewers can run reports

@@ -71,7 +71,7 @@ export const fullGrid = (): Grid => Object.fromEntries(OPTION_DEFS.map((o) => [o
 /** No access to anything. */
 export const emptyGrid = (): Grid => Object.fromEntries(OPTION_DEFS.map((o) => [o.key, []])) as unknown as Grid;
 /**
- * ADR 0085: the pages a sales person usually needs, offered as one click on Users & permissions: dashboard, surveys
+ * ADR 0089: the pages a sales person usually needs, offered as one click on Users & permissions: dashboard, surveys
  * and analysis to look at, clients on Companies to keep up to date, invoices and the Reports section. The admin can
  * change any cell after.
  */

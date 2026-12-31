@@ -438,8 +438,13 @@ export class AutomationService {
           where: {
             ...active,
             role: { in: ['ADMIN', 'PROGRAMMER', 'VIEWER'] },
-            // Viewers (ADR 0080) only count for the surveys picked for them.
-            OR: [{ role: 'ADMIN' }, { projectScope: 'ALL', role: { not: 'VIEWER' } }, { projects: { some: { projectId: s.projectId } } }],
+            // Viewers (ADR 0080, ADR 0085) only count for the surveys ticked for them, never the rest of the project.
+            OR: [
+              { role: 'ADMIN' },
+              { projectScope: 'ALL', role: { not: 'VIEWER' } },
+              { role: { not: 'VIEWER' }, projects: { some: { projectId: s.projectId } } },
+              { role: 'VIEWER', viewerSurveys: { some: { surveyId } } },
+            ],
           },
           select,
           take: MAX_RECIPIENTS,
