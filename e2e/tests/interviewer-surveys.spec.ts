@@ -49,16 +49,18 @@ test('surveys are assigned to an interviewer on Users & permissions and reach th
   // --- Add the interviewer with one survey ticked ---
   await page.goto('/settings/users');
   const team = page.getByTestId('team');
-  await team.getByLabel('Member name').fill('Simran Field');
-  await team.getByLabel('Member email').fill(`simran-${run}@test.zapx`);
-  await team.getByLabel('Initial password').fill('field-password-1');
-  await team.getByLabel('Role', { exact: true }).selectOption('INTERVIEWER');
-  const picker = team.getByTestId('interviewer-surveys');
+  // ADR 0084: interviewers are added in "Add a viewer or interviewer".
+  const guest = team.getByTestId('add-viewer-interviewer');
+  await guest.getByLabel('Viewer or interviewer').selectOption('INTERVIEWER');
+  await guest.getByLabel('Name', { exact: true }).fill('Simran Field');
+  await guest.getByLabel('Interviewer email (they sign in with it)').fill(`simran-${run}@test.zapx`);
+  await guest.getByLabel('Password', { exact: true }).fill('field-password-1');
+  const picker = guest.getByTestId('interviewer-surveys');
   await expect(picker).toContainText('Surveys assigned to this interviewer');
   await expect(picker).toContainText('SampCode mobile app');
   await picker.getByRole('checkbox', { name: /Shop visit wave 1/ }).check();
   await shot(page, 'add-interviewer-surveys', true);
-  await team.getByRole('button', { name: 'Add member' }).click();
+  await guest.getByRole('button', { name: 'Add interviewer' }).click();
   const row = team.getByRole('row', { name: /Simran Field/ });
   await expect(row.getByTestId('member-surveys')).toContainText('1 survey');
 
