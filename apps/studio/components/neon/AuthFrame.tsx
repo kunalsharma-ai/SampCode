@@ -13,7 +13,7 @@ import { BrandWordmark } from '@/components/neon/Brand';
 import { AnimatedMark } from '@/components/neon/AnimatedLogo';
 import { Scene3D } from '@/components/neon/Scene3D';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { FAQS } from '@/lib/supportFaq';
+import type { FaqItem } from '@/lib/supportFaq';
 
 const STORY = [
   {
@@ -41,13 +41,25 @@ const ROTATING = [
   'Analysis & exports',
 ];
 
-/** Sign-in questions shown in the Help panel (from lib/supportFaq.ts, so the wording stays in one place). */
+/**
+ * Sign-in questions shown in the Help panel (from lib/supportFaq.ts, so the wording stays in one place). The FAQ
+ * text is loaded when the panel opens, which keeps the sign-in page itself light and quick to start.
+ */
 const HELP_IDS = ['sign-in', 'create-account', 'forgot-password', 'first-survey', 'themes', 'contact-support'];
 
 function AuthHelp({ onClose }: { onClose: () => void }) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
-  const items = HELP_IDS.map((id) => FAQS.find((f) => f.id === id)).filter((f): f is (typeof FAQS)[number] => !!f);
+  const [items, setItems] = useState<FaqItem[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    void import('@/lib/supportFaq').then(({ FAQS }) => {
+      if (live) setItems(HELP_IDS.map((id) => FAQS.find((f) => f.id === id)).filter((f): f is FaqItem => !!f));
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   useEffect(() => {
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -77,8 +89,9 @@ function AuthHelp({ onClose }: { onClose: () => void }) {
           Common questions about signing in and getting started. After you sign in, Support Assistance in the menu has the full FAQ, chat
           with the support team and tickets.
         </p>
-        <div className="au-help-list">
-          {items.map((f, i) => (
+        <div className="au-help-list" aria-busy={!items}>
+          {!items ? <p className="muted small">Loading…</p> : null}
+          {(items ?? []).map((f, i) => (
             <details key={f.id} className="au-help-item" open={i === 0}>
               <summary>{f.question}</summary>
               <p>{f.answer}</p>
