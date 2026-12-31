@@ -364,6 +364,17 @@ const entries = {
     ],
     where: 'Share it with clients or teammates who only need to follow fieldwork. Test responses are never counted.',
   },
+  'tab.overview': {
+    title: 'Overview',
+    what: "The survey's dashboard: its status, completes against the target, completion rate, incidence, where respondents ended, daily activity, answers per question, vendors, countries, invitations and its timeline.",
+    how: [
+      'Read the rings first: completes against the target, completion rate and incidence.',
+      "Click a vendor or the client to open that company's dashboard.",
+      'Use the buttons at the top right to go to links, vendors, quality review, quotas and data, or analysis.',
+    ],
+    where: 'A published survey opens on this tab. Test answers are never counted here.',
+    tip: 'Numbers refresh each time you open the tab.',
+  },
   'tab.share': {
     title: 'Share & manage',
     what: "The survey's permanent links and everything about who can answer: QR code, embed code, share buttons, password, schedule, response limit, plus status, duplicate, archive and delete.",

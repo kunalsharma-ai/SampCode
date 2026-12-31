@@ -46,6 +46,7 @@ import { InfoTip } from '@/components/neon/InfoTip';
 import { useDashboardLayout } from '@/lib/dashboardLayout';
 import { DashGreeting } from '@/components/neon/DashGreeting';
 import { DashStart } from '@/components/neon/DashStart';
+import { DashGlance, type Glance } from '@/components/neon/DashGlance';
 import { NextSteps } from '@/components/neon/NextSteps';
 import { Scene3D } from '@/components/neon/Scene3D';
 import { DashboardCustomize } from '@/components/neon/DashboardCustomize';
@@ -78,6 +79,7 @@ interface Summary {
     responses: number;
     completes: number;
   }>;
+  glance?: Glance;
 }
 
 const fmt = (n: number) => n.toLocaleString();
@@ -232,6 +234,24 @@ export default function DashboardPage() {
             {layout.shown('start') ? (
               <div {...cell('start')}>
                 <DashStart me={me} onCreate={canCreate ? () => setDialog('blank') : undefined} greeting={greeting} />
+              </div>
+            ) : null}
+            {layout.shown('glance') ? (
+              <div {...cell('glance')}>
+                <DashGlance
+                  me={me}
+                  glance={data?.glance ?? null}
+                  totals={
+                    data
+                      ? {
+                          byStatus: data.surveys.byStatus,
+                          responses: data.responses.total,
+                          completes: data.responses.byStatus.COMPLETE ?? 0,
+                          generatedAt: data.generatedAt,
+                        }
+                      : null
+                  }
+                />
               </div>
             ) : null}
             {layout.shown('next') ? (

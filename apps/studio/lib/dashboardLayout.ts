@@ -31,6 +31,7 @@ const ANY: CardWidth[] = ['small', 'half', 'large', 'full'];
 export const DASHBOARD_CARDS: DashboardCard[] = [
   // Kunal 2026-12-31 (ease of use): big plain-language tasks first.
   { id: 'start', label: 'What would you like to do today?', area: 'main', width: 'full', widths: ['large', 'full'] },
+  { id: 'glance', label: 'At a glance', area: 'main', width: 'full', widths: ['large', 'full'] },
   { id: 'next', label: 'Your surveys, and what to do next', area: 'main', width: 'full', widths: ['large', 'full'] },
   { id: 'welcome', label: 'Welcome banner', area: 'main', width: 'full', widths: ['large', 'full'] },
   { id: 'kpis', label: 'Key numbers', area: 'main', width: 'full', widths: WIDE },
