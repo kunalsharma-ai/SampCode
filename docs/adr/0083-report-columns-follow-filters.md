@@ -1,4 +1,4 @@
-# 0082. Report columns follow the filters
+# 0083. Report columns follow the filters
 
 Date: 2026-12-31 · Status: Accepted (extends ADR 0073)
 
