@@ -753,7 +753,7 @@ export class InterviewService {
     uid: string;
     interviewerId: string;
     entryParams: Record<string, string>;
-    /** CAPI: an interviewer runs the survey on their own phone in the interviewer app (ADR 0081). */
+    /** CAPI: an interviewer runs the survey on their own phone in the interviewer app (ADR 0082). */
     mode?: 'CATI' | 'CAPI';
     telemetry?: Telemetry;
     /** CAPI: whether the interview is voice-recorded (stored like the offline app's `location.audio`). */

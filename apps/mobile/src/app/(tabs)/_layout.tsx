@@ -16,7 +16,7 @@ export default function TabsLayout() {
   if (!ready) return <Loading />;
   if (!member) return <Redirect href="/login" />;
   const show = (on: boolean) => (on || !loaded ? undefined : null);
-  // ADR 0081: interviewers get their assigned surveys on Home; studio sections are not theirs.
+  // ADR 0082: interviewers get their assigned surveys on Home; studio sections are not theirs.
   const interviewer = member.role === 'INTERVIEWER';
   const icon =
     (name: keyof typeof Ionicons.glyphMap) =>

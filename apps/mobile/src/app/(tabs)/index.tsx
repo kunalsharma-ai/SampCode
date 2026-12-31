@@ -18,7 +18,7 @@ export default function Home() {
   const q = useApi<DashboardSummary>(has('dashboard') && !interviewer ? '/dashboard' : null);
   const first = member?.name?.split(' ')[0];
 
-  // ADR 0081: interviewers land on the surveys assigned to them.
+  // ADR 0082: interviewers land on the surveys assigned to them.
   if (interviewer) return <InterviewerHome />;
 
   if (!has('dashboard')) {

@@ -156,7 +156,7 @@ export class UsersController {
           select: { id: true, projectId: true },
         })
       : [];
-    // Interviewers (ADR 0081): the surveys assigned to them, which their mobile app lists.
+    // Interviewers (ADR 0082): the surveys assigned to them, which their mobile app lists.
     const interviewerIds = rows.filter((r) => r.role === 'INTERVIEWER').map((r) => r.id);
     const assignments = interviewerIds.length
       ? await this.prisma.capiAssignment.findMany({
@@ -209,7 +209,7 @@ export class UsersController {
   }
 
   /**
-   * Assign an interviewer exactly these surveys (ADR 0081): the same interviewer assignments the survey's
+   * Assign an interviewer exactly these surveys (ADR 0082): the same interviewer assignments the survey's
    * Interviewers tab manages, so their mobile app lists them. Surveys left out are unassigned (their
    * interviews stay). Returns the survey ids kept.
    */

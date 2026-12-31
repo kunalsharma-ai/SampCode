@@ -465,7 +465,7 @@ export class SurveysService {
         country: true,
         language: true,
         device: true,
-        // Device telemetry at entry (ADR 0081): system, browser, model, screen, time zone.
+        // Device telemetry at entry (ADR 0082): system, browser, model, screen, time zone.
         telemetry: true,
         status: true,
         outcomeReason: true,

@@ -6,7 +6,7 @@ import { useEntitlements } from '@/lib/entitlements-context';
 import type { InterviewerSurvey } from '@/lib/types';
 
 /**
- * The interviewer's dashboard (ADR 0081): after signing in, an interviewer sees the surveys an
+ * The interviewer's dashboard (ADR 0082): after signing in, an interviewer sees the surveys an
  * administrator or programmer assigned to them, and starts one with a tap.
  */
 export function InterviewerHome() {

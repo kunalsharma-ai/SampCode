@@ -1,4 +1,4 @@
-# 0081. Interviewers take assigned surveys on their phone, with an optional voice recording; device telemetry for every respondent
+# 0082. Interviewers take assigned surveys on their phone, with an optional voice recording; device telemetry for every respondent
 
 Date: 2026-12-31 · Status: Accepted (builds on ADR 0037 mobile app, ADR 0059 phone app, ADR 0072 permissions)
 

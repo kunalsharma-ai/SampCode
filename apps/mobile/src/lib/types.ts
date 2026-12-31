@@ -138,7 +138,7 @@ export interface Notification {
   createdAt: string;
 }
 
-/** A survey assigned to the signed-in interviewer (ADR 0081). */
+/** A survey assigned to the signed-in interviewer (ADR 0082). */
 export interface InterviewerSurvey {
   id: string;
   name: string;

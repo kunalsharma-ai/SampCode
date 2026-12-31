@@ -258,7 +258,7 @@ export function SurveyPicker({
   value: string[];
   onChange: (next: string[]) => void;
   who: string;
-  /** ADR 0081: interviewers get these surveys in their mobile app (interviewer assignments). */
+  /** ADR 0082: interviewers get these surveys in their mobile app (interviewer assignments). */
   interviewer?: boolean;
 }) {
   const [q, setQ] = useState('');

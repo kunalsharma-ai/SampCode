@@ -1,5 +1,5 @@
 /**
- * Device telemetry of a respondent (ADR 0081): what device, system and browser filled the survey, in
+ * Device telemetry of a respondent (ADR 0082): what device, system and browser filled the survey, in
  * readable words for the response detail and the export. Only coarse values every website can read
  * are kept (no network address, no hardware id, no canvas or font probing), so nothing here can
  * follow a person from one site to another.

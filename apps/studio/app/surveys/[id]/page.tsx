@@ -1395,7 +1395,7 @@ interface ResponseRow {
   country: string | null;
   language: string | null;
   device: string | null;
-  /** Device telemetry at entry (ADR 0081). */
+  /** Device telemetry at entry (ADR 0082). */
   telemetry?: DeviceTelemetry | null;
   status: string;
   outcomeReason: string | null;
@@ -1429,7 +1429,7 @@ interface DeviceTelemetry {
   app?: string;
 }
 
-/** ADR 0081: the device a respondent used, in two short lines, with every value in the hover text. */
+/** ADR 0082: the device a respondent used, in two short lines, with every value in the hover text. */
 function TelemetryCell({ t }: { t: DeviceTelemetry | null | undefined }) {
   if (!t) return <>—</>;
   const join = (...v: Array<string | undefined>) => v.filter(Boolean).join(' ');

@@ -23,7 +23,7 @@ export function Launcher({ exclude = [] }: { exclude?: FeatureKey[] }) {
   const { has } = useEntitlements();
   const { member } = useSession();
   const p = usePalette();
-  // ADR 0081: interviewers only reach fieldwork screens; the studio sections refuse their role anyway.
+  // ADR 0082: interviewers only reach fieldwork screens; the studio sections refuse their role anyway.
   const interviewerOnly: FeatureKey[] = ['cati', 'capi'];
   const items = MENU.filter(
     (m) => has(m.feature) && !exclude.includes(m.feature) && (member?.role !== 'INTERVIEWER' || interviewerOnly.includes(m.feature)),

@@ -60,7 +60,7 @@ export type ExportRow = Pick<
   vendor: { code: string } | null;
   interviewer?: { email: string; name?: string } | null;
   version: { version: number };
-  /** Device telemetry at entry (ADR 0081). */
+  /** Device telemetry at entry (ADR 0082). */
   telemetry?: unknown;
 };
 
@@ -85,7 +85,7 @@ export class ExportService {
       { key: 'country', label: 'Country', get: (r) => r.country },
       { key: 'language', label: 'Language', get: (r) => r.language },
       { key: 'device', label: 'Device', get: (r) => r.device },
-      // ADR 0081: what the respondent's device reported at entry (system, browser, model, screen, time zone).
+      // ADR 0082: what the respondent's device reported at entry (system, browser, model, screen, time zone).
       ...TELEMETRY_COLUMNS.map((t): Column => ({
         key: t.column,
         label: `${t.label} (device telemetry)`,

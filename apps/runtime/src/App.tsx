@@ -143,7 +143,7 @@ function deviceTraits() {
 }
 
 /**
- * Readable device telemetry (ADR 0081) beside the traits: window size, pixel ratio, connection type and,
+ * Readable device telemetry (ADR 0082) beside the traits: window size, pixel ratio, connection type and,
  * where the browser offers client hints (Chromium), the phone model and system version. Coarse values
  * every website can read; the server keeps them with the response for the device report and export.
  */
