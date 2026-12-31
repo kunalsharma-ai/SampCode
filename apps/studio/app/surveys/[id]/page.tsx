@@ -184,6 +184,24 @@ const TAB_LABEL: Partial<Record<Tab, string>> = {
   results: 'Quotas & data',
   analysis: 'Analysis',
 };
+/** Survey tabs in order, with their names (also the last part of the breadcrumb). */
+const TAB_NAMES: Array<[Tab, string]> = [
+  ['share', 'Share & manage'],
+  ['vendors', 'Vendors & redirects'],
+  ['build', 'Build'],
+  ['json', 'JSON'],
+  ['code', 'Programmer'],
+  ['assist', 'AI & import'],
+  ['design', 'Design'],
+  ['languages', 'Languages'],
+  ['qa', 'QA lab'],
+  ['distribute', 'Distribution'],
+  ['capi', 'Interviewers'],
+  ['quality', 'Quality & fieldwork'],
+  ['results', 'Quotas & data'],
+  ['analysis', 'Analysis'],
+  ['invoice', 'Invoice'],
+];
 /** The Invoice tab (Kunal 2026-12-30, ADR 0070) is there once fieldwork is over: Closed or Invoicing. */
 const invoiceable = (status: string) => status === 'CLOSED' || status === 'INVOICING';
 
@@ -586,11 +604,12 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
 
   return (
     <Shell
-      crumbs={
-        <>
-          <Link href="/">Dashboard</Link> / <Link href="/surveys">All surveys</Link>
-        </>
-      }
+      crumbs={[
+        { label: 'All surveys', href: '/surveys' },
+        // The survey title goes back to the survey's first tab; the open tab is the current page.
+        { label: survey.name, onClick: () => setTab(isLive ? 'share' : 'build') },
+        { label: TAB_NAMES.find(([k]) => k === tab)?.[1] ?? tab },
+      ]}
     >
       {/* Slim survey top card (Kunal 2026-12-29: reduce the card height): no eyebrow line, smaller icon and padding. */}
       <div className="sc-survey-head">
@@ -758,25 +777,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       {locked && tab !== 'share' ? <LiveLockBanner canEdit={!readOnly} onUnlock={() => void unlock()} /> : null}
 
       <div className="tabs nx-tabs nx-sticky-tabs" role="tablist" aria-label="Survey sections">
-        {(
-          [
-            ['share', 'Share & manage'],
-            ['vendors', 'Vendors & redirects'],
-            ['build', 'Build'],
-            ['json', 'JSON'],
-            ['code', 'Programmer'],
-            ['assist', 'AI & import'],
-            ['design', 'Design'],
-            ['languages', 'Languages'],
-            ['qa', 'QA lab'],
-            ['distribute', 'Distribution'],
-            ['capi', 'Interviewers'],
-            ['quality', 'Quality & fieldwork'],
-            ['results', 'Quotas & data'],
-            ['analysis', 'Analysis'],
-            ['invoice', 'Invoice'],
-          ] as Array<[Tab, string]>
-        )
+        {TAB_NAMES
           // Fieldwork and data tabs appear once the survey is published (live); the editing tabs then hide until Edit questions.
           .filter(([k]) => (isLive || !AFTER_PUBLISH.includes(k)) && !hiddenTab(k) && (k !== 'invoice' || invoiceable(survey.status)))
           .map(([k, label]) => {
