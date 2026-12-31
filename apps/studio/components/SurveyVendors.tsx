@@ -339,6 +339,12 @@ export function SurveyVendors({
               vendor={v}
               stat={stats.stats?.find((x) => x.vendorId === v.id) ?? null}
               link={surveyLinks.links?.live.find((l) => l.vendorId === v.id || l.code === v.code)}
+              markets={(surveyLinks.links?.countries?.list ?? []).map((c) => ({
+                code: c.code,
+                name: c.name,
+                link: c.live.find((l) => l.vendorId === v.id || l.code === v.code),
+              }))}
+              linkMode={surveyLinks.links?.countries?.linkMode ?? null}
               countries={countries}
               others={vendors.filter((x) => x.id !== v.id)}
               languages={languages}
