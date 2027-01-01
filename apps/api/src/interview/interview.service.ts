@@ -1029,7 +1029,9 @@ export class InterviewService {
     const def = ctx.def;
     if (r.status !== 'IN_PROGRESS' || r.currentPage < 0) {
       const status = fromEnum(r.status === 'IN_PROGRESS' ? 'COMPLETE' : r.status);
-      return this.outcomeState(vendor, r, status, ctx);
+      // A termination rule with its own message (e.g. why the respondent does not qualify) shows that message.
+      const rule = status === 'terminate' || status === 'quality_fail' ? def.terminations.find((t) => t.id === r.outcomeReason) : undefined;
+      return this.outcomeState(vendor, r, status, ctx, rule?.message?.trim() || undefined);
     }
     const answers = (r.answers ?? {}) as Answers;
     const page = def.pages[r.currentPage]!;

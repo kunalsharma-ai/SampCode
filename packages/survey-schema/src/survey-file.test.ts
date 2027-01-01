@@ -5,6 +5,7 @@ import {
   THEME_PRESETS,
   applyThemePreset,
   defaultPresentation,
+  emptySurvey,
   fromJsonString,
   readSurveyFile,
   themeSchema,
@@ -57,5 +58,46 @@ describe('switching designs', () => {
     expect(t.decoration).toBe(THEME_PRESETS.paper!.theme.decoration ?? 'none');
     expect(t.cardStyle).toBe('flat');
     expect(applyThemePreset(current, 'nope')).toBe(current);
+  });
+});
+
+describe('survey files written by other tools (Kunal 2027-01-01)', () => {
+  const generated = {
+    schemaVersion: 1,
+    title: 'Aerospace survey',
+    pages: [
+      {
+        id: 'P1',
+        questions: [
+          {
+            id: 'S1',
+            type: 'single',
+            text: 'Role?',
+            options: [
+              { code: 1, label: 'Engineer' },
+              { code: 2, label: 'Student' },
+            ],
+          },
+          { id: 'Q1', type: 'text', text: 'Why?', validations: [], options: [], randomize: false },
+        ],
+      },
+    ],
+    terminations: [{ id: 'T1', conditions: [{ questionId: 'S1', operator: 'equals', value: 2 }], message: 'Students do not qualify.' }],
+    skipLogic: [{ conditions: [{ questionId: 'S1', operator: 'equals', value: 1 }], action: 'show', targetQuestionId: 'Q1' }],
+  };
+
+  it('reads the file with conditions, messages and skip logic in SampCode form, and says what it converted', () => {
+    const r = readSurveyFile(JSON.stringify(generated));
+    if (!r.ok) throw new Error(r.error);
+    expect(r.definition.pages[0]!.questions[1]).toMatchObject({ id: 'Q1', type: 'open', condition: 'selected(S1, 1)' });
+    expect(r.definition.terminations).toEqual([
+      { id: 'T1', condition: 'selected(S1, 2)', status: 'terminate', message: 'Students do not qualify.' },
+    ]);
+    expect(r.notes.length).toBeGreaterThan(0);
+  });
+
+  it('reads a SampCode survey without notes', () => {
+    const r = readSurveyFile(JSON.stringify(emptySurvey('Plain')));
+    expect(r).toMatchObject({ ok: true, notes: [] });
   });
 });

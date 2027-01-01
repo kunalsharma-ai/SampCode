@@ -226,7 +226,7 @@ export function Preview({
     setErrors({});
     setPlayed(new Set());
     const t = firstMatchingTermination(def, merged);
-    if (t) return setOutcome(`${t.status} (rule ${t.id})`);
+    if (t) return setOutcome(`${t.status} (rule ${t.id})${t.message ? `: ${t.message}` : ''}`);
     const n = nextPageIndex(def, merged, pageIndex, seed);
     if (n === -1) {
       const q = matchingQuotas(def, merged).map((x) => x.id);

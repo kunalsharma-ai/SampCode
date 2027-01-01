@@ -9,7 +9,14 @@ export const SURVEY_FILE_FORMAT = 'sampcode-survey';
 export const SURVEY_FILE_MAX_BYTES = 5_000_000;
 
 export type SurveyFileResult =
-  { ok: true; name: string; definition: SurveyDefinition; presentation?: Presentation } | { ok: false; error: string };
+  | {
+      ok: true;
+      name: string;
+      definition: SurveyDefinition;
+      presentation?: Presentation;
+      /** What was rewritten from another tool's JSON. */ notes: string[];
+    }
+  | { ok: false; error: string };
 
 /**
  * Survey JSON sent as a JSON string (Kunal 2026-12-31): APIs, databases and spreadsheets often hand over the survey
@@ -57,5 +64,5 @@ export function readSurveyFile(text: string): SurveyFileResult {
     presentation = p.presentation;
   }
   const name = (wrapped && typeof o.name === 'string' && o.name.trim()) || def.definition.title || 'Imported survey';
-  return { ok: true, name: name.slice(0, 200), definition: def.definition, presentation };
+  return { ok: true, name: name.slice(0, 200), definition: def.definition, presentation, notes: def.notes };
 }
