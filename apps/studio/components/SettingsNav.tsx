@@ -8,7 +8,7 @@
  */
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Archive, CreditCard, KeyRound, Mail, Monitor, PartyPopper, Plug, ScrollText, Settings, ShieldCheck } from 'lucide-react';
+import { Archive, CreditCard, KeyRound, Mail, Monitor, PartyPopper, Plug, ScrollText, Settings, Share2, ShieldCheck } from 'lucide-react';
 import { hasFeature } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { canDo } from '@/lib/permissions';
@@ -32,6 +32,8 @@ export function SettingsNav() {
   if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/greetings', label: 'Greetings', icon: PartyPopper });
   items.push({ href: '/settings/appearance', label: 'Application view settings', icon: Monitor });
   if (me.canManageIntegrations) items.push({ href: '/settings/integrations', label: 'Integrations', icon: Plug });
+  // ADR 0096: every survey that goes live is sent to Supply360 (the organization's own connection, so every admin).
+  if (me.role === 'ADMIN' && on('settings')) items.push({ href: '/settings/supply360', label: 'Supply360', icon: Share2 });
   if (me.role !== 'INTERVIEWER' && on('projects') && canDo(me, 'surveys'))
     items.push({ href: '/settings/archived', label: 'Archived surveys', icon: Archive });
   if (me.role === 'ADMIN' && on('audit_log')) items.push({ href: '/settings/audit', label: 'Operation log', icon: ScrollText });

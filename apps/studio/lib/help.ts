@@ -213,6 +213,18 @@ const entries = {
     where:
       'The password is stored encrypted and is never shown again. The delivery log at the bottom lists every email of the last 30 days.',
   },
+  'page.supply360': {
+    title: 'Supply360',
+    what: "Sends every survey to Supply360 (Samp360 DIY) the moment it goes live: it appears in Supply360's Projects section with its link, countries, targets, LOI, IR and CPI, the way SampTrek projects do. Supply360 then invites people and reports the completes back.",
+    how: [
+      'Add Supply360 on the Companies page as a vendor with the vendor ID S360 and the four end links from Supply360, then choose it here.',
+      'Paste the webhook address from Supply360\'s SampCode page, tick "Send every survey to Supply360 when it goes live" and save. Copy the secret it shows into Supply360.',
+      "Press Make key and paste the key, SampCode's address and the vendor ID into Supply360 (Settings, SampCode, Add connection, LIVE).",
+    ],
+    where:
+      'From then on Supply360 is added as a vendor to each survey at its first publish. The list at the bottom shows every survey sent and whether Supply360 received it; Send again repeats it.',
+    tip: 'Surveys that were already live before you turned it on: press Send all live surveys.',
+  },
   'page.integrations': {
     title: 'Integrations',
     what: 'Connections to outside services that power features: Claude (AI), IPinfo (fraud checks), Deepgram (transcription), Twilio (calls and SMS), SMTP email such as Zoho Mail or SendGrid (email), Stripe (billing), S3 (file storage), SampAudience (audiences) and an optional CDN. Every API key lives here, encrypted in the database, not in server files.',

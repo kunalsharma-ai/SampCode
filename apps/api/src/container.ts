@@ -142,6 +142,8 @@ import {
 import { SuperAdminService } from './super-admin/super-admin.service';
 import { SurveysController, surveysControllerRoutes } from './surveys/surveys.controller';
 import { SurveysService } from './surveys/surveys.service';
+import { Supply360Service } from './supply360/supply360.service';
+import { supply360ControllerRoutes } from './supply360/supply360.controller';
 import { TranslateController, translateControllerRoutes } from './surveys/translate.controller';
 import { TranslationToolsController, translationToolsControllerRoutes } from './surveys/translation-tools.controller';
 import { ReportalController, reportalControllerRoutes } from './surveys/reportal.controller';
@@ -210,7 +212,15 @@ export const PROVIDERS: Array<[Token, Factory]> = [
   [ScimGuard, (get) => new ScimGuard(get(PrismaService), get(PlanService))],
   [
     SurveysService,
-    (get) => new SurveysService(get(PrismaService), get(AuditService), get(AccessService), get(WebhookService), get(PlanService)),
+    (get) =>
+      new SurveysService(
+        get(PrismaService),
+        get(AuditService),
+        get(AccessService),
+        get(WebhookService),
+        get(PlanService),
+        get(Supply360Service),
+      ),
   ],
   [ExportService, () => new ExportService()],
   [
@@ -442,6 +452,10 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
   ],
   [VendorApiController, (get) => new VendorApiController(get(RedirectRepository), get(AuditService))],
   [WebhooksController, (get) => new WebhooksController(get(PrismaService), get(AuditService), get(SecretBox), get(WebhookService))],
+  [
+    Supply360Service,
+    (get) => new Supply360Service(get(PrismaService), get(AuditService), get(SecretBox), get(WebhookService), get(VendorsController)),
+  ],
   [EmailSettingsController, (get) => new EmailSettingsController(get(EmailSettingsService))],
   [SupportController, (get) => new SupportController(get(SupportService))],
 ];
@@ -516,6 +530,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => integrationsControllerRoutes(r, get(IntegrationsController), kit),
   (r, get, kit) => vendorApiControllerRoutes(r, get(VendorApiController), kit),
   (r, get, kit) => webhooksControllerRoutes(r, get(WebhooksController), kit),
+  (r, get, kit) => supply360ControllerRoutes(r, get(Supply360Service), kit),
   (r, get, kit) => emailSettingsControllerRoutes(r, get(EmailSettingsController), kit),
   (r, get, kit) => supportControllerRoutes(r, get(SupportController), kit),
 ];

@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { config } from '../config';
 import type { Prisma } from '@zapx/db';
-import { SURVEY_FOOTER_MAX, fromJsonString } from '@zapx/survey-schema';
+import { SURVEY_FOOTER_MAX, fromJsonString, readOffers } from '@zapx/survey-schema';
 import { type PrismaService } from '../common/prisma.service';
 import { type AuditService } from '../common/audit.service';
 import { type AccessService, isScoped } from '../common/access.service';
@@ -21,6 +21,13 @@ import { testSignature } from '../interview/interview.service';
 import { countriesUpdateSchema, countryName, readCountries } from './survey-countries';
 import { vendorStatus } from '../vendors/vendor-status';
 import { accessUpdateSchema, applyAccessUpdate, publicAccess, readAccess, slugProblem, testLinkKey } from './survey-access';
+
+/** A vendor's offer for one country (or its all-countries row), as the links answer shows it. */
+function offerFor(raw: unknown, country: string) {
+  const rows = readOffers(raw);
+  const o = rows.find((r) => r.country === country) ?? rows.find((r) => r.country === '');
+  return o ? { language: o.language, targetGroup: o.targetGroup, loi: o.loi, ir: o.ir, cpi: o.cpi, completes: o.completes } : null;
+}
 
 /** Runtime address of a survey: the permanent `/s/<id>` and, when set, the custom `/s/<slug>`. */
 function runtimeBase() {
@@ -723,6 +730,11 @@ export class SurveysController {
               status: vendorStatus(v),
               template: liveLinkTemplate(base, v, c.code),
               testTemplate: testLinkTemplate(base, v, testKey, c.code),
+              /**
+               * What the vendor was offered in this country (ADR 0086), or null: Supply360 reads LOI, IR and CPI
+               * from here (ADR 0096).
+               */
+              offer: offerFor(v.offers, c.code),
             })),
         })),
       },

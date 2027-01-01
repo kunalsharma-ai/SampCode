@@ -167,6 +167,9 @@ model Tenant {
   appearancePresets       Json            @default("[]")
   /// Greetings (ADR 0095): the greeting manager's choices (categories, own messages, occasions); `{}` = defaults.
   greetingSettings        Json            @default("{}")
+  /// Supply360 (ADR 0096): {enabled, companyId, webhookId, apiKeyId, defaultCpi}; `{}` = not connected.
+  /// When on, every survey gets the Supply360 vendor at its first publish, so it shows in Supply360's Projects.
+  supply360               Json            @default("{}")
   /// Blueprint phase 5: the region the organization's data must stay in (e.g. "eu"), checked
   /// against the deployment's DATA_REGION; null when the organization has not set one.
   dataRegion              String?
@@ -1062,6 +1065,29 @@ model ApiKey {
   createdAt   DateTime  @default(now())
 
   @@index([tenantId, createdAt])
+}
+
+/// Supply360 (ADR 0096): one row each time a survey was handed to Supply360 (first publish, Send again, Send all
+/// live surveys), with what happened. The survey's row in Settings > Supply360 shows the newest one.
+model Supply360Handoff {
+  id          String   @id @default(cuid()) @map("_id")
+  tenantId    String
+  surveyId    String
+  surveyName  String
+  /// publish (first go-live), resend (Send again) or bulk (Send all live surveys).
+  trigger     String
+  /// SENT (Supply360 told at once), SYNC (no webhook: Supply360 picks it up at its next sync) or FAILED.
+  outcome     String
+  message     String
+  vendorId    String?
+  /// The webhook delivery that told Supply360, when there is a Supply360 webhook.
+  deliveryId  String?
+  countries   String[] @default([])
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, surveyId, createdAt])
 }
 
 /// Outbound webhook subscription (Milestone 6). Payloads are signed and never carry answers.

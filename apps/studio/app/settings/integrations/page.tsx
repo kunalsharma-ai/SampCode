@@ -67,6 +67,7 @@ const ELSEWHERE = [
   { name: 'Webhooks', where: 'Organization settings › Webhooks' },
   { name: 'API keys', where: 'Organization settings › API keys' },
   { name: 'AI limits and budget per organization', where: 'Organization settings › AI' },
+  { name: 'Supply360 (every live survey in its Projects)', where: 'Settings › Supply360' },
   { name: 'SampTrek, panels and other sample vendors', where: 'Each project › Vendors (choose SampTrek as the integration)' },
 ];
 
