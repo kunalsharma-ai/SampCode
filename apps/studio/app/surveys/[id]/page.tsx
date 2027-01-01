@@ -851,175 +851,179 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
         { label: TAB_NAMES.find(([k]) => k === tab)?.[1] ?? tab },
       ]}
     >
-      {/* Slim survey top card (Kunal 2026-12-29: reduce the card height): no eyebrow line, smaller icon and padding. */}
-      <div className="sc-survey-head">
-        <PageHeader
-          compact={false}
-          icon={ClipboardList}
-          title={survey.name}
-          help="page.survey"
-          actions={
-            <>
-              {!readOnly && !survey.archivedAt ? (
-                <SurveyStatusSwitch
-                  status={survey.status}
-                  published={isLive}
-                  canPublish={canPublish}
-                  publishable={publishable}
-                  busy={busy}
-                  onChange={(to) => void switchStatus(to)}
-                />
-              ) : null}
-              {!readOnly ? (
-                <>
-                  <span className="nx-undo" role="group" aria-label="Undo and redo">
+      {/* Kunal 2027-01-01 ("build all three"): cockpit layout. The stage holds the name, status, actions, link bar
+          and fieldwork numbers; the tabs move into a side rail next to the work area. Same controls as before. */}
+      <section className="sc-stage" aria-label="Survey">
+        {/* Slim survey top card (Kunal 2026-12-29: reduce the card height): no eyebrow line, smaller icon and padding. */}
+        <div className="sc-survey-head">
+          <PageHeader
+            compact={false}
+            icon={ClipboardList}
+            title={survey.name}
+            help="page.survey"
+            actions={
+              <>
+                {!readOnly && !survey.archivedAt ? (
+                  <SurveyStatusSwitch
+                    status={survey.status}
+                    published={isLive}
+                    canPublish={canPublish}
+                    publishable={publishable}
+                    busy={busy}
+                    onChange={(to) => void switchStatus(to)}
+                  />
+                ) : null}
+                {!readOnly ? (
+                  <>
+                    <span className="nx-undo" role="group" aria-label="Undo and redo">
+                      <button
+                        type="button"
+                        className="icon"
+                        onClick={() => travel('undo')}
+                        disabled={!canUndo}
+                        data-tip="Undo (Ctrl+Z)"
+                        aria-label="Undo"
+                      >
+                        <Undo2 size={15} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon"
+                        onClick={() => travel('redo')}
+                        disabled={!canRedo}
+                        data-tip="Redo (Ctrl+Shift+Z)"
+                        aria-label="Redo"
+                      >
+                        <Redo2 size={15} aria-hidden="true" />
+                      </button>
+                    </span>
+                    {/* Phone and Publish side by side: the two ways to launch (Kunal 2026-12-29). */}
+                    <span className="nx-launch" role="group" aria-label="Launch">
+                      <button
+                        type="button"
+                        className="icon"
+                        onClick={phoneButton}
+                        // Kunal 2026-12-31: online or phone is fixed at the first publish, so the icon is off once published.
+                        disabled={busy || isLive || !canPublish || !publishable}
+                        data-tip={
+                          isLive
+                            ? phone?.inPhoneApp
+                              ? 'Launched as a phone survey. Its calls are under Fieldwork calls in the left menu.'
+                              : 'Launched as an online survey. Online or phone is chosen at the first publish and cannot change.'
+                            : !canPublish
+                              ? 'Only members who can publish launch a phone survey'
+                              : !publishable
+                                ? 'Fix the errors in the logic check, then launch it as a phone survey'
+                                : 'Launch as a phone survey'
+                        }
+                        aria-label="Launch as a phone survey"
+                        data-testid="header-phone"
+                      >
+                        <Phone size={15} aria-hidden="true" />
+                      </button>
+                      <button
+                        className="primary"
+                        onClick={publish}
+                        hidden={!canPublish}
+                        disabled={busy || !publishable || !draftChanged}
+                        data-tip={
+                          !publishable
+                            ? languageBlockers.length
+                              ? languageBlockers.join(' ')
+                              : 'Fix the errors in the logic check first (QA lab tab)'
+                            : !draftChanged
+                              ? 'Already published. Edit the questions or design to publish a new version.'
+                              : isLive
+                                ? 'Publish your changes as a new version'
+                                : 'Publish and launch this survey'
+                        }
+                        // The hint is CSS text; without a label it would join the button's accessible name.
+                        aria-label="Publish"
+                        data-testid="header-publish"
+                      >
+                        Publish
+                      </button>
+                    </span>
+                    {/* Icon-only save (Kunal 2026-12-29); the draft also saves itself automatically. */}
                     <button
                       type="button"
-                      className="icon"
-                      onClick={() => travel('undo')}
-                      disabled={!canUndo}
-                      data-tip="Undo (Ctrl+Z)"
-                      aria-label="Undo"
+                      className="icon nx-tip-end"
+                      onClick={() => void (tab === 'json' && jsonDirty && jsonSaveRef.current ? jsonSaveRef.current() : save())}
+                      disabled={busy}
+                      aria-label="Save draft"
+                      data-tip={unsaved ? 'Save draft now (it also saves automatically)' : 'Everything is saved'}
+                      data-testid="header-save"
                     >
-                      <Undo2 size={15} aria-hidden="true" />
+                      <Save size={15} aria-hidden="true" />
                     </button>
-                    <button
-                      type="button"
-                      className="icon"
-                      onClick={() => travel('redo')}
-                      disabled={!canRedo}
-                      data-tip="Redo (Ctrl+Shift+Z)"
-                      aria-label="Redo"
-                    >
-                      <Redo2 size={15} aria-hidden="true" />
-                    </button>
-                  </span>
-                  {/* Phone and Publish side by side: the two ways to launch (Kunal 2026-12-29). */}
-                  <span className="nx-launch" role="group" aria-label="Launch">
-                    <button
-                      type="button"
-                      className="icon"
-                      onClick={phoneButton}
-                      // Kunal 2026-12-31: online or phone is fixed at the first publish, so the icon is off once published.
-                      disabled={busy || isLive || !canPublish || !publishable}
-                      data-tip={
-                        isLive
-                          ? phone?.inPhoneApp
-                            ? 'Launched as a phone survey. Its calls are under Fieldwork calls in the left menu.'
-                            : 'Launched as an online survey. Online or phone is chosen at the first publish and cannot change.'
-                          : !canPublish
-                            ? 'Only members who can publish launch a phone survey'
-                            : !publishable
-                              ? 'Fix the errors in the logic check, then launch it as a phone survey'
-                              : 'Launch as a phone survey'
-                      }
-                      aria-label="Launch as a phone survey"
-                      data-testid="header-phone"
-                    >
-                      <Phone size={15} aria-hidden="true" />
-                    </button>
-                    <button
-                      className="primary"
-                      onClick={publish}
-                      hidden={!canPublish}
-                      disabled={busy || !publishable || !draftChanged}
-                      data-tip={
-                        !publishable
-                          ? languageBlockers.length
-                            ? languageBlockers.join(' ')
-                            : 'Fix the errors in the logic check first (QA lab tab)'
-                          : !draftChanged
-                            ? 'Already published. Edit the questions or design to publish a new version.'
-                            : isLive
-                              ? 'Publish your changes as a new version'
-                              : 'Publish and launch this survey'
-                      }
-                      // The hint is CSS text; without a label it would join the button's accessible name.
-                      aria-label="Publish"
-                      data-testid="header-publish"
-                    >
-                      Publish
-                    </button>
-                  </span>
-                  {/* Icon-only save (Kunal 2026-12-29); the draft also saves itself automatically. */}
-                  <button
-                    type="button"
-                    className="icon nx-tip-end"
-                    onClick={() => void (tab === 'json' && jsonDirty && jsonSaveRef.current ? jsonSaveRef.current() : save())}
-                    disabled={busy}
-                    aria-label="Save draft"
-                    data-tip={unsaved ? 'Save draft now (it also saves automatically)' : 'Everything is saved'}
-                    data-testid="header-save"
-                  >
-                    <Save size={15} aria-hidden="true" />
-                  </button>
-                </>
+                  </>
+                ) : null}
+                {/* Icon-only tools at the right end, explained on mouse hover (Kunal 2026-12-28). */}
+                {can(me, 'survey.create') ? (
+                  <CopySurveyButton
+                    iconOnly
+                    className="nx-tip-end"
+                    survey={survey}
+                    beforeCopy={!readOnly && unsaved ? () => save() : undefined}
+                  />
+                ) : null}
+                <button
+                  type="button"
+                  className="icon nx-tip-end"
+                  aria-pressed={fullPage}
+                  aria-label={fullPage ? 'Exit full page' : 'Full page'}
+                  onClick={() => setFullPage((f) => !f)}
+                  data-tip={fullPage ? 'Exit full page: show the menu and top bar again' : 'Full page: hide the menu and top bar'}
+                  data-testid="full-page-toggle"
+                >
+                  {fullPage ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}
+                </button>
+              </>
+            }
+          >
+            <span className="row small">
+              <span className={`badge ${survey.status.toLowerCase()}`}>{surveyStatusLabel(survey.status)}</span>
+              {isLive && phone ? (
+                <span className="badge" data-testid="launch-mode">
+                  {phone.inPhoneApp ? 'phone survey' : 'online survey'}
+                </span>
               ) : null}
-              {/* Icon-only tools at the right end, explained on mouse hover (Kunal 2026-12-28). */}
-              {can(me, 'survey.create') ? (
-                <CopySurveyButton
-                  iconOnly
-                  className="nx-tip-end"
-                  survey={survey}
-                  beforeCopy={!readOnly && unsaved ? () => save() : undefined}
-                />
-              ) : null}
-              <button
-                type="button"
-                className="icon nx-tip-end"
-                aria-pressed={fullPage}
-                aria-label={fullPage ? 'Exit full page' : 'Full page'}
-                onClick={() => setFullPage((f) => !f)}
-                data-tip={fullPage ? 'Exit full page: show the menu and top bar again' : 'Full page: hide the menu and top bar'}
-                data-testid="full-page-toggle"
-              >
-                {fullPage ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}
-              </button>
-            </>
-          }
-        >
-          <span className="row small">
-            <span className={`badge ${survey.status.toLowerCase()}`}>{surveyStatusLabel(survey.status)}</span>
-            {isLive && phone ? (
-              <span className="badge" data-testid="launch-mode">
-                {phone.inPhoneApp ? 'phone survey' : 'online survey'}
+              {survey.archivedAt ? <span className="badge">archived</span> : null}
+              <span className="sc-autosave small" aria-live="polite" data-testid="autosave-state">
+                {readOnly
+                  ? null
+                  : autosave === 'saving'
+                    ? 'Saving…'
+                    : unsaved
+                      ? 'Unsaved changes (saving automatically)'
+                      : autosave === 'error'
+                        ? 'Autosave failed: press the save icon'
+                        : autosave === 'saved'
+                          ? 'All changes saved'
+                          : null}
               </span>
-            ) : null}
-            {survey.archivedAt ? <span className="badge">archived</span> : null}
-            <span className="sc-autosave small" aria-live="polite" data-testid="autosave-state">
-              {readOnly
-                ? null
-                : autosave === 'saving'
-                  ? 'Saving…'
-                  : unsaved
-                    ? 'Unsaved changes (saving automatically)'
-                    : autosave === 'error'
-                      ? 'Autosave failed: press the save icon'
-                      : autosave === 'saved'
-                        ? 'All changes saved'
-                        : null}
             </span>
-          </span>
-        </PageHeader>
-      </div>
-      {choosingLaunch ? (
-        <LaunchModeDialog
-          surveyId={id}
-          projectId={survey.projectId}
-          name={survey.name}
-          published={!!survey.liveVersionId}
-          phoneOnly={choosingLaunch === 'phone'}
-          onChoose={(m, interviewerIds) => void launch(m, interviewerIds)}
-          onClose={() => setChoosingLaunch(false)}
-        />
-      ) : null}
-      {/* The survey link bar shows once the survey is published (Kunal, 2026-12-16); drafts use the test link in QA lab (Draft tools). */}
-      {links && isLive ? <SurveyLinkBar links={links} onShare={() => setTab('share')} /> : null}
-      {/* Key fieldwork numbers pinned under the top bar on every tab once published (Kunal, 2026-12-28).
+          </PageHeader>
+        </div>
+        {choosingLaunch ? (
+          <LaunchModeDialog
+            surveyId={id}
+            projectId={survey.projectId}
+            name={survey.name}
+            published={!!survey.liveVersionId}
+            phoneOnly={choosingLaunch === 'phone'}
+            onChoose={(m, interviewerIds) => void launch(m, interviewerIds)}
+            onClose={() => setChoosingLaunch(false)}
+          />
+        ) : null}
+        {/* The survey link bar shows once the survey is published (Kunal, 2026-12-16); drafts use the test link in QA lab (Draft tools). */}
+        {links && isLive ? <SurveyLinkBar links={links} onShare={() => setTab('share')} /> : null}
+        {/* Key fieldwork numbers pinned under the top bar on every tab once published (Kunal, 2026-12-28).
           Details shows the full Fieldwork card below it and hides it again on the next press (Kunal, 2026-12-30). */}
-      {isLive && canDo(me, 'fieldwork') ? (
-        <FieldworkStrip surveyId={id} open={fieldworkOpen} onToggle={() => setFieldworkOpen((o) => !o)} />
-      ) : null}
+        {isLive && canDo(me, 'fieldwork') ? (
+          <FieldworkStrip surveyId={id} open={fieldworkOpen} onToggle={() => setFieldworkOpen((o) => !o)} />
+        ) : null}
+      </section>
       {/* Greetings (ADR 0095): a short inline strip after the survey was created or first published. */}
       <SurveyGreeting surveyId={id} />
       {notice ? <p className="ok-text">{notice}</p> : null}
@@ -1029,244 +1033,260 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
       {locked && tab !== 'share' ? <LiveLockBanner canEdit={!readOnly} onUnlock={() => void unlock()} /> : null}
 
       <SurveySteps tab={tab} shown={shownTabs.map(([k]) => k)} onGo={(k) => void goTab(k as Tab)} />
-      <div className="tabs nx-tabs nx-sticky-tabs" role="tablist" aria-label="Survey sections">
-        {shownTabs.map(([k, label]) => {
-          const Icon = TAB_ICONS[k] ?? ClipboardCheck;
-          return (
-            <button
-              key={k}
-              role="tab"
-              aria-selected={tab === k}
-              onClick={() => void goTab(k)}
-              onPointerEnter={() => prefetchTab(k)}
-              onFocus={() => prefetchTab(k)}
-            >
-              <Icon size={15} aria-hidden="true" />
-              {label}
-            </button>
-          );
-        })}
-      </div>
-      <div className="nx-tab-help">
-        <InfoTip key={tab} k={`tab.${tab}` as const} label="What is this tab for?" />
-      </div>
+      <div className="sc-cockpit">
+        <nav className="sc-rail" aria-label="Survey sections menu">
+          <div className="tabs nx-tabs nx-sticky-tabs" role="tablist" aria-label="Survey sections">
+            {shownTabs.map(([k, label]) => {
+              const Icon = TAB_ICONS[k] ?? ClipboardCheck;
+              return (
+                <button
+                  key={k}
+                  role="tab"
+                  aria-selected={tab === k}
+                  onClick={() => void goTab(k)}
+                  onPointerEnter={() => prefetchTab(k)}
+                  onFocus={() => prefetchTab(k)}
+                >
+                  <Icon size={15} aria-hidden="true" />
+                  <span className="sc-rail-label">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+        <div className="sc-cockpit-main">
+          <div className="nx-tab-help">
+            <InfoTip key={tab} k={`tab.${tab}` as const} label="What is this tab for?" />
+          </div>
 
-      {published ? (
-        <PublishedDialog
-          published={published}
-          links={links}
-          onLinks={setLinks}
-          name={survey.name}
-          surveyId={id}
-          projectId={survey.projectId}
-          target={survey.targetCompletes ?? null}
-          onTargetSaved={() => void load()}
-          onReports={() => {
-            setPublished(null);
-            setTab('results');
-          }}
-          onClose={() => setPublished(null)}
-        />
-      ) : null}
-      {tab === 'overview' && isLive ? (
-        <SurveyOverview survey={survey} def={def} tabs={shownTabs.map(([k]) => k)} onGo={(k) => void goTab(k as Tab)} />
-      ) : null}
-      {tab === 'share' && isLive ? (
-        <SurveyManage
-          survey={survey}
-          def={def}
-          locked={locked}
-          onViewQuestions={() => setTab('build')}
-          onEditQuestions={() => void unlock()}
-          onEndVariable={(param, previous) => def && edit(withEndVariableInDef(def, param, previous))}
-          presentation={pres}
-          links={links}
-          readOnly={readOnly}
-          onChanged={load}
-          onLinks={setLinks}
-          reloadLinks={reloadLinks}
-        />
-      ) : null}
-      {tab === 'vendors' && isLive && tabAllowed('vendors') ? (
-        <SurveyVendors
-          projectId={survey.projectId}
-          surveyId={id}
-          published={isLive}
-          readOnly={readOnlyFor('vendors')}
-          languages={[def?.language, ...pres.languages.map((l) => l.tag)].filter((t): t is string => !!t)}
-          onSecurity={(vendorId) => {
-            // ADR 0086: a vendor card's shield opens that vendor's security checks on this survey.
-            setSecurityVendor({ vendorId, at: Date.now() });
-            setTab('security');
-          }}
-        />
-      ) : null}
-      {tab === 'build' || tab === 'json' ? (
-        // Kunal 2026-12-26: no Logic check pane beside the editor, so the question card runs to the right edge.
-        // The full check lives under QA lab; here only a one-line notice shows while errors stop publishing.
-        <div className="stack">
-          {!publishable && !locked ? (
-            <div className="panel row" data-testid="logic-notice" role="status" style={{ justifyContent: 'space-between' }}>
-              <span className="error-text">
-                {report.schemaIssues.length
-                  ? 'The definition is incomplete.'
-                  : `${(report.analysis?.errors ?? 0) + languageBlockers.length} error(s) stop publishing.`}
-              </span>
-              <button onClick={() => setTab('qa')}>Open logic check in QA lab</button>
+          {published ? (
+            <PublishedDialog
+              published={published}
+              links={links}
+              onLinks={setLinks}
+              name={survey.name}
+              surveyId={id}
+              projectId={survey.projectId}
+              target={survey.targetCompletes ?? null}
+              onTargetSaved={() => void load()}
+              onReports={() => {
+                setPublished(null);
+                setTab('results');
+              }}
+              onClose={() => setPublished(null)}
+            />
+          ) : null}
+          {tab === 'overview' && isLive ? (
+            <SurveyOverview survey={survey} def={def} tabs={shownTabs.map(([k]) => k)} onGo={(k) => void goTab(k as Tab)} />
+          ) : null}
+          {tab === 'share' && isLive ? (
+            <SurveyManage
+              survey={survey}
+              def={def}
+              locked={locked}
+              onViewQuestions={() => setTab('build')}
+              onEditQuestions={() => void unlock()}
+              onEndVariable={(param, previous) => def && edit(withEndVariableInDef(def, param, previous))}
+              presentation={pres}
+              links={links}
+              readOnly={readOnly}
+              onChanged={load}
+              onLinks={setLinks}
+              reloadLinks={reloadLinks}
+            />
+          ) : null}
+          {tab === 'vendors' && isLive && tabAllowed('vendors') ? (
+            <SurveyVendors
+              projectId={survey.projectId}
+              surveyId={id}
+              published={isLive}
+              readOnly={readOnlyFor('vendors')}
+              languages={[def?.language, ...pres.languages.map((l) => l.tag)].filter((t): t is string => !!t)}
+              onSecurity={(vendorId) => {
+                // ADR 0086: a vendor card's shield opens that vendor's security checks on this survey.
+                setSecurityVendor({ vendorId, at: Date.now() });
+                setTab('security');
+              }}
+            />
+          ) : null}
+          {tab === 'build' || tab === 'json' ? (
+            // Kunal 2026-12-26: no Logic check pane beside the editor, so the question card runs to the right edge.
+            // The full check lives under QA lab; here only a one-line notice shows while errors stop publishing.
+            <div className="stack">
+              {!publishable && !locked ? (
+                <div className="panel row" data-testid="logic-notice" role="status" style={{ justifyContent: 'space-between' }}>
+                  <span className="error-text">
+                    {report.schemaIssues.length
+                      ? 'The definition is incomplete.'
+                      : `${(report.analysis?.errors ?? 0) + languageBlockers.length} error(s) stop publishing.`}
+                  </span>
+                  <button onClick={() => setTab('qa')}>Open logic check in QA lab</button>
+                </div>
+              ) : null}
+              {tab === 'build' ? (
+                // Name and description sit with the questions (Kunal, 2026-12-28), not in Share & manage.
+                <SurveyDetails surveyId={id} name={survey.name} description={survey.description} readOnly={readOnly} onSaved={load} />
+              ) : null}
+              {tab === 'build' && imported ? <ImportedNote note={imported} onClose={() => setImported(null)} /> : null}
+              {tab === 'build' ? (
+                locked ? (
+                  <LiveQuestionList def={def} />
+                ) : (
+                  <VisualEditor
+                    key={buildKey}
+                    def={def}
+                    onChange={edit}
+                    readOnly={readOnly}
+                    surveyId={id}
+                    typeLock={typeLock}
+                    openAll={buildKey > 0}
+                    startAt={imported?.firstAdded}
+                  />
+                )
+              ) : (
+                <JsonEditor
+                  def={def}
+                  readOnly={questionsReadOnly}
+                  onImport={(d, p) => importDefinition(d, 'JSON import', p)}
+                  onDirtyChange={setJsonDirty}
+                  saveRef={jsonSaveRef}
+                />
+              )}
             </div>
           ) : null}
-          {tab === 'build' ? (
-            // Name and description sit with the questions (Kunal, 2026-12-28), not in Share & manage.
-            <SurveyDetails surveyId={id} name={survey.name} description={survey.description} readOnly={readOnly} onSaved={load} />
-          ) : null}
-          {tab === 'build' && imported ? <ImportedNote note={imported} onClose={() => setImported(null)} /> : null}
-          {tab === 'build' ? (
-            locked ? (
-              <LiveQuestionList def={def} />
-            ) : (
-              <VisualEditor
-                key={buildKey}
-                def={def}
-                onChange={edit}
-                readOnly={readOnly}
-                surveyId={id}
-                typeLock={typeLock}
-                openAll={buildKey > 0}
-                startAt={imported?.firstAdded}
-              />
-            )
-          ) : (
-            <JsonEditor
+          {tab === 'code' ? (
+            <Programmer
+              surveyId={id}
               def={def}
+              onApply={(d) => void importDefinition(d, 'Programmer import')}
               readOnly={questionsReadOnly}
-              onImport={(d, p) => importDefinition(d, 'JSON import', p)}
-              onDirtyChange={setJsonDirty}
-              saveRef={jsonSaveRef}
             />
-          )}
+          ) : null}
+          {tab === 'design' ? <DesignStudio def={def} presentation={pres} readOnly={readOnly} onChange={editPres} /> : null}
+          {tab === 'languages' ? (
+            <Languages
+              surveyId={id}
+              def={def}
+              presentation={pres}
+              readOnly={readOnly}
+              dirty={unsaved}
+              aiConfigured={aiConfigured}
+              onChange={editPres}
+              onSaveFirst={async () => void (await saveRef.current())}
+              onServerUpdate={(v) => {
+                const p = parsePresentation(v.presentation);
+                if (p.ok) setPres(p.presentation);
+                setDraft((d) => (d ? { ...d, updatedAt: v.updatedAt, presentation: v.presentation } : d));
+              }}
+            />
+          ) : null}
+          {tab === 'assist' ? (
+            <Assist
+              surveyId={id}
+              language={def.language}
+              readOnly={questionsReadOnly}
+              dirty={unsaved}
+              onApplied={async () => {
+                const before = def.pages.flatMap((p) => p.questions.map((q) => q.id));
+                const d = await api<{ version: DraftVersion }>(`/surveys/${id}/draft`).catch(() => null);
+                await load();
+                const parsed = d ? parseSurveyDefinition(d.version.definition) : null;
+                if (parsed?.ok) showImported(parsed.definition, 'AI & import', before, d?.version.version, 'assist');
+              }}
+              initialInstruction={linkParams.get('prompt') ?? ''}
+              focusImport={linkParams.get('focus') === 'import'}
+            />
+          ) : null}
+          {tab === 'qa' && !isLive ? (
+            <DraftTools
+              survey={survey}
+              def={def}
+              presentation={pres}
+              links={links}
+              readOnly={readOnly}
+              onChanged={() => void Promise.all([load(), reloadLinks()])}
+              onLinks={setLinks}
+              onEndVariable={(param, previous) => def && edit(withEndVariableInDef(def, param, previous))}
+              showAccess={tabAllowed('vendors')}
+            />
+          ) : null}
+          {tab === 'qa' ? (
+            <QaLab
+              surveyId={id}
+              readOnly={readOnly}
+              dirty={dirty}
+              hasLive={!!survey.liveVersionId}
+              logicCheck={<LogicReport schemaIssues={report.schemaIssues} analysis={report.analysis} languageBlockers={languageBlockers} />}
+            />
+          ) : null}
+          {tab === 'distribute' && isLive && tabAllowed('distribute') ? (
+            <div className="stack">
+              <Distribute survey={survey} readOnly={readOnlyFor('vendors')} onChanged={() => void Promise.all([load(), reloadLinks()])} />
+              <EmailInvitations surveyId={id} readOnly={readOnlyFor('vendors')} live={!!survey.liveVersionId} />
+              <Sampleon surveyId={id} surveyName={survey.name} readOnly={readOnlyFor('vendors')} live={!!survey.liveVersionId} />
+            </div>
+          ) : null}
+          {tab === 'capi' && isLive && tabAllowed('capi') ? (
+            <div className="stack">
+              <CapiAssignments surveyId={id} readOnly={readOnlyFor('phone')} hasLive={!!survey.liveVersionId} />
+              {canDo(me, 'fieldwork') ? <Supervisor surveyId={id} readOnly={readOnlyFor('fieldwork')} /> : null}
+              <CatiCalls surveyId={id} readOnly={readOnlyFor('phone')} />
+              {!readOnlyFor('phone') ? <DoNotCallList /> : null}
+            </div>
+          ) : null}
+          {tab === 'quality' && isLive && tabAllowed('quality') ? (
+            <Quality surveyId={id} def={def} readOnly={readOnlyFor('fieldwork')} onChange={edit} showFieldwork={!fieldworkOpen} />
+          ) : null}
+          {tab === 'results' && isLive ? (
+            <Results
+              surveyId={id}
+              readOnly={readOnly}
+              downloads={canDo(me, 'exports')}
+              responses={canDo(me, 'analysis')}
+              /* RDG lives with the data exports in Quotas & data (Kunal 2026-12-29), only once published. */
+              rdg={!readOnly ? <RandomDataButton surveyId={id} hasLive={isLive} unsaved={unsaved} onSave={() => save()} /> : null}
+            />
+          ) : null}
+          {!isLive && AFTER_PUBLISH.includes(tab) ? (
+            <p className="panel muted" data-testid="tab-after-publish">
+              {TAB_LABEL[tab]} opens once the survey is published and live.{' '}
+              {tab === 'share' || tab === 'vendors' ? (
+                <>
+                  While it is a draft, its test link, template, copy and delete are under <strong>Draft tools</strong> in{' '}
+                  <button type="button" className="link" onClick={() => setTab('qa')}>
+                    QA lab
+                  </button>
+                  . Click <strong>Publish</strong> (top right) to choose the market, vendors and link type.
+                </>
+              ) : (
+                <>
+                  While it is a draft, check the logic in <strong>QA lab</strong> and <strong>Preview</strong>. Once it is published,{' '}
+                  <strong>RDG</strong> (random data that follows the survey&apos;s logic) is here.
+                </>
+              )}
+            </p>
+          ) : null}
+          {tab === 'invoice' && invoiceable(survey.status) && tabAllowed('invoice') ? (
+            <SurveyInvoice
+              surveyId={id}
+              projectId={survey.projectId}
+              readOnly={readOnlyFor('invoices')}
+              onSurveyChanged={() => void load()}
+            />
+          ) : null}
+          {tab === 'analysis' && isLive && tabAllowed('analysis') ? (
+            <div className="stack">
+              <Analysis surveyId={id} readOnly={readOnlyFor('analysis')} />
+              <ChoiceResults surveyId={id} def={def} />
+              <EyeTrackingResults surveyId={id} def={def} />
+              <ResearchAssistant surveyId={id} aiConfigured={aiConfigured} />
+            </div>
+          ) : null}
+          {tab === 'security' && isLive && tabAllowed('security') ? (
+            <SurveySecurity surveyId={id} published={isLive} readOnly={readOnlyFor('vendors')} vendorScope={securityVendor} />
+          ) : null}
         </div>
-      ) : null}
-      {tab === 'code' ? (
-        <Programmer surveyId={id} def={def} onApply={(d) => void importDefinition(d, 'Programmer import')} readOnly={questionsReadOnly} />
-      ) : null}
-      {tab === 'design' ? <DesignStudio def={def} presentation={pres} readOnly={readOnly} onChange={editPres} /> : null}
-      {tab === 'languages' ? (
-        <Languages
-          surveyId={id}
-          def={def}
-          presentation={pres}
-          readOnly={readOnly}
-          dirty={unsaved}
-          aiConfigured={aiConfigured}
-          onChange={editPres}
-          onSaveFirst={async () => void (await saveRef.current())}
-          onServerUpdate={(v) => {
-            const p = parsePresentation(v.presentation);
-            if (p.ok) setPres(p.presentation);
-            setDraft((d) => (d ? { ...d, updatedAt: v.updatedAt, presentation: v.presentation } : d));
-          }}
-        />
-      ) : null}
-      {tab === 'assist' ? (
-        <Assist
-          surveyId={id}
-          language={def.language}
-          readOnly={questionsReadOnly}
-          dirty={unsaved}
-          onApplied={async () => {
-            const before = def.pages.flatMap((p) => p.questions.map((q) => q.id));
-            const d = await api<{ version: DraftVersion }>(`/surveys/${id}/draft`).catch(() => null);
-            await load();
-            const parsed = d ? parseSurveyDefinition(d.version.definition) : null;
-            if (parsed?.ok) showImported(parsed.definition, 'AI & import', before, d?.version.version, 'assist');
-          }}
-          initialInstruction={linkParams.get('prompt') ?? ''}
-          focusImport={linkParams.get('focus') === 'import'}
-        />
-      ) : null}
-      {tab === 'qa' && !isLive ? (
-        <DraftTools
-          survey={survey}
-          def={def}
-          presentation={pres}
-          links={links}
-          readOnly={readOnly}
-          onChanged={() => void Promise.all([load(), reloadLinks()])}
-          onLinks={setLinks}
-          onEndVariable={(param, previous) => def && edit(withEndVariableInDef(def, param, previous))}
-          showAccess={tabAllowed('vendors')}
-        />
-      ) : null}
-      {tab === 'qa' ? (
-        <QaLab
-          surveyId={id}
-          readOnly={readOnly}
-          dirty={dirty}
-          hasLive={!!survey.liveVersionId}
-          logicCheck={<LogicReport schemaIssues={report.schemaIssues} analysis={report.analysis} languageBlockers={languageBlockers} />}
-        />
-      ) : null}
-      {tab === 'distribute' && isLive && tabAllowed('distribute') ? (
-        <div className="stack">
-          <Distribute survey={survey} readOnly={readOnlyFor('vendors')} onChanged={() => void Promise.all([load(), reloadLinks()])} />
-          <EmailInvitations surveyId={id} readOnly={readOnlyFor('vendors')} live={!!survey.liveVersionId} />
-          <Sampleon surveyId={id} surveyName={survey.name} readOnly={readOnlyFor('vendors')} live={!!survey.liveVersionId} />
-        </div>
-      ) : null}
-      {tab === 'capi' && isLive && tabAllowed('capi') ? (
-        <div className="stack">
-          <CapiAssignments surveyId={id} readOnly={readOnlyFor('phone')} hasLive={!!survey.liveVersionId} />
-          {canDo(me, 'fieldwork') ? <Supervisor surveyId={id} readOnly={readOnlyFor('fieldwork')} /> : null}
-          <CatiCalls surveyId={id} readOnly={readOnlyFor('phone')} />
-          {!readOnlyFor('phone') ? <DoNotCallList /> : null}
-        </div>
-      ) : null}
-      {tab === 'quality' && isLive && tabAllowed('quality') ? (
-        <Quality surveyId={id} def={def} readOnly={readOnlyFor('fieldwork')} onChange={edit} showFieldwork={!fieldworkOpen} />
-      ) : null}
-      {tab === 'results' && isLive ? (
-        <Results
-          surveyId={id}
-          readOnly={readOnly}
-          downloads={canDo(me, 'exports')}
-          responses={canDo(me, 'analysis')}
-          /* RDG lives with the data exports in Quotas & data (Kunal 2026-12-29), only once published. */
-          rdg={!readOnly ? <RandomDataButton surveyId={id} hasLive={isLive} unsaved={unsaved} onSave={() => save()} /> : null}
-        />
-      ) : null}
-      {!isLive && AFTER_PUBLISH.includes(tab) ? (
-        <p className="panel muted" data-testid="tab-after-publish">
-          {TAB_LABEL[tab]} opens once the survey is published and live.{' '}
-          {tab === 'share' || tab === 'vendors' ? (
-            <>
-              While it is a draft, its test link, template, copy and delete are under <strong>Draft tools</strong> in{' '}
-              <button type="button" className="link" onClick={() => setTab('qa')}>
-                QA lab
-              </button>
-              . Click <strong>Publish</strong> (top right) to choose the market, vendors and link type.
-            </>
-          ) : (
-            <>
-              While it is a draft, check the logic in <strong>QA lab</strong> and <strong>Preview</strong>. Once it is published,{' '}
-              <strong>RDG</strong> (random data that follows the survey&apos;s logic) is here.
-            </>
-          )}
-        </p>
-      ) : null}
-      {tab === 'invoice' && invoiceable(survey.status) && tabAllowed('invoice') ? (
-        <SurveyInvoice surveyId={id} projectId={survey.projectId} readOnly={readOnlyFor('invoices')} onSurveyChanged={() => void load()} />
-      ) : null}
-      {tab === 'analysis' && isLive && tabAllowed('analysis') ? (
-        <div className="stack">
-          <Analysis surveyId={id} readOnly={readOnlyFor('analysis')} />
-          <ChoiceResults surveyId={id} def={def} />
-          <EyeTrackingResults surveyId={id} def={def} />
-          <ResearchAssistant surveyId={id} aiConfigured={aiConfigured} />
-        </div>
-      ) : null}
-      {tab === 'security' && isLive && tabAllowed('security') ? (
-        <SurveySecurity surveyId={id} published={isLive} readOnly={readOnlyFor('vendors')} vendorScope={securityVendor} />
-      ) : null}
+      </div>
     </Shell>
   );
 }

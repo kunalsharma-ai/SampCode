@@ -1,0 +1,1048 @@
+/*
+ * Page layouts (Kunal 2027-01-01, "build all three" after "you did nothing just make light theme to dark"):
+ * real new compositions, not recolours. Every control of the old pages is still there; the old layouts stay
+ * as a second view where a page had a table/list.
+ *   1. Companies: roster on the left, big profile on the right (editor opens on the right).
+ *   2. All surveys: mission board (status columns) with a spotlight, list view kept.
+ *   3. Survey page: cockpit (tabs in a side rail, dark stage).
+ * Motion: colours, opacity, background-position and pseudo-elements only; off for reduced motion.
+ */
+
+/* ---------- 1. Companies ---------- */
+.sc-co-bar {
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sc-co-view {
+  margin-left: auto;
+}
+.sc-co-view button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sc-co-find {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  min-height: 38px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  color: var(--muted);
+  min-width: min(260px, 100%);
+}
+.sc-co-find:focus-within {
+  border-color: var(--sec-a, var(--accent));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sec-a, var(--accent)) 22%, transparent);
+}
+.sc-co-find input {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  min-height: 0;
+  flex: 1;
+  color: var(--text);
+  outline: none;
+}
+
+.sc-co {
+  display: grid;
+  grid-template-columns: minmax(250px, 320px) minmax(0, 1fr);
+  gap: clamp(20px, 3vw, 40px);
+  align-items: start;
+  margin-top: 8px;
+}
+.sc-co-roster {
+  position: sticky;
+  top: 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: calc(100vh - 110px);
+  overflow: auto;
+  padding: 4px 6px 4px 0;
+  border-right: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+}
+.sc-co-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 10px;
+  border-radius: 14px;
+  transition: background-color 0.2s ease;
+}
+.sc-co-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 3px;
+  background: linear-gradient(var(--sec-a, var(--accent)), var(--sec-b, var(--accent)));
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.sc-co-item:hover {
+  background-color: color-mix(in srgb, var(--text) 5%, transparent);
+}
+.sc-co-item.is-on {
+  background-color: color-mix(in srgb, var(--sec-a, var(--accent)) 13%, transparent);
+}
+.sc-co-item.is-on::before {
+  opacity: 1;
+}
+.sc-co-pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: flex-start;
+  padding: 10px 6px 10px 14px;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.sc-co-pick:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.sc-co-item .au-company-logo-sm,
+.sc-co-item .sc-co-initial {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 11px;
+  object-fit: contain;
+  background: #fff;
+}
+.sc-co-initial {
+  display: grid;
+  place-items: center;
+  font-family: var(--display-font, inherit);
+  font-weight: 700;
+  font-size: 17px;
+  color: #fff !important;
+  background: linear-gradient(135deg, var(--sec-a, var(--accent)), var(--sec-b, var(--accent))) !important;
+}
+.sc-co-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sc-co-who strong,
+.sc-co-who small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sc-co-who small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.sc-co-item [data-testid='company-kind'] .badge {
+  font-size: 10px;
+  padding: 2px 7px;
+}
+
+.sc-co-stage {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.sc-co-profile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(20px, 2.6vw, 32px);
+  padding-top: 6px;
+  animation: sc-rise 0.45s ease backwards;
+}
+.sc-co-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 22px;
+  align-items: center;
+  padding-bottom: 24px;
+}
+.sc-co-hero::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--sec-a, var(--accent)), var(--sec-b, var(--accent)), transparent 80%);
+  background-size: 200% 100%;
+  animation: sc-sweep 6s linear infinite;
+}
+.sc-co-logo {
+  width: clamp(72px, 8vw, 104px);
+  height: clamp(72px, 8vw, 104px);
+  border-radius: 26px;
+  object-fit: contain;
+  background: #fff;
+  padding: 10px;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent),
+    0 18px 40px -18px color-mix(in srgb, var(--sec-a, var(--accent)) 70%, transparent);
+}
+.sc-co-logo.sc-co-initial {
+  font-size: clamp(34px, 4vw, 48px);
+  padding: 0;
+}
+.sc-co-title {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sc-co-title h2 {
+  margin: 0;
+  font-size: clamp(30px, 4.2vw, 54px);
+  line-height: 1.02;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.sc-co-acts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.sc-co-acts .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sc-co-nums {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+}
+.sc-co-nums > div {
+  padding: 4px 18px;
+  border-left: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+}
+.sc-co-nums > div:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+.sc-co-nums dt {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.sc-co-nums dd {
+  margin: 4px 0 0;
+  font-family: var(--display-font, inherit);
+  font-size: clamp(30px, 3.6vw, 46px);
+  font-weight: 700;
+  line-height: 1;
+  background: linear-gradient(120deg, var(--text), var(--sec-a, var(--accent)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.sc-co-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 18px 28px;
+  margin: 0;
+}
+.sc-co-facts dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sc-co-facts dt span {
+  display: inline-grid;
+  color: var(--sec-a, var(--accent));
+}
+.sc-co-facts dd {
+  margin: 3px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sc-co-surveys {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sc-co-surveys h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.sc-co-survey {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  align-items: center;
+  padding: 12px 6px;
+  color: var(--text);
+  text-decoration: none;
+  border-top: 1px solid color-mix(in srgb, var(--text) 9%, transparent);
+  transition: background-color 0.2s ease;
+}
+.sc-co-survey:hover {
+  background-color: color-mix(in srgb, var(--sec-a, var(--accent)) 8%, transparent);
+}
+.sc-co-survey strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sc-co-survey small {
+  color: var(--muted);
+}
+.sc-co-bar-line {
+  grid-column: 1 / -1;
+  height: 3px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  overflow: hidden;
+}
+.sc-co-bar-line span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--sec-a, var(--accent)), var(--sec-b, var(--accent)));
+}
+.sc-co-more {
+  padding-top: 10px;
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .sc-co {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sc-co-roster {
+    position: static;
+    flex-direction: row;
+    max-height: none;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+    padding: 0 0 8px;
+    scroll-snap-type: x mandatory;
+  }
+  .sc-co-item {
+    flex: 0 0 auto;
+    max-width: 240px;
+    scroll-snap-align: start;
+  }
+  .sc-co-item [data-testid='company-kind'] {
+    display: none;
+  }
+  .sc-co-item::before {
+    top: auto;
+    bottom: 0;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    height: 3px;
+  }
+  .sc-co-hero {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .sc-co-acts {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .sc-co-nums {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 0;
+  }
+  .sc-co-nums > div:nth-child(3) {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .sc-co-view {
+    margin-left: 0;
+  }
+}
+
+/* ---------- 2. All surveys: mission board ---------- */
+.sc-view-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sc-board-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  margin-top: 6px;
+}
+.sc-spot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 3vw, 34px);
+  padding: 18px clamp(16px, 3vw, 30px);
+  border-radius: 24px;
+  color: var(--text);
+  text-decoration: none;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(120% 160% at 0% 50%, color-mix(in srgb, var(--good) 22%, transparent), transparent 55%),
+    linear-gradient(100deg, color-mix(in srgb, var(--sec-a, var(--accent)) 16%, transparent), transparent 75%);
+}
+.sc-spot::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--good), var(--sec-a, var(--accent)), transparent 70%);
+  background-size: 200% 100%;
+  animation: sc-sweep 5s linear infinite;
+}
+.sc-spot:hover {
+  background-color: color-mix(in srgb, var(--good) 6%, transparent);
+}
+.sc-spot-ring {
+  position: relative;
+  width: clamp(74px, 9vw, 96px);
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+}
+.sc-spot-ring svg {
+  position: absolute;
+  inset: 0;
+  rotate: -90deg;
+}
+.sc-spot-ring circle {
+  fill: none;
+  stroke-width: 8;
+}
+.sc-spot-track {
+  stroke: color-mix(in srgb, var(--text) 12%, transparent);
+}
+.sc-spot-fill {
+  stroke: var(--good);
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--good) 70%, transparent));
+  animation: sc-ring-in 1.1s ease-out backwards;
+}
+.sc-spot-ring b {
+  font-family: var(--display-font, inherit);
+  font-size: clamp(18px, 2vw, 22px);
+}
+.sc-spot-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.sc-spot-text small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--good);
+}
+.sc-spot-text strong {
+  font-family: var(--display-font, inherit);
+  font-size: clamp(22px, 2.8vw, 34px);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.sc-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 2vw, 26px);
+  align-items: start;
+}
+.sc-lane {
+  --lane: var(--good);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.sc-lane.lane-draft {
+  --lane: #60a5fa;
+}
+.sc-lane.lane-closed {
+  --lane: var(--bad);
+}
+.sc-lane-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid color-mix(in srgb, var(--lane) 55%, transparent);
+}
+.sc-lane-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.sc-lane-dot {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--lane);
+  box-shadow: 0 0 10px var(--lane);
+}
+.lane-live .sc-lane-dot::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 2px solid var(--lane);
+  animation: sc-ping 1.8s ease-out infinite;
+}
+.sc-lane-count {
+  margin-left: auto;
+  min-width: 28px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--lane);
+  background: color-mix(in srgb, var(--lane) 14%, transparent);
+}
+.sc-lane-empty {
+  padding: 18px 4px;
+}
+
+.sc-card {
+  --card: var(--lane, var(--accent));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 16px 12px;
+  border-radius: 18px;
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--card) 10%, transparent), transparent 60%),
+    color-mix(in srgb, var(--text) 3.5%, transparent);
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.25s ease;
+  animation: sc-rise 0.4s ease backwards;
+}
+.sc-card.status-paused {
+  --card: var(--warn);
+}
+.sc-card::before {
+  content: '';
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  top: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--card), transparent);
+}
+.sc-card:hover {
+  box-shadow: 0 18px 40px -24px color-mix(in srgb, var(--card) 80%, transparent);
+  background-color: color-mix(in srgb, var(--card) 5%, transparent);
+}
+.sc-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sc-card-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sc-card-time {
+  font-size: 12px;
+  color: var(--muted);
+}
+.sc-card-name {
+  font-family: var(--display-font, inherit);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.sc-card-name:hover {
+  color: var(--card);
+}
+.sc-card-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sc-card-nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sc-card-nums b {
+  font-size: 15px;
+  color: var(--text);
+  margin-right: 2px;
+}
+.sc-card-bar {
+  height: 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  overflow: hidden;
+}
+.sc-card-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--card), color-mix(in srgb, var(--card) 50%, #fff));
+}
+.sc-card-extra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--muted);
+}
+.sc-card-pub {
+  overflow-wrap: anywhere;
+}
+.sc-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+}
+.sc-card-foot .sc-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sc-board-wrap .nx-pager,
+.sc-board-wrap > :last-child {
+  margin-top: 2px;
+}
+
+@media (max-width: 1100px) {
+  .sc-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sc-lane.lane-closed {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 700px) {
+  .sc-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sc-spot {
+    align-items: flex-start;
+  }
+}
+
+@keyframes sc-ping {
+  from {
+    opacity: 0.9;
+    scale: 0.6;
+  }
+  to {
+    opacity: 0;
+    scale: 1.6;
+  }
+}
+@keyframes sc-ring-in {
+  from {
+    stroke-dasharray: 0 300;
+  }
+}
+
+/* ---------- 3. Survey page: cockpit ---------- */
+/* The stage: one dark, lit surface for the name, status, actions, link and fieldwork numbers (dark tokens come
+   from night.css). No transform, filter or z-index here: pop-ups opened from the stage must stay on top. */
+.sc-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 6px 0 10px;
+  border-radius: 28px;
+  color: var(--q-text);
+  background-color: #0a0f26;
+  background-image:
+    radial-gradient(38% 120% at 4% 0%, rgb(99 102 241 / 0.45), transparent 70%),
+    radial-gradient(30% 120% at 98% 100%, rgb(6 182 212 / 0.32), transparent 70%),
+    radial-gradient(45% 150% at 58% -30%, rgb(219 39 119 / 0.26), transparent 70%), linear-gradient(120deg, #0b1026, #170f3f 55%, #0a1b36);
+  background-size:
+    170% 170%,
+    170% 170%,
+    140% 140%,
+    100% 100%;
+  animation: sc-stage-drift 20s ease-in-out infinite;
+  box-shadow: 0 30px 60px -40px rgb(79 70 229 / 0.9);
+}
+.sc-stage::after {
+  /* A scan line of light along the bottom edge. */
+  content: '';
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #67e8f9, #a78bfa, transparent);
+  background-size: 200% 100%;
+  animation: sc-sweep 6s linear infinite;
+  pointer-events: none;
+}
+/* The top card inside the stage drops its own box: the stage is the surface. */
+.sc-stage .sc-survey-head > .nx-head {
+  background: transparent !important;
+  box-shadow: none !important;
+  animation: none;
+}
+.sc-stage .sc-survey-head > .nx-head::before {
+  display: none;
+}
+.sc-stage .sc-survey-head .nx-head h1 {
+  font-size: clamp(24px, 2.6vw, 34px);
+}
+/* Link and fieldwork numbers: open bands on the stage, split by hairlines. */
+.sc-stage > .sc-linkbar,
+.sc-stage > .sc-fwstrip {
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-top: 1px solid rgb(255 255 255 / 0.09) !important;
+  padding: 10px 16px !important;
+}
+.sc-stage > .sc-linkbar::before,
+.sc-stage > .sc-fwstrip::before,
+.sc-stage > .sc-linkbar::after,
+.sc-stage > .sc-fwstrip::after {
+  display: none !important;
+}
+.sc-stage .sc-fwstrip-stat dd,
+.sc-stage .sc-fwstrip-stat b {
+  font-family: var(--display-font, inherit);
+}
+.sc-stage .sc-fwstrip-stat dd {
+  font-size: clamp(18px, 1.8vw, 24px);
+}
+
+/* Fieldwork numbers read as a HUD: big figures split by hairlines, no tiles. */
+.sc-stage .sc-fwstrip .sc-fwstrip-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 6px 0;
+}
+.sc-stage .sc-fwstrip .sc-fwstrip-stat {
+  padding: 2px 14px !important;
+  border: 0 !important;
+  border-left: 1px solid rgb(255 255 255 / 0.1) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.sc-stage .sc-fwstrip .sc-fwstrip-stat::before,
+.sc-stage .sc-fwstrip .sc-fwstrip-stat::after {
+  display: none !important;
+}
+
+/* Steps and the lock note sit open between the stage and the work area. */
+.sc-stage ~ .au-steps {
+  margin-bottom: 12px;
+  padding: 0 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+}
+.sc-stage ~ .au-steps button {
+  background: transparent;
+  justify-content: center;
+}
+.sc-stage ~ .au-steps button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.sc-stage ~ .live-lock-banner {
+  border: 0 !important;
+  border-radius: 14px !important;
+  box-shadow: inset 3px 0 0 #f59e0b !important;
+  background: linear-gradient(90deg, rgb(245 158 11 / 0.14), transparent 70%) !important;
+}
+
+/* Cockpit: tabs in a rail beside the work area. */
+.sc-cockpit {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.sc-cockpit-main {
+  min-width: 0;
+}
+.sc-rail {
+  position: sticky;
+  top: 96px;
+  max-height: calc(100vh - 110px);
+  overflow: auto;
+}
+html.nx-full-page .sc-rail {
+  top: 12px;
+  max-height: calc(100vh - 24px);
+}
+.sc-rail .nx-sticky-tabs {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0 !important;
+  margin: 0;
+  border: 0 !important;
+  border-left: 1px solid color-mix(in srgb, var(--text) 12%, transparent) !important;
+  background: transparent !important;
+  backdrop-filter: none;
+  box-shadow: none !important;
+  overflow: visible;
+  flex-wrap: nowrap;
+}
+.sc-rail .nx-sticky-tabs button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 9px 12px 9px 16px;
+  border: 0 !important;
+  border-radius: 0 12px 12px 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--muted);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+.sc-rail .nx-sticky-tabs button::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 3px;
+  background: linear-gradient(var(--sec-a, var(--accent)), var(--sec-b, var(--accent)));
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.sc-rail .nx-sticky-tabs button:hover {
+  color: var(--text);
+  background-color: color-mix(in srgb, var(--text) 5%, transparent) !important;
+}
+.sc-rail .nx-sticky-tabs button[aria-selected='true'] {
+  color: var(--text);
+  background-color: color-mix(in srgb, var(--sec-a, var(--accent)) 14%, transparent) !important;
+}
+.sc-rail .nx-sticky-tabs button[aria-selected='true']::before {
+  opacity: 1;
+  box-shadow: 0 0 12px var(--sec-a, var(--accent));
+}
+.sc-rail .nx-sticky-tabs button[aria-selected='true'] svg {
+  color: var(--sec-a, var(--accent));
+}
+.sc-cockpit-main > .nx-tab-help {
+  margin-top: 0;
+}
+
+/* Narrower laptops: the rail keeps only icons; the names stay for screen readers and show on hover. */
+@media (max-width: 1400px) {
+  .sc-cockpit {
+    grid-template-columns: 58px minmax(0, 1fr);
+    gap: 16px;
+  }
+  .sc-rail .nx-sticky-tabs button {
+    justify-content: center !important;
+    padding: 11px 0 !important;
+  }
+  .sc-rail .nx-sticky-tabs button svg {
+    width: 19px;
+    height: 19px;
+  }
+  .sc-rail .sc-rail-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .sc-rail {
+    overflow: visible;
+    max-height: none;
+  }
+  .sc-rail .nx-sticky-tabs button:hover .sc-rail-label,
+  .sc-rail .nx-sticky-tabs button:focus-visible .sc-rail-label {
+    left: calc(100% + 8px);
+    top: 50%;
+    translate: 0 -50%;
+    width: auto;
+    height: auto;
+    clip: auto;
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: #0b1026;
+    color: #eef2ff;
+    font-size: 12px;
+    z-index: 30;
+    pointer-events: none;
+  }
+}
+/* Tablets and phones: back to one scrolling row of tabs above the work area. */
+@media (max-width: 900px) {
+  .sc-cockpit {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .sc-rail {
+    position: sticky;
+    top: 76px;
+    z-index: 20;
+    overflow: visible;
+  }
+  .sc-rail .nx-sticky-tabs {
+    flex-direction: row;
+    overflow-x: auto;
+    border-left: 0 !important;
+    border-bottom: 1px solid color-mix(in srgb, var(--text) 12%, transparent) !important;
+    background: color-mix(in srgb, var(--q-bg) 88%, transparent) !important;
+  }
+  .sc-rail .nx-sticky-tabs {
+    gap: 4px;
+  }
+  .sc-rail .nx-sticky-tabs button {
+    flex: 0 0 auto;
+    width: auto;
+    padding: 10px 14px !important;
+    border-radius: 12px 12px 0 0 !important;
+  }
+  .sc-rail .nx-sticky-tabs button::before {
+    left: 10px;
+    right: 10px;
+    top: auto;
+    bottom: -1px;
+    width: auto;
+    height: 3px;
+  }
+  .sc-rail .sc-rail-label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip: auto;
+  }
+  .sc-stage {
+    border-radius: 22px;
+  }
+}
+@keyframes sc-stage-drift {
+  50% {
+    background-position:
+      100% 60%,
+      0% 40%,
+      30% 100%,
+      0 0;
+  }
+}
+
+/* ---------- shared motion ---------- */
+@keyframes sc-rise {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sc-sweep {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-co-profile,
+  .sc-co-hero::after,
+  .sc-spot::after,
+  .sc-spot-fill,
+  .lane-live .sc-lane-dot::after,
+  .sc-card,
+  .sc-stage,
+  .sc-stage::after {
+    animation: none;
+  }
+}
+[data-q-motion='off'] .sc-co-profile,
+[data-q-motion='off'] .sc-co-hero::after,
+[data-q-motion='off'] .sc-spot::after,
+[data-q-motion='off'] .sc-spot-fill,
+[data-q-motion='off'] .lane-live .sc-lane-dot::after,
+[data-q-motion='off'] .sc-card,
+[data-q-motion='off'] .sc-stage,
+[data-q-motion='off'] .sc-stage::after {
+  animation: none;
+}
+
+/* Owed from PR #251: the logo upload area loses its dashed frame; a soft lit wash instead. */
+.nx-container .au-company-logo {
+  border: 0;
+  border-radius: 18px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--sec-a, var(--accent)) 9%, transparent), transparent 70%);
+}
+
+/* The cockpit rail narrows the work area: the Overview key numbers drop to rings + a row of figures a bit sooner. */
+@media (min-width: 901px) and (max-width: 1400px) {
+  .sc-cockpit-main .au-sd-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sc-cockpit-main .au-sd-stats {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-left: 0;
+    padding: 14px 0 0;
+    border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+  }
+}

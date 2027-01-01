@@ -28,6 +28,9 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: 'http://localhost:3000',
+    // Kunal 2027-01-01: All surveys opens as a board; the older specs check the list view, so they start with it
+    // chosen (page-layouts.spec.ts covers the board).
+    storageState: './list-view.storage.json',
     trace: 'retain-on-failure',
     // navigator.webdriver stays false, so test respondents are not flagged as automation (Milestone 12;
     // the automation check itself is covered by the API tests). A fake microphone lets the CAPI app record.

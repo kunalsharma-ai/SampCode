@@ -20,6 +20,8 @@ import './command.css';
 import './night.css';
 import './open.css';
 import './daylight.css';
+import './layouts.css';
+import './fonts.css';
 
 export const metadata = {
   title: 'SampCode',

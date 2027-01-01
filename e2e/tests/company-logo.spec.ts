@@ -43,7 +43,8 @@ test('a client logo is uploaded, shown in the list, and can be removed', async (
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/company-logo-list.png` });
 
   // Edit: remove the logo and save.
-  await row.getByRole('button', { name: /Edit/ }).click();
+  // Kunal 2027-01-01: the company list shows the picked company's profile, where Edit is.
+  await page.getByRole('button', { name: 'Edit Acme Logo' }).click();
   await page.getByTestId('company-logo').getByRole('button', { name: 'Remove logo' }).click();
   await page.getByTestId('company-editor').getByRole('button', { name: 'Save company' }).click();
   await expect(page.getByTestId('company-Acme Logo').locator('img.au-company-logo-sm')).toHaveCount(0);

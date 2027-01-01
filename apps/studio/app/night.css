@@ -9,7 +9,8 @@
    ===================================================================== */
 
 .nx-app:has(.dash-night),
-.nx-topbar {
+.nx-topbar,
+.sc-stage {
   --q-bg: #050816;
   --q-surface: #0c1431;
   --q-surface-2: #151d39;
