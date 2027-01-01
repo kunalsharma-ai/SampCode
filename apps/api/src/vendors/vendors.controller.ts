@@ -161,6 +161,17 @@ export class VendorsController {
     return v;
   }
 
+  /**
+   * A removed vendor record may be taken back by the same vendor: the same Companies entry, a record made
+   * before vendors were linked to the Companies page, or one whose Companies entry was deleted since (the
+   * vendor was registered again). A different live Companies vendor can't take over its vendor ID.
+   */
+  private async mayRestore(user: AuthUser, removed: Vendor, companyId: string | null): Promise<boolean> {
+    if (removed.companyId === companyId || !removed.companyId) return true;
+    const oldCompany = await this.prisma.company.findFirst({ where: { id: removed.companyId, tenantId: user.tenantId, deletedAt: null } });
+    return !oldCompany;
+  }
+
   private toData(input: z.infer<typeof vendorSchema>) {
     const preset = REDIRECT_PRESETS.find((p) => p.id === input.presetId);
     const { presetId: _presetId, partnerSecret, contactPerson, offers, offerNotes, ...rest } = input;
@@ -226,10 +237,26 @@ export class VendorsController {
       if (!data.contactPerson) data.contactPerson = company.contactName ?? null;
     }
     const taken = await this.prisma.vendor.findUnique({ where: { projectId_code: { projectId, code: data.code } } });
+    // Kunal 2027-01-01: a vendor removed from a survey can be added again. Removing only soft-deletes the record
+    // (links and history are kept), so the old record comes back with the same vendor ID and the new details/offer.
+    if (taken?.deletedAt && (await this.mayRestore(user, taken, data.companyId ?? null))) {
+      const vendor = await this.prisma.vendor.update({
+        where: { id: taken.id },
+        data: { ...data, companyId: data.companyId ?? null, deletedAt: null, status: null, statusChangedAt: new Date() },
+      });
+      await addVendorToSurveyCountries(this.prisma, user.tenantId, projectId, vendor.id);
+      await this.audit.record(user, 'vendor.restore', 'vendor', vendor.id, {
+        code: vendor.code,
+        ...VendorsController.summary(vendor),
+        contactPerson: vendor.contactPerson,
+        offers: vendor.offers,
+      });
+      return presentVendor(vendor, user);
+    }
     if (taken) {
       throw new ConflictException(
         taken.deletedAt
-          ? 'That vendor ID belonged to a deleted vendor and cannot be reused'
+          ? 'That vendor ID belonged to another vendor that was removed from this survey. Give this vendor a different vendor ID on the Companies page.'
           : 'That vendor ID is already used in this project',
       );
     }
