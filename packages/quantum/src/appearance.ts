@@ -41,20 +41,26 @@ export interface Appearance {
    * stored when switched off, so older saved settings read the same).
    */
   intro?: boolean;
+  /**
+   * Kunal 2027-01-01: settings saved before the one professional look (no `look`) start on it once; after that
+   * the person's own picks stay.
+   */
+  look?: 2;
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
   version: 1,
-  preset: 'midnight-aurora',
-  // 2027-01-01: Kunal picked the dark "Night Ops" look for every page; light stays one click away.
-  mode: 'dark',
+  // Kunal 2027-01-01 (evening): one soft, professional look everywhere; dark and the other themes stay one click away.
+  preset: 'sampcode-pro',
+  mode: 'light',
   accent: null,
-  background: 55,
-  glass: 45,
-  gradient: 60,
+  background: 12,
+  glass: 0,
+  gradient: 15,
   density: 'comfortable',
   highContrast: false,
   motion: 'system',
+  look: 2,
 };
 
 const MODES: ThemeMode[] = ['system', 'light', 'dark'];
@@ -74,7 +80,21 @@ function percent(value: unknown, fallback: number): number {
  * invalid falls back to `base`. Use `validateAppearance` where invalid input should be rejected.
  */
 export function sanitizeAppearance(input: unknown, base: Appearance = DEFAULT_APPEARANCE): Appearance {
-  const v = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const raw = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  // Saved before the professional look: theme, mode and backdrop move to it once; density, motion and the rest stay.
+  const v: Record<string, unknown> =
+    raw.look === 2 || Object.keys(raw).length === 0
+      ? raw
+      : {
+          ...raw,
+          preset: undefined,
+          mode: undefined,
+          accent: undefined,
+          background: undefined,
+          glass: undefined,
+          gradient: undefined,
+          modules: undefined,
+        };
   const accent = typeof v.accent === 'string' && isHexColor(v.accent) ? normalizeHex(v.accent) : v.accent === null ? null : base.accent;
   return {
     version: 1,
@@ -89,6 +109,7 @@ export function sanitizeAppearance(input: unknown, base: Appearance = DEFAULT_AP
     motion: pick(v.motion, MOTIONS, base.motion),
     ...modulesOf(v.modules, base.modules),
     ...((typeof v.intro === 'boolean' ? v.intro : base.intro) === false ? { intro: false } : {}),
+    look: 2,
   };
 }
 
@@ -125,9 +146,11 @@ export function validateAppearance(input: unknown): string[] {
     'motion',
     'modules',
     'intro',
+    'look',
   ]);
   for (const k of Object.keys(v)) if (!known.has(k)) issues.push(`Unknown setting: ${k}`);
   if (v.version !== undefined && v.version !== 1) issues.push('version must be 1');
+  if (v.look !== undefined && v.look !== 2) issues.push('look must be 2');
   if (v.preset !== undefined && !(PRESET_IDS as readonly unknown[]).includes(v.preset)) issues.push('preset is not a known theme');
   if (v.mode !== undefined && !(MODES as unknown[]).includes(v.mode)) issues.push('mode must be system, light or dark');
   if (v.accent !== undefined && v.accent !== null && !(typeof v.accent === 'string' && isHexColor(v.accent)))

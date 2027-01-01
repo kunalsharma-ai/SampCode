@@ -88,3 +88,31 @@ prototype. These are layout changes, and every control stays:
   @fontsource-variable packages; no runtime dependency).
 - The e2e config starts specs with the surveys list view chosen (`e2e/list-view.storage.json`).
   `page-layouts.spec.ts` covers the board, the profiles and the rail.
+
+## Addendum (2027-01-01, evening): one professional look
+
+Kunal: the platform had a different theme on every page, the font still looked machine-made, and the tool will be
+sold. He wants one consistent, soft, professional look that a first-time user understands at a glance. He chose
+"Yes, apply everywhere" on a three-screen prototype. Features, processes and data are unchanged.
+
+- **One theme.** A new quantum preset `sampcode-pro` (off-white page, white cards, slate text, one calm blue) is the
+  default, in light mode. Saved appearances carry `look: 2`; an older saved appearance drops its preset, mode and
+  colours once, so every existing user moves to the new look. Every other theme stays selectable.
+- **One font.** IBM Plex Sans and IBM Plex Mono (OFL-1.1, self-hosted woff2 from @fontsource; no runtime
+  dependency). Bricolage Grotesque and Instrument Sans are removed.
+- **One set of styles.** `app/pro.css` loads last: white menu and top bar, plain page headers, soft cards, solid
+  primary buttons, one table style (sticky header, aligned numbers, hairline rows). `showcase.css` and `open.css`
+  are no longer loaded, and the night tokens only apply to the Night Ops dashboard look. The dashboard looks are
+  now Standard (default), Night Ops and Daylight.
+- **Tables.** `lib/useTable.ts` and `components/table/TableTools.tsx` give a table a toolbar (search, filters
+  built from the real values, a From/To date calendar, Clear, a live count) and headings that sort on click
+  (numbers and dates sort as such, empty cells last). They work on the rows the page already has, so they add no
+  server work. Used on Companies (table view), Users & permissions, Support tickets, API keys, Export jobs, the
+  email delivery log and the super admin lists. All surveys' headings use the server's own sort orders; the
+  dashboard's survey list sorts on click.
+- **Graphs.** Trend lines are smooth (monotone, so they never dip below zero) and draw in; rings, donut slices and
+  bars sweep in; hovering shows dots on the line. It is all CSS that runs once when a chart appears, with no
+  library and no timers, and it stops under reduced motion or Motion off.
+- **Next step.** The Standard dashboard opens with a "Your next step" card: the most recently edited unfinished
+  survey, its five stages and one button to the tab that comes next (same rule as NextSteps). With no open
+  survey it offers New survey, or nothing for members who cannot create. The isometric picture is inline SVG.

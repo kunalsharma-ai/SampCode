@@ -50,8 +50,13 @@ test('My account shows details, plan and subscription next to Change password', 
 
   await expect(page.getByTestId('change-password')).toBeVisible();
   // Cards sit side by side across the width, not in one narrow column.
-  const [p, s] = await Promise.all([profile.boundingBox(), sub.boundingBox()]);
-  expect(Math.abs(p!.y - s!.y)).toBeLessThan(4);
+  // Polled: the page fades in and the fonts swap in just after the content arrives.
+  await expect
+    .poll(async () => {
+      const [p, s] = await Promise.all([profile.boundingBox(), sub.boundingBox()]);
+      return Math.abs(p!.y - s!.y);
+    })
+    .toBeLessThan(4);
   await shot(page, 'my-account-01');
 
   await plan.getByTestId('account-features').locator('summary').click();

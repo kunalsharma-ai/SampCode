@@ -17,8 +17,8 @@ test('dashboard: real numbers, create a survey from the hero, find it with searc
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
-  // Midnight Aurora is the default theme (2026-12-31 redesign).
-  await expect(page.locator('html')).toHaveAttribute('data-q-theme', 'midnight-aurora');
+  // SampCode Professional is the default theme (2027-01-01: one soft professional look everywhere).
+  await expect(page.locator('html')).toHaveAttribute('data-q-theme', 'sampcode-pro');
   await expect(page.getByTestId('band-surveys')).toContainText('0');
   await expect(page.getByTestId('band-responses')).toContainText('0');
 

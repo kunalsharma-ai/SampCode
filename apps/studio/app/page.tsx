@@ -60,6 +60,7 @@ import {
   type CommandData,
 } from '@/components/neon/DashCommand';
 import { NextSteps } from '@/components/neon/NextSteps';
+import { NextStepCard } from '@/components/neon/NextStepCard';
 import { Scene3D } from '@/components/neon/Scene3D';
 import { DashboardCustomize } from '@/components/neon/DashboardCustomize';
 
@@ -297,6 +298,12 @@ export default function DashboardPage() {
                     </>
                   }
                 />
+              </div>
+            ) : null}
+            {/* Kunal 2027-01-01: the Standard look opens with one clear next step (real surveys only). */}
+            {layout.shown('command') && look === 'pro' ? (
+              <div className="nx-dash-cell w-full" data-card="next-step">
+                <NextStepCard onCreate={canCreate ? () => setDialog('blank') : undefined} />
               </div>
             ) : null}
             {layout.shown('band') ? (

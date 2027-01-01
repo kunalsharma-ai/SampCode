@@ -6,6 +6,8 @@ import { api } from '@/lib/api';
 import { CopyField, ErrorNote } from '@/components/Shell';
 import { SuperAdminFrame, StatusBadge, ago, fmtDate, type PlanRow } from '@/components/super-admin/SuperAdminFrame';
 import { InfoTip } from '@/components/neon/InfoTip';
+import { useTable } from '@/lib/useTable';
+import { NoMatchRow, SortTh, TableToolbar } from '@/components/table/TableTools';
 import { CredentialsCard, CredentialsChoice, type LoginCredentials } from '@/components/super-admin/Credentials';
 
 interface OrgRow {
@@ -168,6 +170,19 @@ export default function OrganizationsPage() {
     void api<PlanRow[]>('/super/plans').then(setPlans, setError);
     if (new URLSearchParams(window.location.search).get('new')) setShowForm(true);
   }, []);
+  // Kunal 2027-01-01: click a heading to sort; plan filter and last-active dates (search and status stay on the server).
+  const table = useTable(orgs, {
+    columns: [
+      { key: 'name', sort: (o) => o.name },
+      { key: 'plan', sort: (o) => o.planName },
+      { key: 'sub', sort: (o) => (o.suspendedAt ? 'suspended' : o.subscriptionStatus) },
+      { key: 'ends', sort: (o) => o.subscriptionEndsAt ?? null },
+      { key: 'members', sort: (o) => o.members },
+      { key: 'active', sort: (o) => o.lastActiveAt ?? null },
+    ],
+    date: (o) => o.lastActiveAt ?? null,
+    filters: [{ key: 'plan', label: 'Plans', value: (o) => o.planName }],
+  });
 
   return (
     <SuperAdminFrame
@@ -234,20 +249,34 @@ export default function OrganizationsPage() {
           </div>
         </div>
         <div className="scroll-x" style={{ marginTop: 12 }}>
+          <TableToolbar t={table} label="organizations" dateLabel="Last active" />
           <table className="data small" data-testid="org-table">
             <thead>
               <tr>
-                <th>Organization</th>
-                <th>Plan</th>
-                <th>Subscription</th>
-                <th>Ends</th>
-                <th className="num">Members</th>
+                <SortTh t={table} k="name">
+                  Organization
+                </SortTh>
+                <SortTh t={table} k="plan">
+                  Plan
+                </SortTh>
+                <SortTh t={table} k="sub">
+                  Subscription
+                </SortTh>
+                <SortTh t={table} k="ends">
+                  Ends
+                </SortTh>
+                <SortTh t={table} k="members" className="num">
+                  Members
+                </SortTh>
                 <th>Administrators</th>
-                <th>Last active</th>
+                <SortTh t={table} k="active">
+                  Last active
+                </SortTh>
               </tr>
             </thead>
             <tbody>
-              {orgs?.map((o) => (
+              {orgs?.length ? <NoMatchRow t={table} colSpan={7} /> : null}
+              {table.shown.map((o) => (
                 <tr key={o.id} data-testid="org-row">
                   <td>
                     <Link href={`/super-admin/organizations/${o.id}`}>{o.name}</Link>

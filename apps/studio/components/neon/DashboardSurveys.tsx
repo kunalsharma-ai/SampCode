@@ -15,6 +15,8 @@ import { InfoTip } from '@/components/neon/InfoTip';
 import { publishInfo, type PublishFields } from '@/lib/publishInfo';
 import { Pager, usePageSize } from '@/components/neon/Pager';
 import { CopySurveyButton } from '@/components/CopySurvey';
+import { useTable } from '@/lib/useTable';
+import { SortTh } from '@/components/table/TableTools';
 
 interface Row extends PublishFields {
   id: string;
@@ -59,6 +61,14 @@ export function DashboardSurveys({
       stale = true;
     };
   }, [pageNo, pageSize]);
+  // Kunal 2027-01-01: click a heading to sort the rows on this page.
+  const table = useTable(rows, {
+    columns: [
+      { key: 'name', sort: (s) => s.name },
+      { key: 'status', sort: (s) => surveyStatusLabel(s.status) },
+      { key: 'responses', sort: (s) => s.responses },
+    ],
+  });
   return (
     <section className="panel nx-card" aria-labelledby="dash-surveys-title" data-testid="dashboard-surveys">
       <div className="nx-card-head">
@@ -99,17 +109,21 @@ export function DashboardSurveys({
           <table className="data">
             <thead>
               <tr>
-                <th scope="col">Survey</th>
-                <th scope="col">Status</th>
+                <SortTh t={table} k="name">
+                  Survey
+                </SortTh>
+                <SortTh t={table} k="status">
+                  Status
+                </SortTh>
                 <th scope="col">Published</th>
-                <th scope="col" className="num">
+                <SortTh t={table} k="responses" className="num">
                   Responses
-                </th>
+                </SortTh>
                 {canEdit ? <th scope="col">Actions</th> : null}
               </tr>
             </thead>
             <tbody>
-              {rows.map((s) => (
+              {table.shown.map((s) => (
                 <tr key={s.id}>
                   <td data-label="Survey">
                     {/* A draft opens on its questions, a published survey on its links (Kunal, 2026-12-16). */}

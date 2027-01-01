@@ -5,6 +5,8 @@ import { api } from '@/lib/api';
 import { CopyField, ErrorNote } from './Shell';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { InfoTip } from '@/components/neon/InfoTip';
+import { useTable } from '@/lib/useTable';
+import { NoMatchRow, SortTh, TableToolbar } from '@/components/table/TableTools';
 
 interface Key {
   id: string;
@@ -19,6 +21,8 @@ interface Key {
 }
 
 const when = (d: string | null) => (d ? new Date(d).toLocaleString() : '—');
+
+const stateOf = (k: Key) => (k.revokedAt ? 'revoked' : k.expiresAt && new Date(k.expiresAt).getTime() <= Date.now() ? 'expired' : 'active');
 
 function state(k: Key) {
   if (k.revokedAt) return <span className="badge bad">revoked</span>;
@@ -45,6 +49,40 @@ export function ApiKeys({ isAdmin, canCreate = true, canRevoke = true }: { isAdm
     void load();
   }, [load]);
 
+  // Kunal 2027-01-01: sort, search, filter and created dates on the keys list.
+  const table = useTable(keys, {
+    columns: [
+      { key: 'name', sort: (k) => k.name },
+      { key: 'role', sort: (k) => k.role },
+      { key: 'by', sort: (k) => k.createdBy.name },
+      { key: 'used', sort: (k) => k.lastUsedAt },
+      { key: 'expires', sort: (k) => k.expiresAt },
+      { key: 'state', sort: (k) => stateOf(k) },
+    ],
+    search: (k) => [k.name, k.prefix, k.createdBy.name, k.createdBy.email],
+    date: (k) => k.createdAt,
+    filters: [
+      {
+        key: 'state',
+        label: 'States',
+        value: (k) => stateOf(k),
+        options: [
+          ['active', 'Active'],
+          ['expired', 'Expired'],
+          ['revoked', 'Revoked'],
+        ],
+      },
+      {
+        key: 'role',
+        label: 'Roles',
+        value: (k) => k.role,
+        options: [
+          ['PROGRAMMER', 'Programmer'],
+          ['VIEWER', 'Viewer'],
+        ],
+      },
+    ],
+  });
   return (
     <section className="panel stack wide" data-testid="api-keys">
       <h2>
@@ -66,21 +104,37 @@ export function ApiKeys({ isAdmin, canCreate = true, canRevoke = true }: { isAdm
       ) : null}
       {keys.length ? (
         <div className="scroll-x">
+          <TableToolbar t={table} label="keys" placeholder="Search name, key or person" dateLabel="Created" />
           <table className="data small">
             <thead>
               <tr>
-                <th>Name</th>
+                <SortTh t={table} k="name">
+                  Name
+                </SortTh>
                 <th>Key</th>
-                <th>Role</th>
-                {isAdmin ? <th>Created by</th> : null}
-                <th>Last used</th>
-                <th>Expires</th>
-                <th>State</th>
+                <SortTh t={table} k="role">
+                  Role
+                </SortTh>
+                {isAdmin ? (
+                  <SortTh t={table} k="by">
+                    Created by
+                  </SortTh>
+                ) : null}
+                <SortTh t={table} k="used">
+                  Last used
+                </SortTh>
+                <SortTh t={table} k="expires">
+                  Expires
+                </SortTh>
+                <SortTh t={table} k="state">
+                  State
+                </SortTh>
                 <th />
               </tr>
             </thead>
             <tbody>
-              {keys.map((k) => (
+              <NoMatchRow t={table} colSpan={isAdmin ? 8 : 7} />
+              {table.shown.map((k) => (
                 <tr key={k.id}>
                   <td>{k.name}</td>
                   <td className="mono">zapx_{k.prefix}_…</td>

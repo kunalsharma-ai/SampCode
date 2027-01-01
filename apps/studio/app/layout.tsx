@@ -15,13 +15,12 @@ import './survey-status.css';
 import './support.css';
 import './aurora.css';
 import './premium.css';
-import './showcase.css';
 import './command.css';
 import './night.css';
-import './open.css';
 import './daylight.css';
 import './layouts.css';
 import './fonts.css';
+import './pro.css';
 
 export const metadata = {
   title: 'SampCode',

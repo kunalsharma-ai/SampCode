@@ -103,13 +103,20 @@ describe('theme engine', () => {
 });
 
 describe('appearance settings', () => {
-  it('defaults to the Midnight Aurora theme in dark mode (2027-01-01, Night Ops)', () => {
-    expect(DEFAULT_APPEARANCE).toMatchObject({ preset: 'midnight-aurora', mode: 'dark' });
-    expect(buildThemeCache(DEFAULT_APPEARANCE, false).light.attrs['data-q-scheme']).toBe('dark');
+  it('defaults to the SampCode Professional theme in light mode (2027-01-01, one look)', () => {
+    expect(DEFAULT_APPEARANCE).toMatchObject({ preset: 'sampcode-pro', mode: 'light' });
+    expect(buildThemeCache(DEFAULT_APPEARANCE, false).light.attrs['data-q-scheme']).toBe('light');
+  });
+
+  it('moves settings saved before the professional look onto it once, keeping the rest', () => {
+    const old = sanitizeAppearance({ version: 1, preset: 'midnight-aurora', mode: 'dark', glass: 45, density: 'compact', motion: 'off' });
+    expect(old).toMatchObject({ preset: 'sampcode-pro', mode: 'light', glass: 0, density: 'compact', motion: 'off', look: 2 });
+    const picked = sanitizeAppearance({ ...old, preset: 'cosmic-dark', mode: 'dark' });
+    expect(picked).toMatchObject({ preset: 'cosmic-dark', mode: 'dark', look: 2 });
   });
 
   it('sanitizes stored settings', () => {
-    const a = sanitizeAppearance({ preset: 'cyber-pulse', glass: 250, accent: '#ABC', density: 'huge', extra: 1 });
+    const a = sanitizeAppearance({ look: 2, preset: 'cyber-pulse', glass: 250, accent: '#ABC', density: 'huge', extra: 1 });
     expect(a.preset).toBe('cyber-pulse');
     expect(a.glass).toBe(100);
     expect(a.accent).toBe('#aabbcc');
@@ -126,13 +133,17 @@ describe('appearance settings', () => {
   });
 
   it('keeps per-area theme families (blueprint phase 5)', () => {
-    const a = sanitizeAppearance({ preset: 'neon-ai', modules: { analysis: 'arctic-glass', settings: 'nope', bogus: 'cyber-pulse' } });
+    const a = sanitizeAppearance({
+      look: 2,
+      preset: 'neon-ai',
+      modules: { analysis: 'arctic-glass', settings: 'nope', bogus: 'cyber-pulse' },
+    });
     expect(a.modules).toEqual({ analysis: 'arctic-glass' });
     expect(appearanceFor(a, 'analysis').preset).toBe('arctic-glass');
     expect(appearanceFor(a, 'analysis').mode).toBe(a.mode);
     expect(appearanceFor(a, 'build')).toBe(a);
     expect(appearanceFor(a, null)).toBe(a);
-    expect(sanitizeAppearance({ preset: 'neon-ai' })).not.toHaveProperty('modules');
+    expect(sanitizeAppearance({ look: 2, preset: 'neon-ai' })).not.toHaveProperty('modules');
     expect(validateAppearance({ modules: { analysis: 'arctic-glass' } })).toEqual([]);
     expect(validateAppearance({ modules: { analysis: 'x', y: 'neon-ai' } })).toHaveLength(2);
   });
@@ -148,8 +159,9 @@ describe('appearance settings', () => {
 });
 
 describe('signature themes (2026-12-31 redesign)', () => {
-  it('lists eight known presets, each with a multicolour aurora', () => {
-    expect(SIGNATURE_PRESET_IDS).toHaveLength(8);
+  it('lists nine known presets (SampCode Professional first), each with a multicolour aurora', () => {
+    expect(SIGNATURE_PRESET_IDS).toHaveLength(9);
+    expect(SIGNATURE_PRESET_IDS[0]).toBe('sampcode-pro');
     for (const id of SIGNATURE_PRESET_IDS) {
       expect(PRESETS[id]).toBeDefined();
       for (const mode of ['light', 'dark'] as const) {

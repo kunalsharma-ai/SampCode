@@ -6,14 +6,17 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 
-export type DashboardLook = 'night' | 'daylight';
+export type DashboardLook = 'pro' | 'night' | 'daylight';
 export const DASHBOARD_LOOKS: Array<{ id: DashboardLook; label: string }> = [
+  // Kunal 2027-01-01 (evening): the standard look matches the rest of the platform; the other two stay as options.
+  { id: 'pro', label: 'Standard' },
   { id: 'night', label: 'Night Ops' },
   { id: 'daylight', label: 'Daylight' },
 ];
 
-const key = (userId?: string) => `sampcode.dashboard.look${userId ? `.${userId}` : ''}`;
-const valid = (v: unknown): v is DashboardLook => v === 'night' || v === 'daylight';
+// v2: everyone starts on the standard look once (earlier picks were made when Night Ops was the default).
+const key = (userId?: string) => `sampcode.dashboard.look.v2${userId ? `.${userId}` : ''}`;
+const valid = (v: unknown): v is DashboardLook => v === 'pro' || v === 'night' || v === 'daylight';
 
 function read(userId?: string): DashboardLook | null {
   try {
@@ -25,9 +28,9 @@ function read(userId?: string): DashboardLook | null {
 }
 
 export function useDashboardLook(userId?: string) {
-  const [look, setLook] = useState<DashboardLook>('night');
+  const [look, setLook] = useState<DashboardLook>('pro');
   useEffect(() => {
-    setLook((userId ? read(userId) : null) ?? read() ?? 'night');
+    setLook((userId ? read(userId) : null) ?? read() ?? 'pro');
   }, [userId]);
   const choose = useCallback(
     (next: DashboardLook) => {

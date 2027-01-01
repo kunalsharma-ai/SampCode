@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, jobDone, type Job } from '@/lib/api';
 import { ErrorNote } from './Shell';
+import { useTable } from '@/lib/useTable';
+import { NoMatchRow, SortTh, TableToolbar } from '@/components/table/TableTools';
 
 interface ExportResult {
   fileId: string;
@@ -89,6 +91,23 @@ export function ExportJobs({ surveyId, includeTest }: { surveyId: string; includ
 
   const expired = (j: Job<ExportResult>) => !!j.result && new Date(j.result.expiresAt).getTime() < Date.now();
 
+  // Kunal 2027-01-01: sort by heading, status filter and dates on the export list.
+  const table = useTable(jobs, {
+    columns: [
+      { key: 'started', sort: (j) => j.createdAt },
+      { key: 'status', sort: (j) => STATUS_LABEL[j.status] },
+    ],
+    date: (j) => j.createdAt,
+    filters: [
+      {
+        key: 'status',
+        label: 'Statuses',
+        value: (j) => j.status,
+        options: (Object.keys(STATUS_LABEL) as Job['status'][]).map((k) => [k, STATUS_LABEL[k]] as [string, string]),
+      },
+    ],
+    initialSort: { key: 'started', dir: 'desc' },
+  });
   return (
     <div className="stack" data-testid="export-jobs" style={{ marginTop: 8 }}>
       <div className="row">
@@ -100,50 +119,58 @@ export function ExportJobs({ surveyId, includeTest }: { surveyId: string; includ
       </div>
       <ErrorNote error={error} />
       {jobs.length ? (
-        <table className="data">
-          <thead>
-            <tr>
-              <th>Started</th>
-              <th>Status</th>
-              <th>File</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {jobs.map((j) => (
-              <tr key={j.id} data-testid="export-job">
-                <td className="small">{new Date(j.createdAt).toLocaleString()}</td>
-                <td>
-                  <span className={`badge ${j.status === 'FAILED' ? 'bad' : j.status === 'SUCCEEDED' ? 'good' : ''}`}>
-                    {STATUS_LABEL[j.status]}
-                  </span>
-                  {j.status === 'FAILED' && j.error ? <div className="small error-text">{j.error}</div> : null}
-                </td>
-                <td>
-                  {!jobDone(j) ? (
-                    <JobProgress job={j} />
-                  ) : j.result ? (
-                    <span className="small">
-                      {j.result.name} · {j.result.rows} rows · {size(j.result.size)}
-                    </span>
-                  ) : null}
-                </td>
-                <td style={{ textAlign: 'right' }}>
-                  {j.status === 'SUCCEEDED' && j.result ? (
-                    expired(j) ? (
-                      <span className="small muted">expired</span>
-                    ) : (
-                      <a className="btn" href={`/api/files/${j.result.fileId}`} download>
-                        Download
-                      </a>
-                    )
-                  ) : null}
-                  {!jobDone(j) && !j.cancelRequested ? <button onClick={() => cancel(j.id)}>Cancel</button> : null}
-                </td>
+        <>
+          <TableToolbar t={table} label="exports" dateLabel="Started" />
+          <table className="data">
+            <thead>
+              <tr>
+                <SortTh t={table} k="started">
+                  Started
+                </SortTh>
+                <SortTh t={table} k="status">
+                  Status
+                </SortTh>
+                <th>File</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              <NoMatchRow t={table} colSpan={4} />
+              {table.shown.map((j) => (
+                <tr key={j.id} data-testid="export-job">
+                  <td className="small">{new Date(j.createdAt).toLocaleString()}</td>
+                  <td>
+                    <span className={`badge ${j.status === 'FAILED' ? 'bad' : j.status === 'SUCCEEDED' ? 'good' : ''}`}>
+                      {STATUS_LABEL[j.status]}
+                    </span>
+                    {j.status === 'FAILED' && j.error ? <div className="small error-text">{j.error}</div> : null}
+                  </td>
+                  <td>
+                    {!jobDone(j) ? (
+                      <JobProgress job={j} />
+                    ) : j.result ? (
+                      <span className="small">
+                        {j.result.name} · {j.result.rows} rows · {size(j.result.size)}
+                      </span>
+                    ) : null}
+                  </td>
+                  <td style={{ textAlign: 'right' }}>
+                    {j.status === 'SUCCEEDED' && j.result ? (
+                      expired(j) ? (
+                        <span className="small muted">expired</span>
+                      ) : (
+                        <a className="btn" href={`/api/files/${j.result.fileId}`} download>
+                          Download
+                        </a>
+                      )
+                    ) : null}
+                    {!jobDone(j) && !j.cancelRequested ? <button onClick={() => cancel(j.id)}>Cancel</button> : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
       ) : null}
     </div>
   );

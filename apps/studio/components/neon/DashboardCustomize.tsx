@@ -4,13 +4,23 @@
  * hide it, and pick its width (main column cards only). "Reset to default" brings back the default
  * dashboard. The look follows the Customize menu on All surveys.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Plus, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { DASHBOARD_CARDS, WIDTH_LABEL, type CardWidth, type useDashboardLayout } from '@/lib/dashboardLayout';
 
 export function DashboardCustomize({ layout, onNew }: { layout: ReturnType<typeof useDashboardLayout>; onNew?: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  // The menu opens leftwards from its button; when that would run under the left menu (button near the start of
+  // the page, for example with the side column on), it opens rightwards instead. Measured again when the side column comes or goes.
+  const [start, setStart] = useState(false);
+  const rail = layout.shown('copilot') || layout.shown('recent');
+  useLayoutEffect(() => {
+    if (!open || !ref.current) return;
+    const r = ref.current.getBoundingClientRect();
+    const mainLeft = ref.current.closest('.nx-main')?.getBoundingClientRect().left ?? 0;
+    setStart(r.right - 420 < mainLeft);
+  }, [open, rail]);
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent | KeyboardEvent) => {
@@ -43,7 +53,12 @@ export function DashboardCustomize({ layout, onNew }: { layout: ReturnType<typeo
           {layout.changed ? <span className="nx-tab-count">{layout.changed}</span> : null}
         </button>
         {open ? (
-          <fieldset id="dashboard-cards" className="sc-customize-menu panel nx-dash-customize" aria-label="Dashboard cards">
+          <fieldset
+            id="dashboard-cards"
+            className="sc-customize-menu panel nx-dash-customize"
+            aria-label="Dashboard cards"
+            style={start ? { left: 0, right: 'auto' } : undefined}
+          >
             <legend className="muted small">Show cards and choose their width</legend>
             {DASHBOARD_CARDS.map((c) => (
               <div key={c.id} className="nx-dash-customize-row" data-testid={`customize-card-${c.id}`}>

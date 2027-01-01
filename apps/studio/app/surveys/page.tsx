@@ -39,6 +39,7 @@ import { CreateSurveyDialog, type StartMode } from '@/components/neon/CreateSurv
 import { projectCategoryLabel } from '@/lib/categories';
 import { Pager, usePageSize } from '@/components/neon/Pager';
 import { publishInfo } from '@/lib/publishInfo';
+import { ServerSortTh } from '@/components/table/TableTools';
 import { CopySurveyButton } from '@/components/CopySurvey';
 
 interface Row {
@@ -586,14 +587,16 @@ export default function SurveysPage() {
           <table className="data sc-survey-table" data-testid="survey-table">
             <thead>
               <tr>
-                <th scope="col">Survey</th>
+                <ServerSortTh value="name" current={sort} onSort={(v) => (setSort(v), setPageNo(1))}>
+                  Survey
+                </ServerSortTh>
                 {show('client') ? <th scope="col">Client</th> : null}
                 {show('category') ? <th scope="col">Category</th> : null}
                 <th scope="col">Status</th>
                 <th scope="col">Published</th>
-                <th scope="col" className="num">
+                <ServerSortTh value="responses" current={sort} onSort={(v) => (setSort(v), setPageNo(1))} desc className="num">
                   Responses
-                </th>
+                </ServerSortTh>
                 {show('target') ? (
                   <th scope="col" className="num">
                     Completes / target
@@ -617,7 +620,9 @@ export default function SurveysPage() {
                 <th scope="col" className="num">
                   Completion
                 </th>
-                <th scope="col">Last modified</th>
+                <ServerSortTh value="edited" current={sort} onSort={(v) => (setSort(v), setPageNo(1))} desc>
+                  Last modified
+                </ServerSortTh>
                 <th scope="col">Survey link</th>
                 <th scope="col">
                   <span className="sr-only">Actions</span>

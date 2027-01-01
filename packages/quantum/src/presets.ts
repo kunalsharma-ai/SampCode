@@ -6,6 +6,7 @@
  */
 
 export const PRESET_IDS = [
+  'sampcode-pro',
   'neon-ai',
   'quantum-midnight',
   'aurora-intelligence',
@@ -65,6 +66,17 @@ export interface ThemePreset {
 }
 
 export const PRESETS: Record<PresetId, ThemePreset> = {
+  // Kunal 2027-01-01: one calm, professional look for the whole platform (the default).
+  'sampcode-pro': {
+    id: 'sampcode-pro',
+    name: 'SampCode Professional',
+    description: 'Soft off-white, slate text and one calm blue: the standard SampCode look.',
+    native: 'light',
+    accents: ['#3f5bd8', '#5b7cfa', '#12a27a'],
+    glow: '#c7d2fe',
+    dark: { bg: '#0f1420', surface: '#171d2b', text: '#e6e9f0', accent: '#7b93fb' },
+    light: { bg: '#f5f6f9', surface: '#ffffff', text: '#1c2434', accent: '#3f5bd8' },
+  },
   'neon-ai': {
     id: 'neon-ai',
     name: 'Neon AI',
@@ -317,6 +329,7 @@ export const PRESET_LIST: ThemePreset[] = PRESET_IDS.map((id) => PRESETS[id]);
 
 /** The eight signature themes, shown first in theme pickers (Sunset Fusion is an existing preset). */
 export const SIGNATURE_PRESET_IDS: readonly PresetId[] = [
+  'sampcode-pro',
   'midnight-aurora',
   'oceanic-glass',
   'sunset-fusion',
