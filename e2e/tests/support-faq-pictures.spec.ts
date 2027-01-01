@@ -43,8 +43,8 @@ test('an FAQ answer shows its pictures, which open full size', async ({ page }) 
   await expect(pictures).toHaveCount(2);
   const img = pictures.first().locator('img');
   await expect(img).toHaveAttribute('alt', /Copy button/);
-  // The app opens in light page colours (2026-12-31 redesign), so the light picture is shown; it has loaded.
-  await expect(img).toHaveAttribute('src', '/support/faq/copy-survey.webp');
+  // The app opens in dark page colours (2027-01-01, Night Ops), so the dark picture is shown; it has loaded.
+  await expect(img).toHaveAttribute('src', '/support/faq/copy-survey-dark.webp');
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
 
   await pictures.first().click();
@@ -53,7 +53,7 @@ test('an FAQ answer shows its pictures, which open full size', async ({ page }) 
   await expect(box).toContainText('1 of 2');
   await page.keyboard.press('ArrowRight');
   await expect(box).toContainText('2 of 2');
-  await expect(box.locator('img')).toHaveAttribute('src', '/support/faq/copy-survey-2.webp');
+  await expect(box.locator('img')).toHaveAttribute('src', '/support/faq/copy-survey-2-dark.webp');
   await page.keyboard.press('Escape');
   await expect(box).toHaveCount(0);
   await expect(pictures.first()).toBeFocused();
