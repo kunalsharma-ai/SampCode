@@ -47,19 +47,37 @@ export class WebhookService {
 
   /** Queue an event for every active webhook of the tenant subscribed to it. */
   async emit(tenantId: string, event: WebhookEvent, data: Record<string, unknown>): Promise<number> {
+    return (await this.emitDetailed(tenantId, event, data)).length;
+  }
+
+  /** Same as `emit`, and says which delivery was queued for which webhook (Supply360 keeps its own, ADR 0096). */
+  async emitDetailed(
+    tenantId: string,
+    event: WebhookEvent,
+    data: Record<string, unknown>,
+  ): Promise<Array<{ webhookId: string; deliveryId: string }>> {
     // Blueprint phase 5: automation rules see the same events (never throws either).
     await this.automation.enqueue(tenantId, event, data);
     // Settings > Email: notification emails for the same events (never throws either).
     await this.email?.enqueue(tenantId, event, data);
     try {
       const hooks = await this.prisma.webhook.findMany({ where: { tenantId, active: true, events: { has: event } }, select: { id: true } });
-      if (hooks.length === 0) return 0;
-      await this.prisma.webhookDelivery.createMany({ data: hooks.map((h) => this.row(tenantId, h.id, event, data)) });
-      return hooks.length;
+      if (hooks.length === 0) return [];
+      const rows = hooks.map((h) => this.row(tenantId, h.id, event, data));
+      await this.prisma.webhookDelivery.createMany({ data: rows });
+      return rows.map((r) => ({ webhookId: r.webhookId, deliveryId: r.id as string }));
     } catch (e) {
       this.log.error(`Could not queue ${event}: ${(e as Error).message}`);
-      return 0;
+      return [];
     }
+  }
+
+  /**
+   * Queue one event for one webhook only, without automation rules or emails (Supply360's Send again, ADR 0096):
+   * the event already happened once, only that receiver needs to hear it again.
+   */
+  async sendTo(tenantId: string, webhookId: string, event: WebhookEvent, data: Record<string, unknown>) {
+    return this.prisma.webhookDelivery.create({ data: this.row(tenantId, webhookId, event, data) });
   }
 
   /** Queue a test event for one webhook, whatever it subscribes to. */

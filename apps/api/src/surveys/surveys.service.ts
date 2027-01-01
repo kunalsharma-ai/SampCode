@@ -15,6 +15,7 @@ import {
 import { type PrismaService } from '../common/prisma.service';
 import { type AuditService } from '../common/audit.service';
 import { type AccessService } from '../common/access.service';
+import { type Supply360Service } from '../supply360/supply360.service';
 import { type WebhookService } from '../integrations/webhook.service';
 import { type PlanService } from '../plans/plan.service';
 import type { AuthUser } from '../auth/auth.types';
@@ -47,6 +48,8 @@ export class SurveysService {
     private readonly access: AccessService,
     private readonly webhooks: WebhookService,
     private readonly plans: PlanService,
+    /** ADR 0096: puts the Supply360 vendor on a survey at its first publish; optional so tests can leave it out. */
+    private readonly supply360?: Supply360Service,
   ) {}
 
   /**
@@ -351,14 +354,19 @@ export class SurveysService {
       await this.audit.record(user, 'survey.publish', 'survey', id, { version: v.version, warnings: check.analysis?.warnings ?? 0 }, tx);
       return v;
     });
-    await this.webhooks.emit(user.tenantId, 'survey.published', {
+    // ADR 0096: the first go-live hands the survey to Supply360. The vendor goes on the survey before the event, so
+    // Supply360, told by the event, finds itself as a vendor when it reads the survey. Never stops the publish.
+    const firstPublish = survey.status === 'DRAFT';
+    const handoff = firstPublish && !survey.firstPublishedAt ? await this.supply360?.prepare(user, survey) : null;
+    const sent = await this.webhooks.emitDetailed(user.tenantId, 'survey.published', {
       surveyId: id,
       projectId: survey.projectId,
       version: published.version,
       // The first publish takes the survey from Draft to Live (Settings > Email "Survey launched").
-      firstPublish: survey.status === 'DRAFT',
+      firstPublish,
     });
-    return { version: published, check };
+    const supply360 = handoff ? await this.supply360?.finish(user, handoff, 'publish', sent) : null;
+    return { version: published, check, ...(supply360 ? { supply360 } : {}) };
   }
 
   async setStatus(user: AuthUser, id: string, status: 'LIVE' | 'PAUSED' | 'CLOSED' | 'INVOICING') {

@@ -722,8 +722,17 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ version: { version: number } }>(`/surveys/${id}/publish`, { method: 'POST' });
-      setNotice(`Published version ${r.version.version}. Respondents now receive it.`);
+      const r = await api<{ version: { version: number }; supply360?: { outcome: 'SENT' | 'SYNC' | 'FAILED'; message: string } }>(
+        `/surveys/${id}/publish`,
+        { method: 'POST' },
+      );
+      // ADR 0096: the first go-live also hands the survey to Supply360 when the organization has it on.
+      const s360 = r.supply360
+        ? r.supply360.outcome === 'FAILED'
+          ? ` Supply360: ${r.supply360.message}`
+          : ' It is on its way to Supply360 too.'
+        : '';
+      setNotice(`Published version ${r.version.version}. Respondents now receive it.${s360}`);
       // Published: the questions are locked again until the next confirmed edit.
       setUnlocked(false);
       await load();

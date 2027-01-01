@@ -72,6 +72,11 @@
   background-clip: text;
   color: transparent;
 }
+.cc-line {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--q-text-muted);
+}
 .cc-signals .nx-dash-toolbar {
   margin: 0;
 }

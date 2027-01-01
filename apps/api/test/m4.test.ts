@@ -515,14 +515,17 @@ describe('vendor API (HMAC-authenticated)', () => {
 // ---- Soft delete ---------------------------------------------------------------------------
 
 describe('soft delete', () => {
-  it('a deleted vendor disappears and its links stop working, but its code stays reserved', async () => {
+  it('a deleted vendor disappears and its links stop working; adding it again brings the same record back', async () => {
     const v = await vendor({ name: 'Temp', code: 'TMP', staticUrls: { complete: 'https://tmp.test/c' } });
     await http.delete(`/api/vendors/${v.id}`).set(auth).expect(204);
     const list = (await http.get(`/api/projects/${projectId}/vendors`).set(auth).expect(200)).body;
     expect(list.some((x: { id: string }) => x.id === v.id)).toBe(false);
     expect((await start('TMP', 'T-1')).state).toBe('unavailable');
-    await http.post(`/api/projects/${projectId}/vendors`).set(auth).send({ name: 'Again', code: 'TMP' }).expect(409);
     expect(await prisma.vendor.findUnique({ where: { id: v.id } })).toMatchObject({ deletedAt: expect.any(Date) });
+    // Kunal 2027-01-01 (PR #256): the same vendor added again gets its old record (and vendor ID) back.
+    const again = (await http.post(`/api/projects/${projectId}/vendors`).set(auth).send({ name: 'Again', code: 'TMP' }).expect(201)).body;
+    expect(again.id).toBe(v.id);
+    expect(await prisma.vendor.findUnique({ where: { id: v.id } })).toMatchObject({ deletedAt: null });
   });
 
   it('a live survey must be paused before it is deleted; then its links stop working', async () => {
