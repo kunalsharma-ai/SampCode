@@ -24,7 +24,8 @@ test('greetings: first visit, manager, preview, own choices and survey strip', a
   const stage = page.getByTestId('welcome-intro');
   await expect(stage).toBeVisible();
   await expect(stage).toHaveAttribute('data-category', 'first_time');
-  await expect(stage.getByRole('heading', { level: 1 })).toContainText('Gita');
+  // One of the first-visit messages names the organization instead of the person (library first-3), picked at random.
+  await expect(stage.getByRole('heading', { level: 1 })).toContainText(/Gita|E2E Greetings/);
   await expect(page.getByTestId('intro-skip')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(stage).toHaveCount(0);
