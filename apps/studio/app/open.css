@@ -145,25 +145,78 @@ table.data tbody tr:hover td:first-child {
   border-top: 0;
 }
 
-/* ---------------------------------------------------------------- 3. Panels: lit glass, no frame line */
+/* ---------------------------------------------------------------- 3. Panels: no boxes at all
+   A panel is an open "chapter": no background box, no border, no shadow. A line of light across the top and a
+   soft glow behind the heading mark where it starts. Pop-ups, menus and dialogs keep their own surface. */
 .nx-container
   .panel:not(
     .nx-modal,
     .sc-customize-menu,
+    .opt-picture-menu,
+    .nx-auth-card,
     [role='dialog'],
     [role='menu'],
     .sc-table-wrap,
     :has(> table.data),
     :has(> .table-wrap > table.data)
   ) {
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  background: radial-gradient(60% 90px at 0% 0%, color-mix(in srgb, var(--sec-a, var(--q-accent)) 12%, transparent), transparent 100%);
+  box-shadow: none;
+  padding: 22px 4px 18px;
+}
+.nx-container
+  .panel:not(
+    .nx-modal,
+    .sc-customize-menu,
+    .opt-picture-menu,
+    .nx-auth-card,
+    [role='dialog'],
+    [role='menu'],
+    .sc-table-wrap,
+    :has(> table.data),
+    :has(> .table-wrap > table.data)
+  )::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1.5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--sec-a, var(--q-accent)), var(--sec-b, var(--q-accent-2)) 40%, transparent 85%) 0 0 / 100% 100%
+    no-repeat;
+  opacity: 0.9;
+  animation: op-line 1s var(--q-ease-out, ease-out) backwards;
+  pointer-events: none;
+}
+.nx-container .panel > h2:first-child,
+.nx-container .panel > header:first-child h2,
+.nx-container .panel > .row:first-child h2 {
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+/* Fields: soft wells instead of boxed inputs. */
+.nx-container input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']),
+.nx-container select,
+.nx-container textarea {
   border-color: transparent;
-  border-radius: 24px;
-  background:
-    radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--sec-a, var(--q-accent)) 8%, transparent), transparent 60%),
-    color-mix(in srgb, var(--q-surface) 82%, transparent);
+  background-color: color-mix(in srgb, var(--q-text) 6%, transparent);
+  box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--sec-a, var(--q-accent)) 40%, transparent);
+  border-radius: 12px;
+  transition:
+    box-shadow 220ms,
+    background-color 220ms;
+}
+.nx-container input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']):focus,
+.nx-container select:focus,
+.nx-container textarea:focus {
+  background-color: color-mix(in srgb, var(--q-text) 9%, transparent);
   box-shadow:
-    0 1px 0 color-mix(in srgb, #fff 7%, transparent) inset,
-    0 22px 44px -34px color-mix(in srgb, var(--sec-a, var(--q-accent)) 55%, #000);
+    inset 0 -2px 0 var(--sec-a, var(--q-accent)),
+    0 0 0 3px color-mix(in srgb, var(--sec-a, var(--q-accent)) 25%, transparent);
 }
 
 /* ---------------------------------------------------------------- 4. Filters and fields: floating pills */
@@ -374,4 +427,219 @@ table.data tbody tr:hover td:first-child {
 }
 [data-q-motion='off'] .au-help-beacon i {
   display: none;
+}
+
+/* =====================================================================
+   6. Each section its own composition (same markup, different staging)
+   ===================================================================== */
+
+/* Settings: a "control deck". Each chapter is numbered with a big faint index. */
+[data-section='settings'] .nx-container {
+  counter-reset: op-ch;
+}
+[data-section='settings'] .nx-container .panel:not(.nx-modal, [role='dialog'], [role='menu']) {
+  counter-increment: op-ch;
+  padding-top: 30px;
+}
+[data-section='settings'] .nx-container .panel:not(.nx-modal, [role='dialog'], [role='menu'])::after {
+  content: counter(op-ch, decimal-leading-zero);
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: transparent;
+  -webkit-text-stroke: 1px color-mix(in srgb, var(--sec-a, var(--q-accent)) 45%, transparent);
+  pointer-events: none;
+}
+
+/* My account: an identity pass. Your details glows like a hologram card, the plan name is headline type. */
+[data-section='account'] .acct-card[data-testid='account-profile'] {
+  isolation: isolate;
+  padding: 24px 22px !important;
+  border-radius: 26px !important;
+  background:
+    linear-gradient(135deg, rgb(99 102 241 / 0.22), rgb(34 211 238 / 0.1) 45%, rgb(236 72 153 / 0.14)),
+    color-mix(in srgb, var(--q-surface) 70%, transparent) !important;
+  overflow: hidden;
+}
+[data-section='account'] .acct-card[data-testid='account-profile']::before {
+  /* A holographic sheen slowly crossing the pass. */
+  inset: 0 !important;
+  height: auto !important;
+  z-index: -1;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.16) 45%, transparent 60%) -150% 0 / 250% 100% no-repeat !important;
+  animation: op-sheen 6s ease-in-out infinite !important;
+}
+@keyframes op-sheen {
+  0%,
+  40% {
+    background-position: -150% 0;
+  }
+  100% {
+    background-position: 150% 0;
+  }
+}
+[data-section='account'] .acct-plan-name {
+  font-size: clamp(24px, 2.4vw, 32px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  background: linear-gradient(95deg, #c084fc, #60a5fa, #22d3ee);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+[data-section='account'] .acct-row {
+  border-bottom: 1px dashed color-mix(in srgb, var(--q-text) 10%, transparent);
+}
+
+/* Support: a help observatory. Big type over a field of slowly drifting stars; tiles float as lights. */
+.au-help-hero {
+  position: relative;
+  isolation: isolate;
+  border: 0 !important;
+  background:
+    radial-gradient(1px 1px at 12% 30%, rgb(255 255 255 / 0.7), transparent 60%),
+    radial-gradient(1.5px 1.5px at 40% 70%, rgb(255 255 255 / 0.5), transparent 60%),
+    radial-gradient(1px 1px at 68% 22%, rgb(255 255 255 / 0.6), transparent 60%),
+    radial-gradient(1.5px 1.5px at 86% 60%, rgb(255 255 255 / 0.45), transparent 60%),
+    radial-gradient(70% 120% at 0% 0%, color-mix(in srgb, var(--sec-a, #6366f1) 30%, transparent), transparent 70%),
+    radial-gradient(60% 120% at 100% 100%, color-mix(in srgb, var(--sec-b, #22d3ee) 22%, transparent), transparent 70%) !important;
+  background-size:
+    220px 140px,
+    220px 140px,
+    220px 140px,
+    220px 140px,
+    100% 100%,
+    100% 100% !important;
+  animation: op-drift 40s linear infinite;
+  box-shadow: none !important;
+  border-radius: 30px !important;
+}
+@keyframes op-drift {
+  to {
+    background-position:
+      220px -140px,
+      -220px 140px,
+      220px 140px,
+      -220px -140px,
+      0 0,
+      0 0;
+  }
+}
+.au-help-hero-title {
+  font-size: clamp(32px, 4vw, 52px) !important;
+  letter-spacing: -0.04em;
+  background: linear-gradient(95deg, var(--q-text) 30%, var(--sec-a, #818cf8) 70%, var(--sec-b, #22d3ee));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.au-help-quick > * {
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: color-mix(in srgb, var(--q-text) 6%, transparent) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition:
+    box-shadow 240ms,
+    background-color 240ms;
+}
+.au-help-quick > *:hover {
+  background: color-mix(in srgb, var(--sec-a, #6366f1) 18%, transparent) !important;
+  box-shadow: 0 0 28px -8px var(--sec-a, #6366f1);
+}
+[data-section='support'] details {
+  border: 0 !important;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--q-text) 4%, transparent);
+  margin-bottom: 6px;
+  transition: background-color 200ms;
+}
+[data-section='support'] details[open],
+[data-section='support'] details:hover {
+  background: color-mix(in srgb, var(--sec-a, #6366f1) 10%, transparent);
+}
+
+/* Calls: a switchboard. Each chapter opens with a moving signal wave instead of a plain line. */
+[data-section='calls'] .nx-container .panel:not(.nx-modal, [role='dialog'], [role='menu'])::before {
+  height: 14px !important;
+  top: -6px !important;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='14' viewBox='0 0 120 14'><path d='M0 7 H20 L26 1 L32 13 L38 4 L44 10 L50 7 H120' fill='none' stroke='%2322d3ee' stroke-width='1.6'/></svg>")
+    0 0 / 120px 14px repeat-x !important;
+  -webkit-mask: linear-gradient(90deg, #000, transparent 90%);
+  mask: linear-gradient(90deg, #000, transparent 90%);
+  animation: op-signal 3s linear infinite !important;
+}
+@keyframes op-signal {
+  to {
+    background-position: 120px 0;
+  }
+}
+
+/* Users: a roster. The permission grid's ticks light up. */
+[data-section='users'] input[type='checkbox']:checked {
+  accent-color: var(--sec-a, #8b5cf6);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--sec-a, #8b5cf6) 70%, transparent));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-section='account'] .acct-card[data-testid='account-profile']::before,
+  .au-help-hero,
+  [data-section='calls'] .nx-container .panel::before {
+    animation: none !important;
+  }
+}
+[data-q-motion='off'] [data-section='account'] .acct-card[data-testid='account-profile']::before,
+[data-q-motion='off'] .au-help-hero,
+[data-q-motion='off'] [data-section='calls'] .nx-container .panel::before {
+  animation: none !important;
+}
+
+/* Survey page: only the dark stage (top card) is a surface. The link, fieldwork numbers, lock note, steps and
+   tabs sit open on the page, marked by light instead of boxes. */
+.sc-survey-head ~ .sc-linkbar,
+.sc-survey-head ~ .sc-fwstrip,
+.sc-survey-head ~ .au-steps,
+.sc-survey-head ~ .live-lock-banner,
+.sc-survey-head ~ .nx-sticky-tabs {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.sc-survey-head ~ .sc-linkbar::before,
+.sc-survey-head ~ .sc-fwstrip::before,
+.sc-survey-head ~ .au-steps::before {
+  display: none !important;
+}
+.sc-survey-head ~ .sc-linkbar,
+.sc-survey-head ~ .sc-fwstrip,
+.sc-survey-head ~ .au-steps {
+  position: relative;
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+}
+.sc-survey-head ~ .sc-linkbar::after,
+.sc-survey-head ~ .sc-fwstrip::after,
+.sc-survey-head ~ .au-steps::after {
+  /* A hairline of light under each band. */
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--sec-a, var(--q-accent)), var(--sec-b, var(--q-accent-2)) 40%, transparent 85%);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.sc-survey-head ~ .live-lock-banner {
+  padding-left: 16px !important;
+  box-shadow: inset 3px 0 0 #f59e0b !important;
+  background: linear-gradient(90deg, rgb(245 158 11 / 0.14), transparent 70%) !important;
+}
+.sc-survey-head ~ .nx-sticky-tabs {
+  background: color-mix(in srgb, var(--q-bg) 82%, transparent) !important;
 }
