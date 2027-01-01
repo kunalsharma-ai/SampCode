@@ -843,6 +843,9 @@ function SurveySettings({ def, onChange }: { def: SurveyDefinition; onChange: (d
                       <th>Condition</th>
                       <th>Status</th>
                       <th>Label</th>
+                      <th title="Shown on the end page when this rule ends the interview. Empty: the standard message.">
+                        Message to respondent
+                      </th>
                       <th />
                     </tr>
                   </thead>
@@ -896,6 +899,21 @@ function SurveySettings({ def, onChange }: { def: SurveyDefinition; onChange: (d
                               onChange({
                                 ...def,
                                 terminations: def.terminations.map((x, j) => (j === i ? { ...x, label: e.target.value || undefined } : x)),
+                              })
+                            }
+                          />
+                        </td>
+                        <td>
+                          <input
+                            value={t.message ?? ''}
+                            placeholder="Standard message"
+                            aria-label={`Message to respondent for ${t.id}`}
+                            onChange={(e) =>
+                              onChange({
+                                ...def,
+                                terminations: def.terminations.map((x, j) =>
+                                  j === i ? { ...x, message: e.target.value || undefined } : x,
+                                ),
                               })
                             }
                           />
