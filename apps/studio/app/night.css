@@ -8,7 +8,7 @@
    transform or filter on anything that can hold a pop-up; reduced motion and motion-off are respected.
    ===================================================================== */
 
-.nx-app.nx-night,
+.nx-app:has(.dash-night),
 .nx-topbar {
   --q-bg: #050816;
   --q-surface: #0c1431;
@@ -53,13 +53,13 @@
   color-scheme: dark;
   color: var(--q-text);
 }
-html:has(.nx-app.nx-night),
-html:has(.nx-app.nx-night) body {
+html:has(.nx-app:has(.dash-night)),
+html:has(.nx-app:has(.dash-night)) body {
   background: #050816;
 }
 
 /* ---------------------------------------------------------------- the room */
-.nx-app.nx-night {
+.nx-app:has(.dash-night) {
   min-height: 100vh;
   background:
     radial-gradient(900px 520px at 88% -8%, rgb(124 58 237 / 0.34), transparent 70%),
@@ -67,75 +67,75 @@ html:has(.nx-app.nx-night) body {
     radial-gradient(600px 400px at 50% 40%, rgb(37 99 235 / 0.1), transparent 70%), #050816;
   background-attachment: fixed;
 }
-.nx-night .nx-sidebar {
+.nx-app:has(.dash-night) .nx-sidebar {
   background: rgb(8 12 30 / 0.78);
   border-right: 1px solid rgb(148 163 184 / 0.1);
 }
-.nx-night .nx-nav-item {
+.nx-app:has(.dash-night) .nx-nav-item {
   color: #94a3b8;
 }
-.nx-night .nx-nav-item:hover {
+.nx-app:has(.dash-night) .nx-nav-item:hover {
   color: #e2e8f0;
   background: rgb(148 163 184 / 0.08);
 }
-.nx-night .nx-nav-item.active {
+.nx-app:has(.dash-night) .nx-nav-item.active {
   color: #fff;
   background: rgb(99 102 241 / 0.24);
   box-shadow:
     inset 0 0 0 1px rgb(129 140 248 / 0.5),
     0 0 26px -4px rgb(99 102 241 / 0.55);
 }
-.nx-night .nx-main .panel,
-.nx-night .nx-dash .panel {
+.nx-app:has(.dash-night) .nx-main .panel,
+.nx-app:has(.dash-night) .nx-dash .panel {
   background: rgb(15 23 42 / 0.62);
   border-color: rgb(148 163 184 / 0.12);
 }
 
 /* ---------------------------------------------------------------- command header: no card, just light */
-.nx-night .cc-head {
+.nx-app:has(.dash-night) .cc-head {
   background: transparent;
   box-shadow: none;
   padding: 6px 4px 4px;
 }
-.nx-night .cc-head::before {
+.nx-app:has(.dash-night) .cc-head::before {
   display: none;
 }
-.nx-night .cc-greet {
+.nx-app:has(.dash-night) .cc-greet {
   color: #7dd3fc;
   font-size: 12px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
-.nx-night .cc-date {
+.nx-app:has(.dash-night) .cc-date {
   color: #64748b;
 }
-.nx-night .cc-title {
+.nx-app:has(.dash-night) .cc-title {
   background: linear-gradient(100deg, #fff 30%, #c7d2fe 60%, #67e8f9);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
-.nx-night .cc-signal {
+.nx-app:has(.dash-night) .cc-signal {
   background: rgb(30 41 59 / 0.7);
   border-color: rgb(148 163 184 / 0.18);
   color: #e2e8f0;
 }
-.nx-night .cc-signal.is-live {
+.nx-app:has(.dash-night) .cc-signal.is-live {
   background: rgb(34 197 94 / 0.14);
   color: #86efac;
 }
-.nx-night .cc-signal.is-alert {
+.nx-app:has(.dash-night) .cc-signal.is-alert {
   background: rgb(245 158 11 / 0.16);
   color: #fcd34d;
 }
-.nx-night .cc-new {
+.nx-app:has(.dash-night) .cc-new {
   position: relative;
   overflow: hidden;
   background: linear-gradient(110deg, #2563eb, #7c3aed);
   color: #fff;
   box-shadow: 0 0 30px -4px rgb(124 58 237 / 0.7);
 }
-.nx-night .cc-new::after {
+.nx-app:has(.dash-night) .cc-new::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -145,26 +145,26 @@ html:has(.nx-app.nx-night) body {
 }
 
 /* Quick actions: glass pills that light up. */
-.nx-night .cc-act {
+.nx-app:has(.dash-night) .cc-act {
   background: rgb(30 41 59 / 0.62);
   border: 0;
   box-shadow: inset 0 0 0 1px rgb(148 163 184 / 0.16);
   color: #e2e8f0;
 }
-.nx-night .cc-act:hover {
+.nx-app:has(.dash-night) .cc-act:hover {
   background: rgb(67 56 202 / 0.34);
   box-shadow:
     inset 0 0 0 1px rgb(129 140 248 / 0.6),
     0 0 22px -6px rgb(99 102 241 / 0.7);
   color: #fff;
 }
-.nx-night .cc-act-icon {
+.nx-app:has(.dash-night) .cc-act-icon {
   background: transparent;
   color: #a5b4fc;
 }
 
 /* ---------------------------------------------------------------- band: orbit + neon tiles */
-.nx-night .cc-band {
+.nx-app:has(.dash-night) .cc-band {
   background: transparent;
   box-shadow: none;
   padding: 0;
@@ -291,7 +291,7 @@ html:has(.nx-app.nx-night) body {
 }
 
 /* Neon KPI tiles */
-.nx-night .cc-metric {
+.nx-app:has(.dash-night) .cc-metric {
   padding: 16px 18px 16px;
   border-radius: 22px;
   overflow: hidden;
@@ -301,10 +301,10 @@ html:has(.nx-app.nx-night) body {
     box-shadow 240ms,
     background-color 240ms;
 }
-.nx-night .cc-metric + .cc-metric::before {
+.nx-app:has(.dash-night) .cc-metric + .cc-metric::before {
   display: none;
 }
-.nx-night .cc-metric::after {
+.nx-app:has(.dash-night) .cc-metric::after {
   /* A soft light in the corner of each tile. */
   content: '';
   position: absolute;
@@ -323,76 +323,76 @@ html:has(.nx-app.nx-night) body {
     opacity: 0.45;
   }
 }
-.nx-night .cc-metric:hover {
+.nx-app:has(.dash-night) .cc-metric:hover {
   background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 34%, transparent), rgb(15 23 42 / 0.66));
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--tone) 75%, transparent),
     0 0 34px -8px var(--tone);
 }
-.nx-night .cc-metric-label {
+.nx-app:has(.dash-night) .cc-metric-label {
   color: color-mix(in srgb, var(--tone) 65%, #fff);
 }
-.nx-night .cc-metric-value {
+.nx-app:has(.dash-night) .cc-metric-value {
   color: #fff;
   font-size: clamp(34px, 3.6vw, 54px);
   margin: 4px 0 0;
 }
-.nx-night .cc-metric-note {
+.nx-app:has(.dash-night) .cc-metric-note {
   color: #94a3b8;
 }
-.nx-night .cc-metric.tone-indigo {
+.nx-app:has(.dash-night) .cc-metric.tone-indigo {
   --tone: #60a5fa;
 }
-.nx-night .cc-metric.tone-cyan {
+.nx-app:has(.dash-night) .cc-metric.tone-cyan {
   --tone: #4ade80;
 }
-.nx-night .cc-metric.tone-violet {
+.nx-app:has(.dash-night) .cc-metric.tone-violet {
   --tone: #a78bfa;
 }
-.nx-night .cc-metric.tone-blue {
+.nx-app:has(.dash-night) .cc-metric.tone-blue {
   --tone: #22d3ee;
 }
-.nx-night .cc-metric.tone-sky {
+.nx-app:has(.dash-night) .cc-metric.tone-sky {
   --tone: #7dd3fc;
 }
-.nx-night .cc-metric.tone-amber {
+.nx-app:has(.dash-night) .cc-metric.tone-amber {
   --tone: #fbbf24;
 }
-.nx-night .cc-metric.tone-green {
+.nx-app:has(.dash-night) .cc-metric.tone-green {
   --tone: #4ade80;
 }
-.nx-night .cc-mix {
+.nx-app:has(.dash-night) .cc-mix {
   padding: 4px 4px 0;
 }
-.nx-night .cc-mix-legend a {
+.nx-app:has(.dash-night) .cc-mix-legend a {
   color: #cbd5e1;
 }
 
 /* ---------------------------------------------------------------- panels */
-.nx-night .cc-panel {
+.nx-app:has(.dash-night) .cc-panel {
   background: rgb(15 23 42 / 0.62);
   box-shadow: inset 0 0 0 1px rgb(148 163 184 / 0.12);
 }
-.nx-night .cc-panel h2,
-.nx-night .cc-side-title {
+.nx-app:has(.dash-night) .cc-panel h2,
+.nx-app:has(.dash-night) .cc-side-title {
   color: #fff;
 }
-.nx-night .cc-periods {
+.nx-app:has(.dash-night) .cc-periods {
   background: rgb(2 6 23 / 0.6);
   border-color: transparent;
 }
-.nx-night .cc-periods button[aria-pressed='true'] {
+.nx-app:has(.dash-night) .cc-periods button[aria-pressed='true'] {
   background: #4f46e5;
   color: #fff;
   box-shadow: 0 0 18px rgb(79 70 229 / 0.6);
 }
-.nx-night .cc-activity-sum dd {
+.nx-app:has(.dash-night) .cc-activity-sum dd {
   color: #fff;
 }
-.nx-night .au-live-bar {
+.nx-app:has(.dash-night) .au-live-bar {
   background: rgb(148 163 184 / 0.12);
 }
-.nx-night .au-live-bar > * {
+.nx-app:has(.dash-night) .au-live-bar > * {
   background-image:
     repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.18) 0 8px, transparent 8px 16px), linear-gradient(90deg, #2563eb, #22d3ee);
   background-size:
@@ -401,12 +401,12 @@ html:has(.nx-app.nx-night) body {
   box-shadow: 0 0 16px rgb(34 211 238 / 0.45);
   animation: nt-flow 5s linear infinite;
 }
-.nx-night .au-glance-live li:nth-child(3n + 2) .au-live-bar > * {
+.nx-app:has(.dash-night) .au-glance-live li:nth-child(3n + 2) .au-live-bar > * {
   background-image:
     repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.18) 0 8px, transparent 8px 16px), linear-gradient(90deg, #7c3aed, #e879f9);
   box-shadow: 0 0 16px rgb(192 132 252 / 0.45);
 }
-.nx-night .au-glance-live li:nth-child(3n) .au-live-bar > * {
+.nx-app:has(.dash-night) .au-glance-live li:nth-child(3n) .au-live-bar > * {
   background-image:
     repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.18) 0 8px, transparent 8px 16px), linear-gradient(90deg, #0891b2, #67e8f9);
 }
@@ -417,17 +417,17 @@ html:has(.nx-app.nx-night) body {
       0 0;
   }
 }
-.nx-night #dash-attention {
+.nx-app:has(.dash-night) #dash-attention {
   background: linear-gradient(160deg, rgb(245 158 11 / 0.2), rgb(15 23 42 / 0.66));
   box-shadow: inset 0 0 0 1px rgb(251 191 36 / 0.3);
 }
-.nx-night #dash-attention .cc-side-title {
+.nx-app:has(.dash-night) #dash-attention .cc-side-title {
   color: #fde68a;
 }
-.nx-night [data-card='surveys'] .panel {
+.nx-app:has(.dash-night) [data-card='surveys'] .panel {
   background: rgb(15 23 42 / 0.62);
 }
-.nx-night [data-card='surveys'] tbody tr:hover {
+.nx-app:has(.dash-night) [data-card='surveys'] tbody tr:hover {
   background: rgb(99 102 241 / 0.1);
 }
 
@@ -523,18 +523,18 @@ html:has(.nx-app.nx-night) body {
 @media (prefers-reduced-motion: reduce) {
   .cc-orbit-ring,
   .cc-orbit-fill,
-  .nx-night .cc-metric::after,
-  .nx-night .cc-new::after,
-  .nx-night .au-live-bar > *,
+  .nx-app:has(.dash-night) .cc-metric::after,
+  .nx-app:has(.dash-night) .cc-new::after,
+  .nx-app:has(.dash-night) .au-live-bar > *,
   .nx-topbar::after {
     animation: none !important;
   }
 }
 [data-q-motion='off'] .cc-orbit-ring,
 [data-q-motion='off'] .cc-orbit-fill,
-[data-q-motion='off'] .nx-night .cc-metric::after,
-[data-q-motion='off'] .nx-night .cc-new::after,
-[data-q-motion='off'] .nx-night .au-live-bar > *,
+[data-q-motion='off'] .nx-app:has(.dash-night) .cc-metric::after,
+[data-q-motion='off'] .nx-app:has(.dash-night) .cc-new::after,
+[data-q-motion='off'] .nx-app:has(.dash-night) .au-live-bar > *,
 [data-q-motion='off'] .nx-topbar::after {
   animation: none !important;
 }

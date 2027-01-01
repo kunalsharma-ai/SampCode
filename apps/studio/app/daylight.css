@@ -1,0 +1,472 @@
+/* =====================================================================
+   Dashboard style switch + "Daylight Editorial" (Kunal 2027-01-01: "give me this option as well").
+   The same dashboard as Night Ops, restyled: warm paper, oversized type, a royal-blue number block, a ruled
+   strip of key numbers, outline pill actions and a red "needs attention" block. Bright in every theme.
+   Look only. Motion keeps the rules from command.css.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------- the switch (both looks) */
+.cc-look {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--q-text) 8%, transparent);
+}
+.cc-look button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--q-text-muted);
+  font-weight: 650;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background-color 200ms,
+    color 200ms,
+    box-shadow 220ms;
+}
+.cc-look button:hover {
+  color: var(--q-text);
+}
+.cc-look button[aria-pressed='true'] {
+  color: #fff;
+  background: linear-gradient(120deg, #2563eb, #7c3aed);
+  box-shadow: 0 0 18px -4px rgb(124 58 237 / 0.8);
+}
+.cc-look-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.cc-look-dot.is-night {
+  background: radial-gradient(circle at 35% 35%, #67e8f9, #4c1d95);
+}
+.cc-look-dot.is-daylight {
+  background: radial-gradient(circle at 35% 35%, #fde68a, #f59e0b);
+}
+.dash-daylight .cc-look {
+  background: #fff;
+  box-shadow: inset 0 0 0 2px #111827;
+}
+.dash-daylight .cc-look button[aria-pressed='true'] {
+  background: #111827;
+  box-shadow: none;
+}
+
+/* ---------------------------------------------------------------- daylight tokens for the whole page */
+.nx-app:has(.dash-daylight) {
+  --q-bg: #f4f1ea;
+  --q-surface: #ffffff;
+  --q-surface-2: #faf8f3;
+  --q-surface-3: #f1ede4;
+  --q-glass: rgb(255 255 255 / 0.9);
+  --q-glass-2: rgb(250 248 243 / 0.9);
+  --q-text: #111827;
+  --q-text-muted: #4b5563;
+  --q-border: #d6d0c4;
+  --q-border-strong: #8e8f96;
+  --q-accent: #1d4ed8;
+  --q-accent-text: #1d4ed8;
+  --q-on-accent: #ffffff;
+  --q-accent-soft: #dbeafe;
+  --q-focus: #1d4ed8;
+  --q-good: #137638;
+  --q-warn: #ab4f09;
+  --q-bad: #c62828;
+  --q-info: #1d4ed8;
+  --q-good-soft: #deece3;
+  --q-warn-soft: #f3e6dd;
+  --q-bad-soft: #f7e1e1;
+  --q-info-soft: #dfe6fa;
+  --q-shadow: 0 1px 0 #d6d0c4;
+  --q-shadow-pop: 0 18px 50px -16px rgb(16 24 40 / 0.3);
+  --bg: var(--q-bg);
+  --panel: var(--q-surface);
+  --panel-2: var(--q-surface-2);
+  --text: var(--q-text);
+  --muted: var(--q-text-muted);
+  --border: var(--q-border);
+  --accent: var(--q-accent-text);
+  --accent-soft: var(--q-accent-soft);
+  --good: var(--q-good);
+  --warn: var(--q-warn);
+  --bad: var(--q-bad);
+  --viz-1: #1d4ed8;
+  --viz-2: #e11d48;
+  --sec-a: #1d4ed8;
+  --sec-b: #e11d48;
+  --au-lift: 0 1px 0 #d6d0c4;
+  color-scheme: light;
+  color: var(--q-text);
+  min-height: 100vh;
+  background: #f4f1ea;
+}
+html:has(.dash-daylight),
+html:has(.dash-daylight) body {
+  background: #f4f1ea;
+}
+.nx-app:has(.dash-daylight) .nx-sidebar {
+  background: #fbfaf6;
+  border-right: 1px solid #e4ded2;
+}
+.nx-app:has(.dash-daylight) .nx-nav-item.active {
+  color: #fff;
+  background: #111827;
+  box-shadow: none;
+}
+.nx-app:has(.dash-daylight) .nx-nav-item.active::before {
+  background: #f59e0b;
+  box-shadow: none;
+}
+
+/* ---------------------------------------------------------------- masthead */
+.dash-daylight .cc-head {
+  background: transparent;
+  box-shadow: none;
+  padding: 4px 2px;
+}
+.dash-daylight .cc-head::before {
+  display: none;
+}
+.dash-daylight .cc-greet {
+  color: #e11d48;
+  font-size: 12.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.dash-daylight .cc-date {
+  color: #6b7280;
+}
+.dash-daylight .cc-title {
+  font-size: clamp(36px, 5vw, 68px);
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+  font-weight: 800;
+  background: linear-gradient(90deg, #111827 0 45%, #e11d48 60%, #f59e0b 75%, #111827 90%) 0 0 / 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: dl-ink 10s linear infinite;
+}
+@keyframes dl-ink {
+  to {
+    background-position: -300% 0;
+  }
+}
+.dash-daylight .cc-signal {
+  border: 2px solid #111827;
+  background: #fff;
+  color: #111827;
+}
+.dash-daylight .cc-signal.is-live {
+  border-color: #15803d;
+  color: #15803d;
+}
+.dash-daylight .cc-signal.is-alert {
+  border-color: #e11d48;
+  background: #e11d48;
+  color: #fff;
+}
+.dash-daylight .cc-new {
+  background: #f59e0b;
+  color: #111827;
+  box-shadow: 0 6px 0 -1px #111827;
+  transition:
+    box-shadow 160ms,
+    translate 160ms;
+}
+.dash-daylight .cc-new:hover {
+  translate: 0 -2px;
+  box-shadow: 0 8px 0 -1px #111827;
+}
+
+/* Outline pills that fill with colour. */
+.dash-daylight .cc-act {
+  border: 2px solid #111827;
+  background: #fff;
+  color: #111827;
+  box-shadow: none;
+  transition:
+    background-color 200ms,
+    color 200ms,
+    box-shadow 200ms,
+    translate 160ms;
+}
+.dash-daylight .cc-act-icon {
+  background: transparent;
+  color: inherit;
+}
+.dash-daylight .cc-act:hover {
+  color: #fff;
+  background: var(--dl-k, #1d4ed8);
+  border-color: var(--dl-k, #1d4ed8);
+  translate: 0 -2px;
+  box-shadow: 0 6px 0 -1px #111827;
+}
+.dash-daylight .cc-act.tone-1 {
+  --dl-k: #0f766e;
+}
+.dash-daylight .cc-act.tone-2 {
+  --dl-k: #7c3aed;
+}
+.dash-daylight .cc-act.tone-3 {
+  --dl-k: #f59e0b;
+}
+.dash-daylight .cc-act.tone-4 {
+  --dl-k: #e11d48;
+}
+.dash-daylight .cc-act.tone-5 {
+  --dl-k: #0891b2;
+}
+
+/* ---------------------------------------------------------------- band: blue block + ruled strip */
+.dash-daylight .cc-band {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+.dash-daylight .cc-orbit {
+  place-items: stretch;
+  align-content: space-between;
+  padding: 26px 28px;
+  min-height: 250px;
+  border-radius: 28px;
+  background: #1d4ed8;
+  color: #fff;
+}
+.dash-daylight .cc-orbit::before {
+  /* Floating ring and tile: the block's graphic. */
+  content: '';
+  position: absolute;
+  right: -60px;
+  top: -60px;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  border: 38px solid rgb(255 255 255 / 0.12);
+  animation: dl-float 7s ease-in-out infinite;
+  pointer-events: none;
+}
+.dash-daylight .cc-orbit::after {
+  content: '';
+  position: absolute;
+  right: 48px;
+  bottom: -40px;
+  width: 120px;
+  height: 120px;
+  border-radius: 24px;
+  background: #f59e0b;
+  rotate: 18deg;
+  animation: dl-float 9s ease-in-out infinite reverse;
+  pointer-events: none;
+}
+@keyframes dl-float {
+  50% {
+    translate: 0 -14px;
+  }
+}
+.dash-daylight .cc-orbit-ring {
+  display: none;
+}
+.dash-daylight .cc-orbit-svg {
+  position: absolute;
+  right: 26px;
+  top: 22px;
+  width: 64px;
+  z-index: 1;
+}
+.dash-daylight .cc-orbit-track {
+  stroke: rgb(255 255 255 / 0.25);
+  stroke-width: 18;
+}
+.dash-daylight .cc-orbit-fill {
+  stroke: #fff;
+  stroke-width: 18;
+  filter: none;
+}
+.dash-daylight .cc-orbit-core {
+  position: relative;
+  z-index: 1;
+  justify-items: start;
+  text-align: left;
+  max-width: none;
+  gap: 4px;
+}
+.dash-daylight .cc-orbit-core b {
+  order: 2;
+  font-size: clamp(64px, 8vw, 112px);
+  text-shadow: none;
+  letter-spacing: -0.05em;
+}
+.dash-daylight .cc-orbit-core span {
+  order: 1;
+  margin: 0;
+  color: rgb(255 255 255 / 0.8);
+  font-size: 12.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.dash-daylight .cc-orbit-core em {
+  order: 3;
+  color: #fff;
+  font-size: 15px;
+}
+
+.dash-daylight .cc-band.has-orbit .cc-metrics {
+  gap: 0;
+  border-top: 3px solid #111827;
+  border-bottom: 1px solid #d6d0c4;
+}
+.dash-daylight .cc-metric {
+  border-radius: 0;
+  padding: 16px 16px 14px;
+  background: transparent;
+  box-shadow: none;
+  border-left: 1px solid #d6d0c4;
+  border-top: 1px solid #d6d0c4;
+  transition: background-color 200ms;
+}
+.dash-daylight .cc-metric:nth-child(3n + 1) {
+  border-left: 0;
+}
+.dash-daylight .cc-metric:nth-child(-n + 3) {
+  border-top: 0;
+}
+.dash-daylight .cc-metric + .cc-metric::before,
+.dash-daylight .cc-metric::after,
+.dash-daylight .cc-metric-label::before {
+  display: none;
+}
+.dash-daylight .cc-metric:hover {
+  background: #fff;
+}
+.dash-daylight .cc-metric-label {
+  color: #6b7280;
+}
+.dash-daylight .cc-metric-value {
+  color: #111827;
+  font-size: clamp(34px, 3.6vw, 50px);
+  letter-spacing: -0.04em;
+}
+.dash-daylight .cc-metric.tone-cyan .cc-metric-value {
+  color: #15803d;
+}
+.dash-daylight .cc-metric.tone-amber {
+  background: #fef3c7;
+}
+.dash-daylight .cc-metric.tone-amber .cc-metric-value {
+  color: #b45309;
+}
+.dash-daylight .cc-metric-note {
+  color: #4b5563;
+}
+
+/* ---------------------------------------------------------------- panels */
+.dash-daylight .cc-panel:not(#dash-attention) {
+  background: #fff;
+  box-shadow: 0 1px 0 #d6d0c4;
+  border-radius: 28px;
+}
+.nx-container .dash-daylight .panel:not(.nx-modal, [role='dialog'], [role='menu'], .sc-table-wrap) {
+  background: #fff !important;
+  box-shadow: 0 1px 0 #d6d0c4 !important;
+  border-radius: 28px;
+}
+.dash-daylight .cc-panel h2,
+.dash-daylight .cc-side-title {
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  color: #111827;
+}
+.dash-daylight .cc-periods {
+  border: 2px solid #111827;
+  background: #fff;
+}
+.dash-daylight .cc-periods button[aria-pressed='true'] {
+  background: #111827;
+  color: #fff;
+  box-shadow: none;
+}
+.dash-daylight .au-live-bar {
+  background: #ece7dc;
+}
+.dash-daylight .au-live-bar > * {
+  background: #1d4ed8;
+}
+.dash-daylight .au-glance-live li:nth-child(3n + 2) .au-live-bar > * {
+  background: #e11d48;
+}
+.dash-daylight .au-glance-live li:nth-child(3n) .au-live-bar > * {
+  background: #f59e0b;
+}
+.dash-daylight #dash-attention {
+  background-color: #e11d48;
+  background-image: radial-gradient(90% 70% at 100% 0%, rgb(255 255 255 / 0.18), transparent 70%);
+  color: #fff;
+  box-shadow: none;
+  position: relative;
+  overflow: hidden;
+  --q-text: #fff;
+  --q-text-muted: rgb(255 255 255 / 0.85);
+  --q-accent-text: #fff;
+  --text: #fff;
+  --muted: rgb(255 255 255 / 0.85);
+  --accent: #fff;
+}
+.dash-daylight #dash-attention::after {
+  content: '!';
+  position: absolute;
+  right: 18px;
+  bottom: -34px;
+  font-size: 170px;
+  line-height: 1;
+  font-weight: 800;
+  opacity: 0.16;
+  animation: dl-float 5s ease-in-out infinite;
+  pointer-events: none;
+}
+.dash-daylight #dash-attention .cc-side-title {
+  color: #fff;
+}
+.dash-daylight #dash-attention a {
+  color: #fff;
+}
+.nx-container .dash-daylight table.data tbody td {
+  background: #fff;
+  box-shadow: 0 1px 0 #e4ded2;
+}
+.nx-container .dash-daylight table.data tbody tr:hover td {
+  background: #faf8f3;
+}
+
+@media (max-width: 560px) {
+  .dash-daylight .cc-metric:nth-child(3n + 1) {
+    border-left: 1px solid #d6d0c4;
+  }
+  .dash-daylight .cc-metric:nth-child(2n + 1) {
+    border-left: 0;
+  }
+  .dash-daylight .cc-metric:nth-child(3) {
+    border-top: 1px solid #d6d0c4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dash-daylight .cc-title,
+  .dash-daylight .cc-orbit::before,
+  .dash-daylight .cc-orbit::after,
+  .dash-daylight #dash-attention::after {
+    animation: none !important;
+  }
+}
+[data-q-motion='off'] .dash-daylight .cc-title,
+[data-q-motion='off'] .dash-daylight .cc-orbit::before,
+[data-q-motion='off'] .dash-daylight .cc-orbit::after,
+[data-q-motion='off'] .dash-daylight #dash-attention::after {
+  animation: none !important;
+}

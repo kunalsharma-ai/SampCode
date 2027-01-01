@@ -32,6 +32,7 @@ import { partOfDay } from '@/components/neon/DashGreeting';
 import { TrendChart } from '@/components/neon/Charts';
 import type { Me } from '@/lib/api';
 import type { StartMode } from '@/components/neon/CreateSurvey';
+import { DASHBOARD_LOOKS, type DashboardLook } from '@/lib/dashboardLook';
 
 type SurveyStatus = 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED' | 'INVOICING';
 
@@ -75,6 +76,22 @@ function useCountUp(value: number | null, ms = 750): number | null {
 function Count({ value }: { value: number | null }) {
   const n = useCountUp(value);
   return <>{n == null ? '–' : fmt(n)}</>;
+}
+
+/* ---------------------------------------------------------------- dashboard style switch */
+
+/** Night Ops or Daylight Editorial: the same dashboard in two looks (remembered per user). */
+export function LookSwitch({ look, onChange }: { look: DashboardLook; onChange: (l: DashboardLook) => void }) {
+  return (
+    <div className="cc-look" role="group" aria-label="Dashboard style" data-testid="dashboard-look">
+      {DASHBOARD_LOOKS.map((l) => (
+        <button key={l.id} type="button" aria-pressed={look === l.id} onClick={() => onChange(l.id)} data-testid={`look-${l.id}`}>
+          <span className={`cc-look-dot is-${l.id}`} aria-hidden="true" />
+          {l.label}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /* ---------------------------------------------------------------- header + command bar */

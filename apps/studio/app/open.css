@@ -1,0 +1,377 @@
+/* =====================================================================
+   "Open" Night Ops (Kunal 2027-01-01: "please do not give this type of boxing frames").
+   Pages lose their framed boxes: page headers are open type with a line of light, tables become floating
+   rows of glass, lists and forms sit on soft lit glass with no border, the filters float as pills.
+   Look only. Same markup and behaviour. Works in both light and dark from the theme tokens. Motion keeps the
+   rules from command.css (no lasting transform/filter on anything that can hold a pop-up).
+   ===================================================================== */
+
+/* ---------------------------------------------------------------- 1. Page header: open type, no card */
+.nx-main .nx-head.pm-section-head,
+.nx-container .nx-head.pm-section-head {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 4px 2px 10px;
+  border-radius: 0;
+}
+.nx-head.pm-section-head .pm-head-deco {
+  display: none;
+}
+.nx-head.pm-section-head::before {
+  display: none;
+}
+.nx-head.pm-section-head::after {
+  /* The living line under the title. */
+  content: '';
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 0;
+  top: auto;
+  height: 2px;
+  border-radius: 2px;
+  background:
+    linear-gradient(90deg, var(--sec-a, var(--q-accent)), var(--sec-b, var(--q-accent-2)), transparent 70%) 0 0 / 100% 100% no-repeat,
+    color-mix(in srgb, var(--q-text) 7%, transparent);
+  opacity: 1;
+  animation: op-line 900ms var(--q-ease-out, ease-out) backwards;
+}
+@keyframes op-line {
+  from {
+    background-size:
+      0% 100%,
+      100% 100%;
+  }
+}
+.nx-head.pm-section-head h1 {
+  font-size: clamp(24px, 2.4vw, 32px);
+  letter-spacing: -0.03em;
+  background: linear-gradient(100deg, var(--q-text) 35%, var(--sec-a, var(--q-accent)) 75%, var(--sec-b, var(--q-accent-2)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.nx-head.pm-section-head .nx-head-icon {
+  box-shadow: 0 0 24px -4px var(--sec-a, var(--q-accent));
+}
+
+/* ---------------------------------------------------------------- 2. Tables: floating rows, no frame */
+.nx-container .panel:has(> table.data),
+.nx-container .panel:has(> .table-wrap > table.data),
+.nx-container .panel.sc-table-wrap,
+.nx-container .table-wrap:has(> table.data) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 0;
+}
+table.data {
+  border-collapse: separate;
+  border-spacing: 0 8px;
+  margin-top: -8px;
+}
+table.data thead th {
+  background: transparent;
+  border: 0;
+  padding-top: 4px;
+  padding-bottom: 2px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--q-text-muted);
+}
+table.data tbody tr {
+  background: transparent;
+  animation: op-row 520ms var(--q-ease-out, ease-out) backwards;
+}
+table.data tbody tr:nth-child(2) {
+  animation-delay: 50ms;
+}
+table.data tbody tr:nth-child(3) {
+  animation-delay: 100ms;
+}
+table.data tbody tr:nth-child(4) {
+  animation-delay: 150ms;
+}
+table.data tbody tr:nth-child(n + 5) {
+  animation-delay: 200ms;
+}
+@keyframes op-row {
+  from {
+    opacity: 0;
+  }
+}
+table.data tbody td,
+.nx-container table.data tbody td {
+  border: 0;
+  background: color-mix(in srgb, var(--q-surface) 78%, transparent);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, #fff 6%, transparent) inset,
+    0 10px 24px -20px color-mix(in srgb, var(--sec-a, var(--q-accent)) 60%, #000);
+  transition:
+    background-color 200ms,
+    box-shadow 240ms;
+}
+table.data tbody td:first-child {
+  border-radius: 16px 0 0 16px;
+  /* A thin bar of section colour at the start of each row. */
+  box-shadow:
+    3px 0 0 -0.5px color-mix(in srgb, var(--sec-a, var(--q-accent)) 0%, transparent) inset,
+    0 1px 0 color-mix(in srgb, #fff 6%, transparent) inset,
+    0 10px 24px -20px color-mix(in srgb, var(--sec-a, var(--q-accent)) 60%, #000);
+}
+table.data tbody td:last-child {
+  border-radius: 0 16px 16px 0;
+}
+table.data tbody td:only-child {
+  border-radius: 16px;
+}
+table.data tbody tr:hover td {
+  background: color-mix(in srgb, var(--sec-a, var(--q-accent)) 9%, var(--q-surface));
+  box-shadow:
+    0 1px 0 color-mix(in srgb, #fff 8%, transparent) inset,
+    0 14px 30px -18px color-mix(in srgb, var(--sec-a, var(--q-accent)) 70%, #000);
+}
+table.data tbody tr:hover td:first-child {
+  box-shadow:
+    3px 0 0 -0.5px var(--sec-a, var(--q-accent)) inset,
+    0 1px 0 color-mix(in srgb, #fff 8%, transparent) inset,
+    0 14px 30px -18px color-mix(in srgb, var(--sec-a, var(--q-accent)) 70%, #000);
+}
+/* The pager and footer under a table float too. */
+.sc-table-wrap > :not(table),
+.panel:has(> table.data) > :not(table) {
+  border-top: 0;
+}
+
+/* ---------------------------------------------------------------- 3. Panels: lit glass, no frame line */
+.nx-container
+  .panel:not(
+    .nx-modal,
+    .sc-customize-menu,
+    [role='dialog'],
+    [role='menu'],
+    .sc-table-wrap,
+    :has(> table.data),
+    :has(> .table-wrap > table.data)
+  ) {
+  border-color: transparent;
+  border-radius: 24px;
+  background:
+    radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--sec-a, var(--q-accent)) 8%, transparent), transparent 60%),
+    color-mix(in srgb, var(--q-surface) 82%, transparent);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, #fff 7%, transparent) inset,
+    0 22px 44px -34px color-mix(in srgb, var(--sec-a, var(--q-accent)) 55%, #000);
+}
+
+/* ---------------------------------------------------------------- 4. Filters and fields: floating pills */
+.sc-toolbar .sc-search input,
+.sc-toolbar select,
+.sc-toolbar .sc-customize > button,
+.sc-toolbar .sc-status-tabs {
+  border-color: transparent;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--q-surface) 80%, transparent);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, #fff 7%, transparent) inset,
+    0 10px 22px -18px color-mix(in srgb, var(--sec-a, var(--q-accent)) 70%, #000);
+  transition: box-shadow 220ms;
+}
+.sc-toolbar .sc-search input:focus,
+.sc-toolbar select:focus {
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--sec-a, var(--q-accent)) 35%, transparent),
+    0 12px 26px -16px var(--sec-a, var(--q-accent));
+}
+.sc-toolbar .sc-status-tabs button[aria-selected='true'] {
+  background: linear-gradient(120deg, var(--sec-a, var(--q-accent)), var(--sec-b, var(--q-accent-2)));
+  color: #fff;
+  box-shadow: 0 0 18px -4px var(--sec-a, var(--q-accent));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-head.pm-section-head::after,
+  table.data tbody tr {
+    animation: none !important;
+  }
+}
+[data-q-motion='off'] .nx-head.pm-section-head::after,
+[data-q-motion='off'] table.data tbody tr {
+  animation: none !important;
+}
+
+/* Survey list on phones: each survey is one floating card (the row), not a stack of lit cells. */
+@media (max-width: 860px) {
+  .nx-container .sc-survey-table tbody tr {
+    margin-bottom: 10px;
+    border: 0;
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--q-surface) 82%, transparent);
+    box-shadow:
+      0 1px 0 color-mix(in srgb, #fff 7%, transparent) inset,
+      0 16px 30px -24px color-mix(in srgb, var(--sec-a, var(--q-accent)) 65%, #000);
+  }
+  .nx-container .sc-survey-table tbody td,
+  .nx-container .sc-survey-table tbody tr:hover td {
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+  }
+}
+.sc-pager {
+  border-top: 0;
+}
+
+/* ---------------------------------------------------------------- 5. Menu help card: a live help beacon */
+.au-nav-help {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 10px;
+  padding: 14px 14px 14px 12px;
+  border-radius: 20px;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgb(124 58 237 / 0.55), transparent 60%),
+    radial-gradient(120% 140% at 100% 100%, rgb(8 145 178 / 0.5), transparent 60%), #0b1026;
+  box-shadow:
+    0 18px 36px -22px #6d28d9,
+    inset 0 1px 0 rgb(255 255 255 / 0.08);
+  transition: box-shadow 260ms;
+}
+.au-nav-help::before {
+  /* An edge of light circling the card. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(from var(--sc-angle), transparent 0 50%, #22d3ee 66%, #a78bfa 78%, #f472b6 88%, transparent 96%);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: sc-orbit 6s linear infinite;
+  pointer-events: none;
+}
+.au-nav-help::after {
+  /* Faint stars drifting behind the text. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    radial-gradient(1px 1px at 20% 30%, rgb(255 255 255 / 0.7), transparent 60%),
+    radial-gradient(1px 1px at 70% 20%, rgb(255 255 255 / 0.5), transparent 60%),
+    radial-gradient(1.5px 1.5px at 85% 70%, rgb(255 255 255 / 0.6), transparent 60%),
+    radial-gradient(1px 1px at 45% 80%, rgb(255 255 255 / 0.4), transparent 60%);
+  background-size: 160px 100px;
+  animation: op-stars 30s linear infinite;
+  pointer-events: none;
+}
+@keyframes op-stars {
+  to {
+    background-position: 160px -100px;
+  }
+}
+.au-nav-help:hover {
+  filter: none;
+  box-shadow:
+    0 22px 44px -20px #7c3aed,
+    inset 0 1px 0 rgb(255 255 255 / 0.12);
+}
+.au-help-beacon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: #fff;
+  background: radial-gradient(circle at 35% 30%, #67e8f9, #6366f1 60%, #4c1d95);
+  box-shadow: 0 0 20px -2px rgb(34 211 238 / 0.75);
+}
+.au-help-beacon i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgb(103 232 249 / 0.7);
+  animation: op-ping 2.6s ease-out infinite;
+}
+.au-help-beacon i + i {
+  animation-delay: 1.3s;
+}
+@keyframes op-ping {
+  from {
+    opacity: 0.9;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 1.7;
+  }
+}
+.au-help-beacon svg {
+  animation: op-spin 9s linear infinite;
+}
+@keyframes op-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+.au-help-text {
+  /* Title beside the beacon, the line under both. */
+  display: contents;
+}
+.au-nav-help .au-help-text span {
+  grid-column: 1 / -1;
+}
+.au-help-text strong {
+  font-size: 13.5px;
+  white-space: nowrap;
+  background: linear-gradient(90deg, #fff, #c4b5fd 60%, #67e8f9);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.au-nav-help .au-help-text span {
+  font-size: 12px;
+  line-height: 1.35;
+  color: rgb(226 232 240 / 0.82);
+}
+.au-help-go {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 14px;
+  height: 14px;
+  color: #a5f3fc;
+  transition: translate 220ms var(--q-ease-out, ease-out);
+}
+.au-nav-help:hover .au-help-go {
+  translate: 2px -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .au-nav-help::before,
+  .au-nav-help::after,
+  .au-help-beacon i,
+  .au-help-beacon svg {
+    animation: none !important;
+  }
+  .au-help-beacon i {
+    display: none;
+  }
+}
+[data-q-motion='off'] .au-nav-help::before,
+[data-q-motion='off'] .au-nav-help::after,
+[data-q-motion='off'] .au-help-beacon svg {
+  animation: none !important;
+}
+[data-q-motion='off'] .au-help-beacon i {
+  display: none;
+}

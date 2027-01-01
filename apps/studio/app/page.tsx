@@ -43,6 +43,7 @@ import { CreateSurveyDialog, type StartMode } from '@/components/neon/CreateSurv
 import { Donut, Funnel, ShareBars, TrendChart } from '@/components/neon/Charts';
 import { Globe, Robot } from '@/components/neon/Illustrations';
 import { InfoTip } from '@/components/neon/InfoTip';
+import { useDashboardLook } from '@/lib/dashboardLook';
 import { useDashboardLayout } from '@/lib/dashboardLayout';
 import { DashGreeting } from '@/components/neon/DashGreeting';
 import { DashStart } from '@/components/neon/DashStart';
@@ -51,6 +52,7 @@ import {
   ActivityPanel,
   AttentionIcon,
   CommandHeader,
+  LookSwitch,
   type Orbit,
   CommandPanel,
   PerformanceBand,
@@ -167,6 +169,8 @@ export default function DashboardPage() {
   // Kunal 2026-12-30: every card can be hidden or resized ("Customize"), remembered per user. The welcome
   // banner (for new users) and the Surveys list also close with their own X.
   const layout = useDashboardLayout(me?.id);
+  // Kunal 2027-01-01: Night Ops (default) or Daylight Editorial, chosen in the command header.
+  const { look, choose: chooseLook } = useDashboardLook(me?.id);
   const cell = (id: string) => ({ className: `nx-dash-cell w-${layout.width(id)}`, 'data-card': id });
 
   const load = useCallback(() => api<Summary>('/dashboard').then(setData, setError), []);
@@ -268,7 +272,7 @@ export default function DashboardPage() {
   );
   return (
     <Shell>
-      <div className={`nx-dash${layout.shown('copilot') || layout.shown('recent') ? '' : ' no-rail'}`}>
+      <div className={`nx-dash dash-${look}${layout.shown('copilot') || layout.shown('recent') ? '' : ' no-rail'}`}>
         <div className="nx-dash-main">
           {/* With the command centre on, Customize sits in its header row instead of a row of its own. */}
           {layout.shown('command') ? null : (
@@ -286,7 +290,12 @@ export default function DashboardPage() {
                   data={commandData}
                   aiReady={!!ai?.configured}
                   onStart={canCreate ? (m) => setDialog(m) : undefined}
-                  tools={customize}
+                  tools={
+                    <>
+                      <LookSwitch look={look} onChange={chooseLook} />
+                      {customize}
+                    </>
+                  }
                 />
               </div>
             ) : null}
