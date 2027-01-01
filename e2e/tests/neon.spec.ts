@@ -19,8 +19,8 @@ test('dashboard: real numbers, create a survey from the hero, find it with searc
 
   // Midnight Aurora is the default theme (2026-12-31 redesign).
   await expect(page.locator('html')).toHaveAttribute('data-q-theme', 'midnight-aurora');
-  await expect(page.getByTestId('kpi-surveys')).toContainText('0');
-  await expect(page.getByTestId('kpi-responses')).toContainText('0');
+  await expect(page.getByTestId('band-surveys')).toContainText('0');
+  await expect(page.getByTestId('band-responses')).toContainText('0');
 
   await page.getByTestId('hero-create-survey').click();
   const dialog = page.getByRole('dialog', { name: 'Create a survey' });
@@ -34,18 +34,18 @@ test('dashboard: real numbers, create a survey from the hero, find it with searc
   await expect(page.getByTestId('ai-panel').getByLabel('Instruction')).toHaveValue('A short brand survey');
 
   await page.getByRole('link', { name: 'Dashboard' }).first().click();
-  await expect(page.getByTestId('kpi-surveys')).toContainText('1');
+  await expect(page.getByTestId('band-surveys')).toContainText('1');
   // Real counts by status; nothing invented for an organization without responses.
-  const strip = page.getByTestId('survey-status-strip');
-  await expect(strip.getByRole('link', { name: /^1\s*Draft$/ })).toBeVisible();
-  await expect(strip.getByRole('link', { name: /^0\s*Live$/ })).toBeVisible();
-  await expect(page.getByTestId('kpi-completion-rate')).toContainText('–');
-  await expect(page.getByTestId('kpi-avg-time')).toContainText('No completes yet');
-  await strip.getByRole('link', { name: /Draft/ }).click();
+  const strip = page.getByTestId('performance-band');
+  await expect(strip.getByRole('link', { name: /^Draft\s*1$/ })).toBeVisible();
+  await expect(strip.getByRole('link', { name: /^Live\s*0$/ })).toBeVisible();
+  await expect(page.getByTestId('band-responses')).toContainText('none yet');
+  await expect(page.getByTestId('survey-activity')).toContainText('–');
+  await strip.getByRole('link', { name: /^Draft\s*1$/ }).click();
   await expect(page.getByRole('tab', { name: 'Draft' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('survey-table')).toContainText('Neon wave 1');
   await page.getByRole('link', { name: 'Dashboard' }).first().click();
-  await expect(page.getByTestId('survey-status-strip')).toBeVisible();
+  await expect(page.getByTestId('performance-band')).toBeVisible();
   await page.getByRole('combobox', { name: 'Search all surveys' }).fill('wave');
   await page.getByRole('option', { name: /Neon wave 1/ }).click();
   await expect(page.getByRole('heading', { name: 'Neon wave 1' })).toBeVisible();

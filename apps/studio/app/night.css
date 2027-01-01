@@ -1,0 +1,565 @@
+/* =====================================================================
+   "Night Ops" (Kunal 2027-01-01 picked direction A): the dashboard is a dark control room in every theme,
+   and the header is a dark glass bar with a circling edge of light on every page.
+
+   Look only: no markup, data or behaviour changes beyond class hooks. The dark look is made by giving these
+   areas the dark theme's own tokens, so every existing component inside keeps working and stays readable.
+   Motion rules as in command.css: only pseudo-elements, colours, opacity and background move; no lasting
+   transform or filter on anything that can hold a pop-up; reduced motion and motion-off are respected.
+   ===================================================================== */
+
+.nx-app:has(.dash-night),
+.nx-topbar {
+  --q-bg: #050816;
+  --q-surface: #0c1431;
+  --q-surface-2: #151d39;
+  --q-surface-3: #1e2641;
+  --q-glass: rgb(12 20 49 / 0.81);
+  --q-glass-2: rgb(21 29 57 / 0.78);
+  --q-text: #eaf0ff;
+  --q-text-muted: #9aa1b5;
+  --q-border: #272e4a;
+  --q-border-strong: #656b81;
+  --q-accent: #7b6bff;
+  --q-accent-text: #a5b4fc;
+  --q-on-accent: #0b0d12;
+  --q-accent-soft: #22255a;
+  --q-focus: #8f81ff;
+  --q-good: #4ade80;
+  --q-warn: #fbbf24;
+  --q-bad: #f87171;
+  --q-info: #60a5fa;
+  --q-good-soft: #15303c;
+  --q-warn-soft: #2d2c2f;
+  --q-bad-soft: #2d213a;
+  --q-info-soft: #18284d;
+  --q-shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 10px 30px -12px rgb(0 0 0 / 0.6);
+  --q-shadow-pop: 0 18px 50px -12px rgb(0 0 0 / 0.7);
+  /* Legacy aliases (globals.css) resolve at :root, so they are set again here. */
+  --bg: var(--q-bg);
+  --panel: var(--q-surface);
+  --panel-2: var(--q-surface-2);
+  --text: var(--q-text);
+  --muted: var(--q-text-muted);
+  --border: var(--q-border);
+  --accent: var(--q-accent-text);
+  --accent-soft: var(--q-accent-soft);
+  --good: var(--q-good);
+  --warn: var(--q-warn);
+  --bad: var(--q-bad);
+  --viz-1: #22d3ee;
+  --viz-2: #a78bfa;
+  --au-lift: 0 20px 50px -34px rgb(0 0 0 / 0.9);
+  color-scheme: dark;
+  color: var(--q-text);
+}
+html:has(.nx-app:has(.dash-night)),
+html:has(.nx-app:has(.dash-night)) body {
+  background: #050816;
+}
+
+/* ---------------------------------------------------------------- the room */
+.nx-app:has(.dash-night) {
+  min-height: 100vh;
+  background:
+    radial-gradient(900px 520px at 88% -8%, rgb(124 58 237 / 0.34), transparent 70%),
+    radial-gradient(800px 520px at -5% 105%, rgb(8 145 178 / 0.28), transparent 70%),
+    radial-gradient(600px 400px at 50% 40%, rgb(37 99 235 / 0.1), transparent 70%), #050816;
+  background-attachment: fixed;
+}
+.nx-app:has(.dash-night) .nx-sidebar {
+  background: rgb(8 12 30 / 0.78);
+  border-right: 1px solid rgb(148 163 184 / 0.1);
+}
+.nx-app:has(.dash-night) .nx-nav-item {
+  color: #94a3b8;
+}
+.nx-app:has(.dash-night) .nx-nav-item:hover {
+  color: #e2e8f0;
+  background: rgb(148 163 184 / 0.08);
+}
+.nx-app:has(.dash-night) .nx-nav-item.active {
+  color: #fff;
+  background: rgb(99 102 241 / 0.24);
+  box-shadow:
+    inset 0 0 0 1px rgb(129 140 248 / 0.5),
+    0 0 26px -4px rgb(99 102 241 / 0.55);
+}
+.nx-app:has(.dash-night) .nx-main .panel,
+.nx-app:has(.dash-night) .nx-dash .panel {
+  background: rgb(15 23 42 / 0.62);
+  border-color: rgb(148 163 184 / 0.12);
+}
+
+/* ---------------------------------------------------------------- command header: no card, just light */
+.nx-app:has(.dash-night) .cc-head {
+  background: transparent;
+  box-shadow: none;
+  padding: 6px 4px 4px;
+}
+.nx-app:has(.dash-night) .cc-head::before {
+  display: none;
+}
+.nx-app:has(.dash-night) .cc-greet {
+  color: #7dd3fc;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.nx-app:has(.dash-night) .cc-date {
+  color: #64748b;
+}
+.nx-app:has(.dash-night) .cc-title {
+  background: linear-gradient(100deg, #fff 30%, #c7d2fe 60%, #67e8f9);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.nx-app:has(.dash-night) .cc-signal {
+  background: rgb(30 41 59 / 0.7);
+  border-color: rgb(148 163 184 / 0.18);
+  color: #e2e8f0;
+}
+.nx-app:has(.dash-night) .cc-signal.is-live {
+  background: rgb(34 197 94 / 0.14);
+  color: #86efac;
+}
+.nx-app:has(.dash-night) .cc-signal.is-alert {
+  background: rgb(245 158 11 / 0.16);
+  color: #fcd34d;
+}
+.nx-app:has(.dash-night) .cc-new {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(110deg, #2563eb, #7c3aed);
+  color: #fff;
+  box-shadow: 0 0 30px -4px rgb(124 58 237 / 0.7);
+}
+.nx-app:has(.dash-night) .cc-new::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.4) 50%, transparent 65%) -150% 0 / 200% 100% no-repeat;
+  animation: cc-shine 4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Quick actions: glass pills that light up. */
+.nx-app:has(.dash-night) .cc-act {
+  background: rgb(30 41 59 / 0.62);
+  border: 0;
+  box-shadow: inset 0 0 0 1px rgb(148 163 184 / 0.16);
+  color: #e2e8f0;
+}
+.nx-app:has(.dash-night) .cc-act:hover {
+  background: rgb(67 56 202 / 0.34);
+  box-shadow:
+    inset 0 0 0 1px rgb(129 140 248 / 0.6),
+    0 0 22px -6px rgb(99 102 241 / 0.7);
+  color: #fff;
+}
+.nx-app:has(.dash-night) .cc-act-icon {
+  background: transparent;
+  color: #a5b4fc;
+}
+
+/* ---------------------------------------------------------------- band: orbit + neon tiles */
+.nx-app:has(.dash-night) .cc-band {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+.cc-band.has-orbit {
+  grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.4fr);
+  align-items: stretch;
+  gap: 22px;
+}
+.cc-band-main {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  align-content: start;
+}
+.cc-band.has-orbit .cc-metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.cc-orbit {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 330px;
+  border-radius: 30px;
+  color: inherit;
+  text-decoration: none;
+  background: radial-gradient(circle at 50% 50%, rgb(99 102 241 / 0.22), transparent 62%);
+  overflow: hidden;
+}
+.cc-orbit:hover {
+  text-decoration: none;
+}
+.cc-orbit-ring {
+  position: absolute;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  animation: nt-turn 40s linear infinite;
+  pointer-events: none;
+}
+.cc-orbit-ring.is-outer {
+  width: min(330px, 92%);
+  border: 1px dashed rgb(125 211 252 / 0.35);
+}
+.cc-orbit-ring.is-inner {
+  width: min(272px, 76%);
+  border: 1px solid rgb(167 139 250 / 0.3);
+  animation-duration: 24s;
+  animation-direction: reverse;
+}
+.cc-orbit-ring i {
+  position: absolute;
+  border-radius: 50%;
+}
+.cc-orbit-ring.is-outer i {
+  top: -6px;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  background: #22d3ee;
+  box-shadow: 0 0 18px #22d3ee;
+}
+.cc-orbit-ring.is-inner i {
+  bottom: 8%;
+  left: 12%;
+  width: 10px;
+  height: 10px;
+  background: #c084fc;
+  box-shadow: 0 0 16px #c084fc;
+}
+@keyframes nt-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+.cc-orbit-svg {
+  width: min(250px, 70%);
+  height: auto;
+}
+.cc-orbit-track {
+  fill: none;
+  stroke: rgb(148 163 184 / 0.15);
+  stroke-width: 14;
+}
+.cc-orbit-fill {
+  fill: none;
+  stroke: url(#cc-orbit-grad);
+  stroke-width: 14;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 8px rgb(34 211 238 / 0.55));
+  animation: nt-fill 1.6s var(--q-ease-out, ease-out) backwards;
+}
+@keyframes nt-fill {
+  from {
+    stroke-dasharray: 0 999;
+  }
+}
+.cc-orbit-core {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 2px;
+  max-width: 48%;
+}
+.cc-orbit-core b {
+  font-size: clamp(44px, 5vw, 68px);
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: #fff;
+  text-shadow: 0 0 34px rgb(99 102 241 / 0.8);
+  font-variant-numeric: tabular-nums;
+}
+.cc-orbit-core span {
+  font-size: 13px;
+  color: #94a3b8;
+  margin-top: 4px;
+}
+.cc-orbit-core em {
+  font-style: normal;
+  font-size: 13px;
+  color: #7dd3fc;
+}
+
+/* Neon KPI tiles */
+.nx-app:has(.dash-night) .cc-metric {
+  padding: 16px 18px 16px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 24%, transparent), rgb(15 23 42 / 0.66));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 28%, transparent);
+  transition:
+    box-shadow 240ms,
+    background-color 240ms;
+}
+.nx-app:has(.dash-night) .cc-metric + .cc-metric::before {
+  display: none;
+}
+.nx-app:has(.dash-night) .cc-metric::after {
+  /* A soft light in the corner of each tile. */
+  content: '';
+  position: absolute;
+  right: -34px;
+  top: -34px;
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  background: radial-gradient(color-mix(in srgb, var(--tone) 45%, transparent), transparent 70%);
+  pointer-events: none;
+  animation: nt-breathe 5s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -0.8s);
+}
+@keyframes nt-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+.nx-app:has(.dash-night) .cc-metric:hover {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 34%, transparent), rgb(15 23 42 / 0.66));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--tone) 75%, transparent),
+    0 0 34px -8px var(--tone);
+}
+.nx-app:has(.dash-night) .cc-metric-label {
+  color: color-mix(in srgb, var(--tone) 65%, #fff);
+}
+.nx-app:has(.dash-night) .cc-metric-value {
+  color: #fff;
+  font-size: clamp(34px, 3.6vw, 54px);
+  margin: 4px 0 0;
+}
+.nx-app:has(.dash-night) .cc-metric-note {
+  color: #94a3b8;
+}
+.nx-app:has(.dash-night) .cc-metric.tone-indigo {
+  --tone: #60a5fa;
+}
+.nx-app:has(.dash-night) .cc-metric.tone-cyan {
+  --tone: #4ade80;
+}
+.nx-app:has(.dash-night) .cc-metric.tone-violet {
+  --tone: #a78bfa;
+}
+.nx-app:has(.dash-night) .cc-metric.tone-blue {
+  --tone: #22d3ee;
+}
+.nx-app:has(.dash-night) .cc-metric.tone-sky {
+  --tone: #7dd3fc;
+}
+.nx-app:has(.dash-night) .cc-metric.tone-amber {
+  --tone: #fbbf24;
+}
+.nx-app:has(.dash-night) .cc-metric.tone-green {
+  --tone: #4ade80;
+}
+.nx-app:has(.dash-night) .cc-mix {
+  padding: 4px 4px 0;
+}
+.nx-app:has(.dash-night) .cc-mix-legend a {
+  color: #cbd5e1;
+}
+
+/* ---------------------------------------------------------------- panels */
+.nx-app:has(.dash-night) .cc-panel {
+  background: rgb(15 23 42 / 0.62);
+  box-shadow: inset 0 0 0 1px rgb(148 163 184 / 0.12);
+}
+.nx-app:has(.dash-night) .cc-panel h2,
+.nx-app:has(.dash-night) .cc-side-title {
+  color: #fff;
+}
+.nx-app:has(.dash-night) .cc-periods {
+  background: rgb(2 6 23 / 0.6);
+  border-color: transparent;
+}
+.nx-app:has(.dash-night) .cc-periods button[aria-pressed='true'] {
+  background: #4f46e5;
+  color: #fff;
+  box-shadow: 0 0 18px rgb(79 70 229 / 0.6);
+}
+.nx-app:has(.dash-night) .cc-activity-sum dd {
+  color: #fff;
+}
+.nx-app:has(.dash-night) .au-live-bar {
+  background: rgb(148 163 184 / 0.12);
+}
+.nx-app:has(.dash-night) .au-live-bar > * {
+  background-image:
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.18) 0 8px, transparent 8px 16px), linear-gradient(90deg, #2563eb, #22d3ee);
+  background-size:
+    200% 100%,
+    100% 100%;
+  box-shadow: 0 0 16px rgb(34 211 238 / 0.45);
+  animation: nt-flow 5s linear infinite;
+}
+.nx-app:has(.dash-night) .au-glance-live li:nth-child(3n + 2) .au-live-bar > * {
+  background-image:
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.18) 0 8px, transparent 8px 16px), linear-gradient(90deg, #7c3aed, #e879f9);
+  box-shadow: 0 0 16px rgb(192 132 252 / 0.45);
+}
+.nx-app:has(.dash-night) .au-glance-live li:nth-child(3n) .au-live-bar > * {
+  background-image:
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.18) 0 8px, transparent 8px 16px), linear-gradient(90deg, #0891b2, #67e8f9);
+}
+@keyframes nt-flow {
+  to {
+    background-position:
+      -200% 0,
+      0 0;
+  }
+}
+.nx-app:has(.dash-night) #dash-attention {
+  background: linear-gradient(160deg, rgb(245 158 11 / 0.2), rgb(15 23 42 / 0.66));
+  box-shadow: inset 0 0 0 1px rgb(251 191 36 / 0.3);
+}
+.nx-app:has(.dash-night) #dash-attention .cc-side-title {
+  color: #fde68a;
+}
+.nx-app:has(.dash-night) [data-card='surveys'] .panel {
+  background: rgb(15 23 42 / 0.62);
+}
+.nx-app:has(.dash-night) [data-card='surveys'] tbody tr:hover {
+  background: rgb(99 102 241 / 0.1);
+}
+
+/* ---------------------------------------------------------------- header: dark glass on every page */
+.nx-topbar {
+  background:
+    radial-gradient(40% 180% at 0% 0%, rgb(37 99 235 / 0.22), transparent 70%),
+    radial-gradient(30% 180% at 100% 100%, rgb(124 58 237 / 0.22), transparent 70%), rgb(11 16 38 / 0.9);
+  border-color: transparent;
+  box-shadow:
+    0 24px 50px -30px rgb(79 70 229 / 0.75),
+    0 2px 10px -4px rgb(2 6 23 / 0.5);
+}
+.nx-topbar::before {
+  /* Brighter circling edge on the dark bar. */
+  background: conic-gradient(
+    from var(--sc-angle),
+    rgb(34 211 238 / 0.9),
+    rgb(129 140 248 / 0.15) 25%,
+    rgb(192 132 252 / 0.9) 50%,
+    rgb(129 140 248 / 0.15) 75%,
+    rgb(34 211 238 / 0.9)
+  );
+  opacity: 0.9;
+}
+.nx-topbar::after {
+  /* A running line of colour under the bar. */
+  content: '';
+  display: block;
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #22d3ee, #818cf8, #c084fc, transparent) 0 0 / 200% 100%;
+  animation: nt-run 4s linear infinite;
+  pointer-events: none;
+}
+@keyframes nt-run {
+  to {
+    background-position: -200% 0;
+  }
+}
+.nx-topbar .nx-search input {
+  background: rgb(2 6 23 / 0.6);
+  border-color: rgb(129 140 248 / 0.3);
+  color: #e2e8f0;
+  border-radius: 999px;
+}
+.nx-topbar .nx-search input::placeholder {
+  color: #94a3b8;
+}
+.nx-topbar .nx-search input:focus {
+  border-color: #818cf8;
+  box-shadow: 0 0 0 4px rgb(99 102 241 / 0.25);
+}
+.nx-topbar .nx-search:focus-within .nx-search-icon {
+  color: #a5b4fc;
+}
+.nx-topbar .nx-icon-btn,
+.nx-topbar .nx-mode-trigger {
+  color: #cbd5e1;
+}
+.nx-topbar .nx-icon-btn:hover,
+.nx-topbar .nx-mode-trigger:hover {
+  background: rgb(148 163 184 / 0.12);
+  color: #fff;
+}
+.nx-topbar button.nx-quick-create-btn {
+  box-shadow: 0 0 26px -4px rgb(124 58 237 / 0.75);
+}
+.nx-topbar .nx-avatar {
+  box-shadow: 0 0 0 2px #0b1026;
+}
+
+@media (max-width: 1100px) {
+  .cc-band.has-orbit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cc-orbit {
+    min-height: 300px;
+  }
+}
+@media (max-width: 560px) {
+  .cc-band.has-orbit .cc-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cc-orbit {
+    min-height: 260px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-orbit-ring,
+  .cc-orbit-fill,
+  .nx-app:has(.dash-night) .cc-metric::after,
+  .nx-app:has(.dash-night) .cc-new::after,
+  .nx-app:has(.dash-night) .au-live-bar > *,
+  .nx-topbar::after {
+    animation: none !important;
+  }
+}
+[data-q-motion='off'] .cc-orbit-ring,
+[data-q-motion='off'] .cc-orbit-fill,
+[data-q-motion='off'] .nx-app:has(.dash-night) .cc-metric::after,
+[data-q-motion='off'] .nx-app:has(.dash-night) .cc-new::after,
+[data-q-motion='off'] .nx-app:has(.dash-night) .au-live-bar > *,
+[data-q-motion='off'] .nx-topbar::after {
+  animation: none !important;
+}
+
+/* Default layout on wide screens: activity on the left with "Needs attention" and the timeline stacked beside it,
+   then the surveys list across the full width (no tall empty attention box). Customised layouts are left alone. */
+@media (min-width: 1101px) {
+  .nx-dash-cards:has(> [data-card='activity'].w-large + [data-card='attention'].w-small) {
+    grid-auto-flow: row dense;
+  }
+  .nx-dash-cards > [data-card='activity'].w-large:has(+ [data-card='attention'].w-small) {
+    grid-row: span 2;
+  }
+  .nx-dash-cards:has(> [data-card='activity'].w-large + [data-card='attention'].w-small) > [data-card='surveys'].w-large {
+    grid-column: span 12;
+  }
+}
+
+/* Tablets: activity and the surveys list full width, Needs attention and the timeline side by side. */
+@media (min-width: 721px) and (max-width: 1100px) {
+  .nx-dash-cards:has(> [data-card='activity'].w-large + [data-card='attention'].w-small) {
+    grid-auto-flow: row dense;
+  }
+  .nx-dash-cards:has(> [data-card='activity'].w-large + [data-card='attention'].w-small)
+    > :is([data-card='activity'].w-large, [data-card='surveys'].w-large) {
+    grid-column: span 12;
+  }
+}

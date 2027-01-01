@@ -22,29 +22,42 @@ export interface DashboardCard {
   width: CardWidth;
   /** Widths the card can take, narrowest first; a card's content needs some room. */
   widths: CardWidth[];
+  /** Off on the default dashboard (Customize shows it). */
+  hidden?: boolean;
 }
 
 const WIDE: CardWidth[] = ['half', 'large', 'full'];
 const ANY: CardWidth[] = ['small', 'half', 'large', 'full'];
 
-/** In page order. The defaults give the dashboard exactly its old look. */
+/**
+ * In page order. Kunal 2026-12-31 (dashboard master prompt: "a premium research control centre, not a collection of
+ * information cards"): the default dashboard is the command centre (header with quick actions, performance band,
+ * activity, attention, recent surveys, timeline). Every older card is still here, off by default, and comes back
+ * with one tick under Customize, so nothing is removed.
+ */
 export const DASHBOARD_CARDS: DashboardCard[] = [
-  // Kunal 2026-12-31 (ease of use): big plain-language tasks first.
-  { id: 'start', label: 'What would you like to do today?', area: 'main', width: 'full', widths: ['large', 'full'] },
-  { id: 'next', label: 'Your surveys, and what to do next', area: 'main', width: 'full', widths: ['large', 'full'] },
-  { id: 'welcome', label: 'Welcome banner', area: 'main', width: 'full', widths: ['large', 'full'] },
-  { id: 'kpis', label: 'Key numbers', area: 'main', width: 'full', widths: WIDE },
-  { id: 'status', label: 'Surveys by status', area: 'main', width: 'full', widths: WIDE },
-  { id: 'journey', label: 'Survey journey', area: 'main', width: 'full', widths: WIDE },
-  { id: 'trend', label: 'Survey performance', area: 'main', width: 'large', widths: WIDE },
-  { id: 'funnel', label: 'Respondent journey', area: 'main', width: 'small', widths: ANY },
-  { id: 'statusMix', label: 'Response overview', area: 'main', width: 'small', widths: ANY },
-  { id: 'devices', label: 'Device distribution', area: 'main', width: 'small', widths: ANY },
-  { id: 'reach', label: 'Global reach', area: 'main', width: 'small', widths: ANY },
-  { id: 'capabilities', label: 'Create, program, test & launch', area: 'main', width: 'full', widths: WIDE },
-  { id: 'surveys', label: 'Surveys list', area: 'main', width: 'full', widths: ['large', 'full'] },
-  { id: 'copilot', label: 'AI Copilot', area: 'rail', width: 'full', widths: ['full'] },
-  { id: 'recent', label: 'Recent surveys', area: 'rail', width: 'full', widths: ['full'] },
+  { id: 'command', label: 'Greeting and quick actions', area: 'main', width: 'full', widths: ['full'] },
+  { id: 'band', label: 'Business performance', area: 'main', width: 'full', widths: ['full'] },
+  { id: 'activity', label: 'Survey activity', area: 'main', width: 'large', widths: ['large', 'full'] },
+  { id: 'attention', label: 'Needs attention', area: 'main', width: 'small', widths: ['small', 'half', 'full'] },
+  { id: 'surveys', label: 'Recent surveys', area: 'main', width: 'large', widths: ['large', 'full'] },
+  { id: 'timeline', label: 'Activity timeline', area: 'main', width: 'small', widths: ['small', 'half', 'full'] },
+  // Kunal 2026-12-31 (ease of use): big plain-language tasks.
+  { id: 'start', label: 'What would you like to do today?', area: 'main', width: 'full', widths: ['large', 'full'], hidden: true },
+  { id: 'glance', label: 'At a glance', area: 'main', width: 'full', widths: ['large', 'full'], hidden: true },
+  { id: 'next', label: 'Your surveys, and what to do next', area: 'main', width: 'full', widths: ['large', 'full'], hidden: true },
+  { id: 'welcome', label: 'Welcome banner', area: 'main', width: 'full', widths: ['large', 'full'], hidden: true },
+  { id: 'kpis', label: 'Key numbers', area: 'main', width: 'full', widths: WIDE, hidden: true },
+  { id: 'status', label: 'Surveys by status', area: 'main', width: 'full', widths: WIDE, hidden: true },
+  { id: 'journey', label: 'Survey journey', area: 'main', width: 'full', widths: WIDE, hidden: true },
+  { id: 'trend', label: 'Survey performance', area: 'main', width: 'large', widths: WIDE, hidden: true },
+  { id: 'funnel', label: 'Respondent journey', area: 'main', width: 'small', widths: ANY, hidden: true },
+  { id: 'statusMix', label: 'Response overview', area: 'main', width: 'small', widths: ANY, hidden: true },
+  { id: 'devices', label: 'Device distribution', area: 'main', width: 'small', widths: ANY, hidden: true },
+  { id: 'reach', label: 'Global reach', area: 'main', width: 'small', widths: ANY, hidden: true },
+  { id: 'capabilities', label: 'Create, program, test & launch', area: 'main', width: 'full', widths: WIDE, hidden: true },
+  { id: 'copilot', label: 'AI Copilot', area: 'rail', width: 'full', widths: ['full'], hidden: true },
+  { id: 'recent', label: 'Recent surveys (side box)', area: 'rail', width: 'full', widths: ['full'], hidden: true },
 ];
 const BY_ID = new Map(DASHBOARD_CARDS.map((c) => [c.id, c]));
 
@@ -61,9 +74,10 @@ function clean(raw: unknown): Overrides {
     if (!card || !v || typeof v !== 'object') continue;
     const { hidden, width } = v as { hidden?: unknown; width?: unknown };
     const entry: Overrides[string] = {};
-    if (hidden === true) entry.hidden = true;
+    // Only a choice that differs from the card's default is kept (a default-off card can be switched on).
+    if (typeof hidden === 'boolean' && hidden !== !!card.hidden) entry.hidden = hidden;
     if (typeof width === 'string' && card.widths.includes(width as CardWidth) && width !== card.width) entry.width = width as CardWidth;
-    if (entry.hidden || entry.width) out[id] = entry;
+    if (entry.hidden !== undefined || entry.width) out[id] = entry;
   }
   return out;
 }
@@ -111,7 +125,7 @@ export function useDashboardLayout(userId?: string) {
     save({}, userId);
   }, [userId]);
 
-  const shown = useCallback((id: string) => !layout[id]?.hidden, [layout]);
+  const shown = useCallback((id: string) => !(layout[id]?.hidden ?? BY_ID.get(id)?.hidden ?? false), [layout]);
   const width = useCallback((id: string): CardWidth => layout[id]?.width ?? BY_ID.get(id)?.width ?? 'full', [layout]);
   return {
     shown,

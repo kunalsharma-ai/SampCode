@@ -81,8 +81,8 @@ export function DataGovernance() {
             not move data between regions; it tells you when the two differ and can stop sending data to outside services.
           </p>
           <div className="row" style={{ gap: 8, alignItems: 'end' }}>
-            <label>
-              Our data must stay in
+            <label className="dg-field">
+              <span>Our data must stay in</span>
               <input
                 aria-label="Data region"
                 placeholder="e.g. eu"
@@ -100,7 +100,7 @@ export function DataGovernance() {
               <span className="badge good">Matches this deployment</span>
             ) : null}
           </div>
-          <label className="row" style={{ gap: 6 }}>
+          <label className="dg-check">
             <input
               type="checkbox"
               checked={g.blockExternalProcessors}
@@ -112,7 +112,7 @@ export function DataGovernance() {
               }}
               data-testid="block-external"
             />
-            Keep our data inside this deployment: turn off AI, transcription and network lookups (outside services)
+            <span>Keep our data inside this deployment: turn off AI, transcription and network lookups (outside services)</span>
           </label>
           <table className="table small">
             <thead>
@@ -142,8 +142,8 @@ export function DataGovernance() {
           </table>
           <h3 style={{ margin: 0 }}>Retention</h3>
           {FIELDS.map((f) => (
-            <label key={f.key}>
-              {f.label}
+            <label key={f.key} className="dg-field">
+              <span>{f.label}</span>
               <input
                 type="number"
                 min={1}

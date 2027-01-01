@@ -137,4 +137,73 @@ describe('dashboard', () => {
     expect(byClient.surveys.map((s: { name: string }) => s.name).sort()).toEqual(['Ad recall', 'Brand health']);
     expect((await http.get('/api/dashboard/search?q=').set(admin).expect(200)).body).toEqual({ projects: [], surveys: [] });
   });
+
+  it('gives the at-a-glance overview: live progress, what needs attention, companies, activity', async () => {
+    const d = (await http.get('/api/dashboard').set(admin).expect(200)).body;
+    const g = d.glance;
+    expect(g.live).toEqual([{ id: surveyId, name: 'Brand health', responses: 5, completes: 3, target: null }]);
+    expect(g.field).toEqual({ completes: 0, target: 0, surveys: 0 });
+    // One complete waits for review; the other survey was never launched.
+    expect(g.attention.find((a: { kind: string }) => a.kind === 'review')).toMatchObject({
+      count: 1,
+      surveys: [{ id: surveyId, name: 'Brand health' }],
+    });
+    expect(g.attention.find((a: { kind: string }) => a.kind === 'unlaunched')).toMatchObject({ count: 1 });
+    expect(g.companies).toEqual({ clients: 0, vendors: 0, both: 0 });
+    expect(g.automation).toEqual({ rules: 0, enabled: 0, lastFiredAt: null });
+    expect(g.calls).toEqual({ waiting: 0, callbacks: 0, last7Days: 0 });
+    expect(g.completesThisMonth).toBe(3);
+    expect(g.week.starts).toBe(5);
+    expect(
+      g.activity.some(
+        (e: { action: string; entityId: string; who: string }) =>
+          e.action === 'survey.publish' && e.entityId === surveyId && e.who === 'Admin',
+      ),
+    ).toBe(true);
+    // Another organization sees none of it.
+    const o = (await http.get('/api/dashboard').set(other).expect(200)).body.glance;
+    expect(o.live).toEqual([]);
+    expect(o.activity).toEqual([]);
+  });
+
+  it('gives a survey its own dashboard numbers, for its organization only', async () => {
+    const o = (await http.get(`/api/dashboard/surveys/${surveyId}`).set(admin).expect(200)).body;
+    expect(o.trend).toHaveLength(30);
+    expect(o.trend[o.trend.length - 1]).toMatchObject({ starts: 5, completes: 3 });
+    expect(o.client).toEqual({ id: null, name: 'Acme' });
+    expect(o.vendors).toEqual([{ id: null, name: null, code: null, companyId: null, status: null, starts: 5, completes: 3 }]);
+    expect(o.countries[0]).toEqual({ code: 'GB', count: 3 });
+    expect(o.invitations).toBeNull();
+    expect(o.activity.map((e: { action: string }) => e.action)).toContain('survey.publish');
+    await http.get(`/api/dashboard/surveys/${surveyId}`).set(other).expect(404);
+  });
+
+  it('gives a company its own dashboard: profile, its surveys as client, activity', async () => {
+    const company = (
+      await http
+        .post('/api/companies')
+        .set(admin)
+        .send({ kind: 'CLIENT', name: `Globex ${run}`, contactName: 'Hank Scorpio', email: 'hank@globex.test', country: 'US' })
+        .expect(201)
+    ).body;
+    const project = (await http.post('/api/projects').set(admin).send({ name: 'Globex tracker', clientId: company.id }).expect(201)).body;
+    const s = (await http.post(`/api/projects/${project.id}/surveys`).set(admin).send({ name: 'Globex pulse' }).expect(201)).body;
+    const c = (await http.get(`/api/dashboard/companies/${company.id}`).set(admin).expect(200)).body;
+    expect(c.company).toMatchObject({
+      id: company.id,
+      kind: 'CLIENT',
+      name: `Globex ${run}`,
+      contactName: 'Hank Scorpio',
+      email: 'hank@globex.test',
+      endLinksSet: 0,
+    });
+    expect(c.company).not.toHaveProperty('staticUrls');
+    expect(c.company).not.toHaveProperty('security');
+    expect(c.asClient.map((x: { id: string }) => x.id)).toEqual([s.id]);
+    expect(c.asVendor).toEqual([]);
+    expect(c.activity.map((e: { action: string }) => e.action)).toContain('company.create');
+    await http.get(`/api/dashboard/companies/${company.id}`).set(other).expect(404);
+    const d = (await http.get('/api/dashboard').set(admin).expect(200)).body;
+    expect(d.glance.companies).toEqual({ clients: 1, vendors: 0, both: 0 });
+  });
 });

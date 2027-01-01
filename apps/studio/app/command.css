@@ -1,0 +1,949 @@
+/* Research command centre + application-wide shell and motion (Kunal 2026-12-31 master prompts).
+   Visual only. Motion rules as in showcase.css: containers that can hold a pop-up never get a lasting transform,
+   filter or backdrop-filter from this file; everything calms down under reduced motion or the motion switch. */
+
+/* =====================================================================
+   1. Command centre (dashboard)
+   ===================================================================== */
+/* The Customize menu opens from this header, so it is not clipped and sits above the cards below it. */
+[data-card='command'] {
+  position: relative;
+  z-index: 6;
+}
+.cc-head {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 16px;
+  padding: 20px 22px 18px;
+  border-radius: 28px;
+  background:
+    radial-gradient(60% 140% at 0% 0%, color-mix(in srgb, #2563eb 16%, transparent), transparent 70%),
+    radial-gradient(40% 120% at 100% 0%, color-mix(in srgb, #22d3ee 14%, transparent), transparent 70%), var(--q-surface);
+  box-shadow:
+    0 1px 0 0 color-mix(in srgb, #fff 50%, transparent) inset,
+    0 24px 50px -40px #2563eb;
+  animation: cc-rise 520ms var(--q-ease-out, ease-out) backwards;
+}
+.cc-head::before {
+  /* A thin line of light runs along the top edge. */
+  content: '';
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  top: 0;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: linear-gradient(90deg, transparent, #2563eb, #6366f1, #22d3ee, transparent) 0 0 / 50% 100% no-repeat;
+  animation: cc-sweep 5s ease-in-out infinite;
+  pointer-events: none;
+}
+.cc-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+.cc-hello {
+  min-width: 0;
+}
+.cc-greet {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-size: 14px;
+  font-weight: 650;
+  color: color-mix(in srgb, #2563eb 70%, var(--q-text));
+}
+.cc-date {
+  font-weight: 500;
+  color: var(--q-text-muted);
+}
+.cc-title {
+  margin: 2px 0 0;
+  font-size: clamp(22px, 2.2vw, 30px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  background: linear-gradient(100deg, var(--q-text) 30%, #4f46e5 70%, #0891b2);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.cc-signals .nx-dash-toolbar {
+  margin: 0;
+}
+.cc-signals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cc-signal {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.cc-signal.is-live {
+  color: color-mix(in srgb, #16a34a 80%, var(--q-text));
+  background: color-mix(in srgb, #16a34a 12%, transparent);
+}
+.cc-signal.is-alert {
+  color: color-mix(in srgb, #d97706 85%, var(--q-text));
+  background: color-mix(in srgb, #f59e0b 16%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, #f59e0b 35%, transparent) inset;
+}
+.cc-signal.is-alert svg {
+  animation: cc-ring 2.8s ease-in-out infinite;
+  transform-origin: 50% 10%;
+}
+.cc-signal.is-calm {
+  color: color-mix(in srgb, #16a34a 80%, var(--q-text));
+  background: color-mix(in srgb, #16a34a 9%, transparent);
+}
+.cc-pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  animation: sc-ping 1.8s ease-out infinite;
+  --sc-ping: #22c55e;
+}
+.cc-new {
+  min-height: 40px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: linear-gradient(110deg, #2563eb, #4f46e5 55%, #7c3aed);
+  border-color: transparent;
+  box-shadow: 0 12px 24px -12px #4f46e5;
+}
+/* Command bar: one compact line of everyday actions; it scrolls sideways on small screens instead of wrapping into boxes. */
+.cc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cc-act {
+  --tone: #2563eb;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 5px 14px 5px 5px;
+  border: 1px solid color-mix(in srgb, var(--tone) 18%, var(--q-border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--q-surface) 85%, transparent);
+  color: var(--q-text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  animation: cc-rise 420ms var(--q-ease-out, ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 45ms + 120ms);
+  transition:
+    border-color 160ms,
+    background-color 160ms,
+    box-shadow 200ms,
+    translate 200ms var(--q-ease-out, ease-out);
+}
+.cc-act:hover,
+.cc-act:focus-visible {
+  translate: 0 -2px;
+  border-color: color-mix(in srgb, var(--tone) 50%, var(--q-border));
+  background: color-mix(in srgb, var(--tone) 8%, var(--q-surface));
+  box-shadow: 0 10px 22px -14px var(--tone);
+  text-decoration: none;
+}
+.cc-act-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: #fff;
+  background: linear-gradient(135deg, var(--tone), color-mix(in srgb, var(--tone) 55%, #22d3ee));
+  transition: rotate 300ms var(--q-ease-out, ease-out);
+}
+.cc-act:hover .cc-act-icon {
+  rotate: -12deg;
+}
+.cc-act.tone-0 {
+  --tone: #2563eb;
+}
+.cc-act.tone-1 {
+  --tone: #4f46e5;
+}
+.cc-act.tone-2 {
+  --tone: #7c3aed;
+}
+.cc-act.tone-3 {
+  --tone: #0891b2;
+}
+.cc-act.tone-4 {
+  --tone: #0ea5e9;
+}
+.cc-act.tone-5 {
+  --tone: #6366f1;
+}
+@media (max-width: 640px) {
+  .cc-head {
+    padding: 16px;
+  }
+  .cc-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -16px;
+    padding: 2px 16px 4px;
+    scroll-snap-type: x proximity;
+  }
+  .cc-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .cc-act {
+    flex: none;
+    scroll-snap-align: start;
+  }
+  .cc-signals {
+    width: 100%;
+  }
+  .cc-new {
+    margin-left: auto;
+  }
+}
+
+/* Performance band: oversized numbers on one strip, divided by hairlines (no boxes), plus a status mix bar. */
+.cc-band {
+  display: grid;
+  gap: 14px;
+  padding: 18px 8px 16px;
+  border-radius: 28px;
+  background: linear-gradient(180deg, color-mix(in srgb, #4f46e5 5%, transparent), transparent), var(--q-surface);
+  box-shadow: var(--au-lift, 0 14px 34px -26px rgb(15 23 42 / 0.35));
+  animation: cc-rise 520ms var(--q-ease-out, ease-out) 80ms backwards;
+}
+.cc-metrics {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.cc-metric {
+  --tone: #2563eb;
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 6px 18px 8px;
+  min-width: 0;
+  color: var(--q-text);
+  text-decoration: none;
+  border-radius: 18px;
+  transition: background-color 180ms;
+  animation: cc-rise 480ms var(--q-ease-out, ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 60ms + 160ms);
+}
+.cc-metric + .cc-metric::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 12%;
+  bottom: 12%;
+  width: 1px;
+  background: color-mix(in srgb, var(--q-text) 10%, transparent);
+}
+.cc-metric:hover {
+  background: color-mix(in srgb, var(--tone) 7%, transparent);
+  text-decoration: none;
+}
+.cc-metric-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--q-text-muted);
+}
+.cc-metric-label::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  background: var(--tone);
+  box-shadow: 0 0 10px var(--tone);
+}
+.cc-metric-value {
+  font-size: clamp(30px, 3vw, 44px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--tone) 72%, var(--q-text));
+}
+.cc-metric-note {
+  font-size: 12.5px;
+  color: var(--q-text-muted);
+}
+.cc-metric.tone-indigo {
+  --tone: #4f46e5;
+}
+.cc-metric.tone-cyan {
+  --tone: #0891b2;
+}
+.cc-metric.tone-violet {
+  --tone: #7c3aed;
+}
+.cc-metric.tone-blue {
+  --tone: #2563eb;
+}
+.cc-metric.tone-sky {
+  --tone: #0284c7;
+}
+.cc-metric.tone-amber {
+  --tone: #d97706;
+}
+.cc-metric.tone-green {
+  --tone: #16a34a;
+}
+.cc-mix {
+  display: grid;
+  gap: 8px;
+  padding: 0 18px;
+}
+.cc-mix-bar {
+  display: flex;
+  gap: 3px;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.cc-mix-bar span {
+  flex-basis: 0;
+  min-width: 6px;
+  border-radius: 999px;
+  animation: cc-grow 900ms var(--q-ease-out, ease-out) 300ms backwards;
+  transform-origin: left;
+}
+.cc-mix .st-live {
+  background: #16a34a;
+}
+.cc-mix .st-draft {
+  background: #2563eb;
+}
+.cc-mix .st-paused {
+  background: #d97706;
+}
+.cc-mix .st-closed {
+  background: #dc2626;
+}
+.cc-mix .st-invoicing {
+  background: #7c3aed;
+}
+.cc-mix-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.cc-mix-legend a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--q-text-muted);
+  text-decoration: none;
+}
+.cc-mix-legend a:hover {
+  color: var(--q-text);
+}
+.cc-mix-legend b {
+  color: var(--q-text);
+}
+.cc-mix-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+@media (max-width: 1180px) {
+  .cc-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 10px;
+  }
+  .cc-metric:nth-child(3n + 1)::before {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .cc-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cc-metric::before {
+    display: none;
+  }
+  .cc-metric {
+    padding: 6px 12px 8px;
+  }
+  .cc-mix {
+    padding: 0 12px;
+  }
+}
+
+/* Panels: activity, attention, timeline; soft surfaces, one accent each. */
+.cc-panel {
+  --pc: #2563eb;
+  height: 100%;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 18px 20px 20px;
+  border-radius: 26px;
+  background: var(--q-surface);
+  box-shadow: var(--au-lift, 0 14px 34px -26px rgb(15 23 42 / 0.35));
+  min-width: 0;
+  animation: cc-rise 520ms var(--q-ease-out, ease-out) 160ms backwards;
+}
+.cc-panel h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.cc-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.cc-periods {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--q-text) 6%, transparent);
+}
+.cc-periods button {
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--q-text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 200ms,
+    color 200ms,
+    box-shadow 200ms;
+}
+.cc-periods button[aria-pressed='true'] {
+  color: #fff;
+  background: linear-gradient(110deg, #2563eb, #4f46e5);
+  box-shadow: 0 6px 14px -8px #4f46e5;
+}
+.cc-activity-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0;
+}
+.cc-activity-sum dt {
+  font-size: 12.5px;
+  color: var(--q-text-muted);
+}
+.cc-activity-sum dd {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.cc-live {
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--q-text) 8%, transparent);
+}
+.cc-live h3 {
+  margin: 0 0 10px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--q-text-muted);
+}
+.cc-live h3 a {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.cc-side {
+  height: auto;
+  animation-delay: 240ms;
+}
+.cc-side-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cc-side-title svg {
+  color: var(--pc);
+}
+#dash-attention {
+  --pc: #d97706;
+  scroll-margin-top: 90px;
+  background: radial-gradient(90% 60% at 100% 0%, color-mix(in srgb, #f59e0b 10%, transparent), transparent 70%), var(--q-surface);
+}
+#dash-timeline {
+  --pc: #7c3aed;
+}
+.cc-side .au-glance-attn ul {
+  margin: 0;
+}
+.cc-side .au-timeline .au-tl-dot {
+  border-color: #6366f1;
+}
+
+/* Recent surveys (the Surveys list card): slim rows with a light hover, no grid lines. */
+[data-card='surveys'] [data-testid='dashboard-surveys'] {
+  border-radius: 26px;
+  animation: cc-rise 520ms var(--q-ease-out, ease-out) 200ms backwards;
+}
+[data-card='surveys'] [data-testid='dashboard-surveys'] table.data {
+  border-collapse: separate;
+  border-spacing: 0 4px;
+}
+[data-card='surveys'] [data-testid='dashboard-surveys'] table.data td,
+[data-card='surveys'] [data-testid='dashboard-surveys'] table.data th {
+  border: 0;
+}
+[data-card='surveys'] [data-testid='dashboard-surveys'] table.data tbody tr {
+  transition: background-color 160ms;
+}
+[data-card='surveys'] [data-testid='dashboard-surveys'] table.data tbody td:first-child {
+  border-radius: 14px 0 0 14px;
+}
+[data-card='surveys'] [data-testid='dashboard-surveys'] table.data tbody td:last-child {
+  border-radius: 0 14px 14px 0;
+}
+[data-card='surveys'] [data-testid='dashboard-surveys'] table.data tbody tr:hover td {
+  background: color-mix(in srgb, #2563eb 6%, transparent);
+}
+
+@keyframes cc-rise {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+@keyframes cc-sweep {
+  0% {
+    background-position: -60% 0;
+  }
+  100% {
+    background-position: 160% 0;
+  }
+}
+@keyframes cc-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes cc-ring {
+  0%,
+  80%,
+  100% {
+    rotate: 0deg;
+  }
+  84% {
+    rotate: 14deg;
+  }
+  88% {
+    rotate: -12deg;
+  }
+  92% {
+    rotate: 8deg;
+  }
+  96% {
+    rotate: -4deg;
+  }
+}
+
+/* =====================================================================
+   2. Shell: a calmer menu and a floating top bar (every page)
+   ===================================================================== */
+.au-nav-icon {
+  background: transparent;
+  border-color: transparent;
+  color: var(--q-text-muted);
+}
+[data-q-scheme='light'] .au-nav-icon {
+  color: var(--q-text-muted);
+}
+.nx-nav-item {
+  min-height: 40px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 12px;
+  transition:
+    background-color 180ms var(--q-ease, ease),
+    color 180ms var(--q-ease, ease),
+    translate 220ms var(--q-ease-out, ease-out);
+}
+.nx-nav-item:hover {
+  translate: 3px 0;
+  background: color-mix(in srgb, var(--q-text) 5%, transparent);
+}
+.nx-nav-item:hover .au-nav-icon {
+  color: color-mix(in srgb, var(--sec-a) 80%, var(--q-text));
+}
+.nx-nav-item.active {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sec-a) 16%, transparent), transparent 85%);
+  box-shadow: none;
+}
+.nx-nav-item.active .au-nav-icon {
+  color: #fff;
+  background: linear-gradient(135deg, var(--sec-a), var(--sec-b));
+  box-shadow: 0 6px 14px -6px var(--sec-a);
+}
+.nx-nav-item.active::before {
+  /* The active marker: a glowing bar that grows in. */
+  background: linear-gradient(180deg, var(--sec-a), var(--sec-b));
+  box-shadow: 0 0 12px var(--sec-a);
+  animation: cc-bar-in 420ms var(--q-ease-out, ease-out);
+}
+@keyframes cc-bar-in {
+  from {
+    scale: 1 0;
+  }
+}
+.au-nav-group-head {
+  letter-spacing: 0.12em;
+}
+.au-nav-list {
+  animation: cc-fold 260ms var(--q-ease-out, ease-out);
+}
+@keyframes cc-fold {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+/* Floating top bar: a rounded glass strip with a little air around it. */
+.nx-topbar {
+  top: 10px;
+  margin: 10px 14px 0;
+  border: 1px solid color-mix(in srgb, var(--q-accent) 14%, var(--au-hairline, var(--q-border)));
+  border-radius: 20px;
+  box-shadow:
+    0 1px 0 0 color-mix(in srgb, #fff 40%, transparent) inset,
+    0 16px 34px -26px color-mix(in srgb, #1e3a8a 70%, transparent);
+}
+.nx-topbar::after {
+  display: none;
+}
+/* Survey tabs stick just under the floating bar. */
+.nx-sticky-tabs {
+  top: 84px;
+}
+@media (max-width: 760px) {
+  .nx-topbar {
+    margin: 8px 8px 0;
+    top: 8px;
+    border-radius: 16px;
+  }
+  .nx-sticky-tabs {
+    top: 76px;
+  }
+}
+
+/* =====================================================================
+   3. Motion everywhere: buttons, fields, rows, pop-ups, page arrival
+   ===================================================================== */
+:where(button, .btn):not(:disabled):active {
+  scale: 0.97;
+}
+:where(button, .btn) {
+  transition:
+    scale 120ms var(--q-ease, ease),
+    background-color 160ms,
+    border-color 160ms,
+    box-shadow 200ms,
+    color 160ms;
+}
+:where(input:not([type='checkbox']):not([type='radio']), select, textarea):focus-visible {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--q-accent) 18%, transparent);
+  transition: box-shadow 200ms;
+}
+.nx-main table.data tbody tr {
+  transition: background-color 160ms;
+}
+.nx-main table.data tbody tr:hover > td {
+  background: color-mix(in srgb, var(--sec-a, var(--q-accent)) 5%, transparent);
+}
+/* Pop-up windows arrive with a soft lift (backwards fill: no lasting transform once shown). */
+:where([role='dialog'], dialog[open]) {
+  animation: cc-pop 260ms var(--q-ease-out, ease-out) backwards;
+}
+@keyframes cc-pop {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+/* Badges pop in once. */
+.nx-main .badge {
+  animation: cc-badge 360ms var(--q-ease-out, ease-out) backwards;
+}
+@keyframes cc-badge {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-head,
+  .cc-head::before,
+  .cc-act,
+  .cc-band,
+  .cc-metric,
+  .cc-mix-bar span,
+  .cc-panel,
+  .cc-pulse,
+  .cc-signal.is-alert svg,
+  [data-card='surveys'] [data-testid='dashboard-surveys'],
+  .nx-nav-item.active::before,
+  .au-nav-list,
+  :where([role='dialog'], dialog[open]),
+  .nx-main .badge {
+    animation: none !important;
+  }
+  .nx-nav-item:hover,
+  .cc-act:hover,
+  .cc-act:focus-visible {
+    translate: none;
+  }
+  :where(button, .btn):not(:disabled):active {
+    scale: none;
+  }
+}
+[data-q-motion='off'] .cc-head::before,
+[data-q-motion='off'] .cc-pulse,
+[data-q-motion='off'] .cc-signal.is-alert svg {
+  animation: none !important;
+}
+
+/* =====================================================================
+   4. Every section: its own ambient light, a living header line, panels that answer the pointer
+   ===================================================================== */
+/* Section headers: a line of light in the section's colours glides along the bottom edge. */
+[data-section] .nx-head.pm-section-head::after {
+  display: block;
+  content: '';
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  top: auto;
+  bottom: 0;
+  width: auto;
+  height: 2px;
+  border-radius: 2px;
+  opacity: 1;
+  z-index: 1;
+  background: linear-gradient(90deg, transparent, var(--sec-a), var(--sec-b), transparent) 0 0 / 40% 100% no-repeat;
+  animation: cc-sweep 6s ease-in-out infinite;
+  pointer-events: none;
+}
+[data-section] .nx-head.pm-section-head .nx-head-icon {
+  animation: cc-glow 4s ease-in-out infinite;
+}
+@keyframes cc-glow {
+  50% {
+    box-shadow:
+      0 0 0 4px color-mix(in srgb, var(--sec-a) 16%, transparent),
+      0 10px 26px -8px var(--sec-a);
+  }
+}
+/* Panels: a soft glow in the section's colour on hover. */
+[data-section] .nx-main .panel {
+  transition: box-shadow 260ms var(--q-ease, ease);
+}
+[data-section] .nx-main .panel:hover {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--sec-a) 18%, transparent),
+    0 22px 44px -32px var(--sec-a);
+}
+/* Each section's panels get their own edge so areas feel different at a glance. */
+[data-section='companies'] .nx-main .panel {
+  border-radius: 22px 22px 22px 6px;
+}
+[data-section='library'] .nx-main .panel {
+  background-image: radial-gradient(color-mix(in srgb, var(--sec-a) 10%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+[data-section='calls'] .nx-main .panel {
+  border-radius: 28px;
+}
+[data-section='automation'] .nx-main .panel {
+  border-radius: 8px 24px 8px 24px;
+}
+[data-section='reports'] .nx-main .panel {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--sec-a) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--sec-a) 5%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+[data-section='users'] .nx-main .panel {
+  border-radius: 26px;
+}
+[data-section='support'] .nx-main .panel {
+  border-radius: 24px 24px 24px 24px;
+  background-image: linear-gradient(160deg, color-mix(in srgb, var(--sec-a) 6%, transparent), transparent 40%);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-section] .nx-head.pm-section-head::after,
+  [data-section] .nx-head.pm-section-head .nx-head-icon {
+    animation: none !important;
+  }
+}
+[data-q-motion='off'] [data-section] .nx-head.pm-section-head::after,
+[data-q-motion='off'] [data-section] .nx-head.pm-section-head .nx-head-icon {
+  animation: none !important;
+}
+
+/* =====================================================================
+   5. Header: always on screen, a lit glass bar (Kunal 2026-12-31: "persistent, very attractive, animated")
+   ===================================================================== */
+.nx-topbar {
+  position: sticky;
+  isolation: isolate;
+  background:
+    radial-gradient(40% 180% at 0% 0%, color-mix(in srgb, #2563eb 12%, transparent), transparent 70%),
+    radial-gradient(30% 180% at 100% 100%, color-mix(in srgb, #22d3ee 12%, transparent), transparent 70%),
+    color-mix(in srgb, var(--q-surface) 72%, transparent);
+}
+.nx-topbar::before {
+  /* An edge of light that slowly circles the bar. */
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(from var(--sc-angle), transparent 0 55%, #2563eb 70%, #7c3aed 78%, #22d3ee 86%, transparent 95%);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: sc-orbit 9s linear infinite;
+  pointer-events: none;
+}
+.nx-topbar .nx-search input {
+  transition:
+    box-shadow 240ms,
+    border-color 240ms,
+    background-color 240ms;
+}
+.nx-topbar .nx-search input:focus {
+  border-color: color-mix(in srgb, #4f46e5 55%, var(--q-border));
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, #4f46e5 16%, transparent),
+    0 10px 26px -14px #4f46e5;
+}
+.nx-topbar .nx-search-icon {
+  transition:
+    color 200ms,
+    rotate 300ms var(--q-ease-out, ease-out);
+}
+.nx-topbar .nx-search:focus-within .nx-search-icon {
+  color: #4f46e5;
+  rotate: -12deg;
+}
+.nx-topbar button.nx-quick-create-btn {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(120deg, #2563eb, #4f46e5 55%, #7c3aed);
+  box-shadow: 0 10px 22px -10px #4f46e5;
+}
+.nx-topbar button.nx-quick-create-btn::after {
+  /* A shine crosses the + button every few seconds. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.45) 50%, transparent 65%) -150% 0 / 200% 100% no-repeat;
+  animation: cc-shine 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+.nx-topbar button.nx-quick-create-btn svg {
+  transition: rotate 300ms var(--q-ease-out, ease-out);
+}
+.nx-topbar button.nx-quick-create-btn:hover svg,
+.nx-topbar button.nx-quick-create-btn[aria-expanded='true'] svg {
+  rotate: 90deg;
+}
+@keyframes cc-shine {
+  0%,
+  65% {
+    background-position: -150% 0;
+  }
+  100% {
+    background-position: 150% 0;
+  }
+}
+.nx-topbar .nx-avatar {
+  isolation: isolate;
+  position: relative;
+  box-shadow: 0 0 0 2px var(--q-surface);
+}
+.nx-topbar .nx-avatar::before {
+  /* A turning colour ring around the avatar. */
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  z-index: -1;
+  background: conic-gradient(from var(--sc-angle), #2563eb, #7c3aed, #22d3ee, #2563eb);
+  animation: sc-orbit 5s linear infinite;
+}
+.nx-topbar .nx-profile > button,
+.nx-topbar .nx-mode-trigger {
+  transition:
+    background-color 180ms,
+    box-shadow 200ms,
+    translate 200ms var(--q-ease-out, ease-out);
+}
+.nx-topbar .nx-profile > button:hover,
+.nx-topbar .nx-mode-trigger:hover {
+  translate: 0 -1px;
+  box-shadow: 0 8px 18px -12px #4f46e5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-topbar::before,
+  .nx-topbar button.nx-quick-create-btn::after,
+  .nx-topbar .nx-avatar::before {
+    animation: none !important;
+  }
+}
+[data-q-motion='off'] .nx-topbar::before,
+[data-q-motion='off'] .nx-topbar button.nx-quick-create-btn::after,
+[data-q-motion='off'] .nx-topbar .nx-avatar::before {
+  animation: none !important;
+}
+
+/* A pop-up opened from a page's top card (Copy survey, status changes...) must sit above the sticky survey tabs:
+   the top card is its own stacking layer, so lift the whole card while it holds an open dialog. */
+.nx-head:has(.nx-modal-backdrop, [role='dialog']) {
+  z-index: 60;
+}

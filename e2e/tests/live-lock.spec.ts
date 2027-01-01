@@ -48,17 +48,20 @@ test('test link before publish, live lock, and quick project status', async ({ p
   await page.reload();
   const tabs = page.getByRole('tablist', { name: 'Survey sections' });
   const editingTabs = ['Build', 'JSON', 'Programmer', 'AI & import', 'Design'];
-  await expect(tabs.getByRole('tab', { name: 'Share & manage' })).toHaveAttribute('aria-selected', 'true');
+  // Round 2 (Kunal 2026-12-31): a published survey opens on its Overview dashboard.
+  await expect(tabs.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('survey-overview')).toBeVisible();
   for (const name of editingTabs) await expect(tabs.getByRole('tab', { name, exact: true })).toHaveCount(0);
   await expect(tabs.getByRole('tab', { name: 'Languages' })).toBeVisible();
   await expect(tabs.getByRole('tab', { name: 'Analysis' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Survey outline' })).toHaveCount(0);
+  await tabs.getByRole('tab', { name: 'Share & manage' }).click();
   await page.getByTestId('view-live-questions').click();
   await expect(page.getByTestId('live-question-list')).toBeVisible();
 
-  // A link to a hidden tab opens Share & manage instead.
+  // A link to a hidden tab opens the Overview instead.
   await page.goto(`/surveys/${survey.id}?tab=design`);
-  await expect(tabs.getByRole('tab', { name: 'Share & manage' })).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
 
   // Other tabs say why the editing tabs are gone, with Edit questions.
   await tabs.getByRole('tab', { name: 'QA lab' }).click();

@@ -1,5 +1,7 @@
 'use client';
 import { SurveySteps } from '@/components/neon/SurveySteps';
+import { SurveyOverview } from '@/components/SurveyOverview';
+import { AnimatedMark } from '@/components/neon/AnimatedLogo';
 import { SurveyGreeting } from '@/components/greetings/SurveyGreeting';
 import { leaveSurveyEvent } from '@/lib/greetings/client';
 import Link from 'next/link';
@@ -65,6 +67,7 @@ import {
   Save,
   Send,
   Share2,
+  LayoutDashboard,
   Undo2,
   ShieldCheck,
   Sparkles,
@@ -159,6 +162,7 @@ const CatiCalls = lazyTab(() => loadCatiCalls().then((m) => m.CatiCalls));
 const DoNotCallList = lazyTab(() => loadCatiCalls().then((m) => m.DoNotCallList));
 
 const TAB_ICONS: Record<string, LucideIcon> = {
+  overview: LayoutDashboard,
   share: Share2,
   vendors: Building2,
   build: PencilRuler,
@@ -202,6 +206,7 @@ interface DraftVersion {
 }
 
 const TABS = [
+  'overview',
   'share',
   'vendors',
   'build',
@@ -235,7 +240,7 @@ const tabFrom = (t: string | null): Tab | null =>
  * Security checks (own tab since Kunal 2026-12-31, ADR 0075) run only for real respondents of a published
  * survey and are overridden per vendor, and vendors are only added after launch, so the tab waits too.
  */
-const AFTER_PUBLISH: readonly Tab[] = ['share', 'vendors', 'distribute', 'capi', 'quality', 'results', 'analysis', 'security'];
+const AFTER_PUBLISH: readonly Tab[] = ['overview', 'share', 'vendors', 'distribute', 'capi', 'quality', 'results', 'analysis', 'security'];
 /** ADR 0072: the option of Users & permissions a tab belongs to; without Access to it the tab is hidden. */
 const TAB_OPTION: Partial<Record<Tab, OptionKey>> = {
   vendors: 'vendors',
@@ -248,6 +253,7 @@ const TAB_OPTION: Partial<Record<Tab, OptionKey>> = {
   invoice: 'invoices',
 };
 const TAB_LABEL: Partial<Record<Tab, string>> = {
+  overview: 'Overview',
   share: 'Share & manage',
   vendors: 'Vendors & redirects',
   distribute: 'Distribution',
@@ -259,6 +265,7 @@ const TAB_LABEL: Partial<Record<Tab, string>> = {
 };
 /** Survey tabs in order, with their names (also the last part of the breadcrumb). */
 const TAB_NAMES: Array<[Tab, string]> = [
+  ['overview', 'Overview'],
   ['share', 'Share & manage'],
   ['vendors', 'Vendors & redirects'],
   ['build', 'Build'],
@@ -689,7 +696,8 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
   }, [survey, shownKeys]);
   // A hidden tab can't stay open (default tab, deep link, voice command, or the lock coming back after publishing).
   useEffect(() => {
-    if (hiddenTab(tab)) setTab(isLive ? 'share' : 'build');
+    // Round 2 (Kunal 2026-12-31): a published survey opens on its Overview dashboard.
+    if (hiddenTab(tab)) setTab(isLive ? 'overview' : 'build');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locked, tab]);
   // The Invoice tab leaves with the Closed / Invoicing status (for example when the survey is reopened).
@@ -818,7 +826,18 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
     return (
       <Shell>
         <ErrorNote error={error} />
-        {!error ? <p className="muted">Loading…</p> : null}
+        {!error ? (
+          // Round 2: opening a survey loads its questions, design and links, so the SampCode mark shows while it does.
+          <div className="pm-loader" role="status" aria-live="polite">
+            <AnimatedMark size={72} mode="loop" />
+            <p className="muted">Loading…</p>
+            <div className="pm-loader-skel" aria-hidden="true">
+              <div className="au-skel" style={{ height: 88 }} />
+              <div className="au-skel" style={{ height: 44, width: '70%' }} />
+              <div className="au-skel" style={{ height: 220 }} />
+            </div>
+          </div>
+        ) : null}
       </Shell>
     );
   }
@@ -1048,6 +1067,9 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           }}
           onClose={() => setPublished(null)}
         />
+      ) : null}
+      {tab === 'overview' && isLive ? (
+        <SurveyOverview survey={survey} def={def} tabs={shownTabs.map(([k]) => k)} onGo={(k) => void goTab(k as Tab)} />
       ) : null}
       {tab === 'share' && isLive ? (
         <SurveyManage

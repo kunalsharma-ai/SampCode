@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 /**
  * Companies (2026-12-16): the organization's own list of clients (with their details) and vendors
  * (with their redirect end links). Projects choose their client from this list, and vendors are
@@ -232,8 +233,17 @@ export default function CompaniesPage() {
                 {shown.map((c) => (
                   <tr key={c.id} data-testid={`company-${c.name}`}>
                     <td>
-                      {c.logo ? <img className="au-company-logo-sm" src={c.logo} alt="" /> : null}
-                      <strong>{c.name}</strong>
+                      <span className="au-company-name">
+                        {c.logo ? <img className="au-company-logo-sm" src={c.logo} alt="" /> : null}
+                        <Link
+                          href={`/companies/${c.id}`}
+                          className="au-company-link"
+                          data-testid={`company-open-${c.name}`}
+                          title={`Open ${c.name}'s dashboard`}
+                        >
+                          <strong>{c.name}</strong>
+                        </Link>
+                      </span>
                     </td>
                     <td>{c.contactName ?? '—'}</td>
                     <td>{c.email ?? '—'}</td>

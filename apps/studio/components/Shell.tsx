@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   Library,
   LifeBuoy,
+  ArrowUpRight,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -380,8 +381,16 @@ export function Shell({
         </nav>
         {items.some((i) => i.href === '/support') ? (
           <Link href="/support" className="au-nav-help" data-testid="nav-help-card" onClick={() => setNavOpen(false)}>
-            <strong>Stuck? We&apos;re here.</strong>
-            <span>Guides, answers and a chat with our team.</span>
+            <span className="au-help-beacon" aria-hidden="true">
+              <i />
+              <i />
+              <LifeBuoy size={20} />
+            </span>
+            <span className="au-help-text">
+              <strong>Stuck? We&apos;re here.</strong>
+              <span>Guides, answers and a chat with our team.</span>
+            </span>
+            <ArrowUpRight size={16} className="au-help-go" aria-hidden="true" />
           </Link>
         ) : (
           <div className="au-nav-foot" aria-hidden="true">

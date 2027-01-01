@@ -43,9 +43,22 @@ import { CreateSurveyDialog, type StartMode } from '@/components/neon/CreateSurv
 import { Donut, Funnel, ShareBars, TrendChart } from '@/components/neon/Charts';
 import { Globe, Robot } from '@/components/neon/Illustrations';
 import { InfoTip } from '@/components/neon/InfoTip';
+import { useDashboardLook } from '@/lib/dashboardLook';
 import { useDashboardLayout } from '@/lib/dashboardLayout';
 import { DashGreeting } from '@/components/neon/DashGreeting';
 import { DashStart } from '@/components/neon/DashStart';
+import { Activity as ActivityTimeline, Attention, DashGlance, LiveProgress, type Glance } from '@/components/neon/DashGlance';
+import {
+  ActivityPanel,
+  AttentionIcon,
+  CommandHeader,
+  LookSwitch,
+  type Orbit,
+  CommandPanel,
+  PerformanceBand,
+  TimelineIcon,
+  type CommandData,
+} from '@/components/neon/DashCommand';
 import { NextSteps } from '@/components/neon/NextSteps';
 import { Scene3D } from '@/components/neon/Scene3D';
 import { DashboardCustomize } from '@/components/neon/DashboardCustomize';
@@ -78,6 +91,7 @@ interface Summary {
     responses: number;
     completes: number;
   }>;
+  glance?: Glance;
 }
 
 const fmt = (n: number) => n.toLocaleString();
@@ -155,6 +169,8 @@ export default function DashboardPage() {
   // Kunal 2026-12-30: every card can be hidden or resized ("Customize"), remembered per user. The welcome
   // banner (for new users) and the Surveys list also close with their own X.
   const layout = useDashboardLayout(me?.id);
+  // Kunal 2027-01-01: Night Ops (default) or Daylight Editorial, chosen in the command header.
+  const { look, choose: chooseLook } = useDashboardLook(me?.id);
   const cell = (id: string) => ({ className: `nx-dash-cell w-${layout.width(id)}`, 'data-card': id });
 
   const load = useCallback(() => api<Summary>('/dashboard').then(setData, setError), []);
@@ -207,6 +223,45 @@ export default function DashboardPage() {
     { label: 'Analyze survey results', icon: BarChart3, action: () => undefined, href: tabLink('analysis') },
   ];
 
+  const commandData: CommandData | null = useMemo(
+    () =>
+      data
+        ? {
+            surveys: data.surveys,
+            responses: data.responses,
+            trend: data.trend,
+            recentSurveys: data.recentSurveys,
+            attention: data.glance ? data.glance.attention.reduce((n, a) => n + (a.kind === 'near_target' ? 0 : a.count), 0) : null,
+          }
+        : null,
+    [data],
+  );
+  const orbit: Orbit | null = useMemo(
+    () =>
+      data?.glance
+        ? {
+            week: last7,
+            done: data.glance.field.completes,
+            target: data.glance.field.target,
+          }
+        : null,
+    [data, last7],
+  );
+  const surveysBlock = layout.shown('surveys') ? (
+    <div {...cell('surveys')}>
+      <DashboardSurveys canEdit={canCreate} onNew={() => setDialog('blank')} onClose={() => layout.setShown('surveys', false)} />
+    </div>
+  ) : null;
+
+  const customize = (
+    <DashboardCustomize
+      layout={layout}
+      // Command bar, welcome banner and Surveys list all closed: keep starting a survey one click away.
+      onNew={
+        canCreate && !layout.shown('command') && !layout.shown('welcome') && !layout.shown('surveys') ? () => setDialog('blank') : undefined
+      }
+    />
+  );
   const greeting = (
     <DashGreeting
       name={me?.name}
@@ -217,21 +272,91 @@ export default function DashboardPage() {
   );
   return (
     <Shell>
-      <div className={`nx-dash${layout.shown('copilot') || layout.shown('recent') ? '' : ' no-rail'}`}>
+      <div className={`nx-dash dash-${look}${layout.shown('copilot') || layout.shown('recent') ? '' : ' no-rail'}`}>
         <div className="nx-dash-main">
-          <div className="au-dash-top">
-            {layout.shown('start') ? <span /> : greeting}
-            <DashboardCustomize
-              layout={layout}
-              // Welcome banner and Surveys list both closed: keep starting a survey one click away.
-              onNew={canCreate && !layout.shown('welcome') && !layout.shown('surveys') ? () => setDialog('blank') : undefined}
-            />
-          </div>
+          {/* With the command centre on, Customize sits in its header row instead of a row of its own. */}
+          {layout.shown('command') ? null : (
+            <div className="au-dash-top">
+              {layout.shown('start') ? <span /> : greeting}
+              {customize}
+            </div>
+          )}
           <div className="nx-dash-cards">
+            {/* ---- Research command centre (default dashboard, Kunal 2026-12-31) ---- */}
+            {layout.shown('command') ? (
+              <div {...cell('command')}>
+                <CommandHeader
+                  me={me}
+                  data={commandData}
+                  aiReady={!!ai?.configured}
+                  onStart={canCreate ? (m) => setDialog(m) : undefined}
+                  tools={
+                    <>
+                      <LookSwitch look={look} onChange={chooseLook} />
+                      {customize}
+                    </>
+                  }
+                />
+              </div>
+            ) : null}
+            {layout.shown('band') ? (
+              <div {...cell('band')}>
+                <PerformanceBand data={commandData} orbit={orbit} />
+              </div>
+            ) : null}
+            {layout.shown('activity') ? (
+              <div {...cell('activity')}>
+                <ActivityPanel
+                  trend={data?.trend ?? null}
+                  live={data?.glance ? <LiveProgress live={data.glance.live} testId="activity-live" /> : null}
+                />
+              </div>
+            ) : null}
+            {layout.shown('attention') ? (
+              <div {...cell('attention')}>
+                <CommandPanel id="dash-attention" title="Needs attention" icon={AttentionIcon} testId="dash-attention">
+                  {data?.glance ? (
+                    <Attention items={data.glance.attention} testId="attention-list" title={false} />
+                  ) : (
+                    <div className="au-skel" style={{ height: 120 }} />
+                  )}
+                </CommandPanel>
+              </div>
+            ) : null}
+            {surveysBlock}
+            {layout.shown('timeline') ? (
+              <div {...cell('timeline')}>
+                <CommandPanel id="dash-timeline" title="Activity timeline" icon={TimelineIcon} testId="dash-timeline">
+                  {data?.glance ? (
+                    <ActivityTimeline items={data.glance.activity} testId="timeline-list" title={false} />
+                  ) : (
+                    <div className="au-skel" style={{ height: 160 }} />
+                  )}
+                </CommandPanel>
+              </div>
+            ) : null}
             {/* ---- Start panel: plain-language tasks ---- */}
             {layout.shown('start') ? (
               <div {...cell('start')}>
                 <DashStart me={me} onCreate={canCreate ? () => setDialog('blank') : undefined} greeting={greeting} />
+              </div>
+            ) : null}
+            {layout.shown('glance') ? (
+              <div {...cell('glance')}>
+                <DashGlance
+                  me={me}
+                  glance={data?.glance ?? null}
+                  totals={
+                    data
+                      ? {
+                          byStatus: data.surveys.byStatus,
+                          responses: data.responses.total,
+                          completes: data.responses.byStatus.COMPLETE ?? 0,
+                          generatedAt: data.generatedAt,
+                        }
+                      : null
+                  }
+                />
               </div>
             ) : null}
             {layout.shown('next') ? (
@@ -269,7 +394,12 @@ export default function DashboardPage() {
                     </p>
                     {canCreate ? (
                       <div className="row nx-hero-actions">
-                        <button className="primary nx-cta" onClick={() => setDialog('blank')} data-testid="hero-create-survey">
+                        <button
+                          className="primary nx-cta"
+                          onClick={() => setDialog('blank')}
+                          // One "create" test id on the page: the command bar has it while it is shown.
+                          data-testid={layout.shown('command') ? 'welcome-create-survey' : 'hero-create-survey'}
+                        >
                           <Plus size={18} aria-hidden="true" /> Create survey
                         </button>
                         <button className="nx-ghost" onClick={() => setDialog('import')}>
@@ -670,12 +800,6 @@ export default function DashboardPage() {
                     })}
                   </div>
                 </section>
-              </div>
-            ) : null}
-
-            {layout.shown('surveys') ? (
-              <div {...cell('surveys')}>
-                <DashboardSurveys canEdit={canCreate} onNew={() => setDialog('blank')} onClose={() => layout.setShown('surveys', false)} />
               </div>
             ) : null}
           </div>

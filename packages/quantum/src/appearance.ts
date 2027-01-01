@@ -46,7 +46,8 @@ export interface Appearance {
 export const DEFAULT_APPEARANCE: Appearance = {
   version: 1,
   preset: 'midnight-aurora',
-  mode: 'light',
+  // 2027-01-01: Kunal picked the dark "Night Ops" look for every page; light stays one click away.
+  mode: 'dark',
   accent: null,
   background: 55,
   glass: 45,

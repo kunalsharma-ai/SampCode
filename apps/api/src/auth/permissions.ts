@@ -185,6 +185,9 @@ const DELETE_POSTS = [/^surveys\/:id\/(archive|restore)$/, /^surveys\/:id\/captu
  * interviewers, respondent links and provider webhooks.
  */
 const RULES: Rule[] = [
+  // Round 2 dashboards: a company's page needs Companies, a survey's Overview needs Surveys.
+  { pattern: /^dashboard\/companies(\/|$)/, option: 'companies' },
+  { pattern: /^dashboard\/surveys(\/|$)/, option: 'surveys' },
   { pattern: /^dashboard(\/|$)/, option: 'dashboard' },
   { pattern: /^library(\/|$)/, option: 'library' },
   { pattern: /^companies(\/|$)/, option: 'companies' },

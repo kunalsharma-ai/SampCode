@@ -37,7 +37,9 @@ export function PageHeader({
 }) {
   if (compact) {
     return (
-      <header className="nx-head nx-head-compact">
+      // Round 2: the slim row (Kunal 2026-12-30) keeps its height; each section's colour, pattern and a large faded
+      // mark of its icon give it its own look.
+      <header className="nx-head nx-head-compact pm-section-head">
         <span className={`nx-head-icon tone-${tone}`} aria-hidden="true">
           <Icon size={18} />
         </span>
@@ -46,6 +48,9 @@ export function PageHeader({
           {help ? <InfoTip k={help} size={15} intro={children} /> : null}
         </h1>
         {actions ? <div className="nx-head-actions">{actions}</div> : null}
+        <span className="pm-head-deco" aria-hidden="true">
+          <Icon className="pm-head-mark" size={132} strokeWidth={1.1} />
+        </span>
       </header>
     );
   }

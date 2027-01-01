@@ -14,6 +14,12 @@ import './sampcode-revamp.css';
 import './survey-status.css';
 import './support.css';
 import './aurora.css';
+import './premium.css';
+import './showcase.css';
+import './command.css';
+import './night.css';
+import './open.css';
+import './daylight.css';
 
 export const metadata = {
   title: 'SampCode',
@@ -33,7 +39,7 @@ const reduced = resolveTheme(DEFAULT_APPEARANCE, { prefersDark: false, prefersRe
 const motionVars = (t: typeof light) =>
   Object.fromEntries(Object.entries(t.vars).filter(([k]) => k.startsWith('--q-dur') || k === '--q-move'));
 const DEFAULT_THEME_CSS =
-  `:root{${declarations(light.vars)}color-scheme:light;}` +
+  `:root{${declarations(light.vars)}color-scheme:${DEFAULT_APPEARANCE.mode === 'dark' ? 'dark' : 'light'};}` +
   `@media (prefers-color-scheme: dark){:root{${declarations(dark.vars)}color-scheme:dark;}}` +
   `@media (prefers-reduced-motion: reduce){:root{${declarations(motionVars(reduced))}}}`;
 

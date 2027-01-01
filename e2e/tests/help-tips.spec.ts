@@ -35,9 +35,12 @@ test('help cards explain pages, sections, tabs and question types', async ({ pag
   await expect(page.getByTestId('dashboard-surveys')).toBeVisible();
 
   // A dashboard section: click opens the card, Escape closes it and returns focus.
-  const journeyHelp = page.getByRole('heading', { name: /Survey journey/ }).getByRole('button', { name: 'Help' });
+  const journeyHelp = page
+    .getByTestId('dashboard-surveys')
+    .getByRole('heading', { name: /Surveys/ })
+    .getByRole('button', { name: 'Help' });
   await journeyHelp.click();
-  const card = page.getByRole('dialog', { name: 'Survey journey' });
+  const card = page.getByRole('dialog', { name: 'Surveys' });
   await expect(card).toContainText('What it is for');
   await expect(card).toContainText('How to use it');
   await expect(card).toContainText('Where and when to use it');
