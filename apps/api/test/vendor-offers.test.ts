@@ -179,6 +179,24 @@ describe('live status per vendor', () => {
     expect(g.countries.find((c: { country: string }) => c.country === 'FR')).toMatchObject({ completes: 1, progress: 50 });
   });
 
+  it('gives a country added after the offer its own line on the card, and keeps the cost as before', async () => {
+    const vendorIds = [beta.id, gamma.id];
+    const list = [
+      { code: 'DE', target: 20, vendorIds },
+      { code: 'NG', target: 636, vendorIds },
+      { code: 'KE', target: null, vendorIds: [gamma.id] },
+    ];
+    await http.put(`/api/surveys/${surveyId}/countries`).set(auth).send({ linkMode: 'COMMON', list }).expect(200);
+    await respond('BE', 'b2', 'NG');
+    const stats = (await http.get(`/api/surveys/${surveyId}/vendor-stats`).set(auth).expect(200)).body;
+    const b = stats.vendors.find((v: { vendorId: string }) => v.vendorId === beta.id);
+    // Beta's offer has Germany only. Kenya is not one of its countries.
+    expect(b.countries.map((c: { country: string }) => c.country)).toEqual(['DE', 'NG']);
+    expect(b.countries[0]).toMatchObject({ completes: 1, fallbackCpi: null, target: 20 });
+    expect(b.countries[1]).toMatchObject({ completes: 1, offer: null, fallbackCpi: 6, target: 636 });
+    expect(b).toMatchObject({ completes: 2, cost: 12, unpricedCompletes: 0 });
+  });
+
   it("gives one vendor's own report with only its respondents", async () => {
     const r = (await http.get(`/api/surveys/${surveyId}/vendor-stats/${gamma.id}`).set(auth).expect(200)).body;
     expect(r.vendor).toMatchObject({ code: 'GM', contactPerson: 'Asha Rao', offerNotes: 'Soft launch first' });
@@ -195,7 +213,7 @@ describe('live status per vendor', () => {
     expect(inv.invoice.vendorPayouts).toEqual(
       expect.arrayContaining([
         { vendorId: gamma.id, name: 'Gamma', completes: 3, cpi: 7.5, paid: false },
-        { vendorId: beta.id, name: 'Beta', completes: 1, cpi: 6, paid: false },
+        { vendorId: beta.id, name: 'Beta', completes: 2, cpi: 6, paid: false },
       ]),
     );
   });

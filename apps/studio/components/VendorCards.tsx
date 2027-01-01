@@ -45,6 +45,10 @@ export interface OfferCountry {
 interface CountryStat {
   country: string;
   offer: VendorOfferRow | null;
+  /** The CPI the cost uses while the country has no line in the offer. */
+  fallbackCpi?: number | null;
+  /** Completes wanted in the country (Countries table). */
+  target?: number | null;
   starts: number;
   completes: number;
   terminates: number;
@@ -132,7 +136,8 @@ const s = (v: number | string | null | undefined) => (v == null ? '' : String(v)
 /**
  * One row per survey country: the saved offer row, else defaults (the survey's main language, LOI, IR and
  * target group another vendor of the survey was offered for that country, the country's target completes
- * when no other vendor covers it yet). CPI is never copied: it is the vendor's own price.
+ * when no other vendor covers it yet). A country added after the offer starts from the vendor's own first
+ * line when no other vendor was offered it. CPI is never copied: it is the vendor's own price.
  */
 export function offerDraft(
   countries: OfferCountry[],
@@ -155,7 +160,7 @@ export function offerDraft(
         completes: s(mine.completes),
       };
     const other = others.flatMap((o) => o.offers ?? []).filter((r) => r.country === code);
-    const last = other[other.length - 1];
+    const last = other[other.length - 1] ?? saved[0];
     const target = countries.find((c) => c.code === code)?.target ?? null;
     return {
       country: code,
@@ -212,6 +217,8 @@ export function OfferForm({
   const total = offerTarget(offers);
   const set = (i: number, k: keyof OfferDraftRow, v: string) => setRows((list) => list.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   const nameOf = (code: string) => countries.find((c) => c.code === code)?.name ?? (code || 'All countries');
+  const firstCpi = rows.find((r) => r.cpi.trim() !== '')?.cpi;
+  const canFillCpi = !!firstCpi && rows.some((r) => r.cpi.trim() === '');
   return (
     <div className="stack sc-offer-form" style={{ gap: 10 }} data-testid="vendor-offer-form" aria-label={`Offer to ${vendorName}`}>
       <label className="stack" style={{ gap: 2, maxWidth: 420 }}>
@@ -320,6 +327,13 @@ export function OfferForm({
           </tbody>
         </table>
       </div>
+      {canFillCpi ? (
+        <div>
+          <button onClick={() => setRows((list) => list.map((r) => (r.cpi.trim() === '' ? { ...r, cpi: firstCpi } : r)))}>
+            Use CPI {firstCpi} for the other countries too
+          </button>
+        </div>
+      ) : null}
       <label className="stack" style={{ gap: 2 }}>
         <span className="small">Notes</span>
         <textarea
@@ -440,6 +454,7 @@ export function VendorCard({
         incidence: null,
         progress: o.completes ? 0 : null,
       }));
+  const unpriced = offers.length ? rows.filter((r) => r.country && !r.offer && countries.some((c) => c.code === r.country)) : [];
   const offeredIr = offers.length === 1 ? offers[0]!.ir : null;
   const offeredLoi = offers.length === 1 ? offers[0]!.loi : null;
 
@@ -640,8 +655,21 @@ export function VendorCard({
                           <span aria-hidden="true">{flagOf(r.country)}</span> {r.country || 'All'}
                         </td>
                         <td>{r.offer?.language ?? '—'}</td>
-                        <td>{r.offer?.targetGroup ?? (r.offer ? '—' : <span className="muted small">not in the offer</span>)}</td>
-                        <td>{fmtMoney(r.offer?.cpi)}</td>
+                        <td>{r.offer?.targetGroup ?? '—'}</td>
+                        <td className="nowrap">
+                          {r.offer || readOnly ? (
+                            fmtMoney(r.offer?.cpi ?? r.fallbackCpi)
+                          ) : (
+                            <button
+                              className="link"
+                              aria-label={`Set the CPI of ${v.name} for ${nameOf(r.country)}`}
+                              title={r.fallbackCpi != null ? `Counted at ${fmtMoney(r.fallbackCpi)} until you set it` : undefined}
+                              onClick={() => setEditing(true)}
+                            >
+                              Set CPI
+                            </button>
+                          )}
+                        </td>
                         <td>{r.offer?.loi ?? '—'}</td>
                         <td>
                           {r.offer?.ir != null ? `${r.offer.ir}%` : '—'} <span className="muted">({fmtPct(r.incidence)})</span>
@@ -649,7 +677,7 @@ export function VendorCard({
                         <td className="sc-vcard-cell-progress">
                           <span>
                             {r.completes}
-                            {r.offer?.completes != null ? ` / ${r.offer.completes}` : ''}
+                            {(r.offer ? r.offer.completes : r.target) != null ? ` / ${r.offer ? r.offer.completes : r.target}` : ''}
                           </span>
                           {pctDone != null ? (
                             <span className="sc-vcard-bar sc-vcard-bar-sm" aria-hidden="true">
@@ -675,6 +703,12 @@ export function VendorCard({
               ) : null}
             </p>
           )}
+          {unpriced.length && !readOnly && !editing ? (
+            <p className="muted small" style={{ margin: 0 }} data-testid={`vendor-unpriced-${v.code}`}>
+              {unpriced.map((r) => nameOf(r.country)).join(', ')} {unpriced.length === 1 ? 'was' : 'were'} added after this offer and{' '}
+              {unpriced.length === 1 ? 'has' : 'have'} no CPI of {unpriced.length === 1 ? 'its' : 'their'} own yet.
+            </p>
+          ) : null}
           {v.offerNotes ? <p className="small sc-vcard-notes">Notes: {v.offerNotes}</p> : null}
           {stat && stat.unpricedCompletes > 0 ? (
             <p className="muted small" style={{ margin: 0 }}>

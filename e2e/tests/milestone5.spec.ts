@@ -79,8 +79,9 @@ test('quality review, fieldwork and an offline CAPI interview', async ({ page, b
   await offer.locator('input[aria-label^="CPI for"]').first().fill('2');
   await offer.locator('input[aria-label^="Completes for"]').first().fill('50');
   await page.getByRole('button', { name: '+ Add Panel to this survey' }).click();
-  // First: the vendor list. Added after launch, the vendor also joins the survey's country, which lists it too.
-  await expect(page.getByRole('cell', { name: /Panel vid=PN/ }).first()).toBeVisible();
+  // Added after launch, the vendor also joins the survey's country.
+  await expect(page.getByTestId('vendor-card-PN')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Vendors in .*: .*Panel/ })).toBeVisible();
   await page.getByRole('tab', { name: 'Quality & fieldwork' }).click();
   const settings = page.getByTestId('quality-settings');
   await settings.getByLabel('Minimum length (seconds)').fill('30');

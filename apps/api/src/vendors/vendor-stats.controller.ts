@@ -5,6 +5,7 @@ import type { RouteKit } from '../http/routes';
 import { type PrismaService } from '../common/prisma.service';
 import { type AccessService } from '../common/access.service';
 import type { AuthUser } from '../auth/auth.types';
+import { readCountries, type SurveyCountry } from '../surveys/survey-countries';
 import { sortVendors } from './vendors.controller';
 
 /** Days of daily figures in a vendor's report. */
@@ -54,23 +55,34 @@ export class VendorStatsController {
   ) {}
 
   private async survey(user: AuthUser, id: string) {
-    const s = await this.prisma.survey.findFirst({ where: { id, ...this.access.surveys(user) }, select: { id: true, projectId: true } });
+    const s = await this.prisma.survey.findFirst({
+      where: { id, ...this.access.surveys(user) },
+      select: { id: true, projectId: true, countries: true },
+    });
     if (!s) throw new NotFoundException('Survey not found');
-    return s;
+    return { ...s, countries: readCountries(s.countries).list };
   }
 
+  /**
+   * `serves` are the survey's countries this vendor sends to. Each gets its own line, also when it was added
+   * after the vendor's offer was made (Kunal, 2027-01-01): before, only the offer's countries were listed and
+   * respondents from a later country were counted in the offer's only line.
+   */
   private static figures(
     offers: VendorOfferRow[],
+    serves: SurveyCountry[],
     rows: Array<{ country: string | null; status: string; n: number }>,
     loiSeconds: number | null,
   ) {
+    // An all-countries line in the offer stands for every country without a line of its own.
+    const listed = offers.some((o) => o.country === '') ? [] : serves.map((c) => c.code);
     const total = zero();
     const byCountry = new Map<string, Counts>();
     for (const r of rows) {
       add(total, r.status, r.n);
       // Respondents from a country the offer does not list are shown under their own country code.
-      const row = offerRowFor(offers, r.country);
-      const key = row ? row.country : (r.country ?? '').toUpperCase();
+      const cc = (r.country ?? '').toUpperCase();
+      const key = listed.includes(cc) ? cc : (offerRowFor(offers, r.country)?.country ?? cc);
       const c = byCountry.get(key) ?? zero();
       add(c, r.status, r.n);
       byCountry.set(key, c);
@@ -81,12 +93,15 @@ export class VendorStatsController {
         completesByCountry[(r.country ?? '').toUpperCase()] = (completesByCountry[(r.country ?? '').toUpperCase()] ?? 0) + r.n;
     const money = offerCost(offers, completesByCountry);
     const target = offerTarget(offers);
-    const countries = [...new Set([...offers.map((o) => o.country), ...byCountry.keys()])].map((country) => {
+    const countries = [...new Set([...listed, ...offers.map((o) => o.country), ...byCountry.keys()])].map((country) => {
       const c = byCountry.get(country) ?? zero();
       const o = offers.find((x) => x.country === country) ?? null;
       return {
         country,
         offer: o,
+        /** The CPI the cost uses while this country has no line of its own in the offer. */
+        fallbackCpi: o ? null : (offerRowFor(offers, country)?.cpi ?? null),
+        target: serves.find((x) => x.code === country)?.target ?? null,
         ...c,
         incidence: pct(c.completes, c.completes + c.terminates),
         progress: o?.completes ? pct(c.completes, o.completes) : null,
@@ -135,7 +150,15 @@ export class VendorStatsController {
       vendors: vendors.map((v) => {
         const lengths = (lengthsOf.get(v.id) ?? []).filter((x) => x > 0 && x < 86_400);
         const rows = grouped.filter((g) => g.vendorId === v.id).map((g) => ({ country: g.country, status: g.status, n: g._count._all }));
-        return { vendorId: v.id, ...VendorStatsController.figures(readOffers(v.offers), rows, median(lengths)) };
+        return {
+          vendorId: v.id,
+          ...VendorStatsController.figures(
+            readOffers(v.offers),
+            s.countries.filter((c) => c.vendorIds.includes(v.id)),
+            rows,
+            median(lengths),
+          ),
+        };
       }),
     };
   }
@@ -201,6 +224,7 @@ export class VendorStatsController {
       vendor: { id: v.id, name: v.name, code: v.code, contactPerson: v.contactPerson, offerNotes: v.offerNotes },
       ...VendorStatsController.figures(
         readOffers(v.offers),
+        s.countries.filter((c) => c.vendorIds.includes(v.id)),
         grouped.map((g) => ({ country: g.country, status: g.status, n: g._count._all })),
         median(lengths),
       ),

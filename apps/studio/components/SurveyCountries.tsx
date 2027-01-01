@@ -2,12 +2,13 @@
 /**
  * Multi-country surveys (Kunal, 2026-12-26, ADR 0061), in the survey's "Vendors & redirects" tab.
  *
- * Add the countries the survey runs in and choose one survey link for all countries or a separate link
- * for each. Adding a country needs no redirect links of its own: each vendor's end links work in every
- * country. Per country, vendors are added from the survey's vendors or the company list, edited, given
- * their own end links for that country if needed, or removed from that country.
+ * One short line per country (ADR 0098): completes wanted, done, and the vendors that send there. A country is
+ * added by typing its name; it starts with every vendor of the survey and needs no redirect links of its own.
+ * A line unfolds to tick vendors on or off and, if needed, give one its own end links in that country. Whether
+ * the survey has one link or a link per country is folded below the list.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import { countryOptions, vendorCompanyGaps } from '@zapx/survey-schema';
 import { api } from '@/lib/api';
 import { ErrorNote } from '@/components/Shell';
@@ -15,6 +16,7 @@ import { InfoTip } from '@/components/neon/InfoTip';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { StatusTable, cleanMap, type Rules } from '@/components/RedirectRules';
 import type { Vendor } from '@/components/VendorEditor';
+import { flagOf } from '@/components/VendorCards';
 import type { Company } from '@/lib/companies';
 
 export type CountryLinkMode = 'COMMON' | 'PER_COUNTRY';
@@ -44,6 +46,7 @@ export function SurveyCountries({
   readOnly,
   onEditVendor,
   onVendorsChanged,
+  onCountriesChanged,
 }: {
   surveyId: string;
   projectId: string;
@@ -54,158 +57,243 @@ export function SurveyCountries({
   onEditVendor: (v: Vendor) => void;
   /** A vendor was added to the survey or changed here: reload the survey's vendors. */
   onVendorsChanged: () => Promise<void>;
+  /** The countries were saved: the vendor cards show them too. */
+  onCountriesChanged: () => void;
 }) {
   const confirm = useConfirm();
   const [info, setInfo] = useState<CountriesInfo | null>(null);
-  const [pick, setPick] = useState('');
   const [error, setError] = useState<unknown>(null);
-  const allCountries = useMemo(() => countryOptions(), []);
+  /** What the person sees, for saves that follow each other quickly. */
+  const latest = useRef<CountriesInfo | null>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
 
+  const show = useCallback((next: CountriesInfo) => {
+    latest.current = next;
+    setInfo(next);
+  }, []);
   const load = useCallback(async () => {
     try {
-      setInfo(await api<CountriesInfo>(`/surveys/${surveyId}/countries`));
+      show(await api<CountriesInfo>(`/surveys/${surveyId}/countries`));
     } catch (e) {
       setError(e);
     }
-  }, [surveyId]);
+  }, [surveyId, show]);
   // Loads on open, and again when the survey's vendors change (a deleted vendor drops out of the lists).
   const vendorKey = vendors.map((v) => v.id).join(',');
   useEffect(() => {
     void load();
   }, [vendorKey, load]);
 
-  const save = async (next: CountriesInfo) => {
+  /** Shows the change at once and saves it after the saves before it; a failed save brings the saved list back. */
+  const save = (change: (now: CountriesInfo) => CountriesInfo): Promise<boolean> => {
+    if (!latest.current) return Promise.resolve(false);
     setError(null);
-    try {
-      setInfo(
-        await api<CountriesInfo>(`/surveys/${surveyId}/countries`, {
+    const next = change(latest.current);
+    show(next);
+    const run = queue.current.then(async () => {
+      try {
+        const saved = await api<CountriesInfo>(`/surveys/${surveyId}/countries`, {
           method: 'PUT',
           body: { linkMode: next.linkMode, list: next.list.map(({ code, target, vendorIds }) => ({ code, target, vendorIds })) },
-        }),
-      );
-      return true;
-    } catch (e) {
-      setError(e);
-      return false;
-    }
-  };
-  /** The choice shows at once; it is put back if the save fails. */
-  const setMode = async (linkMode: CountryLinkMode) => {
-    if (!info) return;
-    setInfo({ ...info, linkMode });
-    if (!(await save({ ...info, linkMode }))) setInfo(info);
+        });
+        if (latest.current === next) show(saved);
+        onCountriesChanged();
+        return true;
+      } catch (e) {
+        await load();
+        setError(e);
+        return false;
+      }
+    });
+    queue.current = run;
+    return run;
   };
   const updateCountry = (code: string, change: Partial<SurveyCountry>) =>
-    info && save({ ...info, list: info.list.map((c) => (c.code === code ? { ...c, ...change } : c)) });
+    save((now) => ({ ...now, list: now.list.map((c) => (c.code === code ? { ...c, ...change } : c)) }));
 
   if (!info) return <ErrorNote error={error} />;
-  const used = new Set(info.list.map((c) => c.code));
+  const done = info.list.reduce((t, c) => t + c.completes, 0);
+  const wanted = info.list.reduce((t, c) => t + (c.target ?? 0), 0);
 
-  const addCountry = async () => {
-    const c = allCountries.find((x) => x.code === pick);
-    if (!c) return;
-    // A new country starts with every vendor of the survey; remove the ones that do not send there.
-    const country: SurveyCountry = { code: c.code, name: c.name, target: null, vendorIds: vendors.map((v) => v.id), completes: 0 };
-    if (await save({ ...info, list: [...info.list, country] })) setPick('');
-  };
+  // A new country starts with every vendor of the survey; remove the ones that do not send there.
+  const addCountry = (c: { code: string; name: string }) =>
+    save((now) =>
+      now.list.some((x) => x.code === c.code)
+        ? now
+        : { ...now, list: [...now.list, { code: c.code, name: c.name, target: null, vendorIds: vendors.map((v) => v.id), completes: 0 }] },
+    );
 
   return (
     <section className="panel stack" data-testid="survey-countries" aria-label="Countries">
-      <div className="row">
+      <div className="sc-cc-top">
         <h2 style={{ margin: 0 }}>
           Countries
           <InfoTip k="section.countries" />
         </h2>
-        <span className="muted small">
+        <span className="muted small" data-testid="countries-summary">
           {info.list.length
-            ? `${info.list.length} ${info.list.length === 1 ? 'country' : 'countries'}`
-            : 'No countries yet: add at least one before launching the survey.'}
+            ? `${info.list.length} ${info.list.length === 1 ? 'country' : 'countries'} · ${done}${wanted ? ` of ${wanted}` : ''} completes`
+            : 'Add at least one country before launching the survey.'}
         </span>
+        {!readOnly ? <AddCountry used={info.list.map((c) => c.code)} onAdd={(c) => void addCountry(c)} /> : null}
       </div>
-      <p className="muted small" style={{ margin: 0 }}>
-        Adding a country needs no special redirect links: each vendor&apos;s end links work in every country. Give a vendor different end
-        links for one country only when that country needs them.
-      </p>
 
-      <fieldset className="row" style={{ gap: 16, flexWrap: 'wrap', border: 0, padding: 0, margin: 0 }} disabled={readOnly}>
-        <legend className="small" style={{ fontWeight: 600, marginBottom: 4 }}>
-          Survey links
-        </legend>
-        <label className="row" style={{ gap: 6 }}>
-          <input
-            type="radio"
-            name={`country-link-mode-${surveyId}`}
-            checked={info.linkMode === 'COMMON'}
-            onChange={() => void setMode('COMMON')}
-          />
-          One common link for all countries
-        </label>
-        <label className="row" style={{ gap: 6 }}>
-          <input
-            type="radio"
-            name={`country-link-mode-${surveyId}`}
-            checked={info.linkMode === 'PER_COUNTRY'}
-            onChange={() => void setMode('PER_COUNTRY')}
-          />
-          A different link for each country
-        </label>
-      </fieldset>
-      <span className="muted small" data-testid="country-link-mode-hint">
-        {info.linkMode === 'COMMON'
-          ? 'Every vendor keeps one link. The country comes from cc= on the link when the vendor adds it, or from where the respondent is.'
-          : 'Each country gets its own survey link and vendor links with cc=<country>. Find them in the Share & manage tab, under Vendor links.'}
-      </span>
-
-      {!readOnly ? (
-        <div className="row" style={{ gap: 6 }} data-testid="add-country">
-          <select aria-label="Country to add" value={pick} onChange={(e) => setPick(e.target.value)}>
-            <option value="">Choose a country…</option>
-            {allCountries
-              .filter((c) => !used.has(c.code))
-              .map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name} ({c.code})
-                </option>
-              ))}
-          </select>
-          <button onClick={() => void addCountry()} disabled={!pick}>
-            + Add country
-          </button>
+      {info.list.length ? (
+        <div className="sc-cc-list">
+          <div className="sc-cc-row sc-cc-labels" aria-hidden="true">
+            <span>Country</span>
+            <span>Completes wanted</span>
+            <span>Done</span>
+            <span>Vendors</span>
+            <span />
+          </div>
+          {info.list.map((c) => (
+            <CountryRow
+              key={c.code}
+              country={c}
+              vendors={vendors}
+              vendorCompanies={vendorCompanies}
+              projectId={projectId}
+              readOnly={readOnly}
+              onEditVendor={onEditVendor}
+              onError={setError}
+              onChange={(change) => updateCountry(c.code, change)}
+              onVendorsChanged={onVendorsChanged}
+              onRemove={async () => {
+                if (
+                  !(await confirm({
+                    title: `Remove ${c.name} from this survey?`,
+                    message: 'Respondents from this country are screened out from now on. Answers already collected are kept.',
+                    confirmLabel: 'Remove country',
+                    tone: 'danger',
+                  }))
+                )
+                  return;
+                await save((now) => ({ ...now, list: now.list.filter((x) => x.code !== c.code) }));
+              }}
+            />
+          ))}
         </div>
       ) : null}
 
-      {info.list.map((c) => (
-        <CountryCard
-          key={c.code}
-          country={c}
-          vendors={vendors}
-          vendorCompanies={vendorCompanies}
-          projectId={projectId}
-          readOnly={readOnly}
-          onEditVendor={onEditVendor}
-          onError={setError}
-          onChange={(change) => updateCountry(c.code, change)}
-          onVendorsChanged={onVendorsChanged}
-          onRemove={async () => {
-            if (
-              !(await confirm({
-                title: `Remove ${c.name} from this survey?`,
-                message: 'Respondents from this country are screened out from now on. Answers already collected are kept.',
-                confirmLabel: 'Remove country',
-                tone: 'danger',
-              }))
-            )
-              return;
-            await save({ ...info, list: info.list.filter((x) => x.code !== c.code) });
-          }}
-        />
-      ))}
+      {info.list.length ? (
+        <details className="sc-cc-links">
+          <summary>
+            Survey links: <strong>{info.linkMode === 'COMMON' ? 'one link for all countries' : 'a link for each country'}</strong>
+          </summary>
+          <fieldset className="row" style={{ gap: 16, flexWrap: 'wrap', border: 0, padding: 0, margin: '8px 0 4px' }} disabled={readOnly}>
+            <legend className="sr-only">Survey links</legend>
+            {(
+              [
+                ['COMMON', 'One common link for all countries'],
+                ['PER_COUNTRY', 'A different link for each country'],
+              ] as const
+            ).map(([mode, label]) => (
+              <label key={mode} className="row" style={{ gap: 6 }}>
+                <input
+                  type="radio"
+                  name={`country-link-mode-${surveyId}`}
+                  checked={info.linkMode === mode}
+                  onChange={() => void save((now) => ({ ...now, linkMode: mode }))}
+                />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+          <span className="muted small" data-testid="country-link-mode-hint">
+            {info.linkMode === 'COMMON'
+              ? 'Every vendor keeps one link. The country comes from cc= on the link when the vendor adds it, or from where the respondent is.'
+              : 'Each country gets its own survey link and vendor links with cc=<country>. Find them in the Share & manage tab, under Vendor links.'}
+          </span>
+        </details>
+      ) : null}
       <ErrorNote error={error} />
     </section>
   );
 }
 
-function CountryCard({
+/** Type a name or code and press Enter or click: the country is added at once, and typing goes on with the next. */
+function AddCountry({ used, onAdd }: { used: string[]; onAdd: (c: { code: string; name: string }) => void }) {
+  const all = useMemo(() => countryOptions(), []);
+  const [text, setText] = useState('');
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState(0);
+  const listId = useId();
+  const q = text.trim().toLowerCase();
+  const matches = useMemo(() => {
+    const free = all.filter((c) => !used.includes(c.code));
+    if (!q) return free;
+    const rank = (c: { code: string; name: string }) => {
+      const name = c.name.toLowerCase();
+      if (c.code.toLowerCase() === q) return 0;
+      return name.startsWith(q) ? 1 : name.includes(q) ? 2 : 3;
+    };
+    return free
+      .map((c) => [rank(c), c] as const)
+      .filter(([r]) => r < 3)
+      .sort((a, b) => a[0] - b[0])
+      .map(([, c]) => c);
+  }, [all, used, q]);
+  const active = Math.min(at, matches.length - 1);
+  useEffect(() => {
+    if (open) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: 'nearest' });
+  }, [open, active, listId]);
+
+  const add = (c: { code: string; name: string } | undefined) => {
+    if (!c) return;
+    onAdd(c);
+    setText('');
+    setAt(0);
+    // Out of the way, so the new line is seen; typing opens it again for the next country.
+    setOpen(false);
+  };
+  return (
+    <div className="sc-cc-add" data-testid="add-country">
+      <Plus size={16} aria-hidden="true" />
+      <input
+        role="combobox"
+        aria-label="Country to add"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={open && matches.length ? `${listId}-${active}` : undefined}
+        placeholder="Add a country: type its name"
+        autoComplete="off"
+        value={text}
+        onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onChange={(e) => {
+          setText(e.target.value);
+          setAt(0);
+          setOpen(true);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            setOpen(true);
+            setAt(Math.max(0, Math.min(matches.length - 1, active + (e.key === 'ArrowDown' ? 1 : -1))));
+          } else if (e.key === 'Enter' && open) {
+            e.preventDefault();
+            add(matches[active]);
+          } else if (e.key === 'Escape') setOpen(false);
+        }}
+      />
+      {open ? (
+        <ul id={listId} role="listbox" aria-label="Countries to add" className="sc-cc-options" onMouseDown={(e) => e.preventDefault()}>
+          {matches.map((c, i) => (
+            <li key={c.code} id={`${listId}-${i}`} role="option" aria-selected={i === active} onClick={() => add(c)}>
+              <span aria-hidden="true">{flagOf(c.code)}</span> {c.name} <span className="mono muted small">{c.code}</span>
+            </li>
+          ))}
+          {matches.length ? null : <li className="muted">No country found</li>}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function CountryRow({
   country: c,
   vendors,
   vendorCompanies,
@@ -224,15 +312,119 @@ function CountryCard({
   readOnly: boolean;
   onEditVendor: (v: Vendor) => void;
   onError: (e: unknown) => void;
-  onChange: (change: Partial<SurveyCountry>) => Promise<boolean> | null;
+  onChange: (change: Partial<SurveyCountry>) => Promise<boolean>;
   onVendorsChanged: () => Promise<void>;
   onRemove: () => Promise<void>;
 }) {
   const [target, setTarget] = useState(c.target ? String(c.target) : '');
-  const [pick, setPick] = useState('');
-  const [endLinksFor, setEndLinksFor] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
   const inCountry = vendors.filter((v) => c.vendorIds.includes(v.id));
-  const others = vendors.filter((v) => !c.vendorIds.includes(v.id));
+  const pct = c.target ? Math.min(100, Math.round((c.completes / c.target) * 100)) : null;
+
+  const saveTarget = () => {
+    const n = target.trim() ? Math.floor(Number(target)) : null;
+    if (n !== null && (!Number.isFinite(n) || n < 1)) return setTarget(c.target ? String(c.target) : '');
+    if (n !== c.target) void onChange({ target: n });
+  };
+  const vendorText = !inCountry.length
+    ? 'No vendor yet'
+    : inCountry.length <= 2
+      ? inCountry.map((v) => v.name).join(', ')
+      : inCountry.length === vendors.length
+        ? `All ${vendors.length} vendors`
+        : `${inCountry.length} of ${vendors.length} vendors`;
+
+  return (
+    <div className="sc-cc-item" role="group" data-testid={`country-${c.code}`} aria-label={`Country ${c.name}`}>
+      <div className="sc-cc-row">
+        <span className="sc-cc-name">
+          <span aria-hidden="true">{flagOf(c.code)}</span>
+          <strong>{c.name}</strong>
+          <span className="mono muted small">{c.code}</span>
+        </span>
+        <input
+          className="sc-cc-target"
+          aria-label={`Target completes for ${c.name}`}
+          inputMode="numeric"
+          placeholder="No target"
+          value={target}
+          disabled={readOnly}
+          onChange={(e) => setTarget(e.target.value.replace(/[^0-9]/g, '').slice(0, 7))}
+          onBlur={saveTarget}
+          onKeyDown={(e) => e.key === 'Enter' && saveTarget()}
+        />
+        <span className="sc-cc-done small">
+          <span data-testid={`country-completes-${c.code}`}>
+            {c.completes}
+            {c.target ? ` / ${c.target}` : ''} {c.completes === 1 && !c.target ? 'complete' : 'completes'}
+          </span>
+          {pct != null ? (
+            <span className="sc-vcard-bar sc-vcard-bar-sm" aria-hidden="true">
+              <span style={{ width: `${pct}%` }} />
+            </span>
+          ) : null}
+        </span>
+        <button
+          className={`sc-cc-vendors${inCountry.length ? '' : ' sc-cc-none'}`}
+          aria-expanded={open}
+          aria-label={`Vendors in ${c.name}: ${vendorText}`}
+          onClick={() => setOpen(!open)}
+        >
+          <span>{vendorText}</span>
+          {open ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+        </button>
+        {readOnly ? (
+          <span />
+        ) : (
+          <button className="icon sc-cc-remove" aria-label={`Remove ${c.name}`} title={`Remove ${c.name}`} onClick={() => void onRemove()}>
+            <Trash2 size={16} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      {open ? (
+        <CountryVendors
+          country={c}
+          vendors={vendors}
+          inCountry={inCountry}
+          vendorCompanies={vendorCompanies}
+          projectId={projectId}
+          readOnly={readOnly}
+          onEditVendor={onEditVendor}
+          onError={onError}
+          onChange={onChange}
+          onVendorsChanged={onVendorsChanged}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** The vendors that send to one country: a tick per vendor of the survey, and its end links there. */
+function CountryVendors({
+  country: c,
+  vendors,
+  inCountry,
+  vendorCompanies,
+  projectId,
+  readOnly,
+  onEditVendor,
+  onError,
+  onChange,
+  onVendorsChanged,
+}: {
+  country: SurveyCountry;
+  vendors: Vendor[];
+  inCountry: Vendor[];
+  vendorCompanies: Company[];
+  projectId: string;
+  readOnly: boolean;
+  onEditVendor: (v: Vendor) => void;
+  onError: (e: unknown) => void;
+  onChange: (change: Partial<SurveyCountry>) => Promise<boolean>;
+  onVendorsChanged: () => Promise<void>;
+}) {
+  const [endLinksFor, setEndLinksFor] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   // Vendors of the company list that this survey does not have yet: adding one adds it to the survey too.
   const onSurvey = new Set(vendors.map((v) => v.companyId).filter(Boolean));
   // Only vendors whose Companies-page details are complete can be added (Kunal, 2026-12-30).
@@ -240,159 +432,104 @@ function CountryCard({
     (co) => !onSurvey.has(co.id) && !vendors.some((v) => v.code === co.code) && vendorCompanyGaps(co).length === 0,
   );
 
-  const saveTarget = () => {
-    const n = target.trim() ? Math.floor(Number(target)) : null;
-    if (n !== null && (!Number.isFinite(n) || n < 1)) return setTarget(c.target ? String(c.target) : '');
-    if (n !== c.target) void onChange({ target: n });
-  };
-
-  const addVendor = async () => {
-    if (!pick) return;
-    let id = pick;
-    if (pick.startsWith('company:')) {
-      const co = vendorCompanies.find((x) => `company:${x.id}` === pick);
-      if (!co) return;
-      try {
-        const created = await api<Vendor>(`/projects/${projectId}/vendors`, {
-          body: {
-            name: co.name,
-            code: co.code ?? '',
-            staticUrls: cleanMap(co.staticUrls ?? {}),
-            statusWords: cleanMap(co.statusWords ?? {}),
-            uidParam: co.uidParam || 'uid',
-            companyId: co.id,
-          },
-        });
-        id = created.id;
-        await onVendorsChanged();
-      } catch (e) {
-        onError(e);
-        return;
-      }
+  const addCompany = async (companyId: string) => {
+    const co = vendorCompanies.find((x) => x.id === companyId);
+    if (!co) return;
+    setAdding(true);
+    try {
+      const created = await api<Vendor>(`/projects/${projectId}/vendors`, {
+        body: {
+          name: co.name,
+          code: co.code ?? '',
+          staticUrls: cleanMap(co.staticUrls ?? {}),
+          statusWords: cleanMap(co.statusWords ?? {}),
+          uidParam: co.uidParam || 'uid',
+          companyId: co.id,
+        },
+      });
+      await onChange({ vendorIds: [...c.vendorIds, created.id] });
+      await onVendorsChanged();
+    } catch (e) {
+      onError(e);
+    } finally {
+      setAdding(false);
     }
-    if (await onChange({ vendorIds: [...c.vendorIds, id] })) setPick('');
   };
 
   return (
-    <div className="panel stack" style={{ gap: 8 }} data-testid={`country-${c.code}`} aria-label={`Country ${c.name}`}>
-      <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
-        <strong>{c.name}</strong>
-        <span className="mono muted">{c.code}</span>
-        <label className="row small" style={{ gap: 6 }}>
-          Target completes
-          <input
-            aria-label={`Target completes for ${c.name}`}
-            inputMode="numeric"
-            style={{ width: 90 }}
-            placeholder="none"
-            value={target}
-            disabled={readOnly}
-            onChange={(e) => setTarget(e.target.value.replace(/[^0-9]/g, ''))}
-            onBlur={saveTarget}
-            onKeyDown={(e) => e.key === 'Enter' && saveTarget()}
-          />
-        </label>
-        <span className="small" data-testid={`country-completes-${c.code}`}>
-          {c.completes}
-          {c.target ? ` / ${c.target}` : ''} completes
-        </span>
-        <div style={{ flex: 1 }} />
-        {!readOnly ? (
-          <button className="link" onClick={() => void onRemove()}>
-            Remove country
-          </button>
-        ) : null}
-      </div>
-
-      {inCountry.length ? (
-        <table className="data">
-          <tbody>
-            {inCountry.map((v) => {
-              const own = !!Object.keys(v.countryRedirects?.[c.code]?.urls ?? {}).length;
-              return (
-                <tr key={v.id}>
-                  <td>
-                    <strong>{v.name}</strong> <span className="mono muted">vid={v.code}</span>
-                    {v.status === 'HOLD' || v.status === 'CLOSED' ? (
-                      <span className={`badge ${v.status === 'HOLD' ? 'warn' : 'bad'}`}> {v.status === 'HOLD' ? 'Hold' : 'Closed'}</span>
-                    ) : null}
-                  </td>
-                  <td className="small" data-testid={`end-links-${c.code}-${v.code}`}>
-                    {own ? `Own end links for ${c.name}` : 'Same end links as all countries'}
-                  </td>
-                  <td>
-                    <button
-                      className="link"
-                      onClick={() => setEndLinksFor(endLinksFor === v.id ? null : v.id)}
-                      aria-expanded={endLinksFor === v.id}
-                    >
-                      End links
-                    </button>{' '}
-                    <button className="link" onClick={() => onEditVendor(v)}>
-                      Edit vendor
-                    </button>{' '}
-                    {!readOnly ? (
-                      <button
-                        className="link"
-                        aria-label={`Remove ${v.name} from ${c.name}`}
-                        onClick={() => void onChange({ vendorIds: c.vendorIds.filter((x) => x !== v.id) })}
-                      >
-                        Remove
-                      </button>
-                    ) : null}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      ) : (
+    <div className="sc-cc-panel" data-testid={`country-vendors-${c.code}`}>
+      {inCountry.length ? null : (
         <p className="muted small" style={{ margin: 0 }}>
           No vendor sends to {c.name} yet: only the open survey link and test links work here.
         </p>
       )}
-
-      {endLinksFor && inCountry.find((v) => v.id === endLinksFor) ? (
-        <CountryEndLinks
-          key={endLinksFor}
-          vendor={inCountry.find((v) => v.id === endLinksFor)!}
-          country={c}
-          readOnly={readOnly}
-          onSaved={async () => {
-            setEndLinksFor(null);
-            await onVendorsChanged();
-          }}
-          onError={onError}
-        />
-      ) : null}
-
-      {!readOnly ? (
-        <div className="row" style={{ gap: 6 }}>
-          <select aria-label={`Vendor to add to ${c.name}`} value={pick} onChange={(e) => setPick(e.target.value)}>
-            <option value="">Add a vendor to {c.name}…</option>
-            {others.length ? (
-              <optgroup label="Vendors of this survey">
-                {others.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name} (vid={v.code})
-                  </option>
-                ))}
-              </optgroup>
+      {vendors.map((v) => {
+        const on = c.vendorIds.includes(v.id);
+        const own = !!Object.keys(v.countryRedirects?.[c.code]?.urls ?? {}).length;
+        return (
+          <div key={v.id} className="sc-cc-vendor" data-testid={`country-vendor-${c.code}-${v.code}`}>
+            <label>
+              <input
+                type="checkbox"
+                aria-label={`${v.name} sends to ${c.name}`}
+                checked={on}
+                disabled={readOnly}
+                onChange={() => void onChange({ vendorIds: on ? c.vendorIds.filter((x) => x !== v.id) : [...c.vendorIds, v.id] })}
+              />
+              <strong>{v.name}</strong> <span className="mono muted small">vid={v.code}</span>
+              {v.status === 'HOLD' || v.status === 'CLOSED' ? (
+                <span className={`badge ${v.status === 'HOLD' ? 'warn' : 'bad'}`}>{v.status === 'HOLD' ? 'Hold' : 'Closed'}</span>
+              ) : null}
+            </label>
+            {on ? (
+              <span className="sc-cc-vendor-tools small">
+                <span className="muted" data-testid={`end-links-${c.code}-${v.code}`}>
+                  {own ? `Own end links for ${c.name}` : 'Same end links as all countries'}
+                </span>
+                <button
+                  className="link"
+                  onClick={() => setEndLinksFor(endLinksFor === v.id ? null : v.id)}
+                  aria-expanded={endLinksFor === v.id}
+                >
+                  End links
+                </button>
+                <button className="link" onClick={() => onEditVendor(v)}>
+                  Edit vendor
+                </button>
+              </span>
             ) : null}
-            {fromList.length ? (
-              <optgroup label="Your vendors (Companies page)">
-                {fromList.map((co) => (
-                  <option key={co.id} value={`company:${co.id}`}>
-                    {co.name} (vid={co.code})
-                  </option>
-                ))}
-              </optgroup>
+            {on && endLinksFor === v.id ? (
+              <div className="sc-cc-ends">
+                <CountryEndLinks
+                  vendor={v}
+                  country={c}
+                  readOnly={readOnly}
+                  onSaved={async () => {
+                    setEndLinksFor(null);
+                    await onVendorsChanged();
+                  }}
+                  onError={onError}
+                />
+              </div>
             ) : null}
-          </select>
-          <button onClick={() => void addVendor()} disabled={!pick}>
-            Add to {c.name}
-          </button>
-        </div>
+          </div>
+        );
+      })}
+      {!readOnly && fromList.length ? (
+        <select
+          className="sc-cc-more"
+          aria-label={`Another vendor for ${c.name}`}
+          value=""
+          disabled={adding}
+          onChange={(e) => void addCompany(e.target.value)}
+        >
+          <option value="">{adding ? 'Adding…' : '+ Another vendor from your list…'}</option>
+          {fromList.map((co) => (
+            <option key={co.id} value={co.id}>
+              {co.name} (vid={co.code})
+            </option>
+          ))}
+        </select>
       ) : null}
     </div>
   );

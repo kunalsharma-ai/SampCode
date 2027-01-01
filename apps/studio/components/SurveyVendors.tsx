@@ -260,6 +260,22 @@ export function SurveyVendors({
         </p>
       ) : null}
 
+      {/* Kunal 2027-01-01: countries come first, and each one shows on the vendors' cards below. */}
+      <SurveyCountries
+        surveyId={surveyId}
+        projectId={projectId}
+        vendors={vendors}
+        vendorCompanies={vendorList}
+        readOnly={readOnly}
+        onEditVendor={setEditing}
+        onVendorsChanged={load}
+        onCountriesChanged={() => {
+          void loadCountries();
+          void stats.reload();
+          void surveyLinks.reload();
+        }}
+      />
+
       <section className="panel stack">
         <div className="row">
           <h2 style={{ margin: 0 }}>
@@ -369,16 +385,6 @@ export function SurveyVendors({
           <VendorSurveyLink vendor={vendors.find((v) => v.id === linkFor)} links={surveyLinks.links} onClose={() => setLinkFor(null)} />
         ) : null}
       </section>
-
-      <SurveyCountries
-        surveyId={surveyId}
-        projectId={projectId}
-        vendors={vendors}
-        vendorCompanies={vendorList}
-        readOnly={readOnly}
-        onEditVendor={setEditing}
-        onVendorsChanged={load}
-      />
 
       {/* Once the survey is published, end links come from each vendor's details entered on the Companies page
           (the vendor's own links, then its company's), so the survey's own redirect defaults are not shown. */}

@@ -181,7 +181,7 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await editor.getByRole('button', { name: 'Save vendor' }).click();
   await expect(page.getByTestId('vendor-editor')).toHaveCount(0);
   // First: the vendor list. Added after launch, the vendor also joins the survey's country, which lists it too.
-  await expect(page.getByRole('cell', { name: /Panel vid=PN/ }).first()).toBeVisible();
+  await expect(page.getByTestId('country-DE').getByRole('button', { name: /^Vendors in Germany: .*Panel/ })).toBeVisible();
 
   // Redirect QA by country shows which rule wins. Exact: the survey's country (Germany) lists the vendor too.
   await page.getByRole('button', { name: 'Link settings for Panel' }).click();
@@ -231,7 +231,8 @@ test('redirect rules, callbacks, vendor logs and AI settings', async ({ page, co
   await px.getByLabel(/SampTrek client secret/).fill('a-client-secret-from-projexa');
   await page.getByRole('button', { name: 'Save vendor' }).click();
   // Added after launch, it also joined the survey's country (Germany), so it shows twice.
-  await expect(page.getByTestId('country-DE').getByRole('cell', { name: /SampTrek vid=PX/ })).toBeVisible();
+  await page.getByRole('button', { name: /^Vendors in Germany/ }).click();
+  await expect(page.getByTestId('country-DE').getByLabel('SampTrek sends to Germany')).toBeChecked();
   await page.getByRole('button', { name: 'Link settings for SampTrek' }).click();
   await expect(page.getByTestId('projexa-settings').getByText('(saved; leave empty to keep)')).toBeVisible();
   await expect(page.getByTestId('projexa-settings').getByLabel(/SampTrek client secret/)).toHaveValue('');
