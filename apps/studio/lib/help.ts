@@ -344,10 +344,10 @@ const entries = {
     title: 'Countries',
     what: 'The countries this survey runs in, the vendors that send respondents to each country, and an optional target of completes per country.',
     how: [
-      'Choose a country and click "+ Add country". It starts with all the survey\'s vendors.',
-      'Choose one common link for all countries, or a different link for each country (the links carry cc=<country>).',
-      'Per country, add a vendor from the survey or your company list, edit it, or remove it from that country.',
-      'Click "End links" to give a vendor different end links in one country; otherwise its common end links are used.',
+      "Type a country and press Enter. It starts with all the survey's vendors and shows on their cards at once.",
+      'Type how many completes you want from it, or leave it empty.',
+      'Click the vendors of a country to tick who sends there, or to give a vendor different end links in that country.',
+      'Under "Survey links", choose one link for all countries or a link for each (the links carry cc=<country>).',
     ],
     where:
       "Before launch: every survey needs at least one country to launch, and the launch pop-up asks for it. Respondents from other countries, or from a vendor that does not send to their country, are screened out with the vendor's terminate link.",

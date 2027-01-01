@@ -75,35 +75,43 @@ test('multi-country survey: countries, link per country, vendors per country', a
   await expect(panel.getByRole('heading', { name: 'Countries' })).toBeVisible();
   await expect(panel).toContainText('1 country');
   await expect(panel.getByTestId('country-DE')).toBeVisible();
-  await expect(panel).toContainText('needs no special redirect links');
 
   // Add a second country: it starts with all the survey's vendors, with their common end links.
-  await panel.getByLabel('Country to add').selectOption({ label: 'France (FR)' });
-  await panel.getByRole('button', { name: '+ Add country' }).click();
+  // (typed, picked with Enter); the vendor cards below list it at once.
+  await panel.getByLabel('Country to add').fill('fran');
+  await expect(panel.getByRole('option', { name: /France/ })).toBeVisible();
+  await shot(page.getByTestId('survey-vendors'), 'add-country');
+  await panel.getByLabel('Country to add').press('Enter');
   await expect(panel.getByTestId('country-FR')).toBeVisible();
+  await expect(page.getByTestId('vendor-country-AL-FR')).toBeVisible();
+  // The countries stand above the vendors.
+  const top = async (l: Locator) => (await l.boundingBox())!.y;
+  expect(await top(panel)).toBeLessThan(await top(page.getByTestId('vendor-card-AL')));
   const de = panel.getByTestId('country-DE');
   const fr = panel.getByTestId('country-FR');
-  await expect(de.getByRole('cell', { name: /Alpha vid=AL/ })).toBeVisible();
-  await expect(de.getByRole('cell', { name: /Beta vid=BE/ })).toBeVisible();
+  await de.getByRole('button', { name: /^Vendors in Germany/ }).click();
+  await fr.getByRole('button', { name: /^Vendors in France/ }).click();
+  await expect(de.getByLabel('Alpha sends to Germany')).toBeChecked();
+  await expect(de.getByLabel('Beta sends to Germany')).toBeChecked();
   await expect(fr.getByTestId('end-links-FR-AL')).toHaveText('Same end links as all countries');
 
   // Per country: remove a vendor, add one from the company list, set a target.
-  await fr.getByRole('button', { name: 'Remove Beta from France' }).click();
-  await expect(fr.getByRole('cell', { name: /Beta vid=BE/ })).toHaveCount(0);
-  await fr.getByLabel('Vendor to add to France').selectOption({ label: 'Gamma (vid=GM)' });
-  await fr.getByRole('button', { name: 'Add to France' }).click();
-  await expect(fr.getByRole('cell', { name: /Gamma vid=GM/ })).toBeVisible();
+  await fr.getByLabel('Beta sends to France').click();
+  await expect(fr.getByLabel('Beta sends to France')).not.toBeChecked();
+  await expect(page.getByTestId('vendor-country-BE-FR')).toHaveCount(0);
+  await fr.getByLabel('Another vendor for France').selectOption({ label: 'Gamma (vid=GM)' });
+  await expect(fr.getByLabel('Gamma sends to France')).toBeChecked();
   // Gamma joined the survey's vendors too, and can now be added to Germany from them.
   await expect(page.getByTestId('vendor-card-GM')).toBeVisible();
-  await de.getByLabel('Vendor to add to Germany').selectOption({ label: 'Gamma (vid=GM)' });
-  await de.getByRole('button', { name: 'Add to Germany' }).click();
-  await expect(de.getByRole('cell', { name: /Gamma vid=GM/ })).toBeVisible();
+  await expect(de.getByLabel('Gamma sends to Germany')).not.toBeChecked();
+  await de.getByLabel('Gamma sends to Germany').click();
+  await expect(de.getByLabel('Gamma sends to Germany')).toBeChecked();
   await de.getByLabel('Target completes for Germany').fill('250');
   await de.getByLabel('Target completes for Germany').press('Enter');
   await expect(de.getByTestId('country-completes-DE')).toHaveText('0 / 250 completes');
 
   // Own end links for Alpha in France only.
-  await fr.getByRole('row', { name: /Alpha/ }).getByRole('button', { name: 'End links' }).click();
+  await fr.getByTestId('country-vendor-FR-AL').getByRole('button', { name: 'End links', exact: true }).click();
   const ends = fr.getByTestId('country-end-links-FR-AL');
   await ends.getByLabel('Different end links for France').check();
   await ends.getByLabel('FR Terminate URL').fill('https://al.example/fr?id=[UID]');
@@ -111,12 +119,12 @@ test('multi-country survey: countries, link per country, vendors per country', a
   await expect(fr.getByTestId('end-links-FR-AL')).toHaveText('Own end links for France');
   await expect(de.getByTestId('end-links-DE-AL')).toHaveText('Same end links as all countries');
   // Edit vendor opens the vendor editor.
-  await de.getByRole('row', { name: /Beta/ }).getByRole('button', { name: 'Edit vendor' }).click();
+  await de.getByTestId('country-vendor-DE-BE').getByRole('button', { name: 'Edit vendor' }).click();
   await expect(page.getByTestId('vendor-editor').getByLabel('Vendor ID on links (vid)')).toHaveValue('BE');
   await page.getByTestId('vendor-editor').getByRole('button', { name: 'Close' }).click();
-  await fr.getByRole('row', { name: /Alpha/ }).getByRole('button', { name: 'End links' }).click();
+  await fr.getByTestId('country-vendor-FR-AL').getByRole('button', { name: 'End links', exact: true }).click();
   await shot(panel, 'countries-panel');
-  await fr.getByRole('row', { name: /Alpha/ }).getByRole('button', { name: 'End links' }).click();
+  await fr.getByTestId('country-vendor-FR-AL').getByRole('button', { name: 'End links', exact: true }).click();
 
   const saved = await (await page.request.get(`/api/surveys/${id}/countries`)).json();
   expect(saved.list.map((c: { code: string; vendorIds: string[] }) => [c.code, c.vendorIds.length])).toEqual([
@@ -132,6 +140,7 @@ test('multi-country survey: countries, link per country, vendors per country', a
 
   // A different link for each country.
   await openVendors(page);
+  await panel.getByText(/^Survey links:/).click();
   await panel.getByLabel('A different link for each country').check();
   await expect(panel.getByTestId('country-link-mode-hint')).toContainText('cc=<country>');
   await page.getByRole('tab', { name: 'Share & manage' }).click();
@@ -166,7 +175,7 @@ test('multi-country survey: countries, link per country, vendors per country', a
 
   // Removing a country asks first.
   await openVendors(page);
-  await fr.getByRole('button', { name: 'Remove country' }).click();
+  await fr.getByRole('button', { name: 'Remove France' }).click();
   await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Remove country' }).click();
   await expect(panel.getByTestId('country-FR')).toHaveCount(0);
 });

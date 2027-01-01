@@ -348,9 +348,7 @@ const SHOTS: Record<string, Shot> = {
       marks: [
         { at: panel.getByLabel('Country to add'), n: 1 },
         {
-          at: panel
-            .getByText('One common link for all countries')
-            .locator('xpath=ancestor::*[.//*[contains(text(),"A different link")]][1]'),
+          at: panel.getByText(/^Survey links:/),
           n: 2,
         },
         { at: panel.getByTestId('country-IN'), n: 3 },
