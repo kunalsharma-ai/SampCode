@@ -13,7 +13,21 @@
  */
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Archive, ArrowUpDown, Building2, ClipboardList, Copy, ExternalLink, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import {
+  Archive,
+  ArrowUpDown,
+  Building2,
+  ClipboardList,
+  Columns3,
+  Copy,
+  ExternalLink,
+  List,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+} from 'lucide-react';
+import { useViewChoice } from '@/lib/viewChoice';
 import { api } from '@/lib/api';
 import { SURVEY_STATUS_LABEL, archiveConfirm, canArchive, surveyStatusLabel } from '@/lib/surveyStatus';
 import { useMe } from '@/lib/useMe';
@@ -93,6 +107,49 @@ const SORTS = [
   ['responses', 'Most responses'],
 ] as const;
 
+/** Board columns (Kunal 2027-01-01): Hold sits with Live, Invoicing with Closed. */
+const LANES: Array<{ id: string; label: string; statuses: Row['status'][]; empty: string }> = [
+  { id: 'live', label: 'Live & on hold', statuses: ['LIVE', 'PAUSED'], empty: 'No live surveys on this page.' },
+  { id: 'draft', label: 'Drafts', statuses: ['DRAFT'], empty: 'No drafts on this page.' },
+  { id: 'closed', label: 'Closed & invoicing', statuses: ['CLOSED', 'INVOICING'], empty: 'No closed surveys on this page.' },
+];
+
+/**
+ * The board's spotlight: the live survey on this page furthest towards its target (or, without targets, with the
+ * most completes). Only real numbers; nothing shows when no survey on the page is live.
+ */
+function Spotlight({ items }: { items: Row[] }) {
+  const live = items.filter((s) => s.status === 'LIVE');
+  if (!live.length) return null;
+  const score = (s: Row) => (s.target ? s.completes / s.target : -1 / (1 + s.completes));
+  const top = live.reduce((a, b) => (score(b) > score(a) ? b : a));
+  const pct = top.target ? Math.min(100, Math.round((top.completes / top.target) * 100)) : null;
+  const R = 44;
+  const C = 2 * Math.PI * R;
+  return (
+    <Link href={`/surveys/${top.id}`} className="sc-spot" data-testid="survey-spotlight">
+      <span className="sc-spot-ring" aria-hidden="true">
+        <svg viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r={R} className="sc-spot-track" />
+          <circle cx="50" cy="50" r={R} className="sc-spot-fill" strokeDasharray={`${(C * (pct ?? 0)) / 100} ${C}`} />
+        </svg>
+        <b>{pct !== null ? `${pct}%` : top.completes.toLocaleString()}</b>
+      </span>
+      <span className="sc-spot-text">
+        <small>
+          <Sparkles size={13} aria-hidden="true" /> In the spotlight
+        </small>
+        <strong>{top.name}</strong>
+        <span className="muted">
+          {top.completes.toLocaleString()}
+          {top.target ? ` of ${top.target.toLocaleString()}` : ''} completes · {top.responses.toLocaleString()} responses
+          {top.client ? ` · ${top.client}` : ''}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
 export default function SurveysPage() {
   const me = useMe();
   // Issue #145: the member's permission checkboxes decide which actions show.
@@ -100,6 +157,8 @@ export default function SurveysPage() {
   const canPublish = can(me, 'survey.publish');
   const canDelete = can(me, 'survey.delete');
   const confirm = useConfirm();
+  // Kunal 2027-01-01 ("build all three"): a mission board (Live / Drafts / Closed columns) is the default; the list stays.
+  const [view, setView] = useViewChoice('surveys', me?.id, ['board', 'list'] as const, 'board');
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<(typeof STATUSES)[number]>('');
@@ -205,6 +264,83 @@ export default function SurveysPage() {
     }
   };
 
+  // Kunal 2027-01-01 ("build all three"): the board and the list share the same controls.
+  const statusControl = (s: Row) => (
+    <>
+      {canPublish && quickChoices(s).length ? (
+        <select
+          className={`nx-quick-status status-${s.status.toLowerCase()}`}
+          value={s.status}
+          aria-label={`Status of ${s.name}`}
+          title="Live surveys can go on Hold and back. Open the survey to close it."
+          data-testid="survey-quick-status"
+          onChange={(e) => void act(() => api(`/surveys/${s.id}/status`, { body: { status: e.target.value as 'LIVE' | 'PAUSED' } }))}
+        >
+          {quickChoices(s).map(([k, label]) => (
+            <option key={k} value={k} className={`status-${k.toLowerCase()}`}>
+              {label}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <span className={`badge ${s.status.toLowerCase()}`} title={s.status === 'DRAFT' ? 'Publish the survey to make it live' : undefined}>
+          {surveyStatusLabel(s.status)}
+        </span>
+      )}
+      {s.archivedAt ? <span className="badge">archived</span> : null}
+    </>
+  );
+  const linkButtons = (s: Row, url: string) => (
+    <div className="sc-cell-link">
+      <button
+        type="button"
+        className="icon"
+        aria-label={`Copy the link of ${s.name}`}
+        title="Copy link"
+        onClick={async () => {
+          if (await copyText(url)) {
+            setCopied(s.id);
+            setTimeout(() => setCopied(null), 1500);
+          }
+        }}
+      >
+        <Copy size={14} aria-hidden="true" />
+      </button>
+      <a href={url} target="_blank" rel="noreferrer" className="icon btn" aria-label={`Open ${s.name}`} title="Open">
+        <ExternalLink size={14} aria-hidden="true" />
+      </a>
+      {/* Kunal 2026-12-28: the link text is hidden; the copy and open buttons are enough. */}
+      {copied === s.id ? (
+        <span className="small sc-url" role="status">
+          Copied
+        </span>
+      ) : null}
+    </div>
+  );
+  const rowActions = (s: Row) => (
+    <>
+      <Link className="btn" href={`/surveys/${s.id}`}>
+        Edit
+      </Link>
+      {canCreate ? <CopySurveyButton survey={s} /> : null}
+      {canDelete ? (
+        // Kunal 2026-12-30: Archive works only for Draft or Closed surveys, after a confirmation.
+        <button
+          className="icon"
+          title={canArchive(s.status) ? 'Archive' : 'Close the survey first: only Draft or Closed surveys can be archived'}
+          aria-label={`Archive ${s.name}`}
+          disabled={!canArchive(s.status)}
+          onClick={async () => {
+            if (!(await confirm(archiveConfirm(s.name)))) return;
+            await act(() => api(`/surveys/${s.id}/archive`, { body: {} }));
+          }}
+        >
+          <Archive size={14} aria-hidden="true" />
+        </button>
+      ) : null}
+    </>
+  );
+
   return (
     <Shell>
       <PageHeader
@@ -213,11 +349,26 @@ export default function SurveysPage() {
         title="All surveys"
         help="page.surveys"
         actions={
-          canCreate ? (
-            <button className="primary" onClick={() => setDialog('blank')} data-testid="new-survey">
-              <Plus size={15} aria-hidden="true" /> New survey
-            </button>
-          ) : null
+          <>
+            <div className="segmented sc-view-switch" role="radiogroup" aria-label="Layout">
+              <button
+                role="radio"
+                aria-checked={view === 'board'}
+                onClick={() => setView('board')}
+                title="Surveys in Live, Draft and Closed columns"
+              >
+                <Columns3 size={14} aria-hidden="true" /> Board
+              </button>
+              <button role="radio" aria-checked={view === 'list'} onClick={() => setView('list')} title="Every survey in one table">
+                <List size={14} aria-hidden="true" /> List
+              </button>
+            </div>
+            {canCreate ? (
+              <button className="primary" onClick={() => setDialog('blank')} data-testid="new-survey">
+                <Plus size={15} aria-hidden="true" /> New survey
+              </button>
+            ) : null}
+          </>
         }
       />
 
@@ -336,6 +487,100 @@ export default function SurveysPage() {
             </div>
           ) : null}
         </div>
+      ) : view === 'board' ? (
+        <div className="sc-board-wrap" data-testid="survey-board">
+          <Spotlight items={data.items} />
+          <div className="sc-board">
+            {LANES.map((lane) => {
+              const cards = data.items.filter((s) => lane.statuses.includes(s.status));
+              return (
+                <section key={lane.id} className={`sc-lane lane-${lane.id}`} aria-label={lane.label} data-testid={`survey-lane-${lane.id}`}>
+                  <header className="sc-lane-head">
+                    <span className="sc-lane-dot" aria-hidden="true" />
+                    <h2>{lane.label}</h2>
+                    <span className="sc-lane-count">{cards.length}</span>
+                  </header>
+                  {cards.length === 0 ? <p className="muted small sc-lane-empty">{lane.empty}</p> : null}
+                  {cards.map((s) => {
+                    const url = s.customUrl ?? s.publicUrl;
+                    const pct = s.target ? Math.min(100, Math.round((s.completes / s.target) * 100)) : null;
+                    return (
+                      <article
+                        key={s.id}
+                        className={`sc-card status-${s.status.toLowerCase()}`}
+                        data-testid="survey-card"
+                        aria-label={s.name}
+                      >
+                        <div className="sc-card-top">
+                          <div className="sc-card-status">{statusControl(s)}</div>
+                          <span className="sc-card-time" title="Last modified">
+                            {new Date(s.lastModified).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                          </span>
+                        </div>
+                        <Link href={`/surveys/${s.id}`} className="sc-card-name">
+                          {s.name}
+                        </Link>
+                        <div className="sc-card-sub muted small">
+                          <span data-testid="survey-client">{s.client ?? 'No client'}</span> · <span className="mono">{s.id}</span>
+                        </div>
+                        <div className="sc-card-nums">
+                          <span>
+                            <b>{s.responses.toLocaleString()}</b> responses
+                          </span>
+                          <span>
+                            <b>{s.completes.toLocaleString()}</b>
+                            {s.target ? ` of ${s.target.toLocaleString()}` : ''} complete
+                          </span>
+                          <span>
+                            <b>{s.completionRate === null ? '—' : `${s.completionRate}%`}</b> completion
+                          </span>
+                        </div>
+                        {pct !== null ? (
+                          <span className="sc-card-bar" role="img" aria-label={`${pct}% of the target`}>
+                            <span style={{ width: `${pct}%` }} />
+                          </span>
+                        ) : null}
+                        {columns.length ? (
+                          <div className="sc-card-extra small">
+                            {show('client') ? <span>Client: {s.client ?? '—'}</span> : null}
+                            {show('category') ? <span>Category: {projectCategoryLabel(s.category) ?? '—'}</span> : null}
+                            {show('target') ? (
+                              <span>Completes / target: {s.target ? `${s.completes}/${s.target}` : `${s.completes} (no target)`}</span>
+                            ) : null}
+                            {show('terminates') ? <span>Terminations: {s.terminates ?? 0}</span> : null}
+                            {show('quotaFull') ? <span>Quota full: {s.quotaFull ?? 0}</span> : null}
+                            {show('incidence') ? (
+                              <span>
+                                Incidence rate: {s.incidenceRate === null || s.incidenceRate === undefined ? '—' : `${s.incidenceRate}%`}
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : null}
+                        <div className="sc-card-pub small muted" data-testid="survey-publish-info">
+                          {publishInfo(s)}
+                        </div>
+                        <div className="sc-card-foot">
+                          {linkButtons(s, url)}
+                          <div className="sc-row-actions">{rowActions(s)}</div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </section>
+              );
+            })}
+          </div>
+          <Pager
+            total={data.total}
+            page={data.page}
+            pageSize={pageSize}
+            onPage={setPageNo}
+            onPageSize={(n) => {
+              setPageSize(n);
+              setPageNo(1);
+            }}
+          />
+        </div>
       ) : (
         <div className="panel sc-table-wrap">
           <table className="data sc-survey-table" data-testid="survey-table">
@@ -394,34 +639,7 @@ export default function SurveysPage() {
                     </td>
                     {show('client') ? <td data-label="Client">{s.client ?? '—'}</td> : null}
                     {show('category') ? <td data-label="Category">{projectCategoryLabel(s.category) ?? '—'}</td> : null}
-                    <td data-label="Status">
-                      {canPublish && quickChoices(s).length ? (
-                        <select
-                          className={`nx-quick-status status-${s.status.toLowerCase()}`}
-                          value={s.status}
-                          aria-label={`Status of ${s.name}`}
-                          title="Live surveys can go on Hold and back. Open the survey to close it."
-                          data-testid="survey-quick-status"
-                          onChange={(e) =>
-                            void act(() => api(`/surveys/${s.id}/status`, { body: { status: e.target.value as 'LIVE' | 'PAUSED' } }))
-                          }
-                        >
-                          {quickChoices(s).map(([k, label]) => (
-                            <option key={k} value={k} className={`status-${k.toLowerCase()}`}>
-                              {label}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <span
-                          className={`badge ${s.status.toLowerCase()}`}
-                          title={s.status === 'DRAFT' ? 'Publish the survey to make it live' : undefined}
-                        >
-                          {surveyStatusLabel(s.status)}
-                        </span>
-                      )}
-                      {s.archivedAt ? <span className="badge">archived</span> : null}
-                    </td>
+                    <td data-label="Status">{statusControl(s)}</td>
                     <td data-label="Published" className="small" data-testid="survey-publish-info">
                       {publishInfo(s)}
                     </td>
@@ -454,53 +672,9 @@ export default function SurveysPage() {
                       {s.completionRate === null ? '—' : `${s.completionRate}%`}
                     </td>
                     <td data-label="Last modified">{new Date(s.lastModified).toLocaleString()}</td>
-                    <td data-label="Survey link">
-                      <div className="sc-cell-link">
-                        <button
-                          type="button"
-                          className="icon"
-                          aria-label={`Copy the link of ${s.name}`}
-                          title="Copy link"
-                          onClick={async () => {
-                            if (await copyText(url)) {
-                              setCopied(s.id);
-                              setTimeout(() => setCopied(null), 1500);
-                            }
-                          }}
-                        >
-                          <Copy size={14} aria-hidden="true" />
-                        </button>
-                        <a href={url} target="_blank" rel="noreferrer" className="icon btn" aria-label={`Open ${s.name}`} title="Open">
-                          <ExternalLink size={14} aria-hidden="true" />
-                        </a>
-                        {/* Kunal 2026-12-28: the link text is hidden; the copy and open buttons are enough. */}
-                        {copied === s.id ? (
-                          <span className="small sc-url" role="status">
-                            Copied
-                          </span>
-                        ) : null}
-                      </div>
-                    </td>
+                    <td data-label="Survey link">{linkButtons(s, url)}</td>
                     <td data-label="Actions" className="sc-row-actions">
-                      <Link className="btn" href={`/surveys/${s.id}`}>
-                        Edit
-                      </Link>
-                      {canCreate ? <CopySurveyButton survey={s} /> : null}
-                      {canDelete ? (
-                        // Kunal 2026-12-30: Archive works only for Draft or Closed surveys, after a confirmation.
-                        <button
-                          className="icon"
-                          title={canArchive(s.status) ? 'Archive' : 'Close the survey first: only Draft or Closed surveys can be archived'}
-                          aria-label={`Archive ${s.name}`}
-                          disabled={!canArchive(s.status)}
-                          onClick={async () => {
-                            if (!(await confirm(archiveConfirm(s.name)))) return;
-                            await act(() => api(`/surveys/${s.id}/archive`, { body: {} }));
-                          }}
-                        >
-                          <Archive size={14} aria-hidden="true" />
-                        </button>
-                      ) : null}
+                      {rowActions(s)}
                     </td>
                   </tr>
                 );

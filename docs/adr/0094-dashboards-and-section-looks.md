@@ -65,3 +65,26 @@ dark theme's own tokens (and the legacy aliases), so existing components inside 
 The band gains an orbit ring: responses started in the last 7 days in the middle and live field progress
 (`glance.field`) as the ring. Same data as before; no feature or process changed. On wide screens the default layout
 stacks Needs attention and the timeline beside Survey activity, with the surveys list full width.
+
+## Addendum (2027-01-01): new page layouts and fonts
+
+Kunal, after PR #251: "you did nothing just make light theme to dark". He chose "Build all three" from a layout
+prototype. These are layout changes, and every control stays:
+
+- **All surveys, board view (default).** A spotlight shows the live survey on the page that is furthest towards its
+  target. Below it are three columns: Live & on hold, Drafts, Closed & invoicing. Each card has the same status
+  switch, publish information, copy and open link buttons, Edit, Copy and Archive as the old row. Columns ticked
+  under Customize show on the cards. The list (the old table) is a second view. The choice is kept per user in
+  localStorage (`lib/viewChoice.ts`).
+- **Companies, profiles view (default).** A roster sits on the left, with search. The selected company gets a big
+  profile on the right: logo, type, Dashboard, Edit and Remove. Its survey numbers and survey list come from
+  `/api/dashboard/companies/:id` and are hidden if that call fails. The add and edit form opens on the right. The
+  table is a second view.
+- **Survey page, cockpit.** One dark stage holds the name, status, actions, link bar and fieldwork numbers. The tabs
+  move into a side rail: names show above 1400 px, icons only (with hover names) from 901 to 1400 px, and one row
+  of tabs at 900 px and below.
+- **Fonts.** Kunal: "font must not be AI font". The app now uses Bricolage Grotesque for headings and big figures and
+  Instrument Sans for text. Both are OFL-1.1 and self-hosted in `public/fonts` (woff2 files taken from the
+  @fontsource-variable packages; no runtime dependency).
+- The e2e config starts specs with the surveys list view chosen (`e2e/list-view.storage.json`).
+  `page-layouts.spec.ts` covers the board, the profiles and the rail.

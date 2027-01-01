@@ -9,7 +9,9 @@ import Link from 'next/link';
  * Issue #135: clients carry the default survey title and footer of their new surveys.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Briefcase, Building2, Check, Users } from 'lucide-react';
+import { ArrowUpRight, Briefcase, Building2, Check, LayoutList, Mail, MapPin, Phone, Search, Table2, UserRound, Users } from 'lucide-react';
+import { useViewChoice } from '@/lib/viewChoice';
+import { surveyStatusLabel } from '@/lib/surveyStatus';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { canDo } from '@/lib/permissions';
@@ -97,6 +99,10 @@ export default function CompaniesPage() {
   const [editing, setEditing] = useState<Draft | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Kunal 2027-01-01 ("build all three"): roster on the left + big profile on the right; the old table stays as a view.
+  const [view, setView] = useViewChoice('companies', me?.id, ['profiles', 'table'] as const, 'profiles');
+  const [pick, setPick] = useState<string | null>(null);
+  const [find, setFind] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -128,6 +134,11 @@ export default function CompaniesPage() {
   const count = (f: Filter) =>
     (list ?? []).filter((c) => f === 'ALL' || (f === 'CLIENT' ? isClientKind(c.kind) : isVendorKind(c.kind))).length;
   const shown = (list ?? []).filter((c) => filter === 'ALL' || (filter === 'CLIENT' ? isClientKind(c.kind) : isVendorKind(c.kind)));
+  const needle = find.trim().toLowerCase();
+  const roster = needle
+    ? shown.filter((c) => [c.name, c.contactName, c.email, c.country, c.code].some((v) => v?.toLowerCase().includes(needle)))
+    : shown;
+  const selected = roster.find((c) => c.id === pick) ?? roster[0] ?? null;
 
   const remove = async (c: Company) => {
     if (
@@ -179,7 +190,7 @@ export default function CompaniesPage() {
           {notice}
         </p>
       ) : null}
-      <div className="row">
+      <div className="row sc-co-bar">
         <div className="segmented" role="radiogroup" aria-label="Show">
           {FILTERS.map(([f, label]) => (
             <button key={f} role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>
@@ -188,99 +199,363 @@ export default function CompaniesPage() {
             </button>
           ))}
         </div>
+        {view === 'profiles' ? (
+          <label className="sc-co-find">
+            <Search size={15} aria-hidden="true" />
+            <input
+              type="search"
+              placeholder="Find a company"
+              aria-label="Find a company"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+            />
+          </label>
+        ) : null}
+        <div className="segmented sc-co-view" role="radiogroup" aria-label="Layout">
+          <button
+            role="radio"
+            aria-checked={view === 'profiles'}
+            onClick={() => setView('profiles')}
+            title="Company list with a big profile"
+          >
+            <LayoutList size={15} aria-hidden="true" /> Profiles
+          </button>
+          <button role="radio" aria-checked={view === 'table'} onClick={() => setView('table')} title="Every company in one table">
+            <Table2 size={15} aria-hidden="true" /> Table
+          </button>
+        </div>
       </div>
 
-      {editing ? (
-        <CompanyEditor
-          key={editing.id ?? `new-${editing.kind}`}
-          initial={editing}
-          onCancel={() => setEditing(null)}
-          onSaved={async (c) => {
-            setEditing(null);
-            setNotice(`Saved ${c.name}.`);
-            await load();
-          }}
-        />
-      ) : null}
-      {/* ADR 0075: a saved vendor company's own security checks, saved on their own. */}
-      {editing?.id && isVendorKind(editing.kind) ? <CompanySecurity companyId={editing.id} name={editing.name || 'this vendor'} /> : null}
+      {view === 'table' ? (
+        <>
+          {editing ? (
+            <CompanyEditor
+              key={editing.id ?? `new-${editing.kind}`}
+              initial={editing}
+              onCancel={() => setEditing(null)}
+              onSaved={async (c) => {
+                setEditing(null);
+                setPick(c.id);
+                setNotice(`Saved ${c.name}.`);
+                await load();
+              }}
+            />
+          ) : null}
+          {/* ADR 0075: a saved vendor company's own security checks, saved on their own. */}
+          {editing?.id && isVendorKind(editing.kind) ? (
+            <CompanySecurity companyId={editing.id} name={editing.name || 'this vendor'} />
+          ) : null}
 
-      <section className="panel stack" aria-label="Companies" data-testid="companies-list">
-        {list === null ? (
-          <p className="muted">Loading…</p>
-        ) : shown.length === 0 ? (
-          <p className="muted">
-            No {filter === 'ALL' ? 'companies' : filter === 'CLIENT' ? 'clients' : 'vendors'} yet.
-            {canEdit ? ' Press “+ Add company” to add the first one.' : ''}
-          </p>
-        ) : (
-          <div className="sc-table-scroll">
-            <table className="data">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Contact</th>
-                  <th>Email</th>
-                  <th>Phone</th>
-                  <th>Country</th>
-                  <th>Vendor ID</th>
-                  <th>Redirect end links</th>
-                  <th>Type</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((c) => (
-                  <tr key={c.id} data-testid={`company-${c.name}`}>
-                    <td>
-                      <span className="au-company-name">
-                        {c.logo ? <img className="au-company-logo-sm" src={c.logo} alt="" /> : null}
-                        <Link
-                          href={`/companies/${c.id}`}
-                          className="au-company-link"
-                          data-testid={`company-open-${c.name}`}
-                          title={`Open ${c.name}'s dashboard`}
-                        >
-                          <strong>{c.name}</strong>
-                        </Link>
-                      </span>
-                    </td>
-                    <td>{c.contactName ?? '—'}</td>
-                    <td>{c.email ?? '—'}</td>
-                    <td>{c.phone ?? '—'}</td>
-                    <td>{c.country ?? '—'}</td>
-                    <td className="mono">{isVendorKind(c.kind) ? c.code : '—'}</td>
-                    <td className="small">
-                      {isVendorKind(c.kind) ? `${Object.keys(c.staticUrls ?? {}).length} of ${STATUSES.length} set` : '—'}
-                      {isVendorKind(c.kind) ? <VendorCompleteness company={c} /> : null}
-                    </td>
-                    <td>
-                      <KindTags kind={c.kind} />
-                    </td>
-                    <td>
-                      {canEdit || canDelete ? (
-                        <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-                          {canEdit ? (
-                            <button className="link" onClick={() => setEditing(c)} aria-label={`Edit ${c.name}`}>
-                              Edit
-                            </button>
+          <section className="panel stack" aria-label="Companies" data-testid="companies-list">
+            {list === null ? (
+              <p className="muted">Loading…</p>
+            ) : shown.length === 0 ? (
+              <p className="muted">
+                No {filter === 'ALL' ? 'companies' : filter === 'CLIENT' ? 'clients' : 'vendors'} yet.
+                {canEdit ? ' Press “+ Add company” to add the first one.' : ''}
+              </p>
+            ) : (
+              <div className="sc-table-scroll">
+                <table className="data">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Contact</th>
+                      <th>Email</th>
+                      <th>Phone</th>
+                      <th>Country</th>
+                      <th>Vendor ID</th>
+                      <th>Redirect end links</th>
+                      <th>Type</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((c) => (
+                      <tr key={c.id} data-testid={`company-${c.name}`}>
+                        <td>
+                          <span className="au-company-name">
+                            {c.logo ? <img className="au-company-logo-sm" src={c.logo} alt="" /> : null}
+                            <Link
+                              href={`/companies/${c.id}`}
+                              className="au-company-link"
+                              data-testid={`company-open-${c.name}`}
+                              title={`Open ${c.name}'s dashboard`}
+                            >
+                              <strong>{c.name}</strong>
+                            </Link>
+                          </span>
+                        </td>
+                        <td>{c.contactName ?? '—'}</td>
+                        <td>{c.email ?? '—'}</td>
+                        <td>{c.phone ?? '—'}</td>
+                        <td>{c.country ?? '—'}</td>
+                        <td className="mono">{isVendorKind(c.kind) ? c.code : '—'}</td>
+                        <td className="small">
+                          {isVendorKind(c.kind) ? `${Object.keys(c.staticUrls ?? {}).length} of ${STATUSES.length} set` : '—'}
+                          {isVendorKind(c.kind) ? <VendorCompleteness company={c} /> : null}
+                        </td>
+                        <td>
+                          <KindTags kind={c.kind} />
+                        </td>
+                        <td>
+                          {canEdit || canDelete ? (
+                            <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                              {canEdit ? (
+                                <button className="link" onClick={() => setEditing(c)} aria-label={`Edit ${c.name}`}>
+                                  Edit
+                                </button>
+                              ) : null}
+                              {canDelete ? (
+                                <button className="link danger" onClick={() => void remove(c)} aria-label={`Remove ${c.name}`}>
+                                  Remove
+                                </button>
+                              ) : null}
+                            </span>
                           ) : null}
-                          {canDelete ? (
-                            <button className="link danger" onClick={() => void remove(c)} aria-label={`Remove ${c.name}`}>
-                              Remove
-                            </button>
-                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </>
+      ) : (
+        <section className="sc-co" aria-label="Companies" data-testid="companies-list">
+          <nav className="sc-co-roster" aria-label="Company list">
+            {list === null ? (
+              <p className="muted">Loading…</p>
+            ) : roster.length === 0 ? (
+              needle ? (
+                <p className="muted">No company matches “{find.trim()}”.</p>
+              ) : (
+                <p className="muted">
+                  No {filter === 'ALL' ? 'companies' : filter === 'CLIENT' ? 'clients' : 'vendors'} yet.
+                  {canEdit ? ' Press “+ Add company” to add the first one.' : ''}
+                </p>
+              )
+            ) : (
+              roster.map((c) => {
+                const on = !editing && selected?.id === c.id;
+                return (
+                  <div key={c.id} className={`sc-co-item${on ? ' is-on' : ''}`} data-testid={`company-${c.name}`}>
+                    <button
+                      type="button"
+                      className="sc-co-pick"
+                      aria-pressed={on}
+                      disabled={!!editing}
+                      title={editing ? 'Save or cancel the company form first' : `Show ${c.name}`}
+                      onClick={() => setPick(c.id)}
+                    >
+                      {c.logo ? (
+                        <img className="au-company-logo-sm" src={c.logo} alt="" />
+                      ) : (
+                        <span className="sc-co-initial" aria-hidden="true">
+                          {c.name.slice(0, 1).toUpperCase()}
                         </span>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      )}
+                      <span className="sc-co-who">
+                        <strong>{c.name}</strong>
+                        <small>{[c.contactName, c.country].filter(Boolean).join(' · ') || '—'}</small>
+                      </span>
+                    </button>
+                    <KindTags kind={c.kind} />
+                  </div>
+                );
+              })
+            )}
+          </nav>
+          <div className="sc-co-stage">
+            {editing ? (
+              <CompanyEditor
+                key={editing.id ?? `new-${editing.kind}`}
+                initial={editing}
+                onCancel={() => setEditing(null)}
+                onSaved={async (c) => {
+                  setEditing(null);
+                  setPick(c.id);
+                  setNotice(`Saved ${c.name}.`);
+                  await load();
+                }}
+              />
+            ) : null}
+            {/* ADR 0075: a saved vendor company's own security checks, saved on their own. */}
+            {editing?.id && isVendorKind(editing.kind) ? (
+              <CompanySecurity companyId={editing.id} name={editing.name || 'this vendor'} />
+            ) : null}
+
+            {!editing && selected ? (
+              <CompanyProfile
+                key={selected.id}
+                company={selected}
+                canEdit={canEdit}
+                canDelete={canDelete}
+                onEdit={() => setEditing(selected)}
+                onRemove={() => void remove(selected)}
+              />
+            ) : null}
           </div>
-        )}
-      </section>
+        </section>
+      )}
     </Shell>
+  );
+}
+
+interface ProfileLine {
+  id: string;
+  name: string;
+  status: 'DRAFT' | 'LIVE' | 'PAUSED' | 'CLOSED' | 'INVOICING';
+  archived: boolean;
+  target: number | null;
+  responses: number;
+  completes: number;
+}
+interface ProfileNumbers {
+  asClient: ProfileLine[];
+  asVendor: ProfileLine[];
+}
+
+/**
+ * Kunal 2027-01-01 ("build all three"): the big profile on the right of the company list. Details come from the
+ * list itself; survey numbers and the survey list come from the company dashboard endpoint and are left out when
+ * it cannot be read (no made-up values).
+ */
+function CompanyProfile({
+  company: c,
+  canEdit,
+  canDelete,
+  onEdit,
+  onRemove,
+}: {
+  company: Company;
+  canEdit: boolean;
+  canDelete: boolean;
+  onEdit: () => void;
+  onRemove: () => void;
+}) {
+  const [nums, setNums] = useState<ProfileNumbers | null>(null);
+  useEffect(() => {
+    let live = true;
+    api<ProfileNumbers>(`/dashboard/companies/${c.id}`).then(
+      (d) => live && setNums(d),
+      () => live && setNums(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [c.id]);
+  const lines = nums ? [...nums.asClient, ...nums.asVendor.filter((v) => !nums.asClient.some((x) => x.id === v.id))] : [];
+  const sum = (k: 'responses' | 'completes') => lines.reduce((n, l) => n + l[k], 0);
+  const vendor = isVendorKind(c.kind);
+  const facts: Array<[React.ReactNode, string, React.ReactNode]> = [
+    [<UserRound key="i" size={15} />, 'Contact', c.contactName || '—'],
+    [<Mail key="i" size={15} />, 'Email', c.email || '—'],
+    [<Phone key="i" size={15} />, 'Phone', c.phone || '—'],
+    [<MapPin key="i" size={15} />, 'Country', c.country || '—'],
+  ];
+  if (vendor) {
+    facts.push([<Briefcase key="i" size={15} />, 'Vendor ID', <span className="mono">{c.code || '—'}</span>]);
+    facts.push([
+      <Check key="i" size={15} />,
+      'Redirect end links',
+      <>
+        {Object.keys(c.staticUrls ?? {}).length} of {STATUSES.length} set
+        <VendorCompleteness company={c} />
+      </>,
+    ]);
+  }
+  return (
+    <article className={`sc-co-profile kind-${c.kind.toLowerCase()}`} data-testid="company-profile" aria-label={c.name}>
+      <header className="sc-co-hero">
+        {c.logo ? (
+          <img className="sc-co-logo" src={c.logo} alt="" />
+        ) : (
+          <span className="sc-co-logo sc-co-initial" aria-hidden="true">
+            {c.name.slice(0, 1).toUpperCase()}
+          </span>
+        )}
+        <div className="sc-co-title">
+          <KindTags kind={c.kind} />
+          <h2>{c.name}</h2>
+        </div>
+        <div className="sc-co-acts">
+          <Link href={`/companies/${c.id}`} className="button" data-testid={`company-open-${c.name}`} title={`Open ${c.name}'s dashboard`}>
+            Dashboard <ArrowUpRight size={15} aria-hidden="true" />
+          </Link>
+          {canEdit ? (
+            <button className="primary" onClick={onEdit} aria-label={`Edit ${c.name}`}>
+              Edit
+            </button>
+          ) : null}
+          {canDelete ? (
+            <button className="danger" onClick={onRemove} aria-label={`Remove ${c.name}`}>
+              Remove
+            </button>
+          ) : null}
+        </div>
+      </header>
+      {nums ? (
+        <dl className="sc-co-nums" data-testid="company-profile-numbers">
+          <div>
+            <dt>Surveys</dt>
+            <dd>{lines.length.toLocaleString()}</dd>
+          </div>
+          <div>
+            <dt>Live now</dt>
+            <dd>{lines.filter((l) => l.status === 'LIVE').length.toLocaleString()}</dd>
+          </div>
+          <div>
+            <dt>Responses</dt>
+            <dd>{sum('responses').toLocaleString()}</dd>
+          </div>
+          <div>
+            <dt>Completes</dt>
+            <dd>{sum('completes').toLocaleString()}</dd>
+          </div>
+        </dl>
+      ) : null}
+      <dl className="sc-co-facts">
+        {facts.map(([icon, label, value]) => (
+          <div key={label}>
+            <dt>
+              <span aria-hidden="true">{icon}</span>
+              {label}
+            </dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {lines.length ? (
+        <div className="sc-co-surveys">
+          <h3>Their surveys</h3>
+          {lines.slice(0, 6).map((l) => {
+            const p = l.target ? Math.min(100, Math.round((l.completes / l.target) * 100)) : null;
+            return (
+              <Link key={l.id} href={`/surveys/${l.id}`} className="sc-co-survey">
+                <span className={`badge ${l.status.toLowerCase()}`}>{surveyStatusLabel(l.status)}</span>
+                <strong>{l.name}</strong>
+                <small>
+                  {l.completes.toLocaleString()}
+                  {l.target ? ` of ${l.target.toLocaleString()}` : ''} completes
+                </small>
+                {p != null ? (
+                  <span className="sc-co-bar-line" aria-hidden="true">
+                    <span style={{ width: `${p}%` }} />
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
+          {lines.length > 6 ? (
+            <Link href={`/companies/${c.id}`} className="sc-co-more">
+              All {lines.length} surveys on the dashboard
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+    </article>
   );
 }
 
