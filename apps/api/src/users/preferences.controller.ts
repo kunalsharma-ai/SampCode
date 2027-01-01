@@ -20,7 +20,9 @@ function checked(body: unknown): Appearance {
   const issues = validateAppearance(appearance);
   if (issues.length)
     throw new BadRequestException({ message: 'Invalid appearance', issues: issues.map((message) => ({ path: 'appearance', message })) });
-  return sanitizeAppearance(appearance);
+  // A value sent now is a current choice: only settings stored before the one professional look (no `look`)
+  // move to it once, when they are read (ADR 0094 addendum).
+  return sanitizeAppearance({ ...(appearance as object), look: 2 });
 }
 
 /**
