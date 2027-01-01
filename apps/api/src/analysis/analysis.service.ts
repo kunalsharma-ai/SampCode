@@ -255,8 +255,42 @@ export class AnalysisService {
   }
 
   async variables(user: AuthUser, surveyId: string) {
-    const { def, vars, records } = await this.load(user, surveyId, filtersSchema.parse({}));
-    return { completes: records.length, variables: vars, recodeProblems: recodeProblems(def) };
+    const filters = filtersSchema.parse({});
+    const survey = await this.surveys.getSurvey(user, surveyId);
+    const def = await this.definition(surveyId, survey.liveVersionId);
+    // Calculated variables take their kind from the values seen, so they need every answer (the full load).
+    if ((def.variables ?? []).length) {
+      const { vars, records } = await this.load(user, surveyId, filters);
+      return { completes: records.length, variables: vars, recodeProblems: recodeProblems(def) };
+    }
+    // Otherwise only the background variables' values are read from the data: one row per distinct combination,
+    // without the answers (2026-12-31 performance work: 2.3 s for 28,000 completes before).
+    const db = this.prisma.forTenant(user.tenantId);
+    const combos = await db.response.groupBy({
+      by: ['status', 'vendorId', 'mode', 'language', 'device'],
+      where: this.where(surveyId, filters),
+      _count: { _all: true },
+    });
+    if (combos.reduce((t, c) => t + c._count._all, 0) > MAX_ANALYSIS_RECORDS) await this.load(user, surveyId, filters); // same error as before
+    const vendorIds = [...new Set(combos.map((c) => c.vendorId).filter((v): v is string => !!v))];
+    const codes = new Map(
+      (vendorIds.length
+        ? await this.prisma.vendor.findMany({ where: { id: { in: vendorIds } }, select: { id: true, code: true } })
+        : []
+      ).map((v) => [v.id, v.code]),
+    );
+    const records: AnalysisRecord[] = combos.map((c) => ({
+      answers: {},
+      system: {
+        status: c.status.toLowerCase(),
+        vendor: c.vendorId ? (codes.get(c.vendorId) ?? null) : null,
+        mode: c.mode.toLowerCase(),
+        language: c.language,
+        device: c.device,
+      },
+    }));
+    const vars = variables(def, records, { lineage: variableLineage(def) });
+    return { completes: combos.reduce((t, c) => t + c._count._all, 0), variables: vars, recodeProblems: recodeProblems(def) };
   }
 
   async frequencies(user: AuthUser, surveyId: string, filters: Filters, ids?: string[], weighting?: Weighting) {

@@ -165,6 +165,8 @@ model Tenant {
   appearanceDefaults      Json            @default("{}")
   /// Blueprint phase 5: saved workspace presets, [{id, name, appearance, modules}], shared with members.
   appearancePresets       Json            @default("[]")
+  /// Greetings (ADR 0095): the greeting manager's choices (categories, own messages, occasions); `{}` = defaults.
+  greetingSettings        Json            @default("{}")
   /// Blueprint phase 5: the region the organization's data must stay in (e.g. "eu"), checked
   /// against the deployment's DATA_REGION; null when the organization has not set one.
   dataRegion              String?
@@ -660,6 +662,12 @@ model Response {
   /// Plan usage: completes per organization per month.
   @@index([tenantId, status, completedAt])
   @@index([status, updatedAt])
+  /// Response counts per survey and outcome (survey lists, fieldwork, dashboard) answered from the index
+  /// alone, without reading the responses and their answers, and the newest completes found in order
+  /// (vendor interview lengths) (2026-12-31 performance work).
+  @@index([surveyId, isTest, status, startedAt, tenantId])
+  /// Newest responses of a survey first (Quotas & data response list) without sorting them all.
+  @@index([surveyId, startedAt])
 }
 
 model QuotaCount {

@@ -165,15 +165,14 @@ export class SurveysService {
       orderBy: { version: 'desc' },
       select: { id: true, version: true, status: true, createdAt: true, updatedAt: true, publishedAt: true },
     });
-    const counts = await this.prisma.response.groupBy({
-      by: ['status'],
-      where: { surveyId: id, isTest: false },
-      _count: { _all: true },
-    });
+    // Counted from the Response(surveyId, isTest, status, …) index alone, without reading the responses (2026-12-31).
+    const counts = (await this.prisma.response.aggregateRaw({
+      pipeline: [{ $match: { surveyId: id, isTest: false, tenantId: survey.tenantId } }, { $group: { _id: '$status', n: { $sum: 1 } } }],
+    })) as unknown as Array<{ _id: string; n: number }>;
     return {
       ...survey,
       versions,
-      responseCounts: Object.fromEntries(counts.map((c) => [c.status, c._count._all])),
+      responseCounts: Object.fromEntries(counts.map((c) => [c._id, Number(c.n)])),
     };
   }
 

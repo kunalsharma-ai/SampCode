@@ -117,20 +117,23 @@ export class VendorStatsController {
         where: { ...real, vendorId: { not: null } },
         _count: { _all: true },
       }),
-      this.prisma.response.findMany({
-        where: { ...real, status: 'COMPLETE', vendorId: { not: null } },
-        select: { vendorId: true, startedAt: true, completedAt: true },
-        orderBy: { startedAt: 'desc' },
-        take: MAX_ROWS,
-      }),
+      // Interview lengths of the newest completes, worked out and grouped per vendor in MongoDB (2026-12-31
+      // performance work: reading and sorting 20,000 rows here took 0.6 s of the 1.3 s this call used to take).
+      this.prisma.response.aggregateRaw({
+        pipeline: [
+          { $match: { tenantId: user.tenantId, surveyId, isTest: false, status: 'COMPLETE', vendorId: { $ne: null } } },
+          { $sort: { startedAt: -1 } },
+          { $limit: MAX_ROWS },
+          { $match: { completedAt: { $ne: null } } },
+          { $group: { _id: '$vendorId', s: { $push: { $divide: [{ $subtract: ['$completedAt', '$startedAt'] }, 1000] } } } },
+        ],
+      }) as unknown as Promise<Array<{ _id: string; s: number[] }>>,
     ]);
+    const lengthsOf = new Map(done.map((d) => [d._id, d.s.map(Number)]));
     return {
       generatedAt: new Date(),
       vendors: vendors.map((v) => {
-        const lengths = done
-          .filter((r) => r.vendorId === v.id && r.completedAt)
-          .map((r) => (r.completedAt!.getTime() - r.startedAt.getTime()) / 1000)
-          .filter((x) => x > 0 && x < 86_400);
+        const lengths = (lengthsOf.get(v.id) ?? []).filter((x) => x > 0 && x < 86_400);
         const rows = grouped.filter((g) => g.vendorId === v.id).map((g) => ({ country: g.country, status: g.status, n: g._count._all }));
         return { vendorId: v.id, ...VendorStatsController.figures(readOffers(v.offers), rows, median(lengths)) };
       }),

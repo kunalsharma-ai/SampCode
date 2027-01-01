@@ -141,8 +141,21 @@ const XML_ELEMENTS: ElementSpec[] = [
   { name: 'quota', attributes: ['id', 'label', 'target', 'group'] },
 ];
 
+/** Pause in typing after which the XML is checked again. */
+const CHECK_DELAY_MS = 250;
+
+/**
+ * The last text checked and its result: the editor's gutter linter and the pane's status line ask about the same
+ * text, so a 300-question survey is read and checked once, not twice.
+ */
+let lastLint: { text: string; result: ReturnType<typeof readAndCheckXml> } | null = null;
 /** Problems in an XML text, by line: reader errors, unknown parts, schema and logic issues. */
-function lintXml(text: string): { messages: LintMessage[]; definition: SurveyDefinition | null } {
+function lintXml(text: string): ReturnType<typeof readAndCheckXml> {
+  if (lastLint?.text !== text) lastLint = { text, result: readAndCheckXml(text) };
+  return lastLint.result;
+}
+
+function readAndCheckXml(text: string): { messages: LintMessage[]; definition: SurveyDefinition | null } {
   try {
     const read = fromZapxXml(text);
     const messages: LintMessage[] = read.warnings.map((w) => ({ line: w.line, message: w.message, severity: 'warning' }));
@@ -266,14 +279,30 @@ function XmlPane({ def, onApply, readOnly }: { def: SurveyDefinition; onApply: (
   const source = useMemo(() => toZapxXml(def), [def]);
   const [text, setText] = useState(source);
   const [base, setBase] = useState(source);
+  const [checked, setChecked] = useState(source);
   if (base !== source) {
     // The survey changed elsewhere (Visual Builder, AI): show the new XML.
     setBase(source);
     setText(source);
+    setChecked(source);
   }
-  const check = useMemo(() => lintXml(text), [text]);
+  // Reading and checking the whole survey takes long on big surveys (35 ms per key at 300 questions, over 130 ms
+  // on a slower laptop), so it runs once typing pauses, not on every key (2026-12-31 performance work).
+  useEffect(() => {
+    if (checked === text) return;
+    const t = setTimeout(() => setChecked(text), CHECK_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [text, checked]);
+  const check = useMemo(() => lintXml(checked), [checked]);
+  const checking = checked !== text;
   const errors = check.messages.filter((m) => m.severity === 'error').length;
   const changed = text !== source;
+  /** Apply always checks the text as it is now. */
+  const apply = () => {
+    const now = lintXml(text);
+    setChecked(text);
+    if (now.definition) onApply(now.definition);
+  };
   const download = () => {
     const url = URL.createObjectURL(new Blob([text], { type: 'application/xml' }));
     const a = Object.assign(document.createElement('a'), {
@@ -299,9 +328,15 @@ function XmlPane({ def, onApply, readOnly }: { def: SurveyDefinition; onApply: (
         label="Survey XML"
       />
       <div className="row">
-        <span className={errors ? 'error-text small' : 'muted small'} data-testid="xml-status">
-          {errors ? `${errors} error(s) to fix before applying` : changed ? 'Ready to apply' : 'In sync with the survey'}
-          {check.messages.length - errors ? ` · ${check.messages.length - errors} warning(s)` : ''}
+        <span className={errors && !checking ? 'error-text small' : 'muted small'} data-testid="xml-status">
+          {checking
+            ? 'Checking…'
+            : errors
+              ? `${errors} error(s) to fix before applying`
+              : changed
+                ? 'Ready to apply'
+                : 'In sync with the survey'}
+          {!checking && check.messages.length - errors ? ` · ${check.messages.length - errors} warning(s)` : ''}
         </span>
         <div style={{ flex: 1 }} />
         <button onClick={download}>
@@ -312,11 +347,7 @@ function XmlPane({ def, onApply, readOnly }: { def: SurveyDefinition; onApply: (
             <button onClick={() => setText(source)} disabled={!changed}>
               Discard changes
             </button>
-            <button
-              className="primary"
-              disabled={!changed || !check.definition}
-              onClick={() => check.definition && onApply(check.definition)}
-            >
+            <button className="primary" disabled={!changed || (!checking && !check.definition)} onClick={apply}>
               Apply XML
             </button>
           </>

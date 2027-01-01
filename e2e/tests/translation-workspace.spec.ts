@@ -117,6 +117,8 @@ test('application view settings, translation workspace with Google Translate, no
   // --- 2. Translation workspace ---
   await page.getByRole('tab', { name: 'Languages' }).click();
   const picker = page.getByLabel('Choose a language');
+  // The tab's code loads when the tab opens (2026-12-31 performance work), so wait for the picker first.
+  await expect(picker).toBeVisible();
   // Every language Google Translate supports is offered.
   expect(await picker.locator('option').count()).toBeGreaterThan(120);
   await picker.selectOption('fr');

@@ -97,5 +97,6 @@ they are accepted; a later record supersedes an earlier one.
 | [0090](0090-json-import-save-and-build.md)                     | JSON import saves, reloads and opens Build with the new questions                        | Accepted                                               |
 | [0091](0091-sales-person-role.md)                              | "Sales person" as a role on Users & permissions                                          | Accepted                                               |
 | [0092](0092-aurora-ui-redesign.md)                             | Aurora UI redesign: signature themes, new shell, auth and welcome (visual only)          | Accepted                                               |
+| [0095](0095-greetings.md)                                      | Greetings: one system for every welcome, with a manager in Settings                      | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.

@@ -7,6 +7,12 @@
  *   reveal  plays once (sign-in page, welcome animation)
  *   loop    keeps breathing (full-screen loading)
  *   still   no movement (small places)
+ *
+ * Greeting variants (ADR 0095; their CSS is in components/greetings/greetings.css, loaded with the greetings):
+ *   orbit   the ring keeps circling (daily greeting, plan)
+ *   pulse   a heartbeat glow (milestones)
+ *   burst   the chevrons fly apart and snap together (occasions, launches)
+ *   trace   the outline is drawn, then filled (welcome back, first visit, new survey)
  */
 import { useId } from 'react';
 import { BrandWordmark } from './Brand';
@@ -18,7 +24,7 @@ export function AnimatedMark({
   className,
 }: {
   size?: number;
-  mode?: 'reveal' | 'loop' | 'still';
+  mode?: 'reveal' | 'loop' | 'still' | 'orbit' | 'pulse' | 'burst' | 'trace';
   ring?: boolean;
   className?: string;
 }) {

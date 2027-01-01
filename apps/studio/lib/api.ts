@@ -9,28 +9,67 @@ export class ApiError extends Error {
   }
 }
 
-/** Fetch wrapper: same-origin cookie session + CSRF header on every change. */
-export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
-  const method = init.method ?? (init.body === undefined ? 'GET' : 'POST');
+/** A finished request: status and body text, shared by everyone who asked for the same GET at the same time. */
+interface Raw {
+  status: number;
+  ok: boolean;
+  text: string;
+}
+
+/**
+ * GET requests in flight, by path (2026-12-31 performance work). Several parts of a page often ask for the same
+ * thing as it opens (a survey's links, countries, phone state); they now share one request. Only requests in
+ * flight are shared, nothing is kept after the answer arrives, and any change (POST, PUT, DELETE…) starts
+ * later reads afresh, so no one is handed data from before their own change.
+ */
+const inFlight = new Map<string, Promise<Raw>>();
+
+async function send(path: string, method: string, body: unknown): Promise<Raw> {
   const res = await fetch(`/api${path}`, {
     method,
     credentials: 'same-origin',
     headers: {
-      ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       ...(method !== 'GET' ? { 'x-zapx-csrf': '1' } : {}),
     },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (res.status === 401 && typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
+  return { status: res.status, ok: res.ok, text: res.status === 204 ? '' : await res.text().catch(() => '') };
+}
+
+/** Fetch wrapper: same-origin cookie session + CSRF header on every change. */
+export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const method = init.method ?? (init.body === undefined ? 'GET' : 'POST');
+  let raw: Raw;
+  if (method === 'GET') {
+    let pending = inFlight.get(path);
+    if (!pending) {
+      pending = send(path, method, init.body).finally(() => {
+        if (inFlight.get(path) === pending) inFlight.delete(path);
+      });
+      inFlight.set(path, pending);
+    }
+    raw = await pending;
+  } else {
+    inFlight.clear();
+    raw = await send(path, method, init.body);
+  }
+  if (raw.status === 401 && typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
     window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
   }
-  if (res.status === 204) return undefined as T;
-  const data = await res.json().catch(() => ({}));
+  if (raw.status === 204) return undefined as T;
+  // Each caller gets its own copy of the answer, so one changing it never affects another.
+  let data: unknown;
+  try {
+    data = JSON.parse(raw.text);
+  } catch {
+    data = {};
+  }
   // The super admin suspended the organization: show why instead of a broken page.
-  if (res.status === 403 && (data as { code?: string }).code === 'ORG_SUSPENDED' && typeof window !== 'undefined') {
+  if (raw.status === 403 && (data as { code?: string }).code === 'ORG_SUSPENDED' && typeof window !== 'undefined') {
     if (!window.location.pathname.startsWith('/suspended')) window.location.href = '/suspended';
   }
-  if (!res.ok) throw new ApiError(res.status, data);
+  if (!raw.ok) throw new ApiError(raw.status, data as ApiError['body']);
   return data as T;
 }
 

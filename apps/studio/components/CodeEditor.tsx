@@ -61,6 +61,8 @@ export function CodeEditor({
   const lintRef = useRef(lint);
   lintRef.current = lint;
   const ro = useRef(new Compartment());
+  /** The last text the editor reported through onChange. */
+  const emitted = useRef<string | null>(null);
 
   useEffect(() => {
     const extensions: Extension[] = [
@@ -82,7 +84,10 @@ export function CodeEditor({
         { delay: 400 },
       ),
       EditorView.updateListener.of((u) => {
-        if (u.docChanged) onChangeRef.current(u.state.doc.toString());
+        if (!u.docChanged) return;
+        const text = u.state.doc.toString();
+        emitted.current = text;
+        onChangeRef.current(text);
       }),
       EditorView.contentAttributes.of({ 'aria-label': label }),
       ro.current.of(EditorState.readOnly.of(!!readOnly)),
@@ -95,7 +100,9 @@ export function CodeEditor({
 
   useEffect(() => {
     const v = view.current;
-    if (v && v.state.doc.toString() !== value) v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: value } });
+    // The text the editor itself just reported needs no second copy of the whole document (one per key press).
+    if (!v || value === emitted.current) return;
+    if (v.state.doc.toString() !== value) v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: value } });
   }, [value]);
 
   useEffect(() => {

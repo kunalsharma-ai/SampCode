@@ -57,40 +57,54 @@ export function NextSteps() {
         </Link>
       </div>
       {!rows ? (
-        <p className="muted small">Loading…</p>
+        // Same rows, invisible, while the list loads: the cards below do not jump down when it arrives (CLS).
+        <>
+          <p className="sr-only" role="status">
+            Loading…
+          </p>
+          <ul className="au-next-list" aria-hidden="true" style={{ visibility: 'hidden' }}>
+            {[0, 1, 2, 3].map((n) => (
+              <NextRow key={n} r={{ id: '', name: 'Loading', client: null, status: 'DRAFT', published: false, responses: 0 }} placeholder />
+            ))}
+          </ul>
+        </>
       ) : (
         <ul className="au-next-list">
-          {rows.map((r) => {
-            const st = stageOf(r);
-            return (
-              <li key={r.id} className="au-next-row">
-                <div className="au-next-name">
-                  <strong>{r.name}</strong>
-                  <span className="muted small">
-                    {r.client ? `${r.client} · ` : ''}
-                    {st.note}
-                  </span>
-                </div>
-                <ol className="au-next-stages" aria-label="Progress">
-                  {STAGES.map((label, i) => (
-                    <li
-                      key={label}
-                      className={i < st.at ? 'done' : i === st.at ? 'now' : ''}
-                      aria-current={i === st.at ? 'step' : undefined}
-                    >
-                      <span className="bar" aria-hidden="true" />
-                      <span>{label}</span>
-                    </li>
-                  ))}
-                </ol>
-                <Link href={`/surveys/${r.id}?tab=${st.tab}`} className="au-next-go" data-testid="next-step">
-                  {st.next} →
-                </Link>
-              </li>
-            );
-          })}
+          {rows.map((r) => (
+            <NextRow key={r.id} r={r} />
+          ))}
         </ul>
       )}
     </section>
+  );
+}
+
+function NextRow({ r, placeholder }: { r: Row; placeholder?: boolean }) {
+  const st = stageOf(r);
+  return (
+    <li className="au-next-row">
+      <div className="au-next-name">
+        <strong>{r.name}</strong>
+        <span className="muted small">
+          {r.client ? `${r.client} · ` : ''}
+          {st.note}
+        </span>
+      </div>
+      <ol className="au-next-stages" aria-label="Progress">
+        {STAGES.map((label, i) => (
+          <li key={label} className={i < st.at ? 'done' : i === st.at ? 'now' : ''} aria-current={i === st.at ? 'step' : undefined}>
+            <span className="bar" aria-hidden="true" />
+            <span>{label}</span>
+          </li>
+        ))}
+      </ol>
+      {placeholder ? (
+        <span className="au-next-go">{st.next} →</span>
+      ) : (
+        <Link href={`/surveys/${r.id}?tab=${st.tab}`} className="au-next-go" data-testid="next-step">
+          {st.next} →
+        </Link>
+      )}
+    </li>
   );
 }
