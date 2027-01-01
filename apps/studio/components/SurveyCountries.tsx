@@ -2,7 +2,7 @@
 /**
  * Multi-country surveys (Kunal, 2026-12-26, ADR 0061), in the survey's "Vendors & redirects" tab.
  *
- * One short line per country (ADR 0097): completes wanted, done, and the vendors that send there. A country is
+ * One short line per country (ADR 0098): completes wanted, done, and the vendors that send there. A country is
  * added by typing its name; it starts with every vendor of the survey and needs no redirect links of its own.
  * A line unfolds to tick vendors on or off and, if needed, give one its own end links in that country. Whether
  * the survey has one link or a link per country is folded below the list.

@@ -109,7 +109,9 @@ export function CreateSurveyDialog({
   const [error, setError] = useState<unknown>(null);
   const [category, setCategory] = useState('All');
   const [search, setSearch] = useState('');
-  const [file, setFile] = useState<{ name: string; definition: SurveyDefinition; presentation?: Presentation } | null>(null);
+  const [file, setFile] = useState<{ name: string; definition: SurveyDefinition; presentation?: Presentation; notes: string[] } | null>(
+    null,
+  );
   const [fileError, setFileError] = useState<string | null>(null);
   const first = useRef<HTMLSelectElement>(null);
   const locked = Boolean(initialTemplate);
@@ -390,6 +392,16 @@ export function CreateSurveyDialog({
                 {file.definition.pages.reduce((n, p) => n + p.questions.length, 0)} questions
                 {file.presentation ? ', with its design' : ''}.
               </p>
+            ) : null}
+            {file && file.notes.length ? (
+              <div className="muted small" data-testid="survey-file-notes">
+                Written for another tool, so SampCode converted it (questions, answers and logic are kept):
+                <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                  {file.notes.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              </div>
             ) : null}
           </div>
         ) : null}

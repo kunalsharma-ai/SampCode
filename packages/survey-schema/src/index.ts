@@ -8,6 +8,7 @@
  */
 import { z } from 'zod';
 import { repairIds } from './ids.js';
+import { normalizeForeignSurvey } from './compat.js';
 
 /** Variable names: start with a letter, then letters, digits or underscores (e.g. Q1, S2a, AGE). */
 export const VARIABLE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
@@ -594,6 +595,11 @@ export const terminationSchema = z.object({
   condition: expression,
   status: z.enum(['terminate', 'quality_fail']).default('terminate'),
   label: z.string().optional(),
+  /**
+   * Text the respondent reads on the end page when this rule ends the interview (Kunal 2027-01-01). Empty: the
+   * standard "you do not qualify" system message. Translatable like every other survey text.
+   */
+  message: z.string().max(2000).optional(),
 });
 export type Termination = z.infer<typeof terminationSchema>;
 
@@ -953,13 +959,24 @@ export interface SchemaIssue {
  * the rules (a page ID with a space or punctuation, say) are made safe first, so they never stop a
  * save; titles, welcome text, question text and labels keep any character.
  */
-export function parseSurveyDefinition(input: unknown): { ok: true; definition: SurveyDefinition } | { ok: false; issues: SchemaIssue[] } {
-  const result = surveyDefinitionSchema.safeParse(repairIds(input));
-  if (result.success) return { ok: true, definition: result.data };
-  return {
-    ok: false,
-    issues: result.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
-  };
+export function parseSurveyDefinition(
+  input: unknown,
+): { ok: true; definition: SurveyDefinition; notes: string[] } | { ok: false; issues: SchemaIssue[] } {
+  // Survey JSON from other tools ("text" questions, `conditions` lists, a `skipLogic` list…) is rewritten into
+  // SampCode's form first; logic that cannot be read is reported, never dropped (see compat.ts).
+  const compat = normalizeForeignSurvey(input);
+  const result = surveyDefinitionSchema.safeParse(repairIds(compat.value));
+  if (result.success && !compat.problems.length) return { ok: true, definition: result.data, notes: compat.notes };
+  const issues: SchemaIssue[] = [...compat.problems];
+  if (!result.success)
+    for (const i of result.error.issues) {
+      const path = i.path.join('.');
+      // A condition the compatibility step already explained is not reported twice.
+      const owner = path.replace(/\.condition$/, '');
+      if (!compat.problems.some((x) => x.path === path || (owner !== path && x.path.startsWith(`${owner}.`))))
+        issues.push({ path, message: i.message });
+    }
+  return { ok: false, issues };
 }
 
 /** Answer value shapes stored per question type. */
@@ -1232,6 +1249,7 @@ export const qaTestCaseSchema = z.object({
 export type QaTestCase = z.infer<typeof qaTestCaseSchema>;
 export type QaTestCaseInput = z.input<typeof qaTestCaseSchema>;
 export * from './survey-file.js';
+export * from './compat.js';
 export * from './ids.js';
 export * from './contact.js';
 export * from './invoice.js';

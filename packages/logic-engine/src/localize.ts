@@ -28,6 +28,7 @@ export function textKeys(def: SurveyDefinition, presentation?: Pick<Presentation
   add('survey.intro.instructions', def.intro?.instructions, 'Welcome page instructions (one per line)');
   add('survey.intro.startLabel', def.intro?.startLabel, 'Welcome page Start button');
   add('survey.thankYou', def.thankYou, 'Thank-you text');
+  for (const t of def.terminations ?? []) add(`term.${t.id}.message`, t.message, `Message when ${t.id} ends the survey`);
   for (const l of def.loops ?? []) l.items.forEach((it) => add(`loop.${l.id}.item.${it.code}`, it.label, `Loop ${l.id} item ${it.code}`));
   for (const p of def.pages) {
     add(`page.${p.id}.title`, p.title, `Page ${p.id} title`);
@@ -98,6 +99,9 @@ export function localizeDefinition(def: SurveyDefinition, lang: Language | undef
     title: t('survey.title', def.title),
     welcome: tOpt('survey.welcome', def.welcome),
     thankYou: tOpt('survey.thankYou', def.thankYou),
+    terminations: (def.terminations ?? []).map((rule) =>
+      rule.message ? { ...rule, message: t(`term.${rule.id}.message`, rule.message) } : rule,
+    ),
     ...(def.intro
       ? {
           intro: {

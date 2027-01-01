@@ -1,4 +1,4 @@
-# 0097 Countries of a survey as one short table, above the vendors
+# 0098 Countries of a survey as one short table, above the vendors
 
 Date: 2027-01-01. Status: accepted (Kunal: countries added to a survey did not show below India on the vendor card,
 and the Countries part was confusing; it must be easy, and added countries must show above).

@@ -129,4 +129,23 @@ describe('End pages', () => {
     expect(done).toMatchObject({ status: 'terminate', redirectUrl: null, isTest: true });
     expect(done.end).toMatchObject({ title: 'Not a match this time', delaySeconds: 0, fallback: false });
   });
+
+  it('imports a termination written as a conditions list and shows its own message (Kunal 2027-01-01)', async () => {
+    const s = (await http.post(`/api/projects/${projectId}/surveys`).set(auth).send({ name: 'Generated' }).expect(201)).body;
+    const generated = {
+      ...definition,
+      terminations: [
+        { id: 'T1', conditions: [{ questionId: 'Q1', operator: 'equals', value: 2 }], message: 'This study is for coffee drinkers only.' },
+      ],
+    };
+    const saved = (await http.put(`/api/surveys/${s.id}/draft`).set(auth).send({ definition: generated }).expect(200)).body;
+    expect(JSON.stringify(saved)).toContain('selected(Q1, 2)');
+    await ensureLaunchCountry(http, s.id, auth);
+    await http.post(`/api/surveys/${s.id}/publish`).set(auth).expect(201);
+    const links = (await http.get(`/api/surveys/${s.id}/links`).set(auth).expect(200)).body;
+    const key = new URL(links.publicUrl).pathname.split('/').pop()!;
+    const out = await finish(key, 'ep-gen1', 2);
+    expect(out).toMatchObject({ state: 'finished', status: 'terminate', message: 'This study is for coffee drinkers only.' });
+    expect((await finish(key, 'ep-gen2', 1)).status).toBe('complete');
+  });
 });
