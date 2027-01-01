@@ -307,7 +307,7 @@ export function Shell({
 
   return (
     <div
-      className={`nx-app${menuClass}${navOpen ? ' nav-open' : ''}${resizing ? ' nx-resizing' : ''}`}
+      className={`nx-app${menuClass}${navOpen ? ' nav-open' : ''}${resizing ? ' nx-resizing' : ''}${path === '/' ? ' nx-night' : ''}`}
       data-testid="app-shell"
       data-section={sectionFor(path)}
     >

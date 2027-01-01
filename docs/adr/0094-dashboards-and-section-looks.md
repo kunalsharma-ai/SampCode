@@ -55,3 +55,13 @@ Every older card stays in `DASHBOARD_CARDS` with `hidden: true` and comes back u
 `hidden: false` for a default-off card. Shell: calmer menu (no tinted icon tiles, glowing active bar), floating top bar
 (survey sticky tabs moved to 84 px). App-wide motion: press scale on buttons, focus glow, row hover, pop-up arrival,
 per-section panel edges and a light line under section headers.
+
+## Addendum: Night Ops (2027-01-01)
+
+Kunal found the command-centre screenshots weak and picked direction A, "Night Ops", from a two-direction prototype.
+`app/night.css`: the dashboard page (`.nx-app.nx-night`, set by the shell on `/` only) is a dark control room in every
+theme, and the top bar is dark glass with a circling edge of light on every page. Both work by giving those areas the
+dark theme's own tokens (and the legacy aliases), so existing components inside stay readable without changes.
+The band gains an orbit ring: responses started in the last 7 days in the middle and live field progress
+(`glance.field`) as the ring. Same data as before; no feature or process changed. On wide screens the default layout
+stacks Needs attention and the timeline beside Survey activity, with the surveys list full width.

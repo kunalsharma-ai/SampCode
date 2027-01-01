@@ -51,6 +51,7 @@ import {
   ActivityPanel,
   AttentionIcon,
   CommandHeader,
+  type Orbit,
   CommandPanel,
   PerformanceBand,
   TimelineIcon,
@@ -231,6 +232,17 @@ export default function DashboardPage() {
         : null,
     [data],
   );
+  const orbit: Orbit | null = useMemo(
+    () =>
+      data?.glance
+        ? {
+            week: last7,
+            done: data.glance.field.completes,
+            target: data.glance.field.target,
+          }
+        : null,
+    [data, last7],
+  );
   const surveysBlock = layout.shown('surveys') ? (
     <div {...cell('surveys')}>
       <DashboardSurveys canEdit={canCreate} onNew={() => setDialog('blank')} onClose={() => layout.setShown('surveys', false)} />
@@ -280,7 +292,7 @@ export default function DashboardPage() {
             ) : null}
             {layout.shown('band') ? (
               <div {...cell('band')}>
-                <PerformanceBand data={commandData} />
+                <PerformanceBand data={commandData} orbit={orbit} />
               </div>
             ) : null}
             {layout.shown('activity') ? (

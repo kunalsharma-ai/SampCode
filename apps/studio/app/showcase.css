@@ -1159,7 +1159,9 @@
     animation: none !important;
   }
 }
-[data-q-motion='off'] :is(.au-glance-head, .au-glance-head::before, .au-glance .au-live-bar > span) {
+[data-q-motion='off'] .au-glance-head,
+[data-q-motion='off'] .au-glance-head::before,
+[data-q-motion='off'] .au-glance .au-live-bar > span {
   animation: none !important;
 }
 
@@ -1507,7 +1509,10 @@
     transform: none;
   }
 }
-[data-q-motion='off'] :is(.au-start-hero, .au-start-hero::before, .au-start-hero::after, .nx-kpi::before) {
+[data-q-motion='off'] .au-start-hero,
+[data-q-motion='off'] .au-start-hero::before,
+[data-q-motion='off'] .au-start-hero::after,
+[data-q-motion='off'] .nx-kpi::before {
   animation: none !important;
 }
 

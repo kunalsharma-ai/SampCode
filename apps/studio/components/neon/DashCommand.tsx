@@ -225,7 +225,71 @@ const STATUS_BAR: Array<{ key: SurveyStatus; label: string; href: string }> = [
   { key: 'INVOICING', label: 'Invoicing', href: '/surveys?status=INVOICING' },
 ];
 
-export function PerformanceBand({ data }: { data: CommandData | null }) {
+/** Field numbers for the orbit: responses started in the last 7 days and live surveys' completes against their targets. */
+export interface Orbit {
+  week: number;
+  done: number;
+  target: number;
+}
+
+/** The hero of the band: a lit ring that fills with field progress, the week's responses in the middle. */
+function OrbitRing({ orbit }: { orbit: Orbit | null }) {
+  const pct = orbit && orbit.target ? Math.min(100, Math.round((orbit.done / orbit.target) * 100)) : null;
+  const r = 94;
+  const c = 2 * Math.PI * r;
+  return (
+    <Link href="/surveys?status=LIVE" className="cc-orbit" data-testid="band-orbit">
+      <span className="cc-orbit-ring is-outer" aria-hidden="true">
+        <i />
+      </span>
+      <span className="cc-orbit-ring is-inner" aria-hidden="true">
+        <i />
+      </span>
+      <svg
+        className="cc-orbit-svg"
+        viewBox="0 0 216 216"
+        role="img"
+        aria-label={
+          pct == null ? 'No completes target set on a live survey' : `Field progress ${pct}%: ${orbit!.done} of ${orbit!.target} completes`
+        }
+      >
+        <defs>
+          <linearGradient id="cc-orbit-grad" x1="0" x2="1" y1="0" y2="1">
+            <stop offset="0" stopColor="#22d3ee" />
+            <stop offset="1" stopColor="#a855f7" />
+          </linearGradient>
+        </defs>
+        <circle cx="108" cy="108" r={r} className="cc-orbit-track" />
+        <circle
+          cx="108"
+          cy="108"
+          r={r}
+          className="cc-orbit-fill"
+          strokeDasharray={`${((pct ?? 0) / 100) * c} ${c}`}
+          transform="rotate(-90 108 108)"
+        />
+      </svg>
+      <span className="cc-orbit-core">
+        <b>
+          <Count value={orbit ? orbit.week : null} />
+        </b>
+        <span>responses this week</span>
+        {pct == null ? (
+          <em>no completes target set</em>
+        ) : (
+          <>
+            <em>field {pct}% complete</em>
+            <em>
+              {fmt(orbit!.done)} of {fmt(orbit!.target)}
+            </em>
+          </>
+        )}
+      </span>
+    </Link>
+  );
+}
+
+export function PerformanceBand({ data, orbit }: { data: CommandData | null; orbit?: Orbit | null }) {
   const s = data?.surveys;
   const completed = s ? s.byStatus.CLOSED + s.byStatus.INVOICING : null;
   const completes = data?.responses.byStatus.COMPLETE ?? null;
@@ -268,58 +332,65 @@ export function PerformanceBand({ data }: { data: CommandData | null }) {
   ];
   const total = s ? STATUS_BAR.reduce((n, b) => n + s.byStatus[b.key], 0) : 0;
   return (
-    <section className="cc-band" aria-label="Business performance" data-testid="performance-band">
-      <div className="cc-metrics">
-        {metrics.map((m, i) =>
-          m.href.startsWith('#') ? (
-            <a
-              key={m.id}
-              href={m.href}
-              className={`cc-metric tone-${m.tone}`}
-              style={{ '--i': i } as React.CSSProperties}
-              data-testid={`band-${m.id}`}
-            >
-              <span className="cc-metric-label">{m.label}</span>
-              <span className="cc-metric-value">
-                <Count value={m.value} />
-              </span>
-              <span className="cc-metric-note">{m.note}</span>
-            </a>
-          ) : (
-            <Link
-              key={m.id}
-              href={m.href}
-              className={`cc-metric tone-${m.tone}`}
-              style={{ '--i': i } as React.CSSProperties}
-              data-testid={`band-${m.id}`}
-            >
-              <span className="cc-metric-label">{m.label}</span>
-              <span className="cc-metric-value">
-                <Count value={m.value} />
-              </span>
-              <span className="cc-metric-note">{m.note}</span>
-            </Link>
-          ),
-        )}
-      </div>
-      {s && total ? (
-        <div className="cc-mix">
-          <div className="cc-mix-bar" role="img" aria-label={STATUS_BAR.map((b) => `${b.label}: ${s.byStatus[b.key]}`).join(', ')}>
-            {STATUS_BAR.filter((b) => s.byStatus[b.key]).map((b) => (
-              <span key={b.key} className={`st-${b.key.toLowerCase()}`} style={{ flexGrow: s.byStatus[b.key] }} />
-            ))}
-          </div>
-          <ul className="cc-mix-legend">
-            {STATUS_BAR.map((b) => (
-              <li key={b.key}>
-                <Link href={b.href}>
-                  <i className={`st-${b.key.toLowerCase()}`} aria-hidden="true" /> {b.label} <b>{fmt(s.byStatus[b.key])}</b>
-                </Link>
-              </li>
-            ))}
-          </ul>
+    <section
+      className={`cc-band${orbit !== undefined ? ' has-orbit' : ''}`}
+      aria-label="Business performance"
+      data-testid="performance-band"
+    >
+      {orbit !== undefined ? <OrbitRing orbit={orbit} /> : null}
+      <div className="cc-band-main">
+        <div className="cc-metrics">
+          {metrics.map((m, i) =>
+            m.href.startsWith('#') ? (
+              <a
+                key={m.id}
+                href={m.href}
+                className={`cc-metric tone-${m.tone}`}
+                style={{ '--i': i } as React.CSSProperties}
+                data-testid={`band-${m.id}`}
+              >
+                <span className="cc-metric-label">{m.label}</span>
+                <span className="cc-metric-value">
+                  <Count value={m.value} />
+                </span>
+                <span className="cc-metric-note">{m.note}</span>
+              </a>
+            ) : (
+              <Link
+                key={m.id}
+                href={m.href}
+                className={`cc-metric tone-${m.tone}`}
+                style={{ '--i': i } as React.CSSProperties}
+                data-testid={`band-${m.id}`}
+              >
+                <span className="cc-metric-label">{m.label}</span>
+                <span className="cc-metric-value">
+                  <Count value={m.value} />
+                </span>
+                <span className="cc-metric-note">{m.note}</span>
+              </Link>
+            ),
+          )}
         </div>
-      ) : null}
+        {s && total ? (
+          <div className="cc-mix">
+            <div className="cc-mix-bar" role="img" aria-label={STATUS_BAR.map((b) => `${b.label}: ${s.byStatus[b.key]}`).join(', ')}>
+              {STATUS_BAR.filter((b) => s.byStatus[b.key]).map((b) => (
+                <span key={b.key} className={`st-${b.key.toLowerCase()}`} style={{ flexGrow: s.byStatus[b.key] }} />
+              ))}
+            </div>
+            <ul className="cc-mix-legend">
+              {STATUS_BAR.map((b) => (
+                <li key={b.key}>
+                  <Link href={b.href}>
+                    <i className={`st-${b.key.toLowerCase()}`} aria-hidden="true" /> {b.label} <b>{fmt(s.byStatus[b.key])}</b>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }
