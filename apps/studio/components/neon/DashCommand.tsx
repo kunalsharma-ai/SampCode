@@ -29,6 +29,8 @@ import {
 } from 'lucide-react';
 import { menuHrefs } from '@/components/Shell';
 import { partOfDay } from '@/components/neon/DashGreeting';
+import { dailyLine } from '@/lib/greetings/engine';
+import { loadGreetingData } from '@/lib/greetings/client';
 import { TrendChart } from '@/components/neon/Charts';
 import type { Me } from '@/lib/api';
 import type { StartMode } from '@/components/neon/CreateSurvey';
@@ -123,6 +125,18 @@ export function CommandHeader({
 }) {
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => setNow(new Date()), []);
+  // Greetings (ADR 0095): the same line of the day as the classic greeting, so the default dashboard keeps it.
+  const [line, setLine] = useState<string | null>(null);
+  const meId = me?.id;
+  useEffect(() => {
+    if (!meId) return;
+    let alive = true;
+    setLine(dailyLine(null, new Date(), meId));
+    void loadGreetingData(meId).then((d) => alive && d && setLine(dailyLine(d, new Date(), meId)));
+    return () => {
+      alive = false;
+    };
+  }, [meId]);
   const hrefs = menuHrefs(me);
   const first = me?.name?.trim().split(/\s+/)[0];
   const draft = data?.recentSurveys.find((s) => s.status === 'DRAFT');
@@ -169,6 +183,11 @@ export function CommandHeader({
           <h1 id="cc-title" className="cc-title">
             Research command centre
           </h1>
+          {line ? (
+            <p className="cc-line" data-testid="dashboard-greeting-line">
+              {line}
+            </p>
+          ) : null}
         </div>
         <div className="cc-signals">
           {live != null ? (
