@@ -299,15 +299,7 @@ export class DashboardController {
     const latest = new Map<string, boolean>();
     for (const r of qaRuns) if (!latest.has(r.surveyId)) latest.set(r.surveyId, r.passed);
 
-    const counts = new Map<string, { responses: number; completes: number }>();
-    for (const r of perSurvey) {
-      const c = counts.get(r.surveyId) ?? { responses: 0, completes: 0 };
-      c.responses += r._count._all;
-      if (r.status === 'COMPLETE') c.completes += r._count._all;
-      counts.set(r.surveyId, c);
-    }
-
-    const glance = await this.glance(user, surveys, real, trend, pending);
+    const glance = await this.glance(user, surveys, trend, pending);
 
     return {
       glance,
@@ -370,7 +362,6 @@ export class DashboardController {
       archivedAt: Date | null;
       targetCompletes: number | null;
     }>,
-    real: { tenantId: string; surveyId: { in: string[] }; isTest: boolean },
     trend: Map<string, { date: string; starts: number; completes: number }>,
     pendingReview: number,
   ): Promise<DashboardGlance> {
