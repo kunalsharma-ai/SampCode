@@ -6,6 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Flag } from 'lucide-react';
 import {
   firstMatchingTermination,
   localizeDefinition,
@@ -129,6 +130,7 @@ export function Preview({
   fullPage = false,
   devices = true,
   restartButton = true,
+  endButton = false,
   mediaUrl,
   language: startLanguage,
 }: {
@@ -145,6 +147,11 @@ export function Preview({
    * question has nothing to restart; the end screen's "Start again" still runs it again.
    */
   restartButton?: boolean;
+  /**
+   * Show an "End survey" button (Kunal, 2027-01-02): the builder's survey preview can finish at any point
+   * and show the end page, without answering every question. Nothing is recorded either way.
+   */
+  endButton?: boolean;
   /** Where media files load from (the question type demos use the studio's sample files). */
   mediaUrl?: (id: string) => string;
   /** The question preview tab: the whole width, no device matrix or answers panel. */
@@ -191,6 +198,12 @@ export function Preview({
     setOutcome(null);
     setStep(0);
     setStarted(false);
+  };
+
+  /** Finish the preview now, as a complete, so the thank-you / end page shows. */
+  const endNow = () => {
+    setErrors({});
+    setOutcome('complete · ended early in preview');
   };
 
   const page = pageIndex >= 0 ? def.pages[pageIndex] : undefined;
@@ -363,7 +376,7 @@ export function Preview({
     <div className={compact ? 'preview-compact' : fullPage ? 'preview-full' : 'preview-main'}>
       <div>
         {/* No empty toolbar in the question pop-ups (no devices, no Restart, one language). */}
-        {compact && !devices && !restartButton && languages.length <= 1 ? null : (
+        {compact && !devices && !restartButton && !endButton && languages.length <= 1 ? null : (
           <div className="row" style={{ marginBottom: 8 }}>
             {devices
               ? (Object.keys(WIDTHS) as Device[]).map((d) => (
@@ -397,6 +410,18 @@ export function Preview({
             {restartButton ? (
               <button onClick={restart} className={compact ? 'small' : undefined}>
                 Restart
+              </button>
+            ) : null}
+            {endButton ? (
+              <button
+                type="button"
+                onClick={endNow}
+                disabled={!!outcome}
+                className={`preview-end-btn${compact ? ' small' : ''}`}
+                title="Finish the preview here and see the thank-you page. Nothing is recorded."
+                data-testid="preview-end-survey"
+              >
+                <Flag size={14} aria-hidden="true" /> End survey
               </button>
             ) : null}
             {compact ? null : <span className="muted small">Preview runs your current, unsaved edits. Nothing is recorded.</span>}
