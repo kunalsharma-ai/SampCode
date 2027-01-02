@@ -25,6 +25,7 @@ import {
   fillMessage,
   localizeDefinition,
   localizeMessages,
+  SYSTEM_MESSAGES,
   type DeviceHints,
   type FieldError,
   type SystemMessages,
@@ -33,12 +34,14 @@ import {
   defaultPresentation,
   introPageOf,
   outroPageOf,
+  panelEndCopy,
   parsePresentation,
   qualitySettingsOf,
   urlVariableAnswers,
   type Answers,
   type AnswerValue,
   type DeviceType,
+  type EndPageVariant,
   type Experience,
   type OutcomeStatus,
   type Page,
@@ -145,6 +148,8 @@ export interface Look {
     | 'back'
     | 'autoAdvancing'
     | 'stayHere'
+    | 'sectionKicker'
+    | 'sectionStart'
     | 'saving'
     | 'language'
     | 'fixErrors'
@@ -204,6 +209,8 @@ export type InterviewState =
         title?: string;
         description?: string;
         image?: { kind: 'image'; id: string; alt: string; caption?: string };
+        /** Section cover (ADR 0105). */
+        section?: { cover: boolean; icon?: string; kicker?: string };
         questions: PublicQuestion[];
       };
       /** Answers already given for this page (when resuming or going back). */
@@ -359,6 +366,8 @@ export function interviewContext(version: { definition: unknown; presentation: u
         back: msg.back,
         autoAdvancing: msg.autoAdvancing,
         stayHere: msg.stayHere,
+        sectionKicker: msg.sectionKicker,
+        sectionStart: msg.sectionStart,
         saving: msg.saving,
         language: msg.language,
         fixErrors: msg.fixErrors,
@@ -1038,6 +1047,21 @@ export class InterviewService {
       : { url: await this.openLinkRedirect(r, status) };
     let text = message ?? ctx.msg[OUTCOME_MESSAGE[status]];
     if (status === 'complete' && !message && ctx.def.thankYou) text = ctx.def.thankYou;
+    // End page variants (ADR 0105), in the survey's own language only: the survey's wording, else the panel's
+    // wording where the standard message was not changed. Rule messages and the survey thank-you text still win.
+    let title = ctx.msg[END_TITLE[status]];
+    const exp = ctx.presentation.experience;
+    if (exp && ctx.look.language === (ctx.look.languages[0]?.tag ?? ctx.look.language)) {
+      const own = exp.endPages?.[status as EndPageVariant];
+      const panel = panelEndCopy(exp, status);
+      const untouched = (k: keyof SystemMessages) => ctx.msg[k] === SYSTEM_MESSAGES[k];
+      if (!message && !(status === 'complete' && ctx.def.thankYou)) {
+        if (own?.message?.trim()) text = own.message.trim();
+        else if (panel && untouched(OUTCOME_MESSAGE[status])) text = panel.message;
+      }
+      if (own?.title?.trim()) title = own.title.trim();
+      else if (panel && untouched(END_TITLE[status])) title = panel.title;
+    }
     // Live respondents always leave the end page: to the end link when one is set, otherwise to the Sampledge
     // site. Test responses stay on the end page so testers can read the outcome.
     // Issue #264: a designed Thank you page is the last screen for completes that have no end link of their
@@ -1047,7 +1071,7 @@ export class InterviewService {
     const fallback = !r.isTest && !redirect.url && !stay;
     const redirectUrl = r.isTest || stay ? null : (redirect.url ?? DEFAULT_END_REDIRECT_URL);
     const end: EndPage = {
-      title: ctx.msg[END_TITLE[status]],
+      title,
       delaySeconds: redirectUrl ? (fallback ? END_PAGE_FALLBACK_SECONDS : END_PAGE_VENDOR_SECONDS) : 0,
       fallback,
       redirecting: ctx.msg.endRedirecting,
@@ -1128,6 +1152,7 @@ export class InterviewService {
         title: page.title ? pipeText(page.title, def, answers) : undefined,
         description: page.description ? pipeText(page.description, def, answers) : undefined,
         image: page.image,
+        ...(page.section?.cover ? { section: page.section } : {}),
         questions,
       },
       answers: pageAnswers,

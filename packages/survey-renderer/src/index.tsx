@@ -54,6 +54,7 @@ export {
   useAutoAdvance,
   type AutoAdvanceSettings,
 } from './autoadvance';
+export { COVER_CSS, SectionCover } from './sections';
 
 export type DisplayQuestion = Question & {
   renderedText?: string;
@@ -2484,11 +2485,14 @@ export function PageIntro({
   title,
   description,
   image,
+  icon,
   mediaUrl = defaultMediaUrl,
 }: {
   title?: string;
   description?: string;
   image?: { id: string; alt?: string; caption?: string };
+  /** The page's own section icon (ADR 0105); else one from the topic. */
+  icon?: string;
   mediaUrl?: (id: string) => string;
 }) {
   const experience = useExperience();
@@ -2504,7 +2508,7 @@ export function PageIntro({
         ) : null}
         <div className="zx-section-band" data-testid="section-band">
           <span className="zx-section-chip" aria-hidden="true">
-            <SurveyIcon id={sectionIconFor(experience, title)} size={24} />
+            <SurveyIcon id={sectionIconFor(experience, title, icon)} size={24} />
           </span>
           <div>
             <h1 className="zx-title">{title}</h1>

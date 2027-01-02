@@ -37,7 +37,7 @@ import { newQuestion } from './newQuestion';
 import { ChangeQuestionType, type TypeLock } from './ChangeQuestionType';
 import { toPageId, toVariableName } from '@/lib/ids';
 import type { HelpKey } from '@/lib/help';
-import { AnswerIconCell, SurveyExperienceContext, useAnswerIconDesign } from './AnswerIcons';
+import { AnswerIconCell, SectionCoverEditor, SurveyExperienceContext, useAnswerIconDesign } from './AnswerIcons';
 
 /** Position number (1, 2, 3…) of question `qi` on page `pi` in the survey's current order. */
 export function questionNumbers(def: SurveyDefinition): (pi: number, qi: number) => number {
@@ -1263,6 +1263,7 @@ function PageForm({
           hint="Optional: a company logo, a product picture or any image, shown above the page title."
           testId="page-image"
         />
+        <SectionCoverEditor section={page.section} hasTitle={!!page.title?.trim()} onChange={(section) => onChange({ ...page, section })} />
       </section>
       <Optional
         label="Display condition"

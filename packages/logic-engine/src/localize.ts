@@ -38,6 +38,7 @@ export function textKeys(def: SurveyDefinition, presentation?: Pick<Presentation
     add(`page.${p.id}.title`, p.title, `Page ${p.id} title`);
     add(`page.${p.id}.description`, p.description, `Page ${p.id} description`);
     add(`page.${p.id}.image.alt`, p.image?.alt, `Page ${p.id} picture description`);
+    if (p.section?.cover) add(`page.${p.id}.section.kicker`, p.section.kicker, `Page ${p.id} section cover line`);
     for (const q of p.questions) {
       add(`q.${q.id}.text`, q.text, `${q.id} question text`);
       if (q.media) {
@@ -137,6 +138,7 @@ export function localizeDefinition(def: SurveyDefinition, lang: Language | undef
       title: tOpt(`page.${p.id}.title`, p.title),
       description: tOpt(`page.${p.id}.description`, p.description),
       ...(p.image ? { image: { ...p.image, alt: t(`page.${p.id}.image.alt`, p.image.alt) } } : {}),
+      ...(p.section ? { section: { ...p.section, kicker: tOpt(`page.${p.id}.section.kicker`, p.section.kicker) } } : {}),
       questions: p.questions.map((source) => {
         // Custom HTML is written in the source language: a translated question shows its translated text.
         const q = source.html && lang.texts[`q.${source.id}.text`]?.text.trim() ? { ...source, html: undefined } : source;

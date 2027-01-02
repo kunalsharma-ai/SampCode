@@ -1882,3 +1882,22 @@ label.field {
     flex-wrap: wrap;
   }
 }
+
+/* Brand & topic: end page for each outcome, section cover editor (ADR 0105) */
+.sc-end-variant {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border, #e2e5ec);
+  border-radius: 10px;
+}
+.sc-end-variant input,
+.sc-end-variant textarea {
+  width: 100%;
+  font-family: inherit;
+  font-size: 0.875rem;
+}
+.sc-cover-editor {
+  padding-top: 6px;
+  border-top: 1px dashed var(--border, #e2e5ec);
+}

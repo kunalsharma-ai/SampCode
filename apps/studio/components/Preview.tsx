@@ -22,6 +22,7 @@ import {
 } from '@zapx/logic-engine';
 import {
   AutoAdvanceNote,
+  SectionCover,
   readyToAutoAdvance,
   useAutoAdvance,
   ExperienceProvider,
@@ -172,6 +173,8 @@ export function Preview({
   const [step, setStep] = useState(0);
   /** Start pressed on the welcome page. */
   const [started, setStarted] = useState(false);
+  /** Section covers already shown (ADR 0105). */
+  const [covered, setCovered] = useState<ReadonlySet<string>>(new Set());
   const oneAtATime = isOneAtATime(presentation.theme);
   // Preview photos stay in this browser tab; nothing is uploaded.
   const [shots] = useState(() => new Map<string, string>());
@@ -194,6 +197,7 @@ export function Preview({
     setOutcome(null);
     setStep(0);
     setStarted(false);
+    setCovered(new Set());
   };
 
   const page = pageIndex >= 0 ? def.pages[pageIndex] : undefined;
@@ -306,6 +310,25 @@ export function Preview({
               />
               <SurveyFooter theme={presentation.theme} />
             </div>
+          ) : page && page.section?.cover && !covered.has(page.id) ? (
+            <div className="zx-card" data-testid="section-cover-card">
+              <SurveyHeader
+                theme={presentation.theme}
+                progress={def.settings.showProgress ? progressPercent(def, pageIndex, seed) : undefined}
+                progressLabel="Progress"
+              />
+              <SectionCover
+                title={page.title ? pipeText(page.title, def, answers) : undefined}
+                description={page.description ? pipeText(page.description, def, answers) : undefined}
+                image={page.image}
+                icon={page.section.icon}
+                kicker={page.section.kicker || msg.sectionKicker}
+                startLabel={msg.sectionStart}
+                onStart={() => setCovered((c) => new Set(c).add(page.id))}
+                mediaUrl={mediaUrl}
+              />
+              <SurveyFooter theme={presentation.theme} />
+            </div>
           ) : page ? (
             <form
               className="zx-card"
@@ -329,6 +352,7 @@ export function Preview({
                 title={page.title ? pipeText(page.title, def, answers) : undefined}
                 description={page.description ? pipeText(page.description, def, answers) : undefined}
                 image={page.image}
+                icon={page.section?.icon}
               />
               <SurveyPage
                 focusIndex={oneAtATime ? step : undefined}
