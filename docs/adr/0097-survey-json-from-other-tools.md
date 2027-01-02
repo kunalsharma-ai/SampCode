@@ -46,3 +46,18 @@ has no field for: zod dropped it silently, so even a fixed file would have lost 
 - AI-written survey files import with their screening, termination messages and branching working.
 - Saved surveys are always in SampCode's own form: the JSON tab shows the converted JSON after Save JSON.
 - SampCode survey JSON is unchanged by the step (no notes, same object).
+
+## Update 2027-01-02 (issue #257)
+
+- The format the importer expects is now handed to whoever writes the JSON. `SURVEY_FORMAT_GUIDE` and
+  `EXAMPLE_SURVEY` moved to `@zapx/survey-schema` (`format-guide.ts`). The AI Survey Architect's prompt uses the
+  guide, which now describes termination `message`, screeners as terminations and skip logic as `condition`s.
+  The JSON tab has **Copy format for AI tools** (guide + example, to paste into ChatGPT, Claude…) and
+  **Download example JSON**, so surveys generated elsewhere come out in SampCode's own format.
+- More shapes AI tools write: `rating`/`star_rating`/`likert` (a 1-5 scale, or a single choice when the
+  question lists its answers), `nps` (0-10 NPS scale), `yes_no`/`boolean` (single choice Yes = 1, No = 2),
+  and `display_logic`/`show_if` on questions.
+- Fix: answer labels in rules are now read from the question after its answers got codes. Before, a rule that
+  named a plain-text answer ("Yes") of an earlier question was refused as "not an answer".
+- Tests: `packages/logic-engine/src/survey-format.test.ts` (example imports with no rewrites and no logic errors,
+  screen-outs with messages, eligible respondents continue, conditional questions and pages).
