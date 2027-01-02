@@ -14,13 +14,15 @@ also runs:
 
 ## Accepted exceptions
 
-| Advisory                       | Package                         | Why accepted                                                                          | Exit                                  |
-| ------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------- |
-| GHSA-g3hv-75wg-m249 (moderate) | minimatch 3 and 5, from exceljs | Matches only exceljs's own fixed glob patterns, never user input; fixes break its API | exceljs release with archiver upgrade |
+| Advisory                                            | Package                                                            | Why accepted                                                                                                  | Exit                                       |
+| --------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| GHSA-g3hv-75wg-m249 (moderate)                      | minimatch 3 and 5, from exceljs                                    | Matches only exceljs's own fixed glob patterns, never user input; fixes break its API                         | exceljs release with archiver upgrade      |
+| GHSA-42h4-gpjh-8xhf and related (high)              | domutils 3 and css-what 6, from react-native-svg in the mobile app | They read only the app's own icons, never content from a user; the fixed versions need a new react-native-svg | react-native-svg release with css-select 7 |
+| GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 (moderate) | minimatch 10, from Expo's build tools                              | Runs on the build machine only, over the project's own files                                                  | Expo release                               |
 
 zod was upgraded to 4 in Milestone 20, which closed GHSA-mrhx-c7xc-m3w5.
 
-Floors for transitive packages (`postcss`, `sharp`, `path-to-regexp`, `multer`, `uuid`) are set as overrides
+Floors for transitive packages (`postcss`, `sharp`, `path-to-regexp`, `multer`, `uuid`, `unzipper`, `minimatch`) are set as overrides
 in `pnpm-workspace.yaml`.
 
 ## Secrets

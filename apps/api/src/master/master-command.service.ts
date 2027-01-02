@@ -201,7 +201,10 @@ export class MasterCommandService {
                 .join('\n'),
             }),
           );
-          if (Object.keys(offer.overrides).length) await admin.setOrganizationFeatures(actor, client.id, offer.overrides);
+          if (Object.keys(offer.overrides).length) {
+            const { overrides } = await admin.setOrganizationFeatures(actor, client.id, offer.overrides);
+            await tx.tenant.update({ where: { id: client.id }, data: { trialFeatures: overrides } });
+          }
           await get(AuditService).record({ ...actor, tenantId: client.id }, 'super.trial_started', 'tenant', client.id, {
             source: req.source,
             plan: offer.plan,

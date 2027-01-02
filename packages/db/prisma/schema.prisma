@@ -193,6 +193,8 @@ model Tenant {
   suspendedReason         String?
   /// Super admin: per-organization feature changes on top of the plan, {web: {key: bool}, mobile: {key: bool}}.
   featureOverrides        Json            @default("{}")
+  /// The feature changes above that came only with a free trial, in the same form. They go when the trial ends.
+  trialFeatures           Json            @default("{}")
   /// Super admin: private notes about the organization (contract, contact, ...).
   adminNotes              String          @default("")
   createdAt               DateTime        @default(now())

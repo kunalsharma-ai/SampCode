@@ -213,6 +213,7 @@ describe('starting a trial', () => {
     expect(t!.subscriptionEndsAt!.toISOString()).toBe(r.endsAt);
     expect(Math.round((Date.parse(r.endsAt!) - Date.now()) / 86_400_000)).toBe(21);
     expect(t!.featureOverrides).toEqual({ web: { analysis: true, reports: false }, mobile: { analysis: true } });
+    expect(t!.trialFeatures).toEqual(t!.featureOverrides); // These go when the trial ends.
     expect(t!.adminNotes).toContain('Sampledge website');
     const log = await prisma.auditEvent.findFirstOrThrow({ where: { tenantId: t!.id, action: 'super.trial_started' } });
     expect(log.data).toMatchObject({ source: 'Sampledge website', viaConsole: 'Master Console: Master Admin' });
