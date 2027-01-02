@@ -455,6 +455,20 @@ describe('when a trial ends', () => {
     expect(await read(stopped.tenantId)).toMatchObject({ plan: 'free', subscriptionStatus: 'active' });
   });
 
+  it('is complete where there is no super admin to tell', async () => {
+    const admins = await prisma.user.findMany({ where: { superAdmin: true, disabledAt: null }, select: { id: true } });
+    const where = { id: { in: admins.map((u) => u.id) } };
+    const o = await trial('trialnobody');
+    await prisma.user.updateMany({ where, data: { disabledAt: new Date() } });
+    try {
+      await sweep();
+    } finally {
+      await prisma.user.updateMany({ where, data: { disabledAt: null } });
+    }
+    expect(await read(o.tenantId)).toMatchObject({ plan: 'free' });
+    expect(await prisma.platformAutomationRun.findFirstOrThrow({ where: { tenantId: o.tenantId } })).toMatchObject({ outcome: 'ok' });
+  });
+
   it('reads organizations saved before this existed', async () => {
     const o = await trial('trialolder');
     await prisma.$runCommandRaw({ update: 'Tenant', updates: [{ q: { _id: o.tenantId }, u: { $unset: { trialFeatures: '' } } }] });

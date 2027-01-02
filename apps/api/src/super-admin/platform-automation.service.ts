@@ -274,6 +274,8 @@ export class PlatformAutomationService implements OnModuleInit, OnModuleDestroy 
           where: { superAdmin: true, disabledAt: null },
           select: { id: true, tenantId: true },
         });
+        // The database refuses an empty list, and nobody to tell is no fault of the rule.
+        if (!admins.length) return { type: a.type, ok: true, detail: 'No super admin to notify' };
         const body = fill(a.message || '{organization}: automation rule matched.', m.vars);
         await this.prisma.notification.createMany({
           data: admins.map((u) => ({
