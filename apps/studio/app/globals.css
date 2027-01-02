@@ -1162,3 +1162,40 @@ table.xtab tr.mean-row td {
 [data-q-scheme='dark'] .sa-logo .sa-on-light {
   display: none;
 }
+
+/* Page not found (app/not-found.tsx) */
+.sx-404 {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+}
+.sx-404-code {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: #3f5bd8;
+  margin: 8px 0 0;
+}
+.sx-404 h1 {
+  font-size: 28px;
+  margin: 0;
+}
+.sx-404 p {
+  margin: 0;
+  color: #5a6478;
+}
+.sx-404 nav {
+  display: flex;
+  gap: 16px;
+  margin-top: 12px;
+}
+.sx-404 nav a {
+  color: #3f5bd8;
+  font-weight: 600;
+}

@@ -1548,6 +1548,35 @@ button.au-auth-help-btn {
   gap: 6px;
   margin: 0;
 }
+/* Kunal 2027-01-02: film + website links under the brand story (in flow, wrap on small screens). */
+.au-auth-film {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.au-auth-film-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--q-border, rgba(0, 0, 0, 0.12));
+  background: var(--q-surface, #fff);
+  color: var(--q-text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    transform 0.2s;
+}
+.au-auth-film-btn:hover {
+  border-color: var(--q-accent);
+  transform: translateY(-1px);
+}
 
 /* Form card */
 .au-auth-form {

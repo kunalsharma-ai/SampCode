@@ -7,6 +7,7 @@ import { ErrorNote } from '@/components/Shell';
 import { AuthBrand, AuthFrame } from '@/components/neon/AuthFrame';
 import { AuthField, EMAIL_RE, passwordStrength, type FieldState } from '@/components/neon/AuthField';
 import { markIntroPending } from '@/components/neon/WelcomeIntro';
+import { IntroGate } from '@/components/showcase/IntroGate';
 
 type Mode = 'login' | 'register';
 type Key = 'email' | 'password' | 'name' | 'organization' | 'confirm';
@@ -269,6 +270,8 @@ export default function LoginPage() {
     // No Suspense boundary: the form is sent with the page and hydrated in one pass, so a quick click never
     // leaves a second, hidden copy of the form behind (seen in end-to-end runs with a streamed boundary).
     <AuthFrame>
+      {/* The opening greeting: a short brand film once per browser (shared with the website). */}
+      <IntroGate />
       <LoginForm />
     </AuthFrame>
   );

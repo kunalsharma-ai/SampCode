@@ -140,6 +140,7 @@ import {
   superAdminControllerRoutes,
 } from './super-admin/super-admin.controller';
 import { SuperAdminService } from './super-admin/super-admin.service';
+import { WebsiteSeoService, websiteSeoRoutes } from './website/website-seo';
 import { SurveysController, surveysControllerRoutes } from './surveys/surveys.controller';
 import { SurveysService } from './surveys/surveys.service';
 import { Supply360Service } from './supply360/supply360.service';
@@ -325,6 +326,7 @@ export const PROVIDERS: Array<[Token, Factory]> = [
       ),
   ],
   [GovernanceService, (get) => new GovernanceService(get(PrismaService), get(AuditService), get(CaptureService))],
+  [WebsiteSeoService, (get) => new WebsiteSeoService(get(PrismaService), get(AuditService))],
   [
     SuperAdminService,
     (get) =>
@@ -526,6 +528,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => governanceControllerRoutes(r, get(GovernanceController), kit),
   (r, get, kit) => entitlementsControllerRoutes(r, get(EntitlementsController), kit),
   (r, get, kit) => superAdminControllerRoutes(r, get(SuperAdminController), kit),
+  (r, get, kit) => websiteSeoRoutes(r, get(WebsiteSeoService), kit),
   (r, get, kit) => sampleonControllerRoutes(r, get(SampleonController), kit),
   (r, get, kit) => integrationsControllerRoutes(r, get(IntegrationsController), kit),
   (r, get, kit) => vendorApiControllerRoutes(r, get(VendorApiController), kit),
