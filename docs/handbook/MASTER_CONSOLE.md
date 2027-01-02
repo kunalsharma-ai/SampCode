@@ -45,17 +45,35 @@ switched on there.
 - **When a trial ends**, SampCode does nothing by itself: the client can go on until someone changes that. Switch on the
   ready-made rule "Move to Free when a trial ends" under **Automation** in the SampCode Console, or add one that suspends them.
 - Do not use the ready-made rule "New organizations start a 14-day trial" together with this: it would add 14 days to these trials.
-## Sign-in through your own OpenID Connect server
 
-Why it is built this way: [ADR 0103](../adr/0103-platform-oidc.md). Set it up in the SampCode Console under **Client sign-in**, or in
-the Master Console on SampCode's page. Both show the same settings.
+## Plans, features and prices
 
-1. On the OpenID Connect server, add a confidential client for SampCode with the return address
-   `https://<studio address>/api/auth/oidc/callback`. The ID token must carry `email` and `email_verified`.
-2. Enter the server address, client ID and secret, and the buttons. The provider name of a button goes to the server as
-   `kc_idp_hint`, so that it opens that provider directly.
-3. Choose what happens with someone who has no account. Creating accounts needs `ALLOW_SIGNUP=true`, as the ordinary sign-up does.
-4. Save, then check the connection.
+The Master Console changes SampCode's own plans; the Super admin page changes the same ones. Nothing has to be switched on for it.
+
+- A change of features or limits counts at once for every client on the plan. A new price counts for clients who subscribe later.
+- A new plan starts hidden. Switch on "public" to show it. A plan that is hidden or not active cannot be chosen by clients; whoever has
+  it keeps it.
+- **With Stripe on**, a new price is made in Stripe first. If Stripe refuses, nothing is saved and the reason is shown. A restricted
+  Stripe key needs permission to write prices and products.
+- When you switch Stripe on, save the price of each plan once. Until then it shows "Contact sales".
+- The feature "Settings" includes the page Plan & billing. Without it a client cannot change plan themselves.
+
+## One Sampledge account
+
+Why it is built this way: [ADR 0103](../adr/0103-platform-oidc.md). The identity server and the clients in it are set up from the Master
+Console, which can connect SampCode by itself. The same settings are in the SampCode Console under **Client sign-in**.
+
+1. The identity server needs SampCode's addresses: return address `https://<studio address>/api/auth/oidc/callback`, sign-in from the
+   website `https://<studio address>/api/auth/oidc/start`, back-channel logout
+   `https://<studio address>/api/auth/oidc/backchannel-logout`, and after signing out `https://<studio address>/login`. They follow from
+   `STUDIO_URL`, which must be the address people really use.
+2. Switch sign-in on and check the connection. The sign-in page then shows the button beside SampCode's own sign-in.
+3. Once the Sampledge website is live, set `SAMPLEDGE_WEBSITE_URL` in `environment/api.env`. "Create an account" then leads there.
+
+People with a SampCode account link it once: with their SampCode password when they first arrive, or under **My account**. Their password
+keeps working. Nobody gets an account by signing in; registration is on the Sampledge website.
+
+Super admins and the operating organization always use SampCode's own sign-in.
 
 ## What stays in the SampCode Console
 

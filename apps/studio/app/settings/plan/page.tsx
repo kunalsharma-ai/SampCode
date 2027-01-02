@@ -54,6 +54,9 @@ interface PlanRow {
   priceCents: number;
   currency: string;
   interval: string;
+  free: boolean;
+  /** Shown instead of the price when filled in. */
+  priceText: string;
   limits: Limits;
   webFeatures: number;
   mobileFeatures: number;
@@ -135,10 +138,11 @@ function money(cents: number, currency: string) {
   }
 }
 
-/** The price as the super admin set it in the console (display only; Stripe shows the real price before paying). */
+/** What Stripe charges, when clients pay online; otherwise the price set in the console. */
 function price(p: PlanRow) {
+  if (p.priceText && !p.current) return p.priceText;
   if (p.priceCents > 0) return `${money(p.priceCents, p.currency)} / ${p.interval}`;
-  return p.code === 'free' ? 'Free' : 'Price on request';
+  return p.free ? 'Free' : 'Price on request';
 }
 
 const num = (n: number | null) => (n === null ? 'Unlimited' : n.toLocaleString());

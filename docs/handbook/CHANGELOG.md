@@ -18,13 +18,17 @@ release. SampCode (called ZAPX until 2026-11-06) has no version numbers or git t
 - The `smtp` integration takes an optional sender address and reply address.
 - Free trials that the Master Samp Console starts for visitors of the Sampledge website, and what they include
   ([how](MASTER_CONSOLE.md#free-trials-from-the-sampledge-website)).
-- "Continue with ..." on the sign-in page through the company's own OpenID Connect server, and new organizations that start there. Off
-  until it is set up under Console > Client sign-in or in the Master Console ([ADR 0103](../adr/0103-platform-oidc.md)).
+- Sign-in with one Sampledge account, at SampCode's own address and from the Sampledge website. Existing accounts are linked by their
+  owner and keep their password. Off until it is set up ([ADR 0103](../adr/0103-platform-oidc.md)).
+- Plans, features and prices can be changed from the Master Samp Console and show on the public page within a minute
+  ([ADR 0104](../adr/0104-plans-from-the-master-console.md)). Plans can be hidden, recommended, and have selling points.
 
 ### Changed
 
 - People who sign up, and organizations registered with a generated password, now get an email with the sign-in address when email is
   set up. The switch is under Console > Email.
+- With Stripe on, saving a plan's price makes it in Stripe, and no page shows a price that Stripe does not charge. Plans with any code
+  can be bought, not only the built-in four. The field "Plan prices" of the Stripe integration is optional.
 
 ## samp-code gateway (PRs #85 and #84, merged 2026-12-05; renamed from samp-intel-ai 2026-12-07)
 

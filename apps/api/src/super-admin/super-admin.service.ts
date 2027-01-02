@@ -11,13 +11,17 @@ import { type PasswordResetService } from '../auth/password-reset.service';
 import { type IntegrationSettingsService } from '../platform/integration-settings.service';
 import type { AuthUser, RoleName } from '../auth/auth.types';
 import { type PlanCatalogService, readLimits } from './plan-catalog.service';
-import { readPlanRequest } from '../plans/plan-billing.service';
+import { type BillingService } from '../plans/billing.service';
+import { isFree, readPlanRequest } from '../plans/plan-billing.service';
 import { type EntitlementsService } from './entitlements.service';
 import { FEATURES, SURFACES, isFeatureKey, readOverrides, resolveEntitlements, type Overrides, type Surface } from './features';
 import type { CreateOrgInput, CreateUserInput, OrgPatch, PlanInput, UserPatch, ActivityQuery } from './super-admin.schemas';
 import { assertCurrentPassword } from '../auth/confirm-password';
 
 const DAY = 86_400_000;
+
+const priceLabel = (p: { priceCents: number; currency: string; interval: string }) =>
+  p.priceCents ? `${p.currency} ${(p.priceCents / 100).toFixed(2)} a ${p.interval}` : 'none';
 
 interface ListPart {
   skip: number;
@@ -36,6 +40,7 @@ export class SuperAdminService {
     private readonly integrations: IntegrationSettingsService,
     private readonly entitlements: EntitlementsService,
     private readonly invitations: ClientInvitationService,
+    private readonly billing: BillingService,
   ) {}
 
   private record(
@@ -94,7 +99,17 @@ export class SuperAdminService {
       this.prisma.tenant.groupBy({ by: ['plan'], _count: { _all: true } }),
     ]);
     const used = new Map(counts.map((c) => [c.plan, c._count._all]));
-    return rows.map((r) => ({ ...r, limits: readLimits(r.limits), organizations: used.get(r.code) ?? 0 }));
+    return Promise.all(
+      rows.map(async ({ stripePriceId: _id, stripeMapped: _mapped, stripePrices: _prices, ...r }, i) => ({
+        ...r,
+        limits: readLimits(r.limits),
+        organizations: used.get(r.code) ?? 0,
+        free: isFree(r),
+        /** What visitors see: with Stripe on, only what Stripe charges. */
+        shownPrice: await this.billing.shownPrice(rows[i]!),
+        paidOnline: this.billing.enabled(),
+      })),
+    );
   }
 
   private planData(input: PlanInput) {
@@ -109,22 +124,40 @@ export class SuperAdminService {
       mobileFeatures: input.mobileFeatures.filter((k) => FEATURES.find((f) => f.key === k)?.surfaces.includes('mobile')),
       active: input.active ?? true,
       sortOrder: input.sortOrder ?? 0,
+      ...(input.free === undefined ? {} : { free: input.free }),
+      ...(input.priceText === undefined ? {} : { priceText: input.priceText }),
+      ...(input.points ? { points: input.points } : {}),
+      ...(input.highlighted === undefined ? {} : { highlighted: input.highlighted }),
+      ...(input.public === undefined ? {} : { public: input.public }),
     };
   }
 
   async createPlan(actor: AuthUser, input: PlanInput & { code: string }) {
     if (await this.prisma.subscriptionPlan.findUnique({ where: { code: input.code } }))
       throw new ConflictException('A plan with this code already exists');
-    const plan = await this.prisma.subscriptionPlan.create({ data: { code: input.code, ...this.planData(input) } });
+    const data = this.planData(input);
+    const stripe = await this.billing.charge(null, { code: input.code, ...data }, true);
+    const plan = await this.prisma.subscriptionPlan.create({ data: { code: input.code, ...data, ...stripe } });
     await this.catalog.refresh();
     await this.record(actor, actor.tenantId, 'super.plan_created', 'plan', plan.code, { name: plan.name });
     return plan;
   }
 
-  async updatePlan(actor: AuthUser, code: string, input: PlanInput) {
+  /** With `ifUnchangedSince`, a newer change by someone else is never overwritten. */
+  async updatePlan(actor: AuthUser, code: string, input: PlanInput, ifUnchangedSince?: Date) {
     const before = await this.prisma.subscriptionPlan.findUnique({ where: { code } });
     if (!before) throw new NotFoundException('Plan not found');
-    const plan = await this.prisma.subscriptionPlan.update({ where: { code }, data: this.planData(input) });
+    const data = this.planData(input);
+    // Asking Stripe can note the price with the plan, which is not a change by someone else.
+    const stripe = await this.billing.charge(before, { code, ...data }, !!input.sellOnline);
+    if (ifUnchangedSince) {
+      const { count } = await this.prisma.subscriptionPlan.updateMany({
+        where: { code, updatedAt: ifUnchangedSince },
+        data: { ...data, ...stripe },
+      });
+      if (!count) throw new ConflictException('Someone else changed this plan');
+    } else await this.prisma.subscriptionPlan.update({ where: { code }, data: { ...data, ...stripe } });
+    const plan = await this.prisma.subscriptionPlan.findUniqueOrThrow({ where: { code } });
     await this.catalog.refresh();
     const added = (a: string[], b: string[]) => b.filter((k) => !a.includes(k));
     await this.record(actor, actor.tenantId, 'super.plan_updated', 'plan', code, {
@@ -132,9 +165,21 @@ export class SuperAdminService {
       webRemoved: added(plan.webFeatures, before.webFeatures),
       mobileAdded: added(before.mobileFeatures, plan.mobileFeatures),
       mobileRemoved: added(plan.mobileFeatures, before.mobileFeatures),
+      ...(before.priceCents !== plan.priceCents || before.currency !== plan.currency || before.interval !== plan.interval
+        ? { priceFrom: priceLabel(before), priceTo: priceLabel(plan) }
+        : {}),
     });
     this.entitlements.changed();
     return plan;
+  }
+
+  /** The order of every plan, as on the websites. */
+  async orderPlans(actor: AuthUser, codes: string[]) {
+    await this.prisma.$transaction(
+      codes.map((code, sortOrder) => this.prisma.subscriptionPlan.update({ where: { code }, data: { sortOrder } })),
+    );
+    await this.catalog.refresh();
+    await this.record(actor, actor.tenantId, 'super.plans_ordered', 'plan', codes[0] ?? '', { order: codes });
   }
 
   async deletePlan(actor: AuthUser, code: string) {

@@ -90,7 +90,9 @@ export class TrialOfferService {
   }
 
   async save(actor: AuthUser, { baseVersion, settings }: z.infer<typeof trialSaveSchema>): Promise<TrialSaveResult> {
-    const [now, { row, plans, chosen }] = [await this.status(), await this.offer()];
+    // The row first: a change that lands in between then makes the version differ.
+    const { row, plans, chosen } = await this.offer();
+    const now = await this.status();
     const changed = 'Someone else changed the free trial. Look at the new settings and try again.';
     const conflict = async () => ({ outcome: 'conflict' as const, message: changed, status: await this.status() });
     if (baseVersion !== now.version) return conflict();

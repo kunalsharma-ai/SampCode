@@ -14,6 +14,7 @@ import { z } from 'zod';
 import type { Prisma } from '@zapx/db';
 import type { AuthUser } from '../auth/auth.types';
 import type { AuditService } from '../common/audit.service';
+import type { BillingService } from '../plans/billing.service';
 import type { PrismaService } from '../common/prisma.service';
 import { parseBody } from '../common/validation';
 import type { RouteKit } from '../http/routes';
@@ -99,6 +100,7 @@ export class WebsiteSeoService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly billing: BillingService,
   ) {}
 
   async get(): Promise<{ settings: WebsiteSeo; updatedAt: string | null }> {
@@ -113,7 +115,7 @@ export class WebsiteSeoService {
   private plansCache: { at: number; value: Awaited<ReturnType<typeof publicPlans>> } | null = null;
   async plans() {
     if (this.plansCache && Date.now() - this.plansCache.at < WebsiteSeoService.TTL_MS) return this.plansCache.value;
-    const value = await publicPlans(this.prisma);
+    const value = await publicPlans(this.prisma, this.billing);
     this.plansCache = { at: Date.now(), value };
     return value;
   }
@@ -140,8 +142,11 @@ export class WebsiteSeoService {
  * description, display price (priceCents 0 = no public price, shown as "Contact sales"), limits and the labels of
  * the web features the plan includes. Nothing about organizations or usage.
  */
-export async function publicPlans(prisma: PrismaService) {
-  const rows = await prisma.subscriptionPlan.findMany({ where: { active: true }, orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }] });
+export async function publicPlans(prisma: PrismaService, billing: BillingService) {
+  const saved = await prisma.subscriptionPlan.findMany({ where: { active: true }, orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }] });
+  const rows = await Promise.all(
+    saved.filter((p) => p.public).map(async (p) => ({ ...p, priceCents: 0, ...(await billing.shownPrice(p)) })),
+  );
   const labels = new Map(FEATURES.map((f) => [f.key, f.label]));
   const allWeb = FEATURES.filter((f) => f.surfaces.includes('web')).length;
   return {

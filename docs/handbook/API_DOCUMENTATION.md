@@ -906,7 +906,9 @@ for every signed-in member, the rest are under `/api/super`:
   `health`, and the same routes as `/api/super/*`, the support inbox and the platform integrations. Each route names the
   permission it needs in [`console.routes.ts`](../../apps/api/src/console/console.routes.ts). Changes need the header
   `x-zapx-csrf: 1`.
-- `/api/auth/oidc/*`: sign-in through the company's own OpenID Connect server ([ADR 0103](../adr/0103-platform-oidc.md)). Public:
-  `options`, `start`, `callback`, `pending`, `link`, `create`. The settings are at `/api/console/oidc`.
+- `/api/auth/oidc/*`: sign-in with the Sampledge account ([ADR 0103](../adr/0103-platform-oidc.md)). Public: `options`, `start`,
+  `callback`, `pending`, `link`, `invitation`, `backchannel-logout`. Signed in: `account`, `connect`, `disconnect`. The settings are at
+  `/api/console/oidc`.
+- `GET /api/public/plan-catalogue`: the plans for the public page ([ADR 0104](../adr/0104-plans-from-the-master-console.md)). Public.
 - `POST /api/super/console`: a super admin sets up the first owner.
 - `/api/master/v1/*`: for the Master Samp Console only, signed requests, see [MASTER_CONSOLE.md](MASTER_CONSOLE.md).

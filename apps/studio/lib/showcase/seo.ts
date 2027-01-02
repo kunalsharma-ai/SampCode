@@ -1,8 +1,9 @@
 /**
  * Server-side reads for the public website: the search settings the super admin keeps (Super admin > Website &
  * SEO, GET /api/public/website-seo) merged with the defaults in content.ts, and the plan catalogue for the pricing
- * section (GET /api/public/plans). Both are cached by Next.js for five minutes and fall back quietly (defaults,
- * no plans) when the API cannot be reached, for example while the studio is being built.
+ * section (GET /api/public/plan-catalogue). The settings are cached by Next.js for five minutes, the plans for some
+ * seconds, so a changed price shows within a minute. Both fall back quietly (defaults, no plans) when the API cannot
+ * be reached, for example while the studio is being built.
  */
 import { SEO_DEFAULTS } from './content';
 
@@ -29,31 +30,34 @@ export interface StoredSeo {
   pages?: { whySampcode?: PageSeo; login?: PageSeo };
 }
 
+/** GET /api/public/plan-catalogue: the same shape and the same plans as on the Sampledge website. */
 export interface PublicPlan {
-  code: string;
+  key: string;
   name: string;
-  description: string;
-  priceCents: number;
-  currency: string;
-  interval: string;
-  limits: {
-    seats: number | null;
-    interviewers: number | null;
-    liveSurveys: number | null;
-    completesPerMonth: number | null;
-    sso: boolean;
-    scim: boolean;
-  };
-  features: string[];
+  text: string;
+  /** When filled in, shown instead of the prices. */
+  priceText: string;
+  /** `amount` is before tax and for the whole period. 0 is free; no price at all is "contact sales". */
+  prices: Array<{ currency: string; every: 'month' | 'quarter' | 'year'; amount: number }>;
+  highlighted: boolean;
+  /** The same ones in the same order in every plan. */
+  features: Array<{ name: string; text: string; group: string | null; included: boolean }>;
+  /** Null is "no limit". */
+  limits: Array<{ name: string; unit: string; value: number | null }>;
+  points: string[];
 }
 export interface PublicPlans {
-  totalFeatures: number;
+  /** False: free of charge, so there are no plans to show. */
+  subscriptions: boolean;
+  per: string;
+  currencies: string[];
   plans: PublicPlan[];
 }
 
-async function getJson<T>(path: string): Promise<T | null> {
+async function getJson<T>(path: string, cached = true): Promise<T | null> {
   try {
-    const res = await fetch(`${API}${path}`, { next: { revalidate: REVALIDATE }, signal: AbortSignal.timeout(2500) });
+    const keep = cached ? { next: { revalidate: REVALIDATE } } : { cache: 'no-store' as const };
+    const res = await fetch(`${API}${path}`, { ...keep, signal: AbortSignal.timeout(2500) });
     return res.ok ? ((await res.json()) as T) : null;
   } catch {
     return null;
@@ -105,7 +109,13 @@ export async function getWebsiteSeo(): Promise<WebsiteSeo> {
   };
 }
 
+/** Not Next.js' own cache: after a quiet hour that one would show the next visitor an old price once more. */
+const PLANS_MS = 15_000;
+let plans: { at: number; value: PublicPlans } | null = null;
 export async function getPublicPlans(): Promise<PublicPlans | null> {
-  const data = await getJson<PublicPlans>('/api/public/plans');
-  return data && Array.isArray(data.plans) ? data : null;
+  if (plans && Date.now() - plans.at < PLANS_MS) return plans.value;
+  const data = await getJson<PublicPlans>('/api/public/plan-catalogue', false);
+  // Never an old price: when the plans cannot be read, the page says so.
+  plans = data && Array.isArray(data.plans) ? { at: Date.now(), value: data } : null;
+  return plans?.value ?? null;
 }

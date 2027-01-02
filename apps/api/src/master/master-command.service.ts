@@ -7,6 +7,7 @@ import { PrismaService } from '../common/prisma.service';
 import { emailProvider } from '../distribution/mailer';
 import { ForbiddenException, HttpException } from '../http/errors';
 import { ClientInvitationService } from '../platform/client-invitation.service';
+import { BillingService } from '../plans/billing.service';
 import { PlatformOidcService } from '../platform/platform-oidc.service';
 import { AuditService } from '../common/audit.service';
 import { EntitlementsService } from '../super-admin/entitlements.service';
@@ -115,6 +116,13 @@ class HeldInvitations extends ClientInvitationService {
   }
 }
 
+/** A preview makes nothing in Stripe. */
+class PreviewBilling extends BillingService {
+  protected override async createPrice() {
+    return { id: 'preview' };
+  }
+}
+
 /** Previews and makes the changes asked for by the Master Samp Console. See commands.ts for what they are. */
 export class MasterCommandService {
   constructor(
@@ -139,7 +147,7 @@ export class MasterCommandService {
   }
 
   /** SampCode's own services inside one transaction. Emails are held back, for after it is saved. */
-  private async inside(tx: Prisma.TransactionClient) {
+  private async inside(tx: Prisma.TransactionClient, preview = false) {
     const db = joined(this.prisma, tx);
     const resets = new HeldResets(db, this.live(PasswordResetService));
     const invitations = new HeldInvitations(db, resets, new AuditService(db));
@@ -147,6 +155,7 @@ export class MasterCommandService {
       [PrismaService, db],
       [PasswordResetService, resets],
       [ClientInvitationService, invitations],
+      ...(preview ? [[BillingService, new PreviewBilling(db, new AuditService(db))] as [Token, unknown]] : []),
     ]);
     await get(PlanCatalogService).refresh();
     return {
@@ -229,7 +238,7 @@ export class MasterCommandService {
         // The same request may have been saved while this one waited.
         const earlier = ask.mode === 'execute' ? await tx.masterCommand.findUnique({ where: { id: ask.id } }) : null;
         if (earlier) return earlier.result as unknown as CommandResult;
-        const { get, emails } = await this.inside(tx);
+        const { get, emails } = await this.inside(tx, ask.mode === 'preview');
         const { target } = command.def;
         const before = target ? await get(MasterService).find(target, ask.targetId) : null;
         const stop = check(command, ask, before);

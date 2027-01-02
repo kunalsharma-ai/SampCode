@@ -1536,6 +1536,63 @@ html:has(.sx) {
 .sx-price-cta .sx-btn {
   width: 100%;
 }
+.sx-price.is-highlighted {
+  border: 2px solid var(--sx-blue);
+}
+.sx-price-flag {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--sx-blue);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.sx-compare {
+  margin-top: 28px;
+  background: var(--sx-card);
+  border: 1px solid var(--sx-line);
+  border-radius: var(--sx-radius);
+}
+.sx-compare summary {
+  padding: 18px 24px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sx-compare-scroll {
+  overflow-x: auto;
+}
+.sx-compare table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.sx-compare th,
+.sx-compare td {
+  padding: 9px 24px;
+  border-top: 1px solid var(--sx-line);
+  text-align: center;
+  white-space: nowrap;
+}
+.sx-compare th:first-child {
+  text-align: left;
+  font-weight: 400;
+}
+.sx-compare thead th:first-child,
+.sx-compare .sx-compare-group th {
+  font-weight: 600;
+}
+.sx-compare .sx-compare-group th {
+  color: var(--sx-blue);
+  padding-top: 18px;
+}
+.sx-compare td svg {
+  color: var(--sx-teal);
+  vertical-align: middle;
+}
+.sx-compare td svg[aria-label='Not included'] {
+  color: var(--sx-muted);
+}
 .sx-price-note {
   margin-top: 24px;
   text-align: center;

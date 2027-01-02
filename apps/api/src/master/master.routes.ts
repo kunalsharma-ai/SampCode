@@ -7,6 +7,7 @@ import type { RouteKit } from '../http/routes';
 import { emailSaveSchema, emailTestSchema, type PlatformEmailService } from '../platform/platform-email.service';
 import type { TrialOfferService } from '../platform/trial-offer.service';
 import type { IdentityService } from '../auth/identity.service';
+import type { PlanOfferService } from '../plans/plan-offer.service';
 import type { PlatformOidcService } from '../platform/platform-oidc.service';
 import {
   CONNECTION_SCOPE,
@@ -17,6 +18,8 @@ import {
   manifest,
   OIDC_READ,
   OIDC_WRITE,
+  PLANS_READ,
+  PLANS_WRITE,
   STATS_SCOPE,
   TRIAL,
   IDENTITY_READ,
@@ -27,6 +30,7 @@ import {
   identityStateSchema,
   launchRequestSchema,
   oidcSaveSchema,
+  plansSaveSchema,
   trialSaveSchema,
   trialStartSchema,
 } from './contract';
@@ -50,6 +54,7 @@ export function masterRoutes(
   commands: MasterCommandService,
   email: PlatformEmailService,
   trial: TrialOfferService,
+  plans: PlanOfferService,
   oidc: PlatformOidcService,
   identity: IdentityService,
   consoleAuth: ConsoleAuthService,
@@ -97,6 +102,11 @@ export function masterRoutes(
   );
   on('post', 'trial/start', TRIAL.startScope, async (req) =>
     commands.startTrial(await svc.actor(req.masterClaims!), parseBody(trialStartSchema, req.body)),
+  );
+
+  get('plan-catalogue', PLANS_READ, () => plans.status());
+  on('post', 'plan-catalogue', PLANS_WRITE, async (req) =>
+    plans.save(await svc.actor(req.masterClaims!), parseBody(plansSaveSchema, req.body)),
   );
 
   get('oidc', OIDC_READ, () => oidc.status());

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { emailOfferSchema } from './email';
 import { identityOfferSchema } from './identity';
 import { launchOfferSchema } from './launch';
+import { plansOfferSchema } from './plans';
 import { trialOfferSchema } from './trial';
 import { oidcOfferSchema } from './oidc';
 
@@ -40,7 +41,7 @@ export const RESOURCES = [
 ] as const;
 export type Resource = string;
 /** Names under /master/v1 that are not lists. */
-const RESERVED = ['manifest', 'health', 'stats', 'commands', 'email', 'events', 'identity', 'launch', 'oidc', 'trial'];
+const RESERVED = ['manifest', 'health', 'stats', 'commands', 'email', 'events', 'identity', 'launch', 'oidc', 'plan-catalogue', 'trial'];
 export const resourceKey = z
   .string()
   .regex(/^[a-z][a-z0-9-]{0,39}$/)
@@ -140,6 +141,7 @@ export const manifestSchema = z
     trial: trialOfferSchema.optional(),
     oidc: oidcOfferSchema.optional(),
     identity: identityOfferSchema.optional(),
+    plans: plansOfferSchema.optional(),
   })
   .superRefine((m, ctx) => {
     const scopes = new Map(m.scopes.map((s) => [s.key, s]));
@@ -156,6 +158,8 @@ export const manifestSchema = z
     needs('Email', m.email?.writeScope, 'write', 'settings');
     needs('OIDC sign-in', m.oidc?.readScope, 'read', 'settings');
     needs('OIDC sign-in', m.oidc?.writeScope, 'write', 'settings');
+    needs('Plans', m.plans?.readScope, 'read', 'plans');
+    needs('Plans', m.plans?.writeScope, 'write', 'plans');
     needs('Free trials', m.trial?.readScope, 'read', 'subscriptions');
     needs('Free trials', m.trial?.writeScope, 'write', 'subscriptions');
     needs('Free trials', m.trial?.startScope, 'write', 'clients');
@@ -306,5 +310,6 @@ export * from './identity';
 export * from './launch';
 export * from './oidc';
 export * from './params';
+export * from './plans';
 export * from './signing';
 export * from './trial';

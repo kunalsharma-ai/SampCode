@@ -7,7 +7,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { type PlanCatalogService, readLimits } from '../super-admin/plan-catalog.service';
 import { type BillingService } from './billing.service';
 import { type PlanService } from './plan.service';
-import { isPlanCode, monthStart, type PlanLimits } from './plans';
+import { monthStart, type PlanLimits } from './plans';
 
 /** Stripe statuses that mean the organization is paying (or trialling) for a plan now. */
 const PAID_STATUSES = new Set(['active', 'trialing', 'past_due']);
@@ -78,6 +78,9 @@ export function usageIssues(limits: PlanLimits, usage: Usage) {
  */
 export const paysOnline = (t: { billingSubscriptionId: string | null; billingStatus: string | null }) =>
   !!t.billingSubscriptionId && !['canceled', 'incomplete_expired'].includes(t.billingStatus ?? '');
+
+/** No price, and nothing to ask for: the plan costs nothing. */
+export const isFree = (p: { code: string; priceCents: number; free: boolean | null }) => !p.priceCents && (p.free ?? p.code === 'free');
 
 interface PlanRequest {
   plan: string;
@@ -163,7 +166,7 @@ export class PlanBillingService {
   /** Plans offered to organizations (active ones), plus the current plan even when it is no longer offered. */
   private async catalogRows(current: string) {
     const rows = await this.prisma.subscriptionPlan.findMany({ orderBy: [{ sortOrder: 'asc' }, { priceCents: 'asc' }, { code: 'asc' }] });
-    const list = rows.filter((r) => r.active || r.code === current);
+    const list = rows.filter((r) => (r.active && r.public) || r.code === current);
     if (!list.some((r) => r.code === current)) {
       // A built-in plan that was never saved (or a removed code): shown from the code catalog.
       const p = this.catalog.get(current);
@@ -172,6 +175,14 @@ export class PlanBillingService {
         name: p.name,
         description: '',
         priceCents: 0,
+        free: null,
+        priceText: '',
+        points: [],
+        highlighted: false,
+        public: false,
+        stripePriceId: null,
+        stripeMapped: null,
+        stripePrices: {},
         currency: 'USD',
         interval: 'month',
         limits: p.limits as unknown as Prisma.JsonValue,
@@ -190,21 +201,26 @@ export class PlanBillingService {
     const t = await this.prisma.tenant.findUniqueOrThrow({ where: { id: user.tenantId } });
     const [rows, usage] = await Promise.all([this.catalogRows(t.plan), this.usage(user.tenantId)]);
     const billingOn = this.billing.enabled();
-    const prices = billingOn ? this.billing.prices() : {};
     const currentIndex = rows.findIndex((r) => r.code === t.plan);
     const paying = billingOn && !!t.billingSubscriptionId && PAID_STATUSES.has(t.billingStatus ?? '');
     const fallback = integration('stripe').values.fallbackPlan || 'free';
+    const shown = await Promise.all(
+      rows.map((r) => (r.code === t.plan && paying ? this.billing.paidPrice(r, t.billingPriceId) : this.billing.shownPrice(r))),
+    );
     const plans = rows.map((r, i) => {
       const limits = readLimits(r.limits);
-      const buyable = billingOn && isPlanCode(r.code) && !!prices[r.code];
+      const buyable = !!this.billing.priceId(r);
       const { blockers, warnings } = usageIssues(limits, usage);
       return {
         code: r.code,
         name: r.name,
         description: r.description,
-        priceCents: r.priceCents,
-        currency: r.currency,
-        interval: r.interval,
+        // Only what Stripe charges, when clients pay online. 0: free of charge, or agreed with the client.
+        priceCents: shown[i]?.priceCents ?? 0,
+        currency: shown[i]?.currency ?? r.currency,
+        interval: shown[i]?.interval ?? r.interval,
+        free: isFree(r),
+        priceText: r.priceText,
         limits,
         webFeatures: r.webFeatures.length,
         mobileFeatures: r.mobileFeatures.length,
@@ -270,7 +286,7 @@ export class PlanBillingService {
     if (target.changeBy === 'stripe_update') {
       const t = await this.prisma.tenant.findUniqueOrThrow({ where: { id: user.tenantId } });
       const subId = t.billingSubscriptionId!;
-      const price = (this.billing.prices() as Record<string, string | undefined>)[code]!;
+      const price = this.billing.priceId(await this.prisma.subscriptionPlan.findUniqueOrThrow({ where: { code } }))!;
       const sub = await this.billing.stripe<{ items?: { data?: Array<{ id: string }> } }>(
         'GET',
         `/v1/subscriptions/${encodeURIComponent(subId)}`,
@@ -330,7 +346,8 @@ export class PlanBillingService {
     const q = new URLSearchParams({ customer: t.billingCustomerId, limit: '24' });
     if (t.billingSubscriptionId) q.set('subscription', t.billingSubscriptionId);
     const list = await this.billing.stripe<{ data?: StripeInvoice[] }>('GET', `/v1/invoices?${q.toString()}`);
-    const prices = Object.entries(this.billing.prices() as Record<string, string | undefined>);
+    const ids = [...new Set((list.data ?? []).flatMap((i) => i.lines?.data?.map((l) => l.price?.id) ?? []))];
+    const planOf = new Map(await Promise.all(ids.map(async (id) => [id, await this.billing.planForPrice(id)] as const)));
     const invoices = (list.data ?? [])
       // Stripe filters by customer already; a stray invoice of another customer is never shown.
       .filter((i) => !i.customer || i.customer === t.billingCustomerId)
@@ -338,7 +355,7 @@ export class PlanBillingService {
       .filter((i) => i.status !== 'draft')
       .map((i) => {
         const priceId = i.lines?.data?.find((l) => l.price?.id)?.price?.id;
-        const planCode = prices.find(([, id]) => id === priceId)?.[0] ?? null;
+        const planCode = planOf.get(priceId) ?? null;
         return {
           id: i.id,
           number: i.number ?? null,

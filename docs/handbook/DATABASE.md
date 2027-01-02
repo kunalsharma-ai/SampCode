@@ -1313,21 +1313,29 @@ _PR #38._ A platform-wide integration set up in the CRM (Settings > Integrations
 
 _PR #41._ Super admin: a subscription plan. Its features are listed separately for the web CRM and the mobile app; its limits have the shape of PlanLimits (apps/api/src/plans/plans.ts).
 
-| Field            | Type       | Required   | Key / default     | Meaning                                                                                      |
-| ---------------- | ---------- | ---------- | ----------------- | -------------------------------------------------------------------------------------------- |
-| `code`           | `String`   | yes        | **PK**            |                                                                                              |
-| `name`           | `String`   | yes        |                   |                                                                                              |
-| `description`    | `String`   | yes        | default `""`      |                                                                                              |
-| `priceCents`     | `Int`      | yes        | default `0`       | Price per interval in the smallest currency unit (display only; Stripe prices are separate). |
-| `currency`       | `String`   | yes        | default `"USD"`   |                                                                                              |
-| `interval`       | `String`   | yes        | default `"month"` |                                                                                              |
-| `limits`         | `Json`     | yes        | default `"{}"`    |                                                                                              |
-| `webFeatures`    | `String[]` | yes (list) | default `[]`      |                                                                                              |
-| `mobileFeatures` | `String[]` | yes (list) | default `[]`      |                                                                                              |
-| `active`         | `Boolean`  | yes        | default `true`    | Offered when a super admin registers a new organization.                                     |
-| `sortOrder`      | `Int`      | yes        | default `0`       |                                                                                              |
-| `createdAt`      | `DateTime` | yes        | default `now()`   |                                                                                              |
-| `updatedAt`      | `DateTime` | yes        | auto-updated      |                                                                                              |
+| Field            | Type       | Required   | Key / default     | Meaning                                                                                                              |
+| ---------------- | ---------- | ---------- | ----------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `code`           | `String`   | yes        | **PK**            |                                                                                                                      |
+| `name`           | `String`   | yes        |                   |                                                                                                                      |
+| `description`    | `String`   | yes        | default `""`      |                                                                                                                      |
+| `priceCents`     | `Int`      | yes        | default `0`       | Price per interval in the smallest currency unit. With Stripe on, only the amount Stripe charges is shown to anyone. |
+| `free`           | `Boolean?` | no         |                   | Without a price: true is free of charge, false is "ask us". Empty: only the built-in free plan is free.              |
+| `priceText`      | `String`   | yes        | default `""`      | Shown instead of the price, such as "On request".                                                                    |
+| `points`         | `String[]` | yes (list) | default `[]`      | Selling points, one a line on the websites.                                                                          |
+| `highlighted`    | `Boolean`  | yes        | default `false`   |                                                                                                                      |
+| `public`         | `Boolean`  | yes        | default `true`    | Shown on the websites and offered to clients.                                                                        |
+| `stripePriceId`  | `String?`  | no         |                   | The Stripe price new subscriptions pay.                                                                              |
+| `stripeMapped`   | `String?`  | no         |                   | The id typed in Integrations when `stripePriceId` was set; another one typed later wins.                             |
+| `stripePrices`   | `Json`     | yes        | default `"{}"`    | Every Stripe price this plan has had.                                                                                |
+| `currency`       | `String`   | yes        | default `"USD"`   |                                                                                                                      |
+| `interval`       | `String`   | yes        | default `"month"` |                                                                                                                      |
+| `limits`         | `Json`     | yes        | default `"{}"`    |                                                                                                                      |
+| `webFeatures`    | `String[]` | yes (list) | default `[]`      |                                                                                                                      |
+| `mobileFeatures` | `String[]` | yes (list) | default `[]`      |                                                                                                                      |
+| `active`         | `Boolean`  | yes        | default `true`    | Offered when a super admin registers a new organization.                                                             |
+| `sortOrder`      | `Int`      | yes        | default `0`       |                                                                                                                      |
+| `createdAt`      | `DateTime` | yes        | default `now()`   |                                                                                                                      |
+| `updatedAt`      | `DateTime` | yes        | auto-updated      |                                                                                                                      |
 
 #### PlatformAutomation
 

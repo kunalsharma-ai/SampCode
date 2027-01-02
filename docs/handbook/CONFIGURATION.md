@@ -202,9 +202,10 @@ belong to the organization that runs the installation; see `set-operator.js`). R
 
 ## SampCode Console and Master Samp Console _([ADR 0102](../adr/0102-sampcode-console.md))_
 
-| Variable              | What it does                                                                                                                  | Default            |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| `MASTER_CONSOLE_KEYS` | public keys of the Master Samp Console, `k_id=key`, comma-separated; see [MASTER_CONSOLE.md](MASTER_CONSOLE.md) for the steps | not set (off, 404) |
+| Variable                | What it does                                                                                                                  | Default                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `MASTER_CONSOLE_KEYS`   | public keys of the Master Samp Console, `k_id=key`, comma-separated; see [MASTER_CONSOLE.md](MASTER_CONSOLE.md) for the steps | not set (off, 404)     |
+| `SAMPLEDGE_WEBSITE_URL` | the Sampledge website, such as `https://www.sampledge.com`, where "Create an account" leads while Sampledge sign-in is on     | not set (no such link) |
 
 The first Console owner is set up by a super admin at `/console/setup`, or on the server with
 `node apps/api/dist/cli/set-console-owner.js <email> "<name>"`.

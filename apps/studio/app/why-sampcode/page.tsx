@@ -4,12 +4,12 @@
  * one page. SEO standards (docs/seo/README.md): unique title and description from Super admin > Website & SEO,
  * one H1, canonical, Open Graph and X cards, JSON-LD (Organization, WebSite, WebPage, SoftwareApplication,
  * BreadcrumbList, FAQPage for the visible FAQ), and optional Search Console / Bing / GA4 / Tag Manager codes.
- * Re-rendered every five minutes at most, so saved SEO settings and plan changes show up without a deploy.
+ * Rendered on request: saved SEO settings show within five minutes and plan changes within one, without a deploy.
  */
 import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import { SHOWCASE } from '@/lib/showcase/content';
-import { getPublicPlans, getWebsiteSeo } from '@/lib/showcase/seo';
+import { getPublicPlans, getWebsiteSeo, type PublicPlans } from '@/lib/showcase/seo';
 import { ShowcaseContent, SCREEN_SRC } from '@/components/showcase/ShowcaseContent';
 import { Analytics } from '@/components/showcase/Analytics';
 
@@ -62,8 +62,31 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-function structuredData(siteUrl: string, title: string, description: string) {
+function structuredData(siteUrl: string, title: string, description: string, plans: PublicPlans | null) {
   const home = `${siteUrl}/`;
+  // Only the prices on the page itself. None when the plans cannot be read.
+  const offers = (plans?.plans ?? [])
+    .filter((p) => !p.priceText)
+    .flatMap((p) =>
+      p.prices.map((x) => ({
+        '@type': 'Offer',
+        name: p.name,
+        url: `${home}#pricing`,
+        price: x.amount,
+        priceCurrency: x.currency,
+        ...(x.amount
+          ? {
+              priceSpecification: {
+                '@type': 'UnitPriceSpecification',
+                price: x.amount,
+                priceCurrency: x.currency,
+                valueAddedTaxIncluded: false,
+                billingDuration: { month: 'P1M', quarter: 'P3M', year: 'P1Y' }[x.every],
+              },
+            }
+          : {}),
+      })),
+    );
   const org = {
     '@type': 'Organization',
     '@id': `${home}#sampledge`,
@@ -112,6 +135,7 @@ function structuredData(siteUrl: string, title: string, description: string) {
         screenshot: SHOWCASE.tour.screens.map((s) => ({ '@type': 'ImageObject', url: `${siteUrl}${SCREEN_SRC(s.id)}`, caption: s.alt })),
         featureList: SHOWCASE.usps.items.map((u) => u.title),
         publisher: { '@id': `${home}#sampledge` },
+        ...(offers.length ? { offers } : {}),
       },
       {
         '@type': 'BreadcrumbList',
@@ -130,7 +154,7 @@ function structuredData(siteUrl: string, title: string, description: string) {
 export default async function WhySampCodePage() {
   const [seo, plans, h] = await Promise.all([getWebsiteSeo(), getPublicPlans(), headers()]);
   const nonce = h.get('x-nonce') ?? undefined;
-  const ld = JSON.stringify(structuredData(seo.siteUrl, seo.home.title, seo.home.description)).replace(/</g, '\\u003c');
+  const ld = JSON.stringify(structuredData(seo.siteUrl, seo.home.title, seo.home.description, plans)).replace(/</g, '\\u003c');
   return (
     <>
       <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: ld }} />

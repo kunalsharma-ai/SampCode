@@ -157,6 +157,8 @@ model Tenant {
   billingSubscriptionId   String?
   /// Stripe subscription status (active, trialing, past_due, canceled, ...).
   billingStatus           String?
+  /// The Stripe price this organization pays. It stays the same when the plan gets a new price.
+  billingPriceId          String?
   billingPeriodEnd        DateTime?
   /// Settings > Plan & billing: a plan change an administrator asked for when the plan cannot be bought online,
   /// {plan, requestedAt, requestedById, requestedByName, requestedByEmail}. Cleared when the super admin changes the plan.
@@ -1624,8 +1626,23 @@ model SubscriptionPlan {
   code           String   @id @map("_id")
   name           String
   description    String   @default("")
-  /// Price per interval in the smallest currency unit (display only; Stripe prices are separate).
+  /// Price per interval in the smallest currency unit. With Stripe on, only the amount Stripe charges is shown to anyone.
   priceCents     Int      @default(0)
+  /// Without a price: true is free of charge, false is "ask us". Empty: only the built-in free plan is free.
+  free           Boolean?
+  /// Shown instead of the price, such as "On request".
+  priceText      String   @default("")
+  /// Selling points in plain words, one a line on the websites.
+  points         String[] @default([])
+  highlighted    Boolean  @default(false)
+  /// Shown on the websites and offered to clients. A plan that is not active is never shown.
+  public         Boolean  @default(true)
+  /// The Stripe price new subscriptions pay.
+  stripePriceId  String?
+  /// The id typed for this plan in Integrations > Stripe when stripePriceId was set; another one typed later wins.
+  stripeMapped   String?
+  /// Every Stripe price this plan has had: {id: {priceCents, currency, interval, product} or null when it cannot be shown}.
+  stripePrices   Json     @default("{}")
   currency       String   @default("USD")
   interval       String   @default("month")
   limits         Json     @default("{}")

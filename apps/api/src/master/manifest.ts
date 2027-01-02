@@ -10,6 +10,8 @@ export const STATS_SCOPE = 'stats.read';
 export const EMAIL_READ = 'email.read';
 export const EMAIL_WRITE = 'email.write';
 export const TRIAL = { readScope: 'trial.read', writeScope: 'trial.write', startScope: 'trial.start' };
+export const PLANS_READ = 'plans.read';
+export const PLANS_WRITE = 'plans.write';
 export const OIDC_READ = 'oidc.read';
 export const OIDC_WRITE = 'oidc.write';
 export const IDENTITY_READ = 'identity.read';
@@ -32,8 +34,8 @@ const SCOPES = [
   scope('admins.read', 'See Console admins and sign-in rules', 'admins'),
   scope('admins.write', 'Add and change Console admins and sign-in rules', 'admins'),
   { key: LAUNCH_SCOPE, label: "Open SampCode's own Console, already signed in", area: 'admins' as const, access: 'write' as const },
-  scope('plans.read', 'See plans, prices and limits', 'plans'),
-  scope('plans.write', 'Add, change and delete plans', 'plans'),
+  scope(PLANS_READ, 'See plans, prices and limits', 'plans'),
+  scope(PLANS_WRITE, 'Add, change and delete plans', 'plans'),
   scope('features.read', 'See features and which plans include them', 'features'),
   scope('features.write', 'Switch features on or off for a client', 'features'),
   scope('tickets.read', 'Read support tickets and chats', 'tickets'),
@@ -255,6 +257,7 @@ export const manifest = (): Manifest => ({
   commands: COMMANDS.map((c) => c.def),
   email: { readScope: EMAIL_READ, writeScope: EMAIL_WRITE },
   trial: TRIAL,
+  plans: { readScope: PLANS_READ, writeScope: PLANS_WRITE },
   oidc: { readScope: OIDC_READ, writeScope: OIDC_WRITE },
   identity: {
     readScope: IDENTITY_READ,

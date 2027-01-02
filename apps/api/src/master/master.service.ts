@@ -323,7 +323,13 @@ export class MasterService {
       row(p.code, p.name, {
         name: p.name,
         status: p.active ? 'Offered' : 'Not offered',
-        price: p.priceCents ? `${p.currency} ${(p.priceCents / 100).toFixed(2)} a ${p.interval}` : 'No price set',
+        price: p.shownPrice
+          ? `${p.shownPrice.currency} ${(p.shownPrice.priceCents / 100).toFixed(2)} a ${p.shownPrice.interval}`
+          : p.free
+            ? 'Free'
+            : p.priceCents && p.paidOnline
+              ? 'Not on sale in Stripe yet'
+              : 'No price set',
         seats: limit(p.limits.seats),
         interviewers: limit(p.limits.interviewers),
         liveSurveys: limit(p.limits.liveSurveys),

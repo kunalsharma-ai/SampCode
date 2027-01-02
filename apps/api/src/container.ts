@@ -108,6 +108,7 @@ import { MediaService } from './media/media.service';
 import { MobileController, mobileControllerRoutes } from './mobile/mobile.controller';
 import { BillingController, billingControllerRoutes } from './plans/billing.controller';
 import { BillingService } from './plans/billing.service';
+import { PlanOfferService, planOfferRoutes } from './plans/plan-offer.service';
 import { PlanBillingService } from './plans/plan-billing.service';
 import { PlanService } from './plans/plan.service';
 import { IntegrationSettingsService } from './platform/integration-settings.service';
@@ -341,7 +342,8 @@ export const PROVIDERS: Array<[Token, Factory]> = [
       ),
   ],
   [GovernanceService, (get) => new GovernanceService(get(PrismaService), get(AuditService), get(CaptureService))],
-  [WebsiteSeoService, (get) => new WebsiteSeoService(get(PrismaService), get(AuditService))],
+  [WebsiteSeoService, (get) => new WebsiteSeoService(get(PrismaService), get(AuditService), get(BillingService))],
+  [PlanOfferService, (get) => new PlanOfferService(get(PrismaService), get(SuperAdminService), get(BillingService))],
   [
     SuperAdminService,
     (get) =>
@@ -354,6 +356,7 @@ export const PROVIDERS: Array<[Token, Factory]> = [
         get(IntegrationSettingsService),
         get(EntitlementsService),
         get(ClientInvitationService),
+        get(BillingService),
       ),
   ],
   [EntitlementsService, (get) => new EntitlementsService(get(PrismaService), get(PlanCatalogService))],
@@ -422,7 +425,7 @@ export const PROVIDERS: Array<[Token, Factory]> = [
         get(IntegrationSettingsService),
         get(PlatformAutomationService),
         // A new one each time, without the short cache of the public pages: a change shows at once.
-        () => new WebsiteSeoService(get(PrismaService), get(AuditService)),
+        () => new WebsiteSeoService(get(PrismaService), get(AuditService), get(BillingService)),
       ),
   ],
   [
@@ -635,12 +638,14 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
       get(MasterCommandService),
       get(PlatformEmailService),
       get(TrialOfferService),
+      get(PlanOfferService),
       get(PlatformOidcService),
       get(IdentityService),
       get(ConsoleAuthService),
       kit,
     ),
   (r, get, kit) => websiteSeoRoutes(r, get(WebsiteSeoService), kit),
+  (r, get, kit) => planOfferRoutes(r, get(PlanOfferService), kit),
   (r, get, kit) => sampleonControllerRoutes(r, get(SampleonController), kit),
   (r, get, kit) => integrationsControllerRoutes(r, get(IntegrationsController), kit),
   (r, get, kit) => vendorApiControllerRoutes(r, get(VendorApiController), kit),
