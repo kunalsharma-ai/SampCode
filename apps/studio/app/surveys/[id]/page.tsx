@@ -1151,6 +1151,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                     openAll={buildKey > 0}
                     startAt={imported?.firstAdded}
                     theme={pres.theme}
+                    experience={pres.experience}
                   />
                 )
               ) : (

@@ -11,7 +11,19 @@
  *   from CSS, HTML, ZIP or JSON files (read on the server, never executed).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Download, Image as ImageIcon, Palette, SlidersHorizontal, Smartphone, Trash2, Type, Upload, X } from 'lucide-react';
+import {
+  BadgeCheck,
+  Check,
+  Download,
+  Image as ImageIcon,
+  Palette,
+  SlidersHorizontal,
+  Smartphone,
+  Trash2,
+  Type,
+  Upload,
+  X,
+} from 'lucide-react';
 import {
   SURVEY_FONTS,
   SURVEY_FONT_KIND_NAMES,
@@ -36,6 +48,7 @@ import {
   THEME_TRANSITIONS,
   SURVEY_FOOTER_MAX,
   applyThemePreset,
+  experienceActive,
   themeSchema,
   type DeviceType,
   type Presentation,
@@ -47,6 +60,7 @@ import { ErrorNote } from '@/components/Shell';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { Preview } from './Preview';
 import { InfoTip } from '@/components/neon/InfoTip';
+import { BrandTopicPane } from './BrandTopicPane';
 
 const FIT_NAMES: Record<Theme['backgroundFit'], string> = {
   cover: 'Fill the page (may crop)',
@@ -100,7 +114,7 @@ interface SavedDesign {
   content: unknown;
 }
 
-type Pane = 'library' | 'customize' | 'devices';
+type Pane = 'brand' | 'library' | 'customize' | 'devices';
 
 /** A small picture of a design: page, card, text lines and accent button. */
 function DesignThumb({ theme }: { theme: Partial<Theme> }) {
@@ -161,7 +175,8 @@ export function DesignStudio({
   onChange: (p: Presentation) => void;
 }) {
   const confirm = useConfirm();
-  const [pane, setPane] = useState<Pane>('library');
+  // Surveys with a panel or topic open on Brand & topic; others on the design library, as before.
+  const [pane, setPane] = useState<Pane>(() => (experienceActive(presentation.experience) ? 'brand' : 'library'));
   const [family, setFamily] = useState<string>('All');
   /** A design being tried out: shown in the preview until applied or cancelled. */
   const [pending, setPending] = useState<{ label: string; theme: Theme } | null>(null);
@@ -318,6 +333,7 @@ export function DesignStudio({
         <div className="sc-pane-tabs" role="tablist" aria-label="Design">
           {(
             [
+              ['brand', 'Brand & topic', BadgeCheck],
               ['library', 'Library', Palette],
               ['customize', 'Customize', SlidersHorizontal],
               ['devices', 'Devices', Smartphone],
@@ -356,6 +372,8 @@ export function DesignStudio({
             ) : null}
           </div>
         ) : null}
+
+        {pane === 'brand' ? <BrandTopicPane presentation={presentation} readOnly={readOnly} onChange={onChange} /> : null}
 
         {pane === 'library' ? (
           <section className="panel stack" style={{ margin: 0 }} aria-label="Design library">

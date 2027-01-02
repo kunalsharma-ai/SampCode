@@ -39,6 +39,7 @@ import {
   type Answers,
   type AnswerValue,
   type DeviceType,
+  type Experience,
   type OutcomeStatus,
   type Page,
   type Presentation,
@@ -177,6 +178,8 @@ export interface Look {
   >;
   /** Offer "Read aloud" on each question (the respondent's own device voices). */
   readAloud: boolean;
+  /** Panel brand, audience and topic design (ADR 0102). */
+  experience: Experience;
 }
 
 export type InterviewState =
@@ -339,6 +342,7 @@ export function interviewContext(version: { definition: unknown; presentation: u
     msg,
     look: {
       theme: presentation.theme,
+      experience: presentation.experience,
       gridOnMobile: presentation.devices.gridOnMobile,
       language: lang?.tag ?? source.language,
       languages: offered.length

@@ -2,7 +2,7 @@
 // origin at /survey-fonts/ (no Google Fonts or other CDN; the pages' CSP allows font-src 'self' only).
 //   node ../../packages/survey-renderer/scripts/copy-fonts.mjs public/survey-fonts
 // The list of files comes from src/fonts.ts (SURVEY_FONTS); the files from the @fontsource packages.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,3 +36,10 @@ writeFileSync(
   'These fonts are licensed under the SIL Open Font License 1.1 (https://openfontlicense.org), from the @fontsource packages.\n',
 );
 process.stdout.write(`Copied ${files.length} survey font files to ${out}\n`);
+
+// Panel logos (brand-assets/README.md) go next to the fonts, at /survey-brands/, for branded respondent pages and emails.
+const brandsOut = join(dirname(out), 'survey-brands');
+mkdirSync(brandsOut, { recursive: true });
+const brandFiles = readdirSync(join(pkgRoot, 'brand-assets')).filter((f) => /\.(png|webp)$/.test(f));
+for (const f of brandFiles) copyFileSync(join(pkgRoot, 'brand-assets', f), join(brandsOut, f));
+process.stdout.write(`Copied ${brandFiles.length} panel logo files to ${brandsOut}\n`);

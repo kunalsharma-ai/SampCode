@@ -5,6 +5,7 @@
  * site as the redirect, with a five-second countdown.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { BrandedEndFoot, BrandedEndTop, useExperience } from './experience';
 
 export type EndStatus =
   'complete' | 'terminate' | 'quota_full' | 'quality_fail' | 'security_reject' | 'duplicate' | 'partial' | 'technical_error';
@@ -184,6 +185,7 @@ export function SurveyEndPage({
   style?: CSSProperties;
 }) {
   const status = asStatus(rawStatus);
+  const experience = useExperience();
   const total = redirectUrl ? Math.max(0, Math.round(delaySeconds)) : 0;
   const [left, setLeft] = useState(total);
   const [paused, setPaused] = useState(false);
@@ -228,6 +230,7 @@ export function SurveyEndPage({
       data-testid="survey-end"
       aria-labelledby="zx-end-title"
     >
+      {experience ? <BrandedEndTop e={experience} /> : null}
       <div className="zx-end-hero">
         <div className="zx-end-badge">
           <span className="zx-end-pulse" aria-hidden="true" />
@@ -272,6 +275,7 @@ export function SurveyEndPage({
           </div>
         </div>
       ) : null}
+      {experience ? <BrandedEndFoot e={experience} /> : null}
     </section>
   );
 }

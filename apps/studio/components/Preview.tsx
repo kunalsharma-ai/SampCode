@@ -21,6 +21,7 @@ import {
   type SystemMessages,
 } from '@zapx/logic-engine';
 import {
+  ExperienceProvider,
   SurveyEndPage,
   SurveyFooter,
   SurveyHeader,
@@ -248,110 +249,112 @@ export function Preview({
     <div className="zx-root zx-preview" style={{ minHeight: compact ? 260 : 400 }} lang={language} dir={textDirection(language)}>
       <style>{defaultThemeCss}</style>
       <style>{themeCss(presentation.theme, presentation.devices)}</style>
-      <div className="zx-shell">
-        {!isBlocked && !outcome && page ? <SurveySide theme={presentation.theme} title={def.title} welcome={def.welcome} /> : null}
-        {isBlocked ? (
-          <div className="zx-card">
-            <p className="zx-help">Respondents on this device are screened out before the survey starts (see Design → Devices).</p>
-          </div>
-        ) : outcome ? (
-          <div className="zx-card" data-testid="preview-outcome">
-            <SurveyEndPage
-              status={outcome.split(' ')[0]!}
-              title={(outcome.startsWith('complete') && outro?.title) || endTitle(msg, outcome.split(' ')[0]!)}
-              message={outcomeMessage(msg, outcome.split(' ')[0]!, def.thankYou)}
-              redirectUrl={null}
-              delaySeconds={0}
-              {...(outcome.startsWith('complete') && outro
-                ? {
-                    body: outro.content ? <RichContent html={outro.content} testId="survey-thanks-content" /> : undefined,
-                    link: outro.buttonUrl ? { label: outro.buttonLabel || outro.buttonUrl, url: outro.buttonUrl } : undefined,
-                    style: pageBackgroundStyle(outro.background),
-                  }
-                : {})}
-            />
-            <p className="zx-help">
-              Interview ended: <strong>{outcome}</strong>. Live respondents then go to the vendor&apos;s end link, or to www.sampledge.com
-              after 5 seconds when no end link is set.
-            </p>
-            <button className="zx-button" onClick={restart}>
-              Start again
-            </button>
-          </div>
-        ) : page && intro && showIntro ? (
-          <div className="zx-card" data-testid="preview-intro">
-            <SurveyHeader theme={presentation.theme} />
-            <SurveyIntroPage
-              title={intro.title || def.title}
-              text={def.welcome}
-              image={def.welcomeImage}
-              instructions={intro.instructions}
-              content={intro.content}
-              background={intro.background}
-              startLabel={intro.startLabel || msg.start}
-              onStart={() => setStarted(true)}
-            />
-            <SurveyFooter theme={presentation.theme} />
-          </div>
-        ) : page ? (
-          <form
-            className="zx-card"
-            key={`${page.id}-${language}`}
-            onSubmit={(e) => {
-              e.preventDefault();
-              next();
-            }}
-            noValidate
-          >
-            <SurveyHeader
-              theme={presentation.theme}
-              progress={def.settings.showProgress ? progressPercent(def, pageIndex, seed) : undefined}
-              progressLabel="Progress"
-            />
-            {(def.welcome || def.welcomeImage) && !intro && Object.keys(answers).length === 0 && step === 0 ? (
-              <SurveyWelcome text={def.welcome} image={def.welcomeImage} />
-            ) : null}
-            <PageIntro
-              title={page.title ? pipeText(page.title, def, answers) : undefined}
-              description={page.description ? pipeText(page.description, def, answers) : undefined}
-              image={page.image}
-            />
-            <SurveyPage
-              focusIndex={oneAtATime ? step : undefined}
-              questions={questions}
-              answers={pageAnswers}
-              context={answers}
-              errors={errors}
-              onChange={(id: string, v: AnswerValue) => setPageAnswers((a) => ({ ...a, [id]: v }))}
-              onMediaPlayed={(id) => setPlayed((p) => new Set(p).add(id))}
-              readAloud={presentation.readAloud}
-              language={def.language}
-              messages={msg}
-              photos={photos}
-              mediaUrl={mediaUrl}
-            />
-            {questions.some((q) => q.type === 'photo') ? (
-              <p className="zx-media-wait">Preview: photos stay in this browser and are not uploaded.</p>
-            ) : null}
-            {pendingMedia(questions, pageAnswers, answers, played).length ? (
-              <p className="zx-media-wait">{msg.playToEnd} (Preview: you can continue without playing it.)</p>
-            ) : null}
-            <div className="zx-actions">
-              {oneAtATime && step > 0 ? (
-                <button type="button" className="zx-button zx-secondary" onClick={() => setStep(step - 1)}>
-                  {msg.back}
-                </button>
-              ) : (
-                <span />
-              )}
-              <button className="zx-button">{msg.next}</button>
+      <ExperienceProvider experience={presentation.experience} theme={presentation.theme}>
+        <div className="zx-shell">
+          {!isBlocked && !outcome && page ? <SurveySide theme={presentation.theme} title={def.title} welcome={def.welcome} /> : null}
+          {isBlocked ? (
+            <div className="zx-card">
+              <p className="zx-help">Respondents on this device are screened out before the survey starts (see Design → Devices).</p>
             </div>
-            <SurveyFooter theme={presentation.theme} />
-          </form>
-        ) : (
-          <div className="zx-card">No page can be shown. Check the logic report.</div>
-        )}
-      </div>
+          ) : outcome ? (
+            <div className="zx-card" data-testid="preview-outcome">
+              <SurveyEndPage
+                status={outcome.split(' ')[0]!}
+                title={(outcome.startsWith('complete') && outro?.title) || endTitle(msg, outcome.split(' ')[0]!)}
+                message={outcomeMessage(msg, outcome.split(' ')[0]!, def.thankYou)}
+                redirectUrl={null}
+                delaySeconds={0}
+                {...(outcome.startsWith('complete') && outro
+                  ? {
+                      body: outro.content ? <RichContent html={outro.content} testId="survey-thanks-content" /> : undefined,
+                      link: outro.buttonUrl ? { label: outro.buttonLabel || outro.buttonUrl, url: outro.buttonUrl } : undefined,
+                      style: pageBackgroundStyle(outro.background),
+                    }
+                  : {})}
+              />
+              <p className="zx-help">
+                Interview ended: <strong>{outcome}</strong>. Live respondents then go to the vendor&apos;s end link, or to www.sampledge.com
+                after 5 seconds when no end link is set.
+              </p>
+              <button className="zx-button" onClick={restart}>
+                Start again
+              </button>
+            </div>
+          ) : page && intro && showIntro ? (
+            <div className="zx-card" data-testid="preview-intro">
+              <SurveyHeader theme={presentation.theme} />
+              <SurveyIntroPage
+                title={intro.title || def.title}
+                text={def.welcome}
+                image={def.welcomeImage}
+                instructions={intro.instructions}
+                content={intro.content}
+                background={intro.background}
+                startLabel={intro.startLabel || msg.start}
+                onStart={() => setStarted(true)}
+              />
+              <SurveyFooter theme={presentation.theme} />
+            </div>
+          ) : page ? (
+            <form
+              className="zx-card"
+              key={`${page.id}-${language}`}
+              onSubmit={(e) => {
+                e.preventDefault();
+                next();
+              }}
+              noValidate
+            >
+              <SurveyHeader
+                theme={presentation.theme}
+                progress={def.settings.showProgress ? progressPercent(def, pageIndex, seed) : undefined}
+                progressLabel="Progress"
+              />
+              {(def.welcome || def.welcomeImage) && !intro && Object.keys(answers).length === 0 && step === 0 ? (
+                <SurveyWelcome text={def.welcome} image={def.welcomeImage} />
+              ) : null}
+              <PageIntro
+                title={page.title ? pipeText(page.title, def, answers) : undefined}
+                description={page.description ? pipeText(page.description, def, answers) : undefined}
+                image={page.image}
+              />
+              <SurveyPage
+                focusIndex={oneAtATime ? step : undefined}
+                questions={questions}
+                answers={pageAnswers}
+                context={answers}
+                errors={errors}
+                onChange={(id: string, v: AnswerValue) => setPageAnswers((a) => ({ ...a, [id]: v }))}
+                onMediaPlayed={(id) => setPlayed((p) => new Set(p).add(id))}
+                readAloud={presentation.readAloud}
+                language={def.language}
+                messages={msg}
+                photos={photos}
+                mediaUrl={mediaUrl}
+              />
+              {questions.some((q) => q.type === 'photo') ? (
+                <p className="zx-media-wait">Preview: photos stay in this browser and are not uploaded.</p>
+              ) : null}
+              {pendingMedia(questions, pageAnswers, answers, played).length ? (
+                <p className="zx-media-wait">{msg.playToEnd} (Preview: you can continue without playing it.)</p>
+              ) : null}
+              <div className="zx-actions">
+                {oneAtATime && step > 0 ? (
+                  <button type="button" className="zx-button zx-secondary" onClick={() => setStep(step - 1)}>
+                    {msg.back}
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <button className="zx-button">{msg.next}</button>
+              </div>
+              <SurveyFooter theme={presentation.theme} />
+            </form>
+          ) : (
+            <div className="zx-card">No page can be shown. Check the logic report.</div>
+          )}
+        </div>
+      </ExperienceProvider>
     </div>
   );
 

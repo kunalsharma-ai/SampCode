@@ -861,6 +861,17 @@ const entries = {
     ],
     where: 'Use it to match the client’s brand before launch.',
   },
+  'section.brandTopic': {
+    title: 'Brand and topic',
+    what: 'Which research panel and audience the survey is for (Turn2Opinion, MyFrequentRewards or MyHealthOpinions), and its topic.',
+    how: [
+      'Pick the panel, then its audience: its logo, colours and font are applied to the survey.',
+      'Pick the topic: welcome and thank you pages, section bands, answer icons and the background pattern follow it.',
+      'Choose a welcome page design, or leave it on Automatic for the audience.',
+      'Fine-tune colours in Customize. Turn answer icons off or pick your own per answer in Build.',
+    ],
+    where: 'Use it before launch so every respondent screen shows the right panel. Panels are never mixed on one survey.',
+  },
   'section.devices': {
     title: 'Devices',
     what: 'Which devices may take the survey. Respondents on other devices are screened out before starting.',

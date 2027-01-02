@@ -34,3 +34,4 @@ crash.log
 
 # Survey fonts copied from @fontsource at build time (ADR 0068)
 apps/*/public/survey-fonts/
+apps/*/public/survey-brands/
