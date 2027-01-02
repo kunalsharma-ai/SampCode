@@ -6,7 +6,7 @@
  * Edits that were not saved are never thrown away silently: leaving the tab asks first.
  */
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import type { Presentation, SurveyDefinition } from '@zapx/survey-schema';
+import { EXAMPLE_SURVEY, SURVEY_FORMAT_GUIDE, type Presentation, type SurveyDefinition } from '@zapx/survey-schema';
 import { CodeEditor, type LintMessage } from './CodeEditor';
 import { lineOfPath, parseJsonWithLines } from '@/lib/jsonLines';
 import { friendlyPath } from '@/lib/ids';
@@ -15,6 +15,18 @@ import { checkSurveyJson, type JsonProblem } from '@/lib/surveyJson';
 export { checkSurveyJson, type JsonCheck, type JsonProblem } from '@/lib/surveyJson';
 
 const pretty = (d: SurveyDefinition) => JSON.stringify(d, null, 2);
+
+/**
+ * Issue #257: instructions to paste into an AI tool (ChatGPT, Claude…) so the survey JSON it writes is in
+ * SampCode's own format and imports without rewrites: the format guide plus the example survey.
+ */
+export const AI_TOOL_INSTRUCTIONS = `Write the survey as one JSON object in the SampCode survey format below. Use only the fields described here. Screen-outs are "terminations" with a "message"; questions asked only to some respondents get a "condition".
+
+${SURVEY_FORMAT_GUIDE}
+
+## Example
+
+${JSON.stringify(EXAMPLE_SURVEY, null, 2)}`;
 
 /** The server refused the save: its problems, by line where it names a place in the survey. */
 function serverProblems(text: string, error: unknown): JsonProblem[] {
@@ -111,6 +123,25 @@ export function JsonEditor({
     else setProblems([{ line: r.error.line, message: `Not valid JSON (column ${r.error.column}): ${r.error.message}` }]);
   };
 
+  const [copied, setCopied] = useState(false);
+  const downloadExample = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(EXAMPLE_SURVEY, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'sampcode-survey-example.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const copyInstructions = async () => {
+    try {
+      await navigator.clipboard.writeText(AI_TOOL_INSTRUCTIONS);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setProblems([{ message: 'The browser did not allow copying. Download the example JSON instead.' }]);
+    }
+  };
+
   return (
     <div className="panel stack" data-testid="json-editor">
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
@@ -143,6 +174,18 @@ export function JsonEditor({
             </button>
           </div>
         ) : null}
+      </div>
+      <div className="row small" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }} data-testid="json-format-help">
+        <span className="muted">Making the survey with an AI tool?</span>
+        <button type="button" className="small" onClick={() => void copyInstructions()}>
+          {copied ? 'Copied' : 'Copy format for AI tools'}
+        </button>
+        <button type="button" className="small" onClick={downloadExample}>
+          Download example JSON
+        </button>
+        <span className="muted" aria-live="polite">
+          {copied ? 'Paste it into the AI tool with your questionnaire; the JSON it writes then imports as is.' : ''}
+        </span>
       </div>
       {problems?.length ? (
         <div className="panel" role="alert" data-testid="json-problems" style={{ borderColor: 'var(--q-danger, #e5484d)' }}>

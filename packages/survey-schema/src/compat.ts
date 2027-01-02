@@ -26,7 +26,29 @@ export interface CompatResult {
 }
 
 /** Question types other tools use, and the SampCode type with the same meaning. */
-const TYPE_ALIASES: Record<string, { type: string; multiline?: boolean }> = {
+const TYPE_ALIASES: Record<string, { type: string; multiline?: boolean; rating?: boolean; nps?: boolean; yesNo?: boolean }> = {
+  // Issue #257: rating, NPS and yes/no questions as AI tools write them.
+  rating: { type: 'scale', rating: true },
+  rating_scale: { type: 'scale', rating: true },
+  ratingscale: { type: 'scale', rating: true },
+  star: { type: 'scale', rating: true },
+  stars: { type: 'scale', rating: true },
+  star_rating: { type: 'scale', rating: true },
+  starrating: { type: 'scale', rating: true },
+  likert: { type: 'scale', rating: true },
+  likert_scale: { type: 'scale', rating: true },
+  likertscale: { type: 'scale', rating: true },
+  linear_scale: { type: 'scale' },
+  linearscale: { type: 'scale' },
+  opinion_scale: { type: 'scale' },
+  opinionscale: { type: 'scale' },
+  nps: { type: 'scale', nps: true },
+  net_promoter: { type: 'scale', nps: true },
+  net_promoter_score: { type: 'scale', nps: true },
+  netpromoterscore: { type: 'scale', nps: true },
+  yes_no: { type: 'single', yesNo: true },
+  yesno: { type: 'single', yesNo: true },
+  boolean: { type: 'single', yesNo: true },
   text: { type: 'open' },
   short_text: { type: 'open' },
   shorttext: { type: 'open' },
@@ -478,9 +500,30 @@ export function normalizeForeignSurvey(input: unknown): CompatResult {
       if (typeof q.id === 'string') order.push({ id: q.id, page: pi, q });
       const alias = typeof q.type === 'string' ? TYPE_ALIASES[norm(q.type)] : undefined;
       if (alias && q.type !== alias.type) {
-        cv.notes.add(`Question type "${String(q.type)}" was read as "${alias.type}".`);
-        q.type = alias.type;
+        const hasOptions = Array.isArray(q.options) && q.options.length > 0;
+        // A rating or Likert question that lists its answers ("Strongly agree"…) is a single choice.
+        const type = alias.type === 'scale' && !alias.nps && hasOptions ? 'single' : alias.type;
+        cv.notes.add(`Question type "${String(q.type)}" was read as "${type}".`);
+        q.type = type;
         if (alias.multiline && q.multiline === undefined) q.multiline = true;
+        if (type === 'scale' && alias.nps) {
+          q.nps = true;
+          q.min = 0;
+          q.max = 10;
+          delete q.options;
+        } else if (type === 'scale' && alias.rating && q.min === undefined && q.max === undefined) {
+          const n = typeof q.scale === 'number' ? q.scale : typeof q.stars === 'number' ? q.stars : 5;
+          q.min = 1;
+          q.max = Math.min(Math.max(2, Math.round(n)), 10);
+          cv.notes.add(`Rating questions with no range were given a 1-${String(q.max)} scale.`);
+        }
+        if (alias.yesNo && !hasOptions) {
+          q.options = [
+            { code: 1, label: 'Yes' },
+            { code: 2, label: 'No' },
+          ];
+          cv.notes.add('Yes/no questions were given the answers Yes (code 1) and No (code 2).');
+        }
       }
       if (Array.isArray(q.options)) {
         const disq: number[] = [];
@@ -508,17 +551,33 @@ export function normalizeForeignSurvey(input: unknown): CompatResult {
           cv.notes.add('Answers marked to disqualify became termination rules.');
         }
       }
+      // Later rules read answer labels from the question as it is now: its final type, and answers given
+      // codes above (plain-text answers, Yes/No added to a yes/no question).
+      if (typeof q.id === 'string') {
+        const info = cv.questions.get(q.id);
+        if (info) {
+          info.type = typeof q.type === 'string' ? q.type : info.type;
+          info.options = Array.isArray(q.options) ? q.options.filter(isObj) : [];
+        }
+      }
       // A question's own display condition written as a list of condition objects.
       const path = `pages.${pi}.questions.${qi}`;
       if (typeof q.condition !== 'string') {
         const c =
-          q.condition !== undefined || q.conditions !== undefined || q.displayLogic !== undefined || q.showIf !== undefined
+          q.condition !== undefined ||
+          q.conditions !== undefined ||
+          q.displayLogic !== undefined ||
+          q.showIf !== undefined ||
+          q.display_logic !== undefined ||
+          q.show_if !== undefined
             ? cv.ruleCondition(
                 {
                   ...(q.condition !== undefined ? { condition: q.condition } : {}),
                   ...(Array.isArray(q.conditions) ? { conditions: q.conditions } : {}),
                   ...(q.displayLogic !== undefined ? { when: q.displayLogic } : {}),
                   ...(q.showIf !== undefined ? { if: q.showIf } : {}),
+                  ...(q.display_logic !== undefined ? { when: q.display_logic } : {}),
+                  ...(q.show_if !== undefined ? { if: q.show_if } : {}),
                   ...(typeof q.logic === 'string' ? { logic: q.logic } : {}),
                 },
                 path,

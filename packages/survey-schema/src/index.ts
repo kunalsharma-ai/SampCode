@@ -1207,6 +1207,7 @@ export function defaultPresentation(): Presentation {
 }
 export * from './templates.js';
 export * from './designs.js';
+export * from './format-guide.js';
 export * from './catalog.js';
 
 /** Languages written right to left (by primary subtag). */
