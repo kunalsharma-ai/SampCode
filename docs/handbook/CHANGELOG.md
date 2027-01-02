@@ -7,6 +7,21 @@ for most, a module guide in [docs/modules/](../modules/).
 The format follows [Keep a Changelog](https://keepachangelog.com/): newest first, grouped by
 release. SampCode (called ZAPX until 2026-11-06) has no version numbers or git tags yet, so entries are grouped by milestone or PR.
 
+## SampCode Console (opened 2027-01-02)
+
+### Added
+
+- The SampCode Console at `/console`: the super admin controls with its own accounts, roles, two-step sign-in, billing overview,
+  email setup and system health ([ADR 0102](../adr/0102-sampcode-console.md)).
+- One invitation email to each new organization, queued with the organization and sent once.
+- `/api/master/v1` for the Master Samp Console, off until `MASTER_CONSOLE_KEYS` is set ([how](MASTER_CONSOLE.md)).
+- The `smtp` integration takes an optional sender address and reply address.
+
+### Changed
+
+- People who sign up, and organizations registered with a generated password, now get an email with the sign-in address when email is
+  set up. The switch is under Console > Email.
+
 ## samp-code gateway (PRs #85 and #84, merged 2026-12-05; renamed from samp-intel-ai 2026-12-07)
 
 ### Changed

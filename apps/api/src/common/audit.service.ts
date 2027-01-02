@@ -22,7 +22,7 @@ export class AuditService {
         entityType,
         entityId,
         // Changes made with an organization API key say which key, next to the member it acts for.
-        // Changes made in the SampCode Console (ADR 0101) name its administrator, who is not in the members list.
+        // Changes made in the SampCode Console (ADR 0102) name its administrator, who is not in the members list.
         data: {
           ...data,
           ...('apiKeyId' in actor && actor.apiKeyId ? { viaApiKey: actor.apiKeyId } : {}),

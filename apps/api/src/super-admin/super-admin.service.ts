@@ -651,7 +651,7 @@ export function generatePassword(): string {
   }
 }
 
-/** Who did something when it was no member: an administrator of the SampCode Console (ADR 0101), or a removed member. */
+/** Who did something when it was no member: an administrator of the SampCode Console (ADR 0102), or a removed member. */
 function consoleActor(id: string, data: unknown) {
   const d = (data && typeof data === 'object' ? data : {}) as { viaConsole?: unknown; bySuperAdmin?: unknown };
   const name = typeof d.viaConsole === 'string' ? d.viaConsole : null;

@@ -24,7 +24,7 @@ interface Link {
 }
 
 /**
- * The invitation to a new client organization (ADR 0101): one email to its first administrator, queued in the same
+ * The invitation to a new client organization (ADR 0102): one email to its first administrator, queued in the same
  * transaction as the organization. Mail trouble is retried here and never stops an account from being created.
  * Organizations that existed before this feature have no row, so switching it on never mails them.
  */

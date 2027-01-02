@@ -54,7 +54,7 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
     inFlight.clear();
     raw = await send(path, method, init.body);
   }
-  // The Console has its own sign-in (ADR 0101).
+  // The Console has its own sign-in (ADR 0102).
   const signIn = path.startsWith('/console/') ? '/console/login' : '/login';
   if (raw.status === 401 && typeof window !== 'undefined' && !window.location.pathname.startsWith(signIn)) {
     window.location.href = `${signIn}?next=${encodeURIComponent(window.location.pathname)}`;

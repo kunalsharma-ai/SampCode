@@ -1,5 +1,5 @@
 /**
- * Who may do what in the SampCode Console (ADR 0101). An area has a "view" and, where there is something to change,
+ * Who may do what in the SampCode Console (ADR 0102). An area has a "view" and, where there is something to change,
  * a "manage" permission. Four fixed roles cover the usual cases; CUSTOM takes the permissions picked for the person.
  */
 export const CONSOLE_PERMISSIONS = [

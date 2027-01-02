@@ -15,14 +15,16 @@ export default function ConsoleSetup() {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    void api<{ ready: boolean }>('/console/status').then(async (s) => {
-      setReady(s.ready);
-      if (s.ready) return;
+    const load = async () => {
+      const status = await api<{ ready: boolean }>('/console/status');
+      setReady(status.ready);
+      if (status.ready) return;
       // Signed out of the studio: lib/api goes to its sign-in and comes back here.
       const m = await api<Me>('/auth/me');
       setMe(m);
       setF({ name: m.name, email: m.email });
-    }, setError);
+    };
+    load().catch(setError);
   }, []);
   const submit = async () => {
     setBusy(true);

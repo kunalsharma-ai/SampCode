@@ -45,7 +45,7 @@ export const emailSwitchSchema = z.object({ automatic });
 export const emailTestSchema = z.object({ to: address });
 
 /**
- * SampCode's own account email (ADR 0101), for its Console and for the Master Console. The settings are the shared
+ * SampCode's own account email (ADR 0102), for its Console and for the Master Console. The settings are the shared
  * "smtp" integration that the Super admin pages show too, so there is one place. Mail servers that organizations set up
  * for themselves (ADR 0074) are not touched.
  */

@@ -43,7 +43,7 @@ function useAttention() {
       }),
       check(settings, '/console/email', Mail, 'The email setup', async () => {
         const e = await consoleApi<{ configured: boolean }>('/email');
-        return [e.configured ? null : 'Email is not set up, so invitations wait'];
+        return [e.configured ? null : 'Email is not set up, so new clients get no invitation'];
       }),
       check(settings, '/console/health', HeartPulse, 'System health', async () => {
         const h = await consoleApi<{ status: string }>('/health');

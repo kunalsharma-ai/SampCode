@@ -1904,7 +1904,7 @@ model SupportTicket {
   @@index([createdAt])
 }
 
-/// SampCode Console (ADR 0101): an administrator of the Console Admin at /console. Separate from `User`: a Console
+/// SampCode Console (ADR 0102): an administrator of the Console Admin at /console. Separate from `User`: a Console
 /// account belongs to no organization and cannot open the studio, and a studio member cannot open the Console.
 model ConsoleAdmin {
   id                String    @id @default(cuid()) @map("_id")
@@ -1983,7 +1983,7 @@ model MasterCommand {
   @@index([createdAt])
 }
 
-/// The one invitation email of a new client organization (ADR 0101). The id is the tenant id, so there can only be one.
+/// The one invitation email of a new client organization (ADR 0102). The id is the tenant id, so there can only be one.
 /// Organizations that existed before have no row and are never mailed.
 model ClientInvitation {
   id            String    @id @map("_id")

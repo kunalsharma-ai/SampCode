@@ -1,4 +1,4 @@
-/* SampCode Console (ADR 0101). Builds on the neon, Quantum and super admin styles; only what the Console adds. */
+/* SampCode Console (ADR 0102). Builds on the neon, Quantum and super admin styles; only what the Console adds. */
 .cs-allowed {
   min-width: 0;
   margin: 0;
@@ -177,8 +177,17 @@ a.cs-chip:hover {
 .cs-hero-mark {
   flex: none;
   padding: 26px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgb(255 255 255 / 92%) 48%, rgb(255 255 255 / 0%) 70%);
+}
+
+/* Cards that hold a form or a heading beside a table keep their inner space (pro.css drops it for plain table panels). */
+.nx-app.cs-app .panel.nx-card:has(> table.data) {
+  padding: 18px !important;
+}
+.cs-role input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
 }
 
 .cs-gate {
@@ -308,6 +317,7 @@ a.cs-chip:hover {
 }
 .cs-role {
   display: flex;
+  align-items: flex-start;
   gap: 10px;
   padding: 12px;
   border: 1px solid var(--q-border);

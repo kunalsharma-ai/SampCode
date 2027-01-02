@@ -17,7 +17,7 @@ export interface AuthUser {
    * role allows. Read with `effectiveAccess`.
    */
   permissions?: unknown;
-  /** Set for an administrator of the SampCode Console (ADR 0101), who is no member: `id` is then a ConsoleAdmin id. */
+  /** Set for an administrator of the SampCode Console (ADR 0102), who is no member: `id` is then a ConsoleAdmin id. */
   consoleAdmin?: { name: string };
   /** The client that sent the request: the mobile app sends X-ZAPX-Client: mobile. */
   client?: 'web' | 'mobile';

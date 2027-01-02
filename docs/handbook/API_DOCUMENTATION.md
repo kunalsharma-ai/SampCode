@@ -899,3 +899,12 @@ for every signed-in member, the rest are under `/api/super`:
 | GET    | `/api/super/automation/rules/{id}/preview` | [`SuperAdminController.preview`](../../apps/api/src/super-admin/super-admin.controller.ts#L257)            |
 | POST   | `/api/super/automation/run`                | [`SuperAdminController.runNow`](../../apps/api/src/super-admin/super-admin.controller.ts#L264)             |
 | GET    | `/api/super/automation/runs`               | [`SuperAdminController.runs`](../../apps/api/src/super-admin/super-admin.controller.ts#L269)               |
+
+### SampCode Console and Master Samp Console ([ADR 0102](../adr/0102-sampcode-console.md))
+
+- `/api/console/*`: the Console's own sign-in (`status`, `login`, `welcome`, `open`, `me`), `admins`, `security`, `email`, `billing`,
+  `health`, and the same routes as `/api/super/*`, the support inbox and the platform integrations. Each route names the
+  permission it needs in [`console.routes.ts`](../../apps/api/src/console/console.routes.ts). Changes need the header
+  `x-zapx-csrf: 1`.
+- `POST /api/super/console`: a super admin sets up the first owner.
+- `/api/master/v1/*`: for the Master Samp Console only, signed requests, see [MASTER_CONSOLE.md](MASTER_CONSOLE.md).

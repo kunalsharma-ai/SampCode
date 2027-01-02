@@ -240,7 +240,14 @@ export const COMMANDS: Command[] = [
     },
     async ({ get, actor, id, p }) => {
       const svc = get(ConsoleService);
-      const patch = parseBody(orgPatchSchema, { plan: p.plan, subscriptionStatus: p.status, subscriptionEndsAt: endOfDay(p.endsOn) });
+      const now = (await get(SuperAdminService).organization(id)).organization.subscriptionEndsAt;
+      // The form carries the day only; a day that was not touched keeps its exact time.
+      const sameDay = (now ? new Date(now).toISOString().slice(0, 10) : '') === text(p.endsOn);
+      const patch = parseBody(orgPatchSchema, {
+        plan: p.plan,
+        subscriptionStatus: p.status,
+        ...(sameDay ? {} : { subscriptionEndsAt: endOfDay(p.endsOn) }),
+      });
       const { warnings } = await svc.preview(id, patch);
       await svc.updateOrganization(actor, id, patch);
       return { warnings };

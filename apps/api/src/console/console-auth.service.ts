@@ -1,5 +1,5 @@
 /**
- * Accounts and sign-in of the SampCode Console (ADR 0101). Console administrators are separate from studio members:
+ * Accounts and sign-in of the SampCode Console (ADR 0102). Console administrators are separate from studio members:
  * their own collection, their own cookie (sent to /api/console only) and sessions kept in the database, so one can be
  * ended at once. The first owner is set up by a studio super admin or on the server (cli/set-console-owner.ts).
  */

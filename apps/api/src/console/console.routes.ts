@@ -1,5 +1,5 @@
 /**
- * Routes of the SampCode Console (ADR 0101), under /api/console. They are `public` to the studio's sign-in check only:
+ * Routes of the SampCode Console (ADR 0102), under /api/console. They are `public` to the studio's sign-in check only:
  * ConsoleAuthService.needs() checks the Console session and the permission of every route that is not part of signing in.
  * The work is done by the same controllers as the super admin pages, so both show and change the same data.
  */

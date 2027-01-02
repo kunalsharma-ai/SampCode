@@ -1,7 +1,7 @@
 'use client';
 /**
  * Super admin console: the frame every console page shares (sidebar shell, title, section tabs) and
- * the access check. The SampCode Console shows the same pages in its own shell (ConsoleShell, ADR 0101), so there this
+ * the access check. The SampCode Console shows the same pages in its own shell (ConsoleShell, ADR 0102), so there this
  * adds the title only. The API refuses every console route to anyone but a signed-in super admin; this
  * only avoids showing an empty page.
  */
