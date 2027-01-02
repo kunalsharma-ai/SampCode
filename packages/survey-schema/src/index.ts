@@ -1099,8 +1099,13 @@ export const themeSchema = z.object({
   background: hexColor.default('#f6f7fb'),
   surface: hexColor.default('#ffffff'),
   text: hexColor.default('#1b1f2a'),
-  /** auto: respondents in dark mode get the built-in dark palette; light: always this palette. */
-  colorScheme: z.enum(['auto', 'light']).default('auto'),
+  /**
+   * light (default): every respondent sees exactly these colours, whatever their device's dark mode.
+   * respondent: respondents whose device is in dark mode get the built-in dark palette instead.
+   * Older surveys stored `auto`, which used to mean "respondent" by default; it is read as light so that a
+   * chosen design always looks the same in the studio, on the test link and live (ADR 0099).
+   */
+  colorScheme: z.preprocess((v) => (v === 'auto' ? 'light' : v), z.enum(['light', 'respondent'])).default('light'),
   font: z.enum(THEME_FONTS).default('system'),
   /** Corner radius of cards, answers and buttons, in pixels. */
   radius: z.number().int().min(0).max(28).default(12),

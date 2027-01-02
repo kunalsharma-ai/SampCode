@@ -1935,7 +1935,7 @@ export function backgroundImageCss(theme: Theme): string {
  */
 function designCss(theme: Theme): string {
   const out: string[] = [];
-  /** Rules that use the theme's own colours: with colorScheme auto, dark-mode respondents get the built-in dark palette instead. */
+  /** Rules that use the theme's own colours: with colorScheme respondent, dark-mode respondents get the built-in dark palette instead. */
   const color: string[] = [];
   const bg2 = theme.background2 ?? mix(theme.accent, theme.background, 0.14);
   const accent2 = theme.accent2 ?? mix(theme.accent, '#ffffff', 0.6);
@@ -2082,9 +2082,10 @@ function designCss(theme: Theme): string {
   if (theme.logoPosition === 'center') out.push('.zx-root .zx-logo{display:block;margin-left:auto;margin-right:auto}');
   if (theme.logoPosition === 'right') out.push('.zx-root .zx-logo{display:block;margin-left:auto}');
   const colors = color.join('\n');
-  return [...out, theme.colorScheme === 'light' || !colors ? colors : `@media not all and (prefers-color-scheme:dark){${colors}}`].join(
-    '\n',
-  );
+  return [
+    ...out,
+    theme.colorScheme !== 'respondent' || !colors ? colors : `@media not all and (prefers-color-scheme:dark){${colors}}`,
+  ].join('\n');
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -2145,11 +2146,11 @@ export function themeCss(theme: Theme, devices?: DeviceSettings): string {
   const parts = [
     `${fontFaceCss(theme.font)}.zx-root{font-family:${fontStack(theme.font)};--zx-radius:${theme.radius}px;--zx-option-radius:${Math.max(0, Math.round(theme.radius * 0.8))}px}`,
   ];
-  // auto: the theme palette in light mode, the built-in dark palette for respondents in dark mode.
+  // light (default): always the theme palette. respondent: the built-in dark palette for respondents in dark mode.
   // Native controls (radio buttons, date pickers) follow the palette, not the host page.
   const scheme = luminance(theme.surface) < 0.2 ? 'dark' : 'light';
   parts.push(
-    theme.colorScheme === 'light'
+    theme.colorScheme !== 'respondent'
       ? `.zx-root{${vars};color-scheme:${scheme}}`
       : `.zx-root{color-scheme:dark}@media not all and (prefers-color-scheme:dark){.zx-root{${vars};color-scheme:${scheme}}}`,
   );
