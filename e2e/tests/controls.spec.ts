@@ -49,6 +49,9 @@ test('maintenance and a closed application', async ({ page, request }) => {
   await expect.poll(state, { timeout: 10_000 }).toBe(503);
   await expect.poll(async () => (await other.goto('/why-sampcode'))!.status(), { timeout: 10_000 }).toBe(503);
   await expect(other.getByTestId('closed')).toContainText('Closed today.');
+  // Where "Open" on the Sampledge website leads.
+  expect((await other.goto('/api/auth/oidc/start'))!.status()).toBe(503);
+  await expect(other.getByTestId('closed')).toContainText('Closed today.');
   await other.goto('http://localhost:5173/s/some-survey');
   await expect(other.getByText('Closed today.')).toBeVisible();
   expect((await other.goto('/console/login'))!.status()).toBe(200);
