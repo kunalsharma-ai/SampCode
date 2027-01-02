@@ -106,5 +106,6 @@ they are accepted; a later record supersedes an earlier one.
 | [0101](0101-public-website-at-root.md)                         | Public website at the studio root, cinematic film, SEO managed by the super admin               | Accepted                                               |
 | [0102](0102-panel-brand-audience-topic-design.md)              | Panel brand, audience and topic design engine (T2O, MFR, MHO)                                   | Accepted                                               |
 | [0103](0103-auto-advance.md)                                   | Auto-advance after single choice, rating and NPS answers                                        | Accepted                                               |
+| [0104](0104-branded-survey-emails.md)                          | Branded survey lifecycle emails per panel                                                       | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.

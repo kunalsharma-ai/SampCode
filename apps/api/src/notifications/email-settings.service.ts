@@ -135,6 +135,9 @@ export class EmailSettingsService {
   private readonly own = new Map<string, { fingerprint: string; provider: SmtpProvider }>();
   private running: Promise<{ sent: number; failed: number; retrying: number }> | null = null;
 
+  /** Set by SurveyEmailsService (ADR 0104): branded completion emails for surveys with a panel brand. */
+  surveyEmails?: import('./survey-emails.service').SurveyEmailsService;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly box: SecretBox,
@@ -747,10 +750,22 @@ export class EmailSettingsService {
       this.log.warn(`Thank-you email skipped for ${tenantId}: ${RESPONDENT_EMAILS_PER_HOUR} sent in the last hour`);
       return 0;
     }
-    const { subject, text } = renderEmail('respondent_complete', setting, { ...values, 'respondent.id': r.uid });
+    // A survey with a panel brand sends the panel's branded completion email (ADR 0104); others keep this event's text.
+    const ctx = this.surveyEmails ? await this.surveyEmails.context(tenantId, surveyId) : null;
+    const branded = ctx && ctx.brand !== 'none' ? this.surveyEmails!.render(ctx, 'completion', {}, {}) : null;
+    const { subject, text } = branded ?? renderEmail('respondent_complete', setting, { ...values, 'respondent.id': r.uid });
     return (
       await createManySkipDuplicates(this.prisma.emailMessage, 'EmailMessage', [
-        { tenantId, event: 'respondent_complete', surveyId, toEmail: to, subject, text, dedupeKey: `respondent:${responseId}` },
+        {
+          tenantId,
+          event: 'respondent_complete',
+          surveyId,
+          toEmail: to,
+          subject,
+          text,
+          ...(branded ? { html: branded.html } : {}),
+          dedupeKey: `respondent:${responseId}`,
+        },
       ])
     ).count;
   }
@@ -857,6 +872,7 @@ export class EmailSettingsService {
             to: { email: m.toEmail, name: m.toName },
             subject: m.subject,
             text: m.text,
+            ...(m.html ? { html: m.html } : {}),
             fromName: sender.fromName,
             replyTo: sender.replyTo,
           },

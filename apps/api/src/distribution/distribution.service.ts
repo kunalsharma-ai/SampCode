@@ -2,7 +2,7 @@ import { BadRequestException, NotFoundException } from '../http/errors';
 import { Logger } from '../http/logger';
 import { randomBytes } from 'node:crypto';
 import type { Contact, Distribution, Invitation, Prisma } from '@zapx/db';
-import { RESERVED_LINK_PARAMS } from '@zapx/survey-schema';
+import { RESERVED_LINK_PARAMS, reminderKind, surveyEmailTemplate } from '@zapx/survey-schema';
 import { config } from '../config';
 import { type PrismaService } from '../common/prisma.service';
 import { type AuditService } from '../common/audit.service';
@@ -13,6 +13,7 @@ import { emailProvider, type EmailProvider } from './mailer';
 import { MAX_SMS_BODY, normalizePhone, smsProvider, type SmsProvider } from './sms';
 import { createManySkipDuplicates } from '../common/mongo-compat';
 import { assertNotArchived } from '../surveys/archived';
+import { firstName, type SurveyEmailContext, type SurveyEmailsService, type WaveEmailValues } from '../notifications/survey-emails.service';
 
 export const MAX_CONTACTS = 100_000;
 /** Code of the project source that invitation links enter through. */
@@ -34,6 +35,9 @@ export interface WaveInput {
   reminderDays: number;
   maxReminders: number;
   reminderSubject?: string;
+  /** ADR 0104: "branded" = the survey's panel email templates (HTML + text); "plain" (default) = subject and body above. */
+  design?: 'plain' | 'branded';
+  emailValues?: WaveEmailValues;
 }
 
 /** Statuses after which a respondent is not reminded. */
@@ -46,6 +50,7 @@ export class DistributionService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly access: AccessService,
+    private readonly emails?: SurveyEmailsService,
   ) {}
 
   private async survey(user: AuthUser, surveyId: string) {
@@ -229,6 +234,8 @@ export class DistributionService {
           reminderDays: d.reminderDays,
           maxReminders: d.maxReminders,
           reminderSubject: d.reminderSubject,
+          design: d.design === 'branded' ? 'branded' : 'plain',
+          emailValues: d.emailValues ?? null,
           state: d.state.toLowerCase(),
           invited: n('QUEUED') + n('SENT') + n('FAILED') + n('SKIPPED'),
           sent: n('SENT'),
@@ -278,7 +285,14 @@ export class DistributionService {
 
   async createWave(user: AuthUser, surveyId: string, input: WaveInput) {
     const s = await this.survey(user, surveyId);
-    if (!input.body.includes('[link]')) throw new BadRequestException('Put [link] in the message where the personal survey link goes');
+    const branded = input.design === 'branded' && input.channel !== 'SMS';
+    if (branded && this.emails) {
+      // The wave shows the invitation template it will use; the email itself is built per person when sent.
+      const ctx = await this.emails.context(user.tenantId, surveyId);
+      const t = surveyEmailTemplate(ctx?.set, ctx?.brand ?? 'none', 'invitation');
+      input = { ...input, subject: input.subject || t.subject, body: t.body };
+    } else if (!input.body.includes('[link]'))
+      throw new BadRequestException('Put [link] in the message where the personal survey link goes');
     if (input.channel === 'SMS' && input.body.length > MAX_SMS_BODY)
       throw new BadRequestException(`Keep a text message under ${MAX_SMS_BODY} characters (the link is added to that)`);
     if (input.maxReminders > 0 && input.reminderDays < 1) throw new BadRequestException('Reminders need a number of days between emails');
@@ -295,8 +309,17 @@ export class DistributionService {
       },
       update: { deletedAt: null },
     });
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { emailValues, design, ...rest } = input;
     const d = await this.prisma.distribution.create({
-      data: { ...input, tenantId: user.tenantId, surveyId, createdById: user.id },
+      data: {
+        ...rest,
+        design: branded ? 'branded' : 'plain',
+        ...(branded && emailValues ? { emailValues: emailValues as Prisma.InputJsonValue } : {}),
+        tenantId: user.tenantId,
+        surveyId,
+        createdById: user.id,
+      },
     });
     await this.audit.record(user, 'distribution.create', 'survey', surveyId, { distributionId: d.id, sendAt: d.sendAt.toISOString() });
     return { id: d.id };
@@ -417,6 +440,30 @@ export class DistributionService {
     return out;
   }
 
+  /** Survey email context per survey, kept for one worker pass. */
+  private contexts = new Map<string, { at: number; ctx: SurveyEmailContext | null }>();
+
+  private async emailFor(d: Distribution, inv: Invitation, contact: Contact, reminder: boolean, sends: number) {
+    if (d.design !== 'branded' || !this.emails) return composeEmail(d, inv, contact, reminder);
+    const key = `${d.tenantId}:${d.surveyId}`;
+    let hit = this.contexts.get(key);
+    if (!hit || Date.now() - hit.at > 60_000) {
+      hit = { at: Date.now(), ctx: await this.emails.context(d.tenantId, d.surveyId) };
+      this.contexts.set(key, hit);
+    }
+    if (!hit.ctx) return composeEmail(d, inv, contact, reminder);
+    const kind = reminder ? reminderKind(sends - 1, d.maxReminders) : 'invitation';
+    const unsubscribeUrl = unsubscribeLink(inv.uid);
+    const values = (d.emailValues && typeof d.emailValues === 'object' ? d.emailValues : {}) as WaveEmailValues;
+    const r = this.emails.render(
+      hit.ctx,
+      kind,
+      { ...values, first_name: firstName(contact.name) },
+      { link: personalLink(d.surveyId, inv.uid, contact), unsubscribeUrl },
+    );
+    return { to: { email: contact.email ?? '', name: contact.name }, subject: r.subject, text: r.text, html: r.html, unsubscribeUrl };
+  }
+
   private async deliver(
     senders: { email: EmailProvider | null; sms: SmsProvider | null },
     d: Distribution,
@@ -440,7 +487,7 @@ export class DistributionService {
     const sends = inv.sends + 1;
     try {
       if (d.channel === 'SMS') await senders.sms!.send(composeSms(d, inv, contact, reminder), AbortSignal.timeout(20_000));
-      else await senders.email!.send(composeEmail(d, inv, contact, reminder), AbortSignal.timeout(20_000));
+      else await senders.email!.send(await this.emailFor(d, inv, contact, reminder, sends), AbortSignal.timeout(20_000));
       const more = d.maxReminders > 0 && sends - 1 < d.maxReminders && d.reminderDays > 0;
       await this.prisma.invitation.update({
         where: { id: inv.id },
