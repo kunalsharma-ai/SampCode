@@ -3,12 +3,15 @@ import type { Prisma, Survey, SurveyVersion } from '@zapx/db';
 import { analyzeSurvey, translationStatus, type AnalysisReport, type TranslationStatus } from '@zapx/logic-engine';
 import {
   emptySurvey,
+  experienceSchema,
+  experienceTheme,
   mediaIdsOf,
   parsePresentation,
   parseSurveyDefinition,
   surveyTemplate,
   SURVEY_FOOTER_MAX,
   THEME_PRESETS,
+  type Experience,
   type SchemaIssue,
   type SurveyDefinition,
 } from '@zapx/survey-schema';
@@ -77,6 +80,8 @@ export class SurveysService {
       title?: string;
       /** Small print under the survey; '' or nothing = no footer. */
       footer?: string;
+      /** Panel brand, audience and topic chosen in Create survey (ADR 0102). */
+      experience?: Partial<Pick<Experience, 'panel' | 'audience' | 'topic'>>;
     } = {},
   ) {
     const project = await this.prisma.project.findFirst({ where: { id: projectId, ...this.access.projects(user) } });
@@ -88,11 +93,17 @@ export class SurveysService {
     if (!p.ok) throw new BadRequestException({ message: 'The design settings are not valid', issues: p.issues });
     // Every survey has its own title for respondents and its own footer, set when it is created (issue #143:
     // not a client default any more): what the person typed, else what the copied design has, else the survey name.
-    const theme = p.presentation.theme;
+    // A panel, audience or topic chosen at creation sets the brand design and, for a panel, its colours and font.
+    const experience = from.experience
+      ? experienceSchema.parse({ ...p.presentation.experience, ...from.experience })
+      : p.presentation.experience;
+    const theme =
+      from.experience?.panel && from.experience.panel !== 'none' ? experienceTheme(p.presentation.theme, experience) : p.presentation.theme;
     const title = from.title?.trim() || theme.headerText?.trim() || name;
     const footer = from.footer !== undefined ? from.footer.trim() : (theme.footerText?.trim() ?? '');
     const presentation = {
       ...p.presentation,
+      experience,
       theme: { ...theme, headerText: title.slice(0, 200), footerText: footer ? footer.slice(0, SURVEY_FOOTER_MAX) : undefined },
     } as unknown as Prisma.InputJsonValue;
     const survey = await this.prisma.$transaction(async (tx) => {

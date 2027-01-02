@@ -5,7 +5,7 @@
  */
 import { ConjointForm, MaxDiffForm } from './ChoiceForms';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Option, Page, Question, QuestionType, SurveyDefinition, Theme } from '@zapx/survey-schema';
+import type { Experience, Option, Page, Question, QuestionType, SurveyDefinition, Theme } from '@zapx/survey-schema';
 import { ThankYouPageEditor, WelcomePageEditor } from './SpecialPages';
 import { MediaLibraryProvider, OptionPictureCell, QuestionMediaEditor, useHasMediaLibrary, WelcomeImageEditor } from './MediaLibrary';
 import {
@@ -38,6 +38,7 @@ import { newQuestion } from './newQuestion';
 import { ChangeQuestionType, type TypeLock } from './ChangeQuestionType';
 import { toPageId, toVariableName } from '@/lib/ids';
 import type { HelpKey } from '@/lib/help';
+import { AnswerIconCell, SurveyExperienceContext, useAnswerIconDesign } from './AnswerIcons';
 
 /** Position number (1, 2, 3…) of question `qi` on page `pi` in the survey's current order. */
 export function questionNumbers(def: SurveyDefinition): (pi: number, qi: number) => number {
@@ -102,12 +103,15 @@ export function VisualEditor({
   openAll,
   startAt,
   theme,
+  experience,
 }: {
   def: SurveyDefinition;
   onChange: (d: SurveyDefinition) => void;
   readOnly?: boolean;
   /** The survey design, for the Welcome and Thank you page previews. */
   theme?: Theme;
+  /** Brand & topic design (ADR 0102): answer icon pickers when it shows answer icons. */
+  experience?: Experience;
   /** Enables media uploads and pickers. */
   surveyId?: string;
   /** Published question types and responses: a question with collected answers keeps its type. */
@@ -134,12 +138,32 @@ export function VisualEditor({
       theme={theme}
     />
   );
-  return surveyId ? (
-    <MediaLibraryProvider surveyId={surveyId} readOnly={!!readOnly}>
-      {editor}
-    </MediaLibraryProvider>
-  ) : (
-    editor
+  return (
+    <SurveyExperienceContext.Provider value={experience ?? null}>
+      {surveyId ? (
+        <MediaLibraryProvider surveyId={surveyId} readOnly={!!readOnly}>
+          {editor}
+        </MediaLibraryProvider>
+      ) : (
+        editor
+      )}
+    </SurveyExperienceContext.Provider>
+  );
+}
+
+/** Per-question switch for answer icons (only shown when the survey's brand design has them on). */
+function AnswerIconSwitch({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  if (!useAnswerIconDesign()) return null;
+  return (
+    <label className="sc-toggle-row" style={{ margin: '4px 0 8px' }}>
+      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} data-testid="question-answer-icons" />
+      <span>
+        Show answer icons
+        <span className="muted small">
+          Icons that match the answers, from Design → Brand &amp; topic. Pick your own in the Icon column.
+        </span>
+      </span>
+    </label>
   );
 }
 
@@ -1558,6 +1582,7 @@ function OptionsEditor({
   images,
   anchors = true,
   onAddOpenEnd,
+  icons,
 }: {
   options: Option[];
   onChange: (o: Option[]) => void;
@@ -1566,9 +1591,12 @@ function OptionsEditor({
   images?: boolean;
   anchors?: boolean;
   onAddOpenEnd?: (option: Option) => void;
+  /** Offer an icon per answer when the survey's brand design shows answer icons (ADR 0102). */
+  icons?: boolean;
 }) {
   const set = (i: number, o: Option) => onChange(options.map((x, j) => (j === i ? o : x)));
   const withImages = useHasMediaLibrary() && images;
+  const withIcons = !!useAnswerIconDesign() && !!icons;
   return (
     // Kunal (2026-12-16): tidy columns that never wrap letter by letter, "−" to remove, "+" for an optional picture.
     <div className="scroll-x">
@@ -1580,6 +1608,11 @@ function OptionsEditor({
             {withImages ? (
               <th className="opt-narrow" title="Optional picture shown with the answer">
                 Picture
+              </th>
+            ) : null}
+            {withIcons ? (
+              <th className="opt-icon-col" title="Icon shown with the answer (Design → Brand & topic)">
+                Icon
               </th>
             ) : null}
             {anchors ? (
@@ -1612,6 +1645,11 @@ function OptionsEditor({
               {withImages ? (
                 <td className="opt-narrow">
                   <OptionPictureCell image={o.image} label={o.label || `answer ${o.code}`} onChange={(image) => set(i, { ...o, image })} />
+                </td>
+              ) : null}
+              {withIcons ? (
+                <td className="opt-icon-col">
+                  <AnswerIconCell label={o.label} icon={o.icon} onChange={(icon) => set(i, { ...o, icon })} />
                 </td>
               ) : null}
               {anchors ? (
@@ -1649,7 +1687,7 @@ function OptionsEditor({
             </tr>
           ))}
           <tr>
-            <td colSpan={6}>
+            <td colSpan={7}>
               <div className="row">
                 <button
                   type="button"
@@ -1665,7 +1703,7 @@ function OptionsEditor({
             </td>
           </tr>
           <tr>
-            <td colSpan={6}>
+            <td colSpan={7}>
               <SpecialOptions options={options} onChange={onChange} multi={multi} onAddOpenEnd={onAddOpenEnd} />
             </td>
           </tr>
@@ -1823,9 +1861,11 @@ function QuestionForm({
             options={q.options}
             multi={q.type === 'multi'}
             images
+            icons={q.answerIcons !== false}
             onChange={(options) => onChange({ ...q, options })}
             onAddOpenEnd={addOpenEnd}
           />
+          <AnswerIconSwitch value={q.answerIcons !== false} onChange={(v) => onChange({ ...q, answerIcons: v ? undefined : false })} />
           <label className="field" style={{ maxWidth: 320 }}>
             Shown as
             <select

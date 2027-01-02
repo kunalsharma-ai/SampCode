@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { config } from '../config';
 import type { Prisma } from '@zapx/db';
-import { SURVEY_FOOTER_MAX, fromJsonString, readOffers } from '@zapx/survey-schema';
+import { SURVEY_FOOTER_MAX, experienceSchema, fromJsonString, readOffers } from '@zapx/survey-schema';
 import { type PrismaService } from '../common/prisma.service';
 import { type AuditService } from '../common/audit.service';
 import { type AccessService, isScoped } from '../common/access.service';
@@ -74,6 +74,8 @@ const createSchema = z.object({
   title: z.string().trim().min(1, 'Enter the survey title').max(200).optional(),
   /** Footer under the survey; '' for none; the client's default when left out. */
   footer: z.string().max(SURVEY_FOOTER_MAX).optional(),
+  /** Panel brand, audience and topic (ADR 0102): the design follows them from the start. */
+  experience: experienceSchema.pick({ panel: true, audience: true, topic: true }).partial().optional(),
 });
 /**
  * Issue #141: a new survey is filed under its client, not under a project folder. The project still exists
@@ -155,6 +157,7 @@ export class SurveysController {
       description: b.description,
       title: b.title,
       footer: b.footer,
+      experience: b.experience,
     });
   }
 
@@ -181,6 +184,7 @@ export class SurveysController {
         description: b.description,
         title: b.title,
         footer: b.footer,
+        experience: b.experience,
       }),
     );
   }
