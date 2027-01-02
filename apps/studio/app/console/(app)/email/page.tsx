@@ -41,7 +41,7 @@ const SENT = {
   sent: ['good', 'Sent'],
   queued: ['warn', 'Waiting'],
   failed: ['bad', 'Failed'],
-  skipped: ['', 'Not needed'],
+  skipped: ['', 'Not sent'],
 } as const;
 
 function ServerForm({ s, onStatus }: { s: EmailStatus; onStatus: (s: EmailStatus) => void }) {
