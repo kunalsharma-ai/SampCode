@@ -183,6 +183,8 @@ model Tenant {
   /// The organization that runs this installation (Integrations in the CRM). Its administrators set
   /// the platform-wide integrations: AI, IPinfo, Deepgram, Twilio, Stripe and file storage.
   platformOperator        Boolean         @default(false)
+  /// Made as a client, by a super admin, the Console or a free trial: never becomes the operator by itself.
+  madeAsClient            Boolean         @default(false)
   /// Super admin: subscription state (active, trialing, expired, cancelled) and when it ends (null: no end).
   subscriptionStatus      String          @default("active")
   subscriptionEndsAt      DateTime?

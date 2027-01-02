@@ -20,6 +20,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AuditService } from '../src/common/audit.service';
 import { PrismaService } from '../src/common/prisma.service';
 import { emailProvider } from '../src/distribution/mailer';
+import { IntegrationSettingsService } from '../src/platform/integration-settings.service';
 import { createApp, type ApiApp } from '../src/http/app';
 import {
   manifestSchema,
@@ -320,6 +321,38 @@ describe('a trial for someone with a Sampledge account', () => {
     // The same person with another email gets no second account.
     expect((await start('ida2', person('ida'))).outcome).toBe('exists');
     expect(await client('ida2')).toHaveLength(0);
+  });
+
+  it('never makes the first client of a fresh server the organization that runs it', async () => {
+    // As with an empty database: nobody runs the installation, and the trial client is the oldest organization.
+    const ran = (await prisma.tenant.findMany({ where: { platformOperator: true }, select: { id: true } })).map((t) => t.id);
+    const keys = process.env.MASTER_CONSOLE_KEYS;
+    await prisma.tenant.updateMany({ where: { id: { in: ran } }, data: { platformOperator: false } });
+    try {
+      expect((await start('first1', person('first1'))).outcome).toBe('started');
+      const made = (await client('first1'))[0]!;
+      const oldest = (data: object) => prisma.tenant.update({ where: { id: made.id }, data: { createdAt: new Date(0), ...data } });
+      await oldest({});
+      const settings = app.get(IntegrationSettingsService);
+      const { issuer: iss, sub } = person('first1').identity;
+      const found = await call('POST', 'identity/find', 'identity.read', { issuer: iss, sub, email: mail('first1') }).expect(200);
+      expect(found.body.accounts).toHaveLength(1);
+      expect(await settings.isOperator(made.id)).toBe(false);
+      // Also without the Master Console, and also for somebody who signed up while it is connected.
+      delete process.env.MASTER_CONSOLE_KEYS;
+      expect(await settings.isOperator(made.id)).toBe(false);
+      process.env.MASTER_CONSOLE_KEYS = keys;
+      await oldest({ madeAsClient: false });
+      expect(await settings.isOperator(made.id)).toBe(false);
+      expect(await prisma.tenant.count({ where: { platformOperator: true } })).toBe(0);
+      // The first organization that signs up on a server of its own runs it, as before.
+      delete process.env.MASTER_CONSOLE_KEYS;
+      expect(await settings.isOperator(made.id)).toBe(true);
+      await oldest({ platformOperator: false, createdAt: new Date() });
+    } finally {
+      process.env.MASTER_CONSOLE_KEYS = keys;
+      await prisma.tenant.updateMany({ where: { id: { in: ran } }, data: { platformOperator: true } });
+    }
   });
 
   it('is refused, without leaving anything behind, for a person who is suspended everywhere', async () => {

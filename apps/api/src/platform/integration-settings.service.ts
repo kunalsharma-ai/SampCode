@@ -85,14 +85,19 @@ export class IntegrationSettingsService implements OnModuleInit, OnModuleDestroy
 
   /**
    * Platform integrations belong to the organization that runs the installation. Until one is marked,
-   * the oldest organization is (the first one created on a new installation).
+   * the oldest organization is, if it signed up by itself (the first one on a new installation). Never a client: with the
+   * Master Console connected, the first organization can be a stranger, so then only set-operator or set-super-admin marks one.
    */
   async isOperator(tenantId: string): Promise<boolean> {
     const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { platformOperator: true } });
     if (t?.platformOperator) return true;
     if (await this.prisma.tenant.count({ where: { platformOperator: true } })) return false;
-    const oldest = await this.prisma.tenant.findFirst({ orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true } });
-    if (!oldest) return false;
+    if (process.env.MASTER_CONSOLE_KEYS?.trim()) return false;
+    const oldest = await this.prisma.tenant.findFirst({
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, madeAsClient: true },
+    });
+    if (!oldest || oldest.madeAsClient) return false;
     await this.prisma.tenant.update({ where: { id: oldest.id }, data: { platformOperator: true } });
     return oldest.id === tenantId;
   }

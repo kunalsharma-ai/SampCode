@@ -103,6 +103,7 @@ docker compose -f docker-compose.prod.yml run --rm app-key \
   sign up, then set it back to `false` and run `up -d` once more. The first organization runs the
   installation (Settings → Integrations); hand that over later with
   `docker compose -f docker-compose.prod.yml exec api node apps/api/dist/cli/set-operator.js <member email>`.
+  With `MASTER_CONSOLE_KEYS` set, it is not chosen by itself: run the same with `set-super-admin.js <your email>`.
 - **Updates:** build and push the new images on the build machine (with a new tag in both compose
   files, for example `1.0.1`, so the old one stays for going back), copy the new `docker-compose.prod.yml`
   to the server, then `docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d`.

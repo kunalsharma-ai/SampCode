@@ -14,6 +14,21 @@ Without a super admin, or when no owner can get in any more, run this on the ser
 node apps/api/dist/cli/set-console-owner.js <email> "<name>"
 ```
 
+## On a fresh server: choose who runs SampCode
+
+One organization, yours, runs the installation: its administrators manage the integrations and answer the support of all clients. While
+`MASTER_CONSOLE_KEYS` is set, SampCode never chooses it by itself, because the first organization could be a visitor's free trial.
+
+1. Create your own organization: sign up at SampCode's address (with `ALLOW_SIGNUP=true`), or register it in the SampCode Console.
+2. Run this on the server with your email. It marks your organization and makes you the super admin:
+
+```sh
+node apps/api/dist/cli/set-super-admin.js <your email>
+```
+
+Do this before free trials are switched on. A server that already has such an organization needs nothing. To choose another one later,
+run `node apps/api/dist/cli/set-operator.js <member email>`.
+
 ## Connect the Master Samp Console
 
 Deploy the Master Console first. Then:

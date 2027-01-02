@@ -265,6 +265,7 @@ export class SuperAdminService {
       const tenant = await tx.tenant.create({
         data: {
           name: input.organization,
+          madeAsClient: true,
           plan: input.plan,
           subscriptionStatus: input.subscriptionStatus ?? 'active',
           subscriptionEndsAt: input.subscriptionEndsAt ? new Date(input.subscriptionEndsAt) : null,

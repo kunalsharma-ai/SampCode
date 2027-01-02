@@ -602,7 +602,8 @@ The member must belong to the operator organization (`set-operator.js <organizat
 ### 13b. "Only administrators can see integrations" or the page is empty
 
 Only administrators of the operator organization (`Tenant.platformOperator`) or the super admin may
-open it. On a new installation the oldest organization becomes the operator automatically.
+open it. On a new installation the first organization that signs up becomes the
+operator automatically, unless the Master Console is connected ([how to choose it then](MASTER_CONSOLE.md)).
 
 ### 13c. Integrations stopped working after changing `SECRETS_KEY`
 
