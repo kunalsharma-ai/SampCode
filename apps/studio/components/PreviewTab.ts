@@ -16,9 +16,17 @@ export function syncPreviewTab(surveyId: string, def: SurveyDefinition) {
   }
 }
 
-export function openPreviewTab(surveyId: string, def: SurveyDefinition, questionId?: string) {
+/**
+ * Opens the preview tab. `mode` 'survey' (Kunal, 2027-01-02) runs the whole survey from the start and
+ * keeps `questionId` only for the tab's "This question only" switch; 'question' shows that question alone.
+ */
+export function openPreviewTab(surveyId: string, def: SurveyDefinition, questionId?: string, mode: 'survey' | 'question' = 'question') {
   syncPreviewTab(surveyId, def);
-  const url = `/surveys/${encodeURIComponent(surveyId)}/preview${questionId ? `?q=${encodeURIComponent(questionId)}` : ''}`;
+  const qs = new URLSearchParams();
+  if (questionId) qs.set('q', questionId);
+  if (questionId && mode === 'survey') qs.set('mode', 'survey');
+  const query = qs.toString();
+  const url = `/surveys/${encodeURIComponent(surveyId)}/preview${query ? `?${query}` : ''}`;
   window.open(url, '_blank', 'noopener');
 }
 

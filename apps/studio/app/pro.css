@@ -1034,8 +1034,145 @@ html body {
 /* Search boxes that draw their own frame: the input inside stays frameless (no box in a box). */
 .nx-app .sc-co-find input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
 .nx-app .support-search-box input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
-.nx-app .sc-search input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']) {
+.nx-app .sc-search input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+.nx-app .outline-find input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']) {
   border: 0 !important;
   box-shadow: none !important;
   background-color: transparent !important;
+}
+
+/* Build outline (Kunal, 2027-01-02): it stays in sight while a long question is edited, scrolls on its own,
+   and the compact List view shows every question on one line (number, type icon, short text). */
+@media (min-width: 1101px) {
+  .editor > .outline {
+    position: sticky;
+    top: 72px;
+    max-height: calc(100vh - 88px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+.outline-view-switch {
+  gap: 4px;
+  margin: 6px 4px 2px;
+  flex-wrap: nowrap;
+}
+.outline-view-switch > button {
+  flex: 1 1 0;
+  justify-content: center;
+  gap: 5px;
+}
+.outline-view-switch > button[aria-pressed='true'] {
+  background: var(--q-accent-soft);
+  border-color: var(--q-accent-text);
+  color: var(--q-accent-text);
+  font-weight: 600;
+}
+.outline-find {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 4px;
+  padding: 0 8px;
+  border: 1px solid var(--q-border);
+  border-radius: 8px;
+  background: var(--q-surface);
+  color: var(--q-text-muted);
+}
+.outline-find:focus-within {
+  border-color: var(--q-accent-text);
+}
+.outline-find input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0;
+  font-size: 13px;
+}
+.outline-list {
+  list-style: none;
+  margin: 4px 0;
+  padding: 0;
+}
+.outline-list > li {
+  margin: 0;
+}
+.outline .item.q-row {
+  gap: 7px;
+  padding: 4px 8px;
+  min-height: 30px;
+}
+.outline .q-row .outline-num {
+  min-width: 2.2em;
+}
+.outline .q-row .outline-type-icon {
+  flex: none;
+  color: var(--q-text-muted);
+}
+.outline .q-row.selected .outline-type-icon {
+  color: var(--q-accent-text);
+}
+.outline .q-row.selected {
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--q-accent-text);
+}
+.outline-if {
+  flex: none;
+  font-size: 11px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--q-surface-2);
+  color: var(--q-text-muted);
+}
+.outline button.outline-list-break {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 0;
+  margin: 4px 0 2px;
+  padding: 2px 4px;
+  border: 1px dashed transparent;
+  background: none;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--q-text-muted);
+  cursor: pointer;
+}
+.outline .outline-list-break .outline-break-line {
+  border: 0;
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--q-border);
+}
+.outline button.outline-list-break:hover,
+.outline button.outline-list-break.selected {
+  border-color: transparent;
+  background: none;
+  color: var(--q-accent-text);
+}
+.outline button.outline-list-break.drop-target {
+  border-color: var(--q-accent-text);
+  background: var(--q-accent-soft);
+}
+.outline-list-none {
+  padding: 6px 8px;
+}
+.preview-mode {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.preview-mode > button[aria-pressed='true'] {
+  background: var(--q-accent-soft);
+  border-color: var(--q-accent-text);
+  color: var(--q-accent-text);
+  font-weight: 600;
+}
+.preview-end-btn {
+  gap: 5px;
+}
+.outline-view-list .outline-new-question > .muted {
+  display: none;
 }
