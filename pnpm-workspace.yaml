@@ -21,6 +21,8 @@ overrides:
   uuid@<11.1.1: '^11.1.1'
   # exceljs 4.4 pins unzipper 0.10 (GHSA-2756-j7rr-9464, Zip Slip); 0.12 keeps the Parse API its stream reader uses.
   unzipper@<0.12.4: '^0.12.4'
+  # Only in the code checks (eslint): GHSA-p9q2-3w37-w9wr and GHSA-69rp-mmxg-f33g.
+  minimatch@>=11.0.0 <11.0.25: '^11.0.25'
 
 auditConfig:
   # minimatch 3/5 inside exceljs's zip writer (archiver): it only matches SampCode's own fixed patterns,

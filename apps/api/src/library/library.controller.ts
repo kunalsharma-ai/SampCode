@@ -95,7 +95,8 @@ export class LibraryController {
       where.OR = [
         { name: { contains: text, mode: 'insensitive' } },
         { category: { contains: text, mode: 'insensitive' } },
-        { tags: { has: text } },
+        // Prisma hands a list value that starts with $ to MongoDB as a field name, which is an error or finds nothing.
+        ...(text.startsWith('$') ? [] : [{ tags: { has: text } }]),
       ];
     return this.prisma.libraryItem.findMany({ where, orderBy: [{ category: 'asc' }, { name: 'asc' }], take: 500 });
   }

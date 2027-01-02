@@ -58,6 +58,7 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('notify_super_admins'), message: text.default('') }),
   z.object({ type: z.literal('email_org_admins'), subject: z.string().max(200).default(''), message: text.default('') }),
   z.object({ type: z.literal('change_plan'), plan: z.string().min(1).max(40) }),
+  z.object({ type: z.literal('end_trial'), plan: z.string().min(1).max(40) }),
   z.object({
     type: z.literal('set_subscription'),
     status: z.enum(STATUSES).optional(),
@@ -81,6 +82,7 @@ export const ACTION_LABELS: Record<PlatformAction['type'], string> = {
   notify_super_admins: 'Notify super admins',
   email_org_admins: "Email the organization's administrators",
   change_plan: 'Change plan',
+  end_trial: 'End the trial and move to a plan',
   set_subscription: 'Change subscription status or end date',
   suspend_org: 'Suspend the organization',
   reactivate_org: 'Reactivate the organization',
@@ -95,6 +97,9 @@ export const automationSchema = z.object({
   actions: z.array(actionSchema).min(1).max(10),
 });
 export type AutomationInput = z.infer<typeof automationSchema>;
+
+/** The rule that is there from the start. It can be changed and switched off, but not deleted, so it never comes back by itself. */
+export const TRIAL_END_RULE = 'trial-to-free';
 
 /** Ready-made rules the super admin adds with one click (and can change afterwards). */
 export const TEMPLATES: Array<{ id: string; description: string; rule: AutomationInput }> = [
@@ -146,17 +151,16 @@ export const TEMPLATES: Array<{ id: string; description: string; rule: Automatio
     },
   },
   {
-    id: 'trial-to-free',
-    description: 'When a trial ends, move the organization to the Free plan instead of suspending it.',
+    id: TRIAL_END_RULE,
+    description: 'When a trial ends, move the organization to the Free plan. Nothing is deleted, and who pays keeps the paid plan.',
     rule: {
       name: 'Move to Free when a trial ends',
       enabled: true,
       trigger: 'subscription_ended',
       params: { status: 'trialing' },
       actions: [
-        { type: 'change_plan', plan: 'free' },
-        { type: 'set_subscription', status: 'active', clearEnd: true },
-        { type: 'notify_super_admins', message: "{organization}'s trial ended; it is now on Free." },
+        { type: 'end_trial', plan: 'free' },
+        { type: 'notify_super_admins', message: "{organization}'s trial ended. Its plan is now {plan}." },
       ],
     },
   },

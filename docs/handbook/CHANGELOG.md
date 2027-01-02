@@ -7,6 +7,23 @@ for most, a module guide in [docs/modules/](../modules/).
 The format follows [Keep a Changelog](https://keepachangelog.com/): newest first, grouped by
 release. SampCode (called ZAPX until 2026-11-06) has no version numbers or git tags yet, so entries are grouped by milestone or PR.
 
+## Trial end, search and security updates (opened 2027-01-02)
+
+### Added
+
+- A client whose free trial ends moves to the Free plan by itself. Nothing is deleted
+  ([how](MASTER_CONSOLE.md#free-trials-from-the-sampledge-website)).
+
+### Fixed
+
+- Search text is taken as it is. Before, `(` gave an error and `.*` found everything, in every search box.
+
+### Security
+
+- The images are built on Node.js 26.15.1, nginx 1.31.11, MongoDB 8.0.40 and Alpine 3.22.8, as exact versions.
+- Updated `minimatch` (code checks), and `ws`, `terser` and `react-native-svg` in the mobile app. What is left, and why, is in
+  [security.md](../security.md#accepted-exceptions).
+
 ## SampCode Console (opened 2027-01-02)
 
 ### Added

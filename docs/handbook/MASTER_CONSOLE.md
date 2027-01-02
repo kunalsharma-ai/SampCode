@@ -57,8 +57,14 @@ switched on there.
 - **Starting one** creates the organization with status Trial and an end date, and sends the ordinary invitation, in which the person
   chooses a password. So SampCode's email must be set up and the invitation switched on. Without them no trial can start.
 - An email address that already has a SampCode account gets no second one.
-- **When a trial ends**, SampCode does nothing by itself: the client can go on until someone changes that. Switch on the
-  ready-made rule "Move to Free when a trial ends" under **Automation** in the SampCode Console, or add one that suspends them.
+- **When a trial ends**, the client moves to the Free plan within about a minute, without an end date. Features that came only with
+  the trial go. Nothing is deleted: members, surveys and answers stay, and surveys that are live stay live. What is over a limit of
+  Free only stops new things, such as adding a member; once Free's completes of the month are used, respondents see surveys as
+  closed until the next month.
+- A client who pays through Stripe by then keeps the plan they pay for.
+- This is the rule "Move to Free when a trial ends" under **Automation** in the SampCode Console. It is there and on from the start.
+  You can change it or switch it off, but not delete it. SampCode does not add it where a rule for ended trials exists already. It
+  needs the setting `PLATFORM_AUTOMATION=on`, which is the default.
 - Do not use the ready-made rule "New organizations start a 14-day trial" together with this: it would add 14 days to these trials.
 
 ## Plans, features and prices

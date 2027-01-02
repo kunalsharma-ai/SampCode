@@ -66,7 +66,7 @@ your machine is the gate.
 | Docker images            | `docker compose build`                    | every image of `docker-compose.yml`, tagged `registry.sampledge.com/samp-code/<service>:1.0.0` |
 | One image                | `docker build --target api -t zapx-api .` | targets: `api`, `migrate`, `worker`, `studio`, `runtime`, `capi`                               |
 
-`Dockerfile` facts: base `node:26-bookworm-slim` (nginx `1.31-alpine` for runtime and CAPI); `api`, `migrate`, `worker` and `studio` run as
+`Dockerfile` facts: base `node:26.15.1-bookworm-slim` (nginx `1.31.11-alpine` for runtime and CAPI); `api`, `migrate`, `worker` and `studio` run as
 the unprivileged `node` user; `api` has a health check on `/api/health`; `migrate` runs
 `apps/api/dist/cli/migrate.js` and exits; `worker` runs `apps/api/dist/worker.js`; `runtime` and
 `capi` are static builds served by nginx with the headers in `infra/nginx/`. The other four images are

@@ -20,6 +20,8 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type ApiApp } from '../src/http/app';
 import { PrismaService } from '../src/common/prisma.service';
+import { TRIAL_END_RULE } from '../src/super-admin/platform-automation';
+import { PlatformAutomationService } from '../src/super-admin/platform-automation.service';
 import { FEATURE_KEYS, featureForRoute, resolveEntitlements } from '../src/super-admin/features';
 
 const run = `sa${Date.now().toString(36)}`;
@@ -359,6 +361,105 @@ describe('activity', () => {
     expect(actions).toEqual(expect.arrayContaining(['project.create', 'super.organization_suspended', 'super.features_changed']));
     const ev = r.body.events.find((e: { action: string }) => e.action === 'project.create');
     expect(ev.actor.email).toBe(`customer-${run}@test.zapx`);
+  });
+});
+
+describe('searching', () => {
+  it('takes special characters as they are, never as a pattern', async () => {
+    const t = await prisma.tenant.create({ data: { name: `Acme (India) ${run}` } });
+    const find = async (q: string) =>
+      (await http.get('/api/super/organizations').query({ q }).set(superAdmin).expect(200)).body as Array<{ id: string }>;
+    expect((await find(`acme (india) ${run}`)).map((o) => o.id)).toEqual([t.id]);
+    expect((await find('(')).map((o) => o.id)).toContain(t.id);
+    for (const q of ['.*', '(a)*', `acme .india. ${run}`]) expect(await find(q), q).toEqual([]);
+    const member = (await register('searcher')).headers;
+    for (const q of ['(', '[', '\\', '$', '.*']) {
+      await http.get('/api/super/users').query({ q }).set(superAdmin).expect(200);
+      await http.get('/api/surveys').query({ search: q }).set(member).expect(200);
+      await http.get('/api/library').query({ q }).set(member).expect(200);
+    }
+  });
+});
+
+describe('when a trial ends', () => {
+  const sweep = () => app.get(PlatformAutomationService).sweep(TRIAL_END_RULE);
+  const ended = new Date(Date.now() - 60_000);
+  const trial = async (label: string, over = {}) => {
+    const o = await register(label);
+    await prisma.tenant.update({
+      where: { id: o.tenantId },
+      data: { plan: 'business', subscriptionStatus: 'trialing', subscriptionEndsAt: ended, ...over },
+    });
+    return o;
+  };
+  const read = (id: string) => prisma.tenant.findUniqueOrThrow({ where: { id } });
+
+  beforeAll(async () => {
+    await prisma.platformAutomation.deleteMany({ where: { trigger: 'subscription_ended' } });
+    await Promise.all([1, 2, 3].map(() => app.get(PlatformAutomationService).ensureTrialEnd()));
+  });
+  afterAll(() => prisma.platformAutomation.deleteMany({ where: { id: TRIAL_END_RULE } }));
+
+  it('has the rule from the start, once; it can be switched off but not deleted', async () => {
+    const rules = async () => (await http.get('/api/super/automation/rules').set(superAdmin).expect(200)).body as Array<{ id: string }>;
+    expect((await rules()).filter((r) => r.id === TRIAL_END_RULE)).toMatchObject([{ enabled: true }]);
+    await http.delete(`/api/super/automation/rules/${TRIAL_END_RULE}`).set(superAdmin).expect(400);
+    await http.patch(`/api/super/automation/rules/${TRIAL_END_RULE}`).set(superAdmin).send({ enabled: false }).expect(200);
+    await app.get(PlatformAutomationService).ensureTrialEnd();
+    expect((await rules()).filter((r) => r.id === TRIAL_END_RULE)).toMatchObject([{ enabled: false }]);
+    const o = await trial('ruleoff');
+    await sweep();
+    expect(await read(o.tenantId)).toMatchObject({ plan: 'business', subscriptionStatus: 'trialing' });
+    await http.patch(`/api/super/automation/rules/${TRIAL_END_RULE}`).set(superAdmin).send({ enabled: true }).expect(200);
+  });
+
+  it('is not added where a rule for ended trials exists already', async () => {
+    await prisma.platformAutomation.deleteMany({ where: { id: TRIAL_END_RULE } });
+    const own = await prisma.platformAutomation.create({
+      data: { name: `Own ${run}`, enabled: false, trigger: 'subscription_ended', params: { status: 'trialing' } },
+    });
+    await app.get(PlatformAutomationService).ensureTrialEnd();
+    expect(await prisma.platformAutomation.count({ where: { id: TRIAL_END_RULE } })).toBe(0);
+    await prisma.platformAutomation.delete({ where: { id: own.id } });
+    await app.get(PlatformAutomationService).ensureTrialEnd();
+    expect(await prisma.platformAutomation.count({ where: { id: TRIAL_END_RULE } })).toBe(1);
+  });
+
+  it('moves to Free, takes back only what came with the trial, and deletes nothing', async () => {
+    const extra = 'webhooks';
+    const kept = 'reports';
+    const o = await trial('trialend', {
+      featureOverrides: { web: { [extra]: true, [kept]: false } },
+      trialFeatures: { web: { [extra]: true } },
+    });
+    const project = (await http.post('/api/projects').set(o.headers).send({ name: 'Trial project' }).expect(201)).body;
+    const running = await trial('trialrunning', { subscriptionEndsAt: new Date(Date.now() + 86_400_000) });
+
+    await sweep();
+    const t = await read(o.tenantId);
+    expect(t).toMatchObject({ plan: 'free', subscriptionStatus: 'active', subscriptionEndsAt: null, suspendedAt: null, trialFeatures: {} });
+    expect(t.featureOverrides).toMatchObject({ web: { [kept]: false } });
+    expect((t.featureOverrides as { web: object }).web).not.toHaveProperty(extra);
+    expect(await prisma.project.count({ where: { id: project.id } })).toBe(1);
+    await http.get('/api/auth/me').set(o.headers).expect(200);
+    expect(await read(running.tenantId)).toMatchObject({ plan: 'business', subscriptionStatus: 'trialing' });
+    const note = await prisma.notification.findFirstOrThrow({ where: { body: { contains: `Org trialend ${run}` } } });
+    expect(note.body).toContain('Its plan is now Free');
+  });
+
+  it('leaves the plan of a client who pays through Stripe', async () => {
+    const pays = await trial('trialpays', { billingSubscriptionId: `sub_${run}`, billingStatus: 'active' });
+    const stopped = await trial('trialstopped', { billingSubscriptionId: `sub_old_${run}`, billingStatus: 'canceled' });
+    await sweep();
+    expect(await read(pays.tenantId)).toMatchObject({ plan: 'business', subscriptionStatus: 'active', subscriptionEndsAt: null });
+    expect(await read(stopped.tenantId)).toMatchObject({ plan: 'free', subscriptionStatus: 'active' });
+  });
+
+  it('reads organizations saved before this existed', async () => {
+    const o = await trial('trialolder');
+    await prisma.$runCommandRaw({ update: 'Tenant', updates: [{ q: { _id: o.tenantId }, u: { $unset: { trialFeatures: '' } } }] });
+    await sweep();
+    expect(await read(o.tenantId)).toMatchObject({ plan: 'free', trialFeatures: {} });
   });
 });
 

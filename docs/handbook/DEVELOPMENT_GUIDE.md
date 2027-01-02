@@ -10,7 +10,7 @@ the repository's `package.json` files or scripts; they were run on 2026-11-05 on
 
 | Tool    | Version                                       | Check                                     |
 | ------- | --------------------------------------------- | ----------------------------------------- |
-| Node.js | 26 LTS (`engines.node >= 26`, `.nvmrc`)       | `node -v`                                 |
+| Node.js | 26 LTS (`engines.node >= 26.15.1`, `.nvmrc`)  | `node -v`                                 |
 | pnpm    | 10.28.0 (`packageManager`)                    | `pnpm -v` (`corepack enable` installs it) |
 | MongoDB | 7 or later, as a replica set                  | `mongod --version`, or use Docker         |
 | Docker  | optional, for the full stack and image builds | `docker info`                             |

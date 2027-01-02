@@ -1,22 +1,25 @@
-import { NotFoundException } from '../http/errors';
+import { BadRequestException, NotFoundException } from '../http/errors';
 import { Logger } from '../http/logger';
 import type { OnModuleDestroy, OnModuleInit } from '../http/lifecycle';
-import type { PlatformAutomation, Prisma } from '@zapx/db';
+import { Prisma, type PlatformAutomation } from '@zapx/db';
 import { type PrismaService } from '../common/prisma.service';
 import { type AuditService } from '../common/audit.service';
+import { paysOnline } from '../plans/plan-billing.service';
 import { type PlanService } from '../plans/plan.service';
 import { config } from '../config';
 import { emailProvider } from '../distribution/mailer';
 import type { AuthUser } from '../auth/auth.types';
 import { type PlanCatalogService } from './plan-catalog.service';
 import { type EntitlementsService } from './entitlements.service';
-import { readOverrides } from './features';
+import { readOverrides, SURFACES } from './features';
 import {
   actionSchema,
   automationSchema,
   describeRule,
   fill,
   paramsSchema,
+  TEMPLATES,
+  TRIAL_END_RULE,
   type AutomationInput,
   type PlatformAction,
   type TriggerParams,
@@ -79,14 +82,28 @@ export class PlatformAutomationService implements OnModuleInit, OnModuleDestroy 
     private readonly entitlements: EntitlementsService,
   ) {}
 
-  onModuleInit() {
+  async onModuleInit() {
     if (config().PLATFORM_AUTOMATION !== 'on') return;
+    await this.ensureTrialEnd().catch((e) => this.log.warn(`Could not write the rule for ended trials: ${(e as Error).message}`));
     this.timer = setInterval(() => void this.sweep().catch((e) => this.log.warn((e as Error).message)), config().PLATFORM_AUTOMATION_MS);
     this.timer.unref();
   }
 
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
+  }
+
+  /** An ended trial moves to Free without anyone switching that on, unless a rule here already says what happens then. */
+  async ensureTrialEnd() {
+    const ended = await this.prisma.platformAutomation.findMany({ where: { trigger: 'subscription_ended' } });
+    if (ended.some((r) => r.id === TRIAL_END_RULE || ['trialing', undefined].includes(readRule(r).params.status))) return;
+    const { rule } = TEMPLATES.find((t) => t.id === TRIAL_END_RULE)!;
+    try {
+      await this.prisma.platformAutomation.create({ data: { id: TRIAL_END_RULE, ...this.data(rule) } });
+    } catch (e) {
+      // Another process starting at the same moment wrote it.
+      if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e;
+    }
   }
 
   // ---- Rules -------------------------------------------------------------------------------------
@@ -127,6 +144,7 @@ export class PlatformAutomationService implements OnModuleInit, OnModuleDestroy 
   }
 
   async remove(actor: AuthUser, id: string) {
+    if (id === TRIAL_END_RULE) throw new BadRequestException('This rule comes with SampCode. Switch it off instead of deleting it');
     const r = await this.prisma.platformAutomation.findUnique({ where: { id } });
     if (!r) throw new NotFoundException('Automation not found');
     await this.prisma.platformAutomation.delete({ where: { id } });
@@ -296,6 +314,8 @@ export class PlatformAutomationService implements OnModuleInit, OnModuleDestroy 
         await this.prisma.tenant.update({ where: { id: m.tenantId }, data: { plan: a.plan } });
         return { type: a.type, ok: true, detail: `Plan ${m.plan} → ${a.plan}` };
       }
+      case 'end_trial':
+        return this.endTrial(a.plan, m);
       case 'set_subscription': {
         const t = await this.prisma.tenant.findUniqueOrThrow({ where: { id: m.tenantId }, select: { subscriptionEndsAt: true } });
         let endsAt: Date | null | undefined;
@@ -331,6 +351,47 @@ export class PlatformAutomationService implements OnModuleInit, OnModuleDestroy 
         return { type: a.type, ok: true, detail: `${a.feature} ${a.on ? 'on' : 'off'} (${a.surface})` };
       }
     }
+  }
+
+  /**
+   * Ends a trial: the organization moves to the plan, and the features that came only with the trial go. Nothing it made is
+   * deleted. Who pays through Stripe by now keeps the plan they pay for.
+   */
+  private async endTrial(plan: string, m: Match): Promise<ActionResult> {
+    const type = 'end_trial';
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const t = await this.prisma.tenant.findUniqueOrThrow({ where: { id: m.tenantId } });
+      if (t.subscriptionStatus !== 'trialing') return { type, ok: false, detail: 'Not on a trial any more' };
+      const pays = paysOnline(t);
+      if (!pays && !this.catalog.exists(plan)) return { type, ok: false, detail: `Unknown plan ${plan}` };
+      const overrides = readOverrides(t.featureOverrides);
+      const given = readOverrides(t.trialFeatures);
+      for (const s of SURFACES)
+        for (const [key, on] of Object.entries(given[s] ?? {})) if (overrides[s]?.[key] === on) delete overrides[s]![key];
+      // Only what was read above is changed: a payment that arrives at this moment wins.
+      const { count } = await this.prisma.tenant.updateMany({
+        where: {
+          id: t.id,
+          plan: t.plan,
+          subscriptionStatus: t.subscriptionStatus,
+          subscriptionEndsAt: t.subscriptionEndsAt,
+          billingSubscriptionId: t.billingSubscriptionId,
+          billingStatus: t.billingStatus,
+        },
+        data: {
+          ...(pays ? {} : { plan }),
+          subscriptionStatus: 'active',
+          subscriptionEndsAt: null,
+          featureOverrides: overrides as Prisma.InputJsonValue,
+          trialFeatures: {},
+        },
+      });
+      if (!count) continue;
+      const now = pays ? t.plan : plan;
+      m.vars.plan = this.catalog.get(now).name;
+      return { type, ok: true, detail: pays ? `Pays online, stays on ${now}` : `Plan ${t.plan} → ${now}` };
+    }
+    return { type, ok: false, detail: 'The organization kept changing. Change its plan by hand' };
   }
 
   // ---- Triggers ----------------------------------------------------------------------------------

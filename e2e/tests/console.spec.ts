@@ -90,7 +90,7 @@ test('the Console: first owner, clients, roles and two-step sign-in', async ({ p
   await signIn(other, mail('support'));
   await expect(other.getByTestId('console-hero')).toBeVisible();
   await expect(other.getByRole('link', { name: 'Support inbox' })).toBeVisible();
-  await expect(other.getByRole('link', { name: 'Email' })).toHaveCount(0);
+  await expect(other.getByLabel('Console menu').getByRole('link', { name: 'Email' })).toHaveCount(0);
   await other.goto('/console/email');
   await expect(other.getByTestId('console-denied')).toBeVisible();
 

@@ -12,6 +12,9 @@
  * PostgreSQL leaves NULL out of every comparison (it is neither below x nor different from it).
  * So every filter through this client is rewritten to leave out null for those comparisons, and
  * for any comparison under NOT, as PostgreSQL did.
+ *
+ * It also hands the text of contains, startsWith, endsWith and a case-insensitive equals to MongoDB
+ * as a pattern, so "(" was an error and ".*" found everything. That text is escaped here.
  */
 import { Prisma } from '@prisma/client';
 
@@ -146,6 +149,21 @@ const isPlain = (v: unknown): v is Data =>
   !!v && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Date) && Object.getPrototypeOf(v) === Object.prototype;
 const asList = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined ? [] : [v]);
 
+const PATTERN_OPS = new Set(['contains', 'startsWith', 'endsWith']);
+
+/** A scalar filter whose search text means exactly itself. */
+function literalText(filter: unknown, insensitive = false): unknown {
+  if (!isPlain(filter)) return filter;
+  const anyCase = insensitive || filter.mode === 'insensitive';
+  return Object.fromEntries(
+    Object.entries(filter).map(([op, v]) => {
+      if (typeof v === 'string' && (PATTERN_OPS.has(op) || (anyCase && (op === 'equals' || op === 'not'))))
+        return [op, v.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')];
+      return [op, op === 'not' ? literalText(v, anyCase) : v];
+    }),
+  );
+}
+
 /** Whether a scalar filter compares in a way that, in PostgreSQL, leaves out NULL. */
 function needsGuard(filter: unknown, negated: boolean): boolean {
   if (filter === null) return false; // `field: null` itself
@@ -199,7 +217,7 @@ export function fixWhere(model: string, where: unknown): unknown {
         out[k] = Object.keys(v).some((op) => ['some', 'every', 'none', 'is', 'isNot'].includes(op)) ? r : fixWhere(rel.model, v);
       } else out[k] = v;
     } else {
-      out[k] = v;
+      out[k] = literalText(v);
       if (m.nullable.has(k) && needsGuard(v, false)) guards.push({ [k]: { not: null } });
     }
   }

@@ -1,7 +1,7 @@
 # samp-code gateway: the one public entry point of the compose stack (ADR 0045). Plain HTTP on
 # port 80 inside the compose networks; the proxy on the external publicweb network terminates HTTPS.
 # The domains come from environment/samp-code.env and are filled into the template at start.
-FROM nginx:1.31-alpine
+FROM nginx:1.31.11-alpine
 RUN rm -f /etc/nginx/conf.d/default.conf
 COPY gateway/templates/ /etc/nginx/templates/
 COPY gateway/require-domains.sh /docker-entrypoint.d/05-require-domains.sh

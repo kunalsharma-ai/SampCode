@@ -79,6 +79,7 @@ function ActionFields({
         </div>
       );
     case 'change_plan':
+    case 'end_trial':
       return (
         <label className="field">
           New plan
