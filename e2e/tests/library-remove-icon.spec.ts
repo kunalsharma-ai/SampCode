@@ -54,11 +54,17 @@ test('saved survey cards: trash icon beside "Start a survey from it", with a Rem
   // Same row, vertically centred together, at desktop, tablet and phone widths.
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    const s = (await start.boundingBox())!;
-    const t = (await trash.boundingBox())!;
+    // All positions from one moment: the page still slides in, so boxes read one after another can differ by a few px.
+    const [s, t, cardBox] = await card.evaluate((el) => {
+      const box = (node: Element) => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return { x, y, width, height };
+      };
+      const [startButton, trashButton] = el.querySelectorAll('.library-card-actions button');
+      return [box(startButton!), box(trashButton!), box(el)] as const;
+    });
     expect(Math.abs(s.y + s.height / 2 - (t.y + t.height / 2)), `aligned at ${width}px`).toBeLessThan(2);
     expect(t.x, `trash right of start at ${width}px`).toBeGreaterThan(s.x + s.width - 1);
-    const cardBox = (await card.boundingBox())!;
     expect(t.x + t.width, `trash inside the card at ${width}px`).toBeLessThanOrEqual(cardBox.x + cardBox.width + 1);
   }
   await page.setViewportSize({ width: 1440, height: 900 });

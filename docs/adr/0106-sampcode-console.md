@@ -1,4 +1,4 @@
-# 0102. SampCode Console, and its connection to the Master Samp Console
+# 0106. SampCode Console, and its connection to the Master Samp Console
 
 - Status: Accepted
 - Date: 2027-01-02
