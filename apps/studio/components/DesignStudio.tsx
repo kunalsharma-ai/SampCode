@@ -510,10 +510,16 @@ export function DesignStudio({
             <label className="field">
               Dark mode
               <select value={theme.colorScheme} onChange={(e) => custom({ colorScheme: e.target.value as Theme['colorScheme'] })}>
-                <option value="auto">Follow respondent (built-in dark palette)</option>
                 <option value="light">Always use these colours</option>
+                <option value="respondent">Follow the respondent’s dark mode (built-in dark palette)</option>
               </select>
             </label>
+            {theme.colorScheme === 'respondent' ? (
+              <p className="muted small" style={{ margin: 0 }} data-testid="design-dark-note">
+                Respondents whose phone or computer is in dark mode see a dark palette instead of your colours, and so does this preview
+                when your own device is in dark mode.
+              </p>
+            ) : null}
             <h3 id="design-background" ref={backgroundRef}>
               Background
             </h3>

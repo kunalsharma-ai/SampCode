@@ -101,5 +101,6 @@ they are accepted; a later record supersedes an earlier one.
 | [0096](0096-supply360-handoff.md)                              | Every live survey goes to Supply360 (Settings > Supply360)                                      | Accepted                                               |
 | [0097](0097-survey-json-from-other-tools.md)                   | Survey JSON from other tools: conditions lists, skipLogic, text questions, termination messages | Accepted                                               |
 | [0098](0098-countries-table.md)                                | Countries of a survey as one short table, above the vendors                                     | Accepted                                               |
+| [0099](0099-designs-always-show-their-colours.md)              | Survey designs always show their own colours (dark mode is opt-in)                              | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.
