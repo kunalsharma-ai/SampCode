@@ -1233,7 +1233,12 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
           {tab === 'distribute' && isLive && tabAllowed('distribute') ? (
             <div className="stack">
               <Distribute survey={survey} readOnly={readOnlyFor('vendors')} onChanged={() => void Promise.all([load(), reloadLinks()])} />
-              <EmailInvitations surveyId={id} readOnly={readOnlyFor('vendors')} live={!!survey.liveVersionId} />
+              <EmailInvitations
+                surveyId={id}
+                readOnly={readOnlyFor('vendors')}
+                live={!!survey.liveVersionId}
+                panel={(livePres ?? pres).experience.panel}
+              />
               <Sampleon surveyId={id} surveyName={survey.name} readOnly={readOnlyFor('vendors')} live={!!survey.liveVersionId} />
             </div>
           ) : null}

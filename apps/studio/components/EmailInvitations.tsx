@@ -9,6 +9,8 @@ import { api } from '@/lib/api';
 import { ErrorNote } from './Shell';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { InfoTip } from '@/components/neon/InfoTip';
+import Link from 'next/link';
+import { PANEL_BRANDS, SURVEY_EMAIL_KIND_INFO, type PanelId } from '@zapx/survey-schema';
 
 interface Contacts {
   total: number;
@@ -34,6 +36,7 @@ interface Wave {
   sentAt: string | null;
   reminderDays: number;
   maxReminders: number;
+  design?: 'plain' | 'branded';
   state: 'scheduled' | 'sending' | 'sent' | 'cancelled';
   invited: number;
   sent: number;
@@ -59,7 +62,30 @@ function inAnHour() {
   return d.toISOString().slice(0, 16);
 }
 
-export function EmailInvitations({ surveyId, readOnly, live }: { surveyId: string; readOnly: boolean; live: boolean }) {
+/** Notices an editor can send to a wave by hand (ADR 0104). */
+const NOTICES = ['reward', 'cancellation', 'reschedule', 'expiry', 'custom'] as const;
+type NoticeKind = (typeof NOTICES)[number];
+const NOTICE_WHO: Record<NoticeKind, string> = {
+  reward: 'people of this wave whose complete was reviewed and accepted (each gets it once)',
+  cancellation: 'people of this wave who have not finished',
+  reschedule: 'people of this wave who have not finished',
+  expiry: 'people of this wave who have not finished',
+  custom: 'everyone this wave emailed',
+};
+
+export function EmailInvitations({
+  surveyId,
+  readOnly,
+  live,
+  panel = 'none',
+}: {
+  surveyId: string;
+  readOnly: boolean;
+  live: boolean;
+  /** The survey's panel brand (ADR 0102): branded waves use its email templates. */
+  panel?: string;
+}) {
+  const brandName = panel !== 'none' && panel in PANEL_BRANDS ? PANEL_BRANDS[panel as PanelId].name : null;
   const confirm = useConfirm();
   const [contacts, setContacts] = useState<Contacts | null>(null);
   const [waves, setWaves] = useState<Wave[]>([]);
@@ -73,7 +99,12 @@ export function EmailInvitations({ surveyId, readOnly, live }: { surveyId: strin
     sendAt: inAnHour(),
     reminderDays: 3,
     maxReminders: 1,
+    design: (panel !== 'none' ? 'branded' : 'plain') as 'plain' | 'branded',
+    reward: '',
+    deadline: '',
   });
+  const [notice, setNotice] = useState<{ wave: Wave; kind: NoticeKind; reward: string; newDate: string; result?: string } | null>(null);
+  const branded = form.channel === 'EMAIL' && form.design === 'branded';
   const [error, setError] = useState<unknown>(null);
 
   const load = useCallback(async () => {
@@ -118,12 +149,52 @@ export function EmailInvitations({ surveyId, readOnly, live }: { surveyId: strin
   const schedule = async () => {
     setError(null);
     try {
+      const { reward, deadline, design, ...rest } = form;
+      const emailValues = {
+        ...(reward.trim() ? { reward: reward.trim() } : {}),
+        ...(deadline.trim() ? { deadline: deadline.trim() } : {}),
+      };
       await api(`/surveys/${surveyId}/distributions`, {
         method: 'POST',
-        body: { ...form, sendAt: new Date(form.sendAt).toISOString(), maxReminders: form.reminderDays ? form.maxReminders : 0 },
+        body: {
+          ...rest,
+          ...(branded ? { design, emailValues, subject: '', body: '' } : { design: 'plain' }),
+          sendAt: new Date(form.sendAt).toISOString(),
+          maxReminders: form.reminderDays ? form.maxReminders : 0,
+        },
       });
       setForm((f) => ({ ...f, name: `Wave ${waves.length + 2}` }));
       await load();
+    } catch (e) {
+      setError(e);
+    }
+  };
+
+  const sendNotice = async () => {
+    if (!notice) return;
+    const info = SURVEY_EMAIL_KIND_INFO[notice.kind];
+    if (
+      !(await confirm({
+        title: `Send "${info.name}" to ${notice.wave.name}?`,
+        message: `It goes to ${NOTICE_WHO[notice.kind]}, using the ${brandName ?? 'organization'} template from Settings > Email > Survey emails. This cannot be undone.`,
+        confirmLabel: 'Send emails',
+        cancelLabel: 'Not now',
+      }))
+    )
+      return;
+    try {
+      const values = {
+        ...(notice.kind === 'reward' && notice.reward.trim() ? { reward: notice.reward.trim() } : {}),
+        ...(notice.kind === 'reschedule' && notice.newDate.trim() ? { new_date: notice.newDate.trim() } : {}),
+      };
+      const r = await api<{ queued: number; skipped: number }>(`/surveys/${surveyId}/distributions/${notice.wave.id}/notice`, {
+        method: 'POST',
+        body: { kind: notice.kind, values },
+      });
+      setNotice({
+        ...notice,
+        result: `${r.queued} email${r.queued === 1 ? '' : 's'} queued${r.skipped ? ` (${r.skipped} already had it)` : ''}. See Settings > Email > Delivery log.`,
+      });
     } catch (e) {
       setError(e);
     }
@@ -269,7 +340,13 @@ export function EmailInvitations({ surveyId, readOnly, live }: { surveyId: strin
                 <td>
                   {w.name}{' '}
                   <span className={`badge ${w.state === 'sent' ? 'good' : w.state === 'cancelled' ? 'bad' : 'warn'}`}>{w.state}</span>
-                  <div className="muted small">{w.channel === 'sms' ? 'SMS' : w.subject}</div>
+                  <div className="muted small">
+                    {w.channel === 'sms'
+                      ? 'SMS'
+                      : w.design === 'branded'
+                        ? `Branded ${brandName ?? ''} emails`.replace('  ', ' ')
+                        : w.subject}
+                  </div>
                 </td>
                 <td className="small">{new Date(w.sendAt).toLocaleString()}</td>
                 <td>
@@ -288,6 +365,16 @@ export function EmailInvitations({ surveyId, readOnly, live }: { surveyId: strin
                         Personal links
                       </a>
                     ) : null}
+                    {!readOnly && w.channel === 'email' && w.sent > 0 ? (
+                      <button
+                        type="button"
+                        className="secondary"
+                        data-testid="wave-notice"
+                        onClick={() => setNotice({ wave: w, kind: 'reward', reward: '', newDate: '' })}
+                      >
+                        Email this wave
+                      </button>
+                    ) : null}
                     {!readOnly && w.state !== 'cancelled' ? (
                       <button type="button" className="secondary" onClick={() => void cancel(w)}>
                         Cancel
@@ -304,6 +391,72 @@ export function EmailInvitations({ surveyId, readOnly, live }: { surveyId: strin
           No waves yet.
         </p>
       )}
+      {notice && !readOnly ? (
+        <div className="panel stack sc-notice" data-testid="wave-notice-panel" style={{ gap: 8 }}>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <strong>Email {notice.wave.name}</strong>
+            <button type="button" className="link small" onClick={() => setNotice(null)}>
+              Close
+            </button>
+          </div>
+          <div className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+            <label className="field">
+              Email
+              <select
+                value={notice.kind}
+                data-testid="wave-notice-kind"
+                onChange={(e) => setNotice({ ...notice, kind: e.target.value as NoticeKind, result: undefined })}
+              >
+                {NOTICES.map((k) => (
+                  <option key={k} value={k}>
+                    {SURVEY_EMAIL_KIND_INFO[k].name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {notice.kind === 'reward' ? (
+              <label className="field">
+                Reward text
+                <input
+                  value={notice.reward}
+                  maxLength={120}
+                  placeholder="For example: 50 points"
+                  data-testid="wave-notice-reward"
+                  onChange={(e) => setNotice({ ...notice, reward: e.target.value })}
+                />
+              </label>
+            ) : null}
+            {notice.kind === 'reschedule' ? (
+              <label className="field">
+                New date
+                <input
+                  value={notice.newDate}
+                  maxLength={60}
+                  placeholder="For example: 20 January 2027"
+                  onChange={(e) => setNotice({ ...notice, newDate: e.target.value })}
+                />
+              </label>
+            ) : null}
+            <button
+              type="button"
+              data-testid="wave-notice-send"
+              disabled={(notice.kind === 'reward' && !notice.reward.trim()) || (notice.kind === 'reschedule' && !notice.newDate.trim())}
+              onClick={() => void sendNotice()}
+            >
+              Send
+            </button>
+          </div>
+          <p className="muted small" style={{ margin: 0 }}>
+            Goes to {NOTICE_WHO[notice.kind]}. Edit the wording in{' '}
+            <Link href="/settings/email#survey-emails">Settings &gt; Email &gt; Survey emails</Link>.
+          </p>
+          {notice.result ? (
+            <p className="small" role="status" data-testid="wave-notice-result" style={{ margin: 0 }}>
+              {notice.result}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {!readOnly ? (
         <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }} disabled={!live}>
           {!live ? <p className="small">Publish the survey before scheduling invitations.</p> : null}
@@ -362,24 +515,71 @@ export function EmailInvitations({ surveyId, readOnly, live }: { surveyId: strin
             </label>
           </div>
           {form.channel === 'EMAIL' ? (
-            <label className="field">
-              Subject
-              <input value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} />
+            <label className="field" style={{ maxWidth: 460 }}>
+              Email design
+              <select
+                value={form.design}
+                data-testid="wave-design"
+                onChange={(e) => setForm({ ...form, design: e.target.value as 'plain' | 'branded' })}
+              >
+                <option value="branded">
+                  {brandName ? `Branded ${brandName} email (survey email templates)` : 'Branded email with your organization name'}
+                </option>
+                <option value="plain">Plain text (write the message below)</option>
+              </select>
             </label>
           ) : null}
-          <label className="field">
-            Message ([link] = personal survey link, [name] = contact name, [unsubscribe] = opt-out link, added at the end if missing)
-            <textarea
-              rows={form.channel === 'SMS' ? 3 : 7}
-              value={form.body}
-              onChange={(e) => setForm({ ...form, body: e.target.value })}
-            />
-            {form.channel === 'SMS' ? (
-              <span className="small muted">{form.body.length} of 600 characters. Only contacts with a phone number are texted.</span>
-            ) : null}
-          </label>
+          {branded ? (
+            <div className="stack" style={{ gap: 8 }} data-testid="wave-branded">
+              <p className="muted small" style={{ margin: 0 }}>
+                The invitation, reminder 1, reminder 2 and final reminder use the {brandName ?? 'organization'} templates in{' '}
+                <Link href="/settings/email#survey-emails">Settings &gt; Email &gt; Survey emails</Link>, with each person&apos;s own link,
+                the survey title and minutes from Design. Leave a field empty and its sentence is left out.
+              </p>
+              <div className="row" style={{ flexWrap: 'wrap' }}>
+                <label className="field">
+                  Reward text (optional)
+                  <input
+                    value={form.reward}
+                    maxLength={120}
+                    placeholder="For example: 50 points"
+                    onChange={(e) => setForm({ ...form, reward: e.target.value })}
+                  />
+                </label>
+                <label className="field">
+                  Closing date (optional)
+                  <input
+                    value={form.deadline}
+                    maxLength={60}
+                    placeholder="For example: 15 January 2027"
+                    onChange={(e) => setForm({ ...form, deadline: e.target.value })}
+                  />
+                </label>
+              </div>
+            </div>
+          ) : (
+            <>
+              {form.channel === 'EMAIL' ? (
+                <label className="field">
+                  Subject
+                  <input value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} />
+                </label>
+              ) : null}
+              <label className="field">
+                Message ([link] = personal survey link, [name] = contact name, [unsubscribe] = opt-out link, added at the end if missing)
+                <textarea
+                  rows={form.channel === 'SMS' ? 3 : 7}
+                  value={form.body}
+                  onChange={(e) => setForm({ ...form, body: e.target.value })}
+                />
+                {form.channel === 'SMS' ? (
+                  <span className="small muted">{form.body.length} of 600 characters. Only contacts with a phone number are texted.</span>
+                ) : null}
+              </label>
+            </>
+          )}
           <div>
-            <button type="button" onClick={() => void schedule()} disabled={!form.body.includes('[link]')}>
+            <button type="button" onClick={() => void schedule()} disabled={!branded && !form.body.includes('[link]')}>
               Schedule wave
             </button>
           </div>

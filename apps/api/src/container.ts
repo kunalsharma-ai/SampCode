@@ -87,6 +87,7 @@ import { VendorApiController, vendorApiControllerRoutes } from './integrations/v
 import { WebhookService } from './integrations/webhook.service';
 import { EmailSettingsService } from './notifications/email-settings.service';
 import { EmailSettingsController, emailSettingsControllerRoutes } from './notifications/email-settings.controller';
+import { SurveyEmailsService, surveyEmailsRoutes } from './notifications/survey-emails.service';
 import { SupportService } from './support/support.service';
 import { SupportController, supportControllerRoutes } from './support/support.controller';
 import { WebhooksController, webhooksControllerRoutes } from './integrations/webhooks.controller';
@@ -183,6 +184,10 @@ export const PROVIDERS: Array<[Token, Factory]> = [
   [
     EmailSettingsService,
     (get) => new EmailSettingsService(get(PrismaService), get(SecretBox), get(AuditService), get(IntegrationSettingsService)),
+  ],
+  [
+    SurveyEmailsService,
+    (get) => new SurveyEmailsService(get(PrismaService), get(AuditService), get(AccessService), get(EmailSettingsService)),
   ],
   [
     SupportService,
@@ -288,7 +293,10 @@ export const PROVIDERS: Array<[Token, Factory]> = [
     (get) => new MobileInterviewService(get(PrismaService), get(AuditService), get(InterviewService), get(CaptureService)),
   ],
   [FieldworkService, (get) => new FieldworkService(get(PrismaService), get(AuditService), get(AccessService), get(QualityService))],
-  [DistributionService, (get) => new DistributionService(get(PrismaService), get(AuditService), get(AccessService))],
+  [
+    DistributionService,
+    (get) => new DistributionService(get(PrismaService), get(AuditService), get(AccessService), get(SurveyEmailsService)),
+  ],
   [QaService, (get) => new QaService(get(PrismaService), get(SurveysService), get(AuditService))],
   [RdgService, (get) => new RdgService(get(PrismaService), get(SurveysService), get(ExportService), get(AuditService))],
   [ExportRunner, (get) => new ExportRunner(get(PrismaService), get(SurveysService), get(ExportService), get(AuditService))],
@@ -535,6 +543,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => webhooksControllerRoutes(r, get(WebhooksController), kit),
   (r, get, kit) => supply360ControllerRoutes(r, get(Supply360Service), kit),
   (r, get, kit) => emailSettingsControllerRoutes(r, get(EmailSettingsController), kit),
+  (r, get, kit) => surveyEmailsRoutes(r, get(SurveyEmailsService), kit),
   (r, get, kit) => supportControllerRoutes(r, get(SupportController), kit),
 ];
 

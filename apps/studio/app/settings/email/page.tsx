@@ -19,6 +19,8 @@ import { PageHeader } from '@/components/neon/PageHeader';
 import { SettingsNav } from '@/components/SettingsNav';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { useTable } from '@/lib/useTable';
+import { SurveyEmailTemplates } from '@/components/SurveyEmailTemplates';
+import { SURVEY_EMAIL_KIND_INFO, type SurveyEmailKind } from '@zapx/survey-schema';
 import { NoMatchRow, SortTh, TableToolbar } from '@/components/table/TableTools';
 
 type Status = 'connected' | 'untested' | 'failed' | 'incomplete' | 'off';
@@ -499,7 +501,13 @@ export default function EmailSettingsPage() {
     );
 
   const st = s ? STATUS[s.status.state] : null;
-  const label = (e: string) => s?.events.find((x) => x.key === e)?.label ?? (e === 'test' ? 'Test email' : e);
+  const label = (e: string) =>
+    s?.events.find((x) => x.key === e)?.label ??
+    (e === 'test'
+      ? 'Test email'
+      : e.startsWith('survey_') && e.slice(7) in SURVEY_EMAIL_KIND_INFO
+        ? `Survey email: ${SURVEY_EMAIL_KIND_INFO[e.slice(7) as SurveyEmailKind].name}`
+        : e);
 
   return (
     <Shell>
@@ -770,6 +778,17 @@ export default function EmailSettingsPage() {
               </button>
             </div>
             <NoticeBox notice={notice?.at === 'events' ? notice.notice : null} testId="email-events-result" />
+          </section>
+
+          <section className="panel stack" id="survey-emails">
+            <div className="row" style={{ alignItems: 'baseline', flexWrap: 'wrap' }}>
+              <h2 style={{ margin: 0 }}>Survey emails</h2>
+              <span className="muted small">
+                Branded emails to respondents for each panel: invitations and reminders of branded waves, the thank-you email of surveys
+                with a panel, and notices you send to a wave. Panels are never mixed: a survey uses its own panel&apos;s templates.
+              </span>
+            </div>
+            <SurveyEmailTemplates />
           </section>
 
           <section className="panel stack" data-testid="email-log">

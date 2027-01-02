@@ -3,6 +3,7 @@ import type { RouteKit } from '../http/routes';
 import type { Response as ExpressResponse } from 'express';
 import { z } from 'zod';
 import { CAN_EDIT } from '../auth/decorators';
+import { waveEmailValuesSchema } from '../notifications/survey-emails.service';
 import type { AuthUser } from '../auth/auth.types';
 import { parseBody } from '../common/validation';
 import { type DistributionService } from './distribution.service';
@@ -13,13 +14,23 @@ const waveSchema = z
     name: z.string().trim().min(1).max(120),
     channel: z.enum(['EMAIL', 'SMS']).default('EMAIL'),
     subject: z.string().trim().max(200).default(''),
-    body: z.string().min(1).max(20_000),
+    body: z.string().max(20_000).default(''),
     sendAt: z.iso.datetime({ offset: true }).transform((v) => new Date(v)),
     reminderDays: z.number().int().min(0).max(60).default(0),
     maxReminders: z.number().int().min(0).max(5).default(0),
     reminderSubject: z.string().trim().max(200).optional(),
+    /** ADR 0104: branded = the survey's panel email templates; the subject and body then come from them. */
+    design: z.enum(['plain', 'branded']).default('plain'),
+    emailValues: waveEmailValuesSchema.optional(),
   })
-  .refine((w) => w.channel === 'SMS' || w.subject.length > 0, { path: ['subject'], message: 'An email needs a subject' });
+  .refine((w) => w.channel === 'SMS' || w.design === 'branded' || w.subject.length > 0, {
+    path: ['subject'],
+    message: 'An email needs a subject',
+  })
+  .refine((w) => (w.channel === 'EMAIL' && w.design === 'branded') || w.body.trim().length > 0, {
+    path: ['body'],
+    message: 'Write the message',
+  });
 
 /** Contacts and email invitation waves of a survey. */
 export class DistributionController {

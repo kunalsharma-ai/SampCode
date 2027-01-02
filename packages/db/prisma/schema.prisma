@@ -1498,6 +1498,10 @@ model Distribution {
   reminderDays    Int                 @default(0)
   maxReminders    Int                 @default(0)
   reminderSubject String?
+  /// ADR 0104: "panel" = branded HTML emails from the survey's panel templates; empty or "plain" = plain text as before.
+  design          String?
+  /// ADR 0104: wave values for the templates ({reward, deadline}), plain text.
+  emailValues     Json?
   state           DistributionState   @default(SCHEDULED)
   createdById     String
   sentAt          DateTime?
@@ -1741,6 +1745,8 @@ model EmailSettings {
   replyTo          String?
   /// Per event key: {enabled, team, admins, respondent, extra[], subject, body, every}.
   notifications    Json      @default("{}")
+  /// Branded survey emails (ADR 0104): per panel brand and email kind, only the templates the org changed.
+  surveyEmails     Json?
   /// When the mail server settings last changed: a test older than this no longer counts.
   serverChangedAt  DateTime  @default(now())
   lastTestOk       Boolean?
@@ -1765,6 +1771,8 @@ model EmailMessage {
   dedupeKey     String?   @unique
   subject       String
   text          String
+  /// HTML version of branded survey emails (ADR 0104), built by the safe renderer; text stays the fallback.
+  html          String?
   /// PENDING, SENT or FAILED.
   state         String    @default("PENDING")
   attempts      Int       @default(0)
