@@ -1,7 +1,7 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '../http/errors';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '../http/errors';
 import { Logger } from '../http/logger';
 import type { OnModuleDestroy, OnModuleInit } from '../http/lifecycle';
-import type { Prisma } from '@zapx/db';
+import { Prisma } from '@zapx/db';
 import { config } from '../config';
 import { type PrismaService } from '../common/prisma.service';
 import { type AuditService } from '../common/audit.service';
@@ -26,7 +26,12 @@ export interface SaveInput {
   values: Record<string, string | undefined>;
   /** Fields to clear (back to their default, or empty). */
   clear?: string[];
+  /** When given, save only if the row was last changed at this time (null: does not exist yet). */
+  ifUnchangedSince?: Date | null;
 }
+
+/** A change to any of these makes the last test email meaningless (ConsoleSettings.mailTest*). */
+const MAIL_SERVER_FIELDS = ['host', 'port', 'security', 'user', 'password'];
 
 /**
  * Keeps every process's copy of the CRM integrations fresh, and lets the platform operator's
@@ -80,14 +85,19 @@ export class IntegrationSettingsService implements OnModuleInit, OnModuleDestroy
 
   /**
    * Platform integrations belong to the organization that runs the installation. Until one is marked,
-   * the oldest organization is (the first one created on a new installation).
+   * the oldest organization is, if it signed up by itself (the first one on a new installation). Never a client: with the
+   * Master Console connected, the first organization can be a stranger, so then only set-operator or set-super-admin marks one.
    */
   async isOperator(tenantId: string): Promise<boolean> {
     const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { platformOperator: true } });
     if (t?.platformOperator) return true;
     if (await this.prisma.tenant.count({ where: { platformOperator: true } })) return false;
-    const oldest = await this.prisma.tenant.findFirst({ orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true } });
-    if (!oldest) return false;
+    if (process.env.MASTER_CONSOLE_KEYS?.trim()) return false;
+    const oldest = await this.prisma.tenant.findFirst({
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, madeAsClient: true },
+    });
+    if (!oldest || oldest.madeAsClient) return false;
     await this.prisma.tenant.update({ where: { id: oldest.id }, data: { platformOperator: true } });
     return oldest.id === tenantId;
   }
@@ -199,12 +209,23 @@ export class IntegrationSettingsService implements OnModuleInit, OnModuleDestroy
       updatedById: user.id,
     };
     const wasOn = integration(key).enabled;
-    await this.prisma.platformIntegration.upsert({ where: { key }, create: { key, ...data }, update: data });
+    if (input.ifUnchangedSince === undefined)
+      await this.prisma.platformIntegration.upsert({ where: { key }, create: { key, ...data }, update: data });
+    else if (input.ifUnchangedSince) {
+      const r = await this.prisma.platformIntegration.updateMany({ where: { key, updatedAt: input.ifUnchangedSince }, data });
+      if (!r.count) throw new ConflictException('Someone else changed these settings');
+    } else
+      await this.prisma.platformIntegration.create({ data: { key, ...data } }).catch((e: unknown) => {
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')
+          throw new ConflictException('Someone else changed these settings');
+        throw e;
+      });
 
     // The audit log says what changed, never the secret values themselves.
     const changed = def.fields
       .filter((f) => (before[f.name] ?? '') !== (next[f.name] ?? ''))
       .map((f) => ({ field: f.name, ...(f.secret ? { secret: true } : { from: before[f.name] ?? null, to: next[f.name] ?? null }) }));
+    if (key === 'smtp' && changed.some((c) => MAIL_SERVER_FIELDS.includes(c.field))) await this.forgetMailTest();
     await this.refresh();
     const after = integration(key);
     await this.audit.record(user, 'platform.integration_saved', 'integration', key, {
@@ -216,11 +237,16 @@ export class IntegrationSettingsService implements OnModuleInit, OnModuleDestroy
     return this.view(key);
   }
 
+  private forgetMailTest() {
+    return this.prisma.consoleSettings.updateMany({ data: { mailTestAt: null, mailTestOk: null, mailTestMessage: null } });
+  }
+
   /** Forget everything saved for this integration: it is off and not set up. */
   async reset(user: AuthUser, key: string) {
     await this.operatorAdmin(user);
     if (!isIntegrationKey(key)) throw new NotFoundException('No such integration');
     await this.prisma.platformIntegration.deleteMany({ where: { key } });
+    if (key === 'smtp') await this.forgetMailTest();
     await this.refresh();
     await this.audit.record(user, 'platform.integration_reset', 'integration', key, { enabledAfter: integration(key).enabled });
     return this.view(key);

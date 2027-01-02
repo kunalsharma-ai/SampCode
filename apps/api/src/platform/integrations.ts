@@ -82,7 +82,7 @@ const pricingSchema = z.record(
   }),
 );
 const PLAN_CODES = ['free', 'team', 'business', 'enterprise'] as const;
-const pricesSchema = z.partialRecord(z.enum(PLAN_CODES), z.string().regex(/^price_[A-Za-z0-9]+$/));
+const pricesSchema = z.record(z.string().regex(/^[a-z0-9][a-z0-9_-]{1,39}$/), z.string().regex(/^price_[A-Za-z0-9]+$/));
 
 const json = (schema: z.ZodType, example: string) => (v: string) => {
   try {
@@ -333,6 +333,18 @@ export const INTEGRATIONS: Record<IntegrationKey, IntegrationDef> = {
         fallback: () => 'SampCode surveys',
         check: maxLen(100),
       },
+      {
+        name: 'fromEmail',
+        label: 'From address (optional)',
+        help: 'Only when it differs from the sender email. The mail server must allow that mailbox to send from it.',
+        check: pattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'is not an email address'),
+      },
+      {
+        name: 'replyTo',
+        label: 'Reply-to address (optional)',
+        help: 'Where answers to these emails go. Empty: to the sender.',
+        check: pattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'is not an email address'),
+      },
     ],
     validate: (v) => ((v.port === '465') === (v.security === 'ssl') ? null : 'Use port 465 with ssl, or port 587 with starttls.'),
   },
@@ -457,10 +469,9 @@ export const INTEGRATIONS: Record<IntegrationKey, IntegrationDef> = {
       },
       {
         name: 'prices',
-        label: 'Plan prices',
+        label: 'Plan prices (optional)',
         kind: 'json',
-        required: true,
-        help: 'Plan code to Stripe price ID.',
+        help: 'Leave empty: SampCode makes the prices in Stripe when a plan gets a price. To use a price that exists in Stripe, give the plan code and its price ID.',
         placeholder: '{"team":"price_…","business":"price_…"}',
         check: json(pricesSchema, '{"team": "price_..."}'),
       },

@@ -1,7 +1,7 @@
 'use client';
 /** Super admin: everything admins and their members did, across every organization, newest first. */
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '@/lib/api';
+import { adminApi as api } from '@/lib/console';
 import { ErrorNote } from '@/components/Shell';
 import { SuperAdminFrame } from '@/components/super-admin/SuperAdminFrame';
 import { ActivityFeed, type ActivityEvent } from '@/components/super-admin/ActivityFeed';
@@ -18,6 +18,7 @@ const KINDS = [
   { value: 'user.', label: 'Team' },
   { value: 'super.', label: 'Super admin' },
   { value: 'platform.', label: 'Integrations' },
+  { value: 'console.', label: 'Console' },
 ];
 
 export default function ActivityPage() {

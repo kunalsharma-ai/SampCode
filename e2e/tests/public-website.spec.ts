@@ -140,8 +140,9 @@ test.describe('public website', () => {
 
     await page.goto('/login');
     expect(await page.locator('link[rel="canonical"]').getAttribute('href')).toMatch(/\/login$/);
-    await page.goto('/surveys');
-    expect(await page.locator('meta[name="robots"]').first().getAttribute('content')).toContain('noindex');
+    // As a search engine gets it: in a browser the page sends a signed-out visitor on to /login, which may be indexed.
+    const surveys = await (await request.get('/surveys')).text();
+    expect(surveys).toMatch(/<meta name="robots" content="noindex/);
     const missing = await request.get('/no-such-page-here');
     expect(missing.status()).toBe(404);
   });

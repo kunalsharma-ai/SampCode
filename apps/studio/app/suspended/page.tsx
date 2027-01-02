@@ -1,6 +1,6 @@
 'use client';
 /** Shown when the super admin has suspended the member's organization: nothing else works until it is reactivated. */
-import { api } from '@/lib/api';
+import { signOut } from '@/lib/api';
 
 export default function SuspendedPage() {
   return (
@@ -12,14 +12,7 @@ export default function SuspendedPage() {
           means the subscription ended. Contact your SampCode account manager to reactivate it; everything is kept as it was.
         </p>
         <div className="row">
-          <button
-            onClick={async () => {
-              await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
-              window.location.href = '/login';
-            }}
-          >
-            Sign out
-          </button>
+          <button onClick={() => void signOut().catch(() => (window.location.href = '/login'))}>Sign out</button>
           <button className="primary" onClick={() => (window.location.href = '/')}>
             Try again
           </button>

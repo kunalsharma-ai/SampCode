@@ -133,3 +133,18 @@
     width: 80px;
   }
 }
+/* The way to the SampCode Console (ADR 0106). */
+.cs-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--q-accent) 45%, var(--q-border));
+  border-radius: 14px;
+  color: var(--q-text);
+  background: color-mix(in srgb, var(--q-accent) 10%, transparent);
+}
+.cs-note > span {
+  flex: 1;
+}

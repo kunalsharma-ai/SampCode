@@ -108,5 +108,8 @@ they are accepted; a later record supersedes an earlier one.
 | [0103](0103-auto-advance.md)                                   | Auto-advance after single choice, rating and NPS answers                                        | Accepted                                               |
 | [0104](0104-branded-survey-emails.md)                          | Branded survey lifecycle emails per panel                                                       | Accepted                                               |
 | [0105](0105-section-covers-end-variants.md)                    | Section covers and end page wording per outcome                                                 | Accepted                                               |
+| [0106](0106-sampcode-console.md)                               | SampCode Console with its own accounts, and its connection to the Master Samp Console           | Accepted                                               |
+| [0107](0107-platform-oidc.md)                                  | One Sampledge account next to SampCode's own sign-in                                            | Accepted                                               |
+| [0108](0108-plans-from-the-master-console.md)                  | Plans and prices from one place, and never a price Stripe does not charge                       | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.

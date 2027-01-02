@@ -6,7 +6,7 @@
  * as placeholders. Each field says what search engines do with it and the length they show.
  */
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/api';
+import { adminApi as api, Allowed } from '@/lib/console';
 import { ErrorNote } from '@/components/Shell';
 import { SuperAdminFrame } from '@/components/super-admin/SuperAdminFrame';
 import { SEO_DEFAULTS } from '@/lib/showcase/content';
@@ -97,122 +97,128 @@ export default function WebsiteSeoPage() {
       {!seo ? (
         <p className="muted">Loading…</p>
       ) : (
-        <form className="stack" onSubmit={save} data-testid="website-seo-form">
-          <section className="panel nx-card stack">
-            <h2>Site</h2>
-            <Field label="Site address" hint="Used in canonical links, the sitemap and sharing cards. https://host only, no path.">
-              <input
-                value={seo.siteUrl ?? ''}
-                placeholder="https://studio.sampledge.com"
-                onChange={(e) => set({ siteUrl: e.target.value })}
-              />
-            </Field>
-            <label className="row" style={{ gap: 8 }}>
-              <input type="checkbox" checked={seo.indexable !== false} onChange={(e) => set({ indexable: e.target.checked })} />
-              <span>
-                Search engines may index the website and sign-in page{' '}
-                <span className="muted small">(off: every public page says noindex and robots.txt disallows everything)</span>
-              </span>
-            </label>
-            <Field
-              label="Sharing picture"
-              hint="1200 × 630 picture shown when the link is shared. https:// address or a path such as /showcase/og-sampcode.png."
-            >
-              <input value={seo.ogImage ?? ''} placeholder={SEO_DEFAULTS.ogImage} onChange={(e) => set({ ogImage: e.target.value })} />
-            </Field>
-            <Field label="X (Twitter) account" hint="Shown on X cards, e.g. @sampledge.">
-              <input value={seo.twitterHandle ?? ''} placeholder="@handle" onChange={(e) => set({ twitterHandle: e.target.value })} />
-            </Field>
-          </section>
-
-          {(
-            [
-              ['whySampcode', 'Website (home page)', home, SEO_DEFAULTS.title, SEO_DEFAULTS.description],
-              ['login', 'Sign-in page', login, SEO_DEFAULTS.loginTitle, SEO_DEFAULTS.loginDescription],
-            ] as const
-          ).map(([key, name, page, dTitle, dDesc]) => (
-            <section key={key} className="panel nx-card stack" data-testid={`seo-page-${key}`}>
-              <h2>{name}</h2>
-              <Field label="Title" hint="Shown as the blue link in search results. Aim for 30 to 60 characters, main words first.">
-                <span className="row" style={{ gap: 8 }}>
-                  <input
-                    style={{ flex: 1 }}
-                    maxLength={70}
-                    value={page.title ?? ''}
-                    placeholder={dTitle}
-                    onChange={(e) => setPage(key, { title: e.target.value })}
-                  />
-                  <Count value={page.title ?? ''} max={70} ideal={[30, 60]} />
-                </span>
+        <Allowed to="settings.manage">
+          <form className="stack" onSubmit={save} data-testid="website-seo-form">
+            <section className="panel nx-card stack">
+              <h2>Site</h2>
+              <Field label="Site address" hint="Used in canonical links, the sitemap and sharing cards. https://host only, no path.">
+                <input
+                  value={seo.siteUrl ?? ''}
+                  placeholder="https://studio.sampledge.com"
+                  onChange={(e) => set({ siteUrl: e.target.value })}
+                />
               </Field>
-              <Field label="Description" hint="The text under the link. Aim for 120 to 160 characters that say what the page offers.">
-                <span className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
-                  <textarea
-                    style={{ flex: 1 }}
-                    rows={3}
-                    maxLength={170}
-                    value={page.description ?? ''}
-                    placeholder={dDesc}
-                    onChange={(e) => setPage(key, { description: e.target.value })}
-                  />
-                  <Count value={page.description ?? ''} max={170} ideal={[120, 160]} />
-                </span>
-              </Field>
-              {key === 'whySampcode' ? (
-                <Field label="Focus keywords" hint="One per line, up to 30. Use them naturally in the copy too; never a hidden list.">
-                  <textarea
-                    rows={5}
-                    value={(page.keywords ?? []).join('\n')}
-                    placeholder={SEO_DEFAULTS.keywords.join('\n')}
-                    onChange={(e) =>
-                      setPage(key, {
-                        keywords: e.target.value
-                          .split('\n')
-                          .map((k) => k.trimStart())
-                          .slice(0, 30),
-                      })
-                    }
-                  />
-                </Field>
-              ) : null}
               <label className="row" style={{ gap: 8 }}>
-                <input type="checkbox" checked={page.indexable !== false} onChange={(e) => setPage(key, { indexable: e.target.checked })} />
-                <span>Show this page in search results</span>
+                <input type="checkbox" checked={seo.indexable !== false} onChange={(e) => set({ indexable: e.target.checked })} />
+                <span>
+                  Search engines may index the website and sign-in page{' '}
+                  <span className="muted small">(off: every public page says noindex and robots.txt disallows everything)</span>
+                </span>
               </label>
+              <Field
+                label="Sharing picture"
+                hint="1200 × 630 picture shown when the link is shared. https:// address or a path such as /showcase/og-sampcode.png."
+              >
+                <input value={seo.ogImage ?? ''} placeholder={SEO_DEFAULTS.ogImage} onChange={(e) => set({ ogImage: e.target.value })} />
+              </Field>
+              <Field label="X (Twitter) account" hint="Shown on X cards, e.g. @sampledge.">
+                <input value={seo.twitterHandle ?? ''} placeholder="@handle" onChange={(e) => set({ twitterHandle: e.target.value })} />
+              </Field>
             </section>
-          ))}
 
-          <section className="panel nx-card stack">
-            <h2>Search Console and analytics</h2>
-            <Field label="Google Search Console code" hint="Only the content value of the HTML tag method (google-site-verification).">
-              <input value={seo.googleVerification ?? ''} onChange={(e) => set({ googleVerification: e.target.value })} />
-            </Field>
-            <Field label="Bing Webmaster Tools code" hint="Only the content value of the msvalidate.01 tag.">
-              <input value={seo.bingVerification ?? ''} onChange={(e) => set({ bingVerification: e.target.value })} />
-            </Field>
-            <Field label="Google Analytics 4 id" hint="G-XXXXXXX. Loads only after a visitor allows analytics cookies on the website.">
-              <input value={seo.ga4Id ?? ''} placeholder="G-" onChange={(e) => set({ ga4Id: e.target.value.trim().toUpperCase() })} />
-            </Field>
-            <Field label="Google Tag Manager id" hint="GTM-XXXXXXX. Same consent rule as Analytics.">
-              <input value={seo.gtmId ?? ''} placeholder="GTM-" onChange={(e) => set({ gtmId: e.target.value.trim().toUpperCase() })} />
-            </Field>
-            <p className="muted small">
-              Sitemap: <code>/sitemap.xml</code> · robots: <code>/robots.txt</code>. Submit the sitemap in Search Console and Bing Webmaster
-              Tools after entering the codes.
-            </p>
-          </section>
+            {(
+              [
+                ['whySampcode', 'Website (home page)', home, SEO_DEFAULTS.title, SEO_DEFAULTS.description],
+                ['login', 'Sign-in page', login, SEO_DEFAULTS.loginTitle, SEO_DEFAULTS.loginDescription],
+              ] as const
+            ).map(([key, name, page, dTitle, dDesc]) => (
+              <section key={key} className="panel nx-card stack" data-testid={`seo-page-${key}`}>
+                <h2>{name}</h2>
+                <Field label="Title" hint="Shown as the blue link in search results. Aim for 30 to 60 characters, main words first.">
+                  <span className="row" style={{ gap: 8 }}>
+                    <input
+                      style={{ flex: 1 }}
+                      maxLength={70}
+                      value={page.title ?? ''}
+                      placeholder={dTitle}
+                      onChange={(e) => setPage(key, { title: e.target.value })}
+                    />
+                    <Count value={page.title ?? ''} max={70} ideal={[30, 60]} />
+                  </span>
+                </Field>
+                <Field label="Description" hint="The text under the link. Aim for 120 to 160 characters that say what the page offers.">
+                  <span className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
+                    <textarea
+                      style={{ flex: 1 }}
+                      rows={3}
+                      maxLength={170}
+                      value={page.description ?? ''}
+                      placeholder={dDesc}
+                      onChange={(e) => setPage(key, { description: e.target.value })}
+                    />
+                    <Count value={page.description ?? ''} max={170} ideal={[120, 160]} />
+                  </span>
+                </Field>
+                {key === 'whySampcode' ? (
+                  <Field label="Focus keywords" hint="One per line, up to 30. Use them naturally in the copy too; never a hidden list.">
+                    <textarea
+                      rows={5}
+                      value={(page.keywords ?? []).join('\n')}
+                      placeholder={SEO_DEFAULTS.keywords.join('\n')}
+                      onChange={(e) =>
+                        setPage(key, {
+                          keywords: e.target.value
+                            .split('\n')
+                            .map((k) => k.trimStart())
+                            .slice(0, 30),
+                        })
+                      }
+                    />
+                  </Field>
+                ) : null}
+                <label className="row" style={{ gap: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={page.indexable !== false}
+                    onChange={(e) => setPage(key, { indexable: e.target.checked })}
+                  />
+                  <span>Show this page in search results</span>
+                </label>
+              </section>
+            ))}
 
-          <div className="row" style={{ gap: 12, alignItems: 'center' }}>
-            <button className="primary" disabled={busy}>
-              {busy ? 'Saving…' : 'Save'}
-            </button>
-            {saved ? (
-              <span className="badge good" role="status">
-                {saved}
-              </span>
-            ) : null}
-          </div>
-        </form>
+            <section className="panel nx-card stack">
+              <h2>Search Console and analytics</h2>
+              <Field label="Google Search Console code" hint="Only the content value of the HTML tag method (google-site-verification).">
+                <input value={seo.googleVerification ?? ''} onChange={(e) => set({ googleVerification: e.target.value })} />
+              </Field>
+              <Field label="Bing Webmaster Tools code" hint="Only the content value of the msvalidate.01 tag.">
+                <input value={seo.bingVerification ?? ''} onChange={(e) => set({ bingVerification: e.target.value })} />
+              </Field>
+              <Field label="Google Analytics 4 id" hint="G-XXXXXXX. Loads only after a visitor allows analytics cookies on the website.">
+                <input value={seo.ga4Id ?? ''} placeholder="G-" onChange={(e) => set({ ga4Id: e.target.value.trim().toUpperCase() })} />
+              </Field>
+              <Field label="Google Tag Manager id" hint="GTM-XXXXXXX. Same consent rule as Analytics.">
+                <input value={seo.gtmId ?? ''} placeholder="GTM-" onChange={(e) => set({ gtmId: e.target.value.trim().toUpperCase() })} />
+              </Field>
+              <p className="muted small">
+                Sitemap: <code>/sitemap.xml</code> · robots: <code>/robots.txt</code>. Submit the sitemap in Search Console and Bing
+                Webmaster Tools after entering the codes.
+              </p>
+            </section>
+
+            <div className="row" style={{ gap: 12, alignItems: 'center' }}>
+              <button className="primary" disabled={busy}>
+                {busy ? 'Saving…' : 'Save'}
+              </button>
+              {saved ? (
+                <span className="badge good" role="status">
+                  {saved}
+                </span>
+              ) : null}
+            </div>
+          </form>
+        </Allowed>
       )}
     </SuperAdminFrame>
   );

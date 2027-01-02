@@ -23,6 +23,10 @@ import { PasswordResetService } from './auth/password-reset.service';
 import { SamlService } from './auth/saml.service';
 import { SsoController, ssoControllerRoutes } from './auth/sso.controller';
 import { SsoService } from './auth/sso.service';
+import { AccountService } from './auth/account.service';
+import { IdentityService } from './auth/identity.service';
+import { OidcSignInService } from './auth/oidc-sign-in.service';
+import { OidcController, oidcControllerRoutes } from './auth/oidc.controller';
 import {
   AutomationController,
   NotificationsController,
@@ -105,6 +109,7 @@ import { MediaService } from './media/media.service';
 import { MobileController, mobileControllerRoutes } from './mobile/mobile.controller';
 import { BillingController, billingControllerRoutes } from './plans/billing.controller';
 import { BillingService } from './plans/billing.service';
+import { PlanOfferService, planOfferRoutes } from './plans/plan-offer.service';
 import { PlanBillingService } from './plans/plan-billing.service';
 import { PlanService } from './plans/plan.service';
 import { IntegrationSettingsService } from './platform/integration-settings.service';
@@ -156,6 +161,17 @@ import { GreetingsController, greetingsControllerRoutes } from './users/greeting
 import { UsersController, usersControllerRoutes } from './users/users.controller';
 import { VendorsController, vendorsControllerRoutes } from './vendors/vendors.controller';
 import { VendorStatsController, vendorStatsControllerRoutes } from './vendors/vendor-stats.controller';
+import { ClientInvitationService } from './platform/client-invitation.service';
+import { PlatformEmailService } from './platform/platform-email.service';
+import { TrialOfferService } from './platform/trial-offer.service';
+import { PlatformOidcService } from './platform/platform-oidc.service';
+import { ConsoleAuthService } from './console/console-auth.service';
+import { ConsoleService } from './console/console.service';
+import { consoleRoutes } from './console/console.routes';
+import { MasterGuard } from './master/master.guard';
+import { MasterCommandService, type GetService } from './master/master-command.service';
+import { MasterService } from './master/master.service';
+import { masterRoutes } from './master/master.routes';
 import { CompaniesController, companiesControllerRoutes } from './companies/companies.controller';
 import { InvoicesController, invoicesControllerRoutes } from './invoices/invoices.controller';
 
@@ -334,7 +350,8 @@ export const PROVIDERS: Array<[Token, Factory]> = [
       ),
   ],
   [GovernanceService, (get) => new GovernanceService(get(PrismaService), get(AuditService), get(CaptureService))],
-  [WebsiteSeoService, (get) => new WebsiteSeoService(get(PrismaService), get(AuditService))],
+  [WebsiteSeoService, (get) => new WebsiteSeoService(get(PrismaService), get(AuditService), get(BillingService))],
+  [PlanOfferService, (get) => new PlanOfferService(get(PrismaService), get(SuperAdminService), get(BillingService))],
   [
     SuperAdminService,
     (get) =>
@@ -346,6 +363,8 @@ export const PROVIDERS: Array<[Token, Factory]> = [
         get(PasswordResetService),
         get(IntegrationSettingsService),
         get(EntitlementsService),
+        get(ClientInvitationService),
+        get(BillingService),
       ),
   ],
   [EntitlementsService, (get) => new EntitlementsService(get(PrismaService), get(PlanCatalogService))],
@@ -359,6 +378,67 @@ export const PROVIDERS: Array<[Token, Factory]> = [
         get(PlanCatalogService),
         get(EntitlementsService),
       ),
+  ],
+  [ClientInvitationService, (get) => new ClientInvitationService(get(PrismaService), get(PasswordResetService), get(AuditService))],
+  [
+    PlatformEmailService,
+    (get) => new PlatformEmailService(get(PrismaService), get(AuditService), get(IntegrationSettingsService), get(ClientInvitationService)),
+  ],
+  [
+    TrialOfferService,
+    (get) => new TrialOfferService(get(PrismaService), get(AuditService), get(PlanCatalogService), get(ClientInvitationService)),
+  ],
+  [AccountService, (get) => new AccountService(get(PrismaService), get(AuditService), get(SsoService), get(IntegrationSettingsService))],
+  [PlatformOidcService, (get) => new PlatformOidcService(get(PrismaService), get(AuditService), get(SecretBox), get(SsoService))],
+  [
+    IdentityService,
+    (get) =>
+      new IdentityService(
+        get(PrismaService),
+        get(AuditService),
+        get(PlatformOidcService),
+        get(AccountService),
+        get(SsoService),
+        get(SecretBox),
+      ),
+  ],
+  [
+    OidcSignInService,
+    (get) =>
+      new OidcSignInService(
+        get(PrismaService),
+        get(AuditService),
+        get(PlatformOidcService),
+        get(AccountService),
+        get(IdentityService),
+        get(PasswordResetService),
+        get(SecretBox),
+      ),
+  ],
+  [ConsoleAuthService, (get) => new ConsoleAuthService(get(PrismaService), get(AuditService), get(SecretBox), get(PasswordResetService))],
+  [
+    ConsoleService,
+    (get) => new ConsoleService(get(PrismaService), get(SuperAdminService), get(PlanCatalogService), get(PlanBillingService)),
+  ],
+  [MasterGuard, (get) => new MasterGuard(get(PrismaService))],
+  [
+    MasterService,
+    (get) =>
+      new MasterService(
+        get(PrismaService),
+        get(SuperAdminService),
+        get(ConsoleAuthService),
+        get(ConsoleService),
+        get(SupportService),
+        get(IntegrationSettingsService),
+        get(PlatformAutomationService),
+        // A new one each time, without the short cache of the public pages: a change shows at once.
+        () => new WebsiteSeoService(get(PrismaService), get(AuditService), get(BillingService)),
+      ),
+  ],
+  [
+    MasterCommandService,
+    (get) => new MasterCommandService(get(PrismaService), get as GetService, (o) => new Container(o).get as GetService),
   ],
   [AiProvider, () => new DynamicAiProvider()],
   [DynamicAiProvider, () => new DynamicAiProvider()],
@@ -386,6 +466,9 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
         get(PasswordResetService),
         get(IntegrationSettingsService),
         get(EntitlementsService),
+        get(ClientInvitationService),
+        get(AccountService),
+        get(OidcSignInService),
       ),
   ],
   [UsersController, (get) => new UsersController(get(PrismaService), get(AuditService), get(PlanService), get(PasswordResetService))],
@@ -397,6 +480,7 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
   [AnalysisController, (get) => new AnalysisController(get(AnalysisService), get(ResearchAssistantService))],
   [MediaController, (get) => new MediaController(get(MediaService))],
   [SsoController, (get) => new SsoController(get(SsoService), get(JwtService), get(SamlService))],
+  [OidcController, (get) => new OidcController(get(OidcSignInService), get(IdentityService), get(JwtService), get(PrismaService))],
   [ScimController, (get) => new ScimController(get(PrismaService), get(AuditService), get(PlanService))],
   [ScimAdminController, (get) => new ScimAdminController(get(PrismaService), get(AuditService), get(PlanService))],
   [BillingController, (get) => new BillingController(get(BillingService), get(PlanBillingService))],
@@ -479,6 +563,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => platformIntegrationsControllerRoutes(r, get(PlatformIntegrationsController), kit),
   (r, get, kit) => telephonyControllerRoutes(r, get(TelephonyController), kit),
   (r, get, kit) => authControllerRoutes(r, get(AuthController), kit),
+  (r, get, kit) => oidcControllerRoutes(r, get(OidcController), kit),
   (r, get, kit) => usersControllerRoutes(r, get(UsersController), kit),
   (r, get, kit) => preferencesControllerRoutes(r, get(PreferencesController), kit),
   (r, get, kit) => greetingsControllerRoutes(r, get(GreetingsController), kit),
@@ -536,7 +621,39 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => governanceControllerRoutes(r, get(GovernanceController), kit),
   (r, get, kit) => entitlementsControllerRoutes(r, get(EntitlementsController), kit),
   (r, get, kit) => superAdminControllerRoutes(r, get(SuperAdminController), kit),
+  (r, get, kit) =>
+    consoleRoutes(
+      r,
+      {
+        auth: get(ConsoleAuthService),
+        console: get(ConsoleService),
+        admin: get(SuperAdminController),
+        integrations: get(PlatformIntegrationsController),
+        support: get(SupportController),
+        website: get(WebsiteSeoService),
+        email: get(PlatformEmailService),
+        oidc: get(PlatformOidcService),
+        invitations: get(ClientInvitationService),
+        master: get(MasterGuard),
+      },
+      kit,
+    ),
+  (r, get, kit) =>
+    masterRoutes(
+      r,
+      get(MasterGuard),
+      get(MasterService),
+      get(MasterCommandService),
+      get(PlatformEmailService),
+      get(TrialOfferService),
+      get(PlanOfferService),
+      get(PlatformOidcService),
+      get(IdentityService),
+      get(ConsoleAuthService),
+      kit,
+    ),
   (r, get, kit) => websiteSeoRoutes(r, get(WebsiteSeoService), kit),
+  (r, get, kit) => planOfferRoutes(r, get(PlanOfferService), kit),
   (r, get, kit) => sampleonControllerRoutes(r, get(SampleonController), kit),
   (r, get, kit) => integrationsControllerRoutes(r, get(IntegrationsController), kit),
   (r, get, kit) => vendorApiControllerRoutes(r, get(VendorApiController), kit),

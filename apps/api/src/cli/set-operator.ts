@@ -1,7 +1,8 @@
 /**
  * Operator command: choose the organization that runs this installation, whose administrators manage
- * Settings > Integrations. Normally not needed: the first organization created is the operator. Use it
- * to hand the installation over to another organization. Recorded in the audit log of both.
+ * Settings > Integrations. The first organization that signs up is the operator by itself, unless the Master
+ * Console is connected (MASTER_CONSOLE_KEYS): then choose it with this command or set-super-admin. Also to hand the
+ * installation over to another organization. Recorded in the audit log of both.
  *
  *   node apps/api/dist/cli/set-operator.js <organization id | member email>
  *

@@ -12,6 +12,8 @@ export function sessionCookieOptions() {
   return { httpOnly: true, sameSite: 'lax' as const, secure: config().COOKIE_SECURE, path: '/' };
 }
 
+export const newSessionId = () => randomBytes(16).toString('base64url');
+
 /** Sign a studio session and set it as the httpOnly cookie. Returns the token for API clients. */
 export async function issueSession(
   jwt: JwtService,
@@ -19,6 +21,8 @@ export async function issueSession(
   user: { id: string; tenantId: string; role: AuthUser['role']; email: string },
   /** Make the session count as issued after this moment (used right after signing out other sessions). */
   issuedAfter?: Date,
+  /** The id of this session, when something was noted under it before (ADR 0107). */
+  jti = newSessionId(),
 ) {
   // iatMs: issue time in milliseconds, so a session issued in the same second as "sign out other
   // sessions" (password change) is told apart from the ones it signed out.
@@ -26,7 +30,7 @@ export async function issueSession(
   const token = await jwt.signAsync(
     { sub: user.id, tid: user.tenantId, role: user.role, email: user.email, iatMs },
     // jti lets one session be signed out on the server (Milestone 20) before it expires.
-    { expiresIn: `${SESSION_HOURS}h`, algorithm: 'HS256', jwtid: randomBytes(16).toString('base64url') },
+    { expiresIn: `${SESSION_HOURS}h`, algorithm: 'HS256', jwtid: jti },
   );
   res.cookie(AUTH_COOKIE, token, { ...sessionCookieOptions(), maxAge: SESSION_HOURS * 3600 * 1000 });
   return token;

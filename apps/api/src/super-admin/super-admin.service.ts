@@ -6,17 +6,29 @@ import type { Prisma } from '@zapx/db';
 import { type PrismaService } from '../common/prisma.service';
 import { type AuditService } from '../common/audit.service';
 import { type PlanService } from '../plans/plan.service';
+import { type ClientInvitationService } from '../platform/client-invitation.service';
 import { type PasswordResetService } from '../auth/password-reset.service';
 import { type IntegrationSettingsService } from '../platform/integration-settings.service';
 import type { AuthUser, RoleName } from '../auth/auth.types';
 import { type PlanCatalogService, readLimits } from './plan-catalog.service';
-import { readPlanRequest } from '../plans/plan-billing.service';
+import { type BillingService } from '../plans/billing.service';
+import { isFree, readPlanRequest } from '../plans/plan-billing.service';
 import { type EntitlementsService } from './entitlements.service';
 import { FEATURES, SURFACES, isFeatureKey, readOverrides, resolveEntitlements, type Overrides, type Surface } from './features';
 import type { CreateOrgInput, CreateUserInput, OrgPatch, PlanInput, UserPatch, ActivityQuery } from './super-admin.schemas';
 import { assertCurrentPassword } from '../auth/confirm-password';
 
 const DAY = 86_400_000;
+
+const priceLabel = (p: { priceCents: number; currency: string; interval: string }) =>
+  p.priceCents ? `${p.currency} ${(p.priceCents / 100).toFixed(2)} a ${p.interval}` : 'none';
+
+interface ListPart {
+  skip: number;
+  take: number;
+  /** Only this record. */
+  id?: string;
+}
 
 export class SuperAdminService {
   constructor(
@@ -27,6 +39,8 @@ export class SuperAdminService {
     private readonly resets: PasswordResetService,
     private readonly integrations: IntegrationSettingsService,
     private readonly entitlements: EntitlementsService,
+    private readonly invitations: ClientInvitationService,
+    private readonly billing: BillingService,
   ) {}
 
   private record(
@@ -37,7 +51,10 @@ export class SuperAdminService {
     entityId: string,
     data: Record<string, unknown> = {},
   ) {
-    return this.audit.record({ tenantId, id: actor.id }, action, entityType, entityId, { ...data, bySuperAdmin: actor.email });
+    return this.audit.record({ tenantId, id: actor.id, consoleAdmin: actor.consoleAdmin }, action, entityType, entityId, {
+      ...data,
+      bySuperAdmin: actor.email,
+    });
   }
 
   // ---- Overview ----------------------------------------------------------------------------------
@@ -82,7 +99,17 @@ export class SuperAdminService {
       this.prisma.tenant.groupBy({ by: ['plan'], _count: { _all: true } }),
     ]);
     const used = new Map(counts.map((c) => [c.plan, c._count._all]));
-    return rows.map((r) => ({ ...r, limits: readLimits(r.limits), organizations: used.get(r.code) ?? 0 }));
+    return Promise.all(
+      rows.map(async ({ stripePriceId: _id, stripeMapped: _mapped, stripePrices: _prices, ...r }, i) => ({
+        ...r,
+        limits: readLimits(r.limits),
+        organizations: used.get(r.code) ?? 0,
+        free: isFree(r),
+        /** What visitors see: with Stripe on, only what Stripe charges. */
+        shownPrice: await this.billing.shownPrice(rows[i]!),
+        paidOnline: this.billing.enabled(),
+      })),
+    );
   }
 
   private planData(input: PlanInput) {
@@ -97,22 +124,40 @@ export class SuperAdminService {
       mobileFeatures: input.mobileFeatures.filter((k) => FEATURES.find((f) => f.key === k)?.surfaces.includes('mobile')),
       active: input.active ?? true,
       sortOrder: input.sortOrder ?? 0,
+      ...(input.free === undefined ? {} : { free: input.free }),
+      ...(input.priceText === undefined ? {} : { priceText: input.priceText }),
+      ...(input.points ? { points: input.points } : {}),
+      ...(input.highlighted === undefined ? {} : { highlighted: input.highlighted }),
+      ...(input.public === undefined ? {} : { public: input.public }),
     };
   }
 
   async createPlan(actor: AuthUser, input: PlanInput & { code: string }) {
     if (await this.prisma.subscriptionPlan.findUnique({ where: { code: input.code } }))
       throw new ConflictException('A plan with this code already exists');
-    const plan = await this.prisma.subscriptionPlan.create({ data: { code: input.code, ...this.planData(input) } });
+    const data = this.planData(input);
+    const stripe = await this.billing.charge(null, { code: input.code, ...data }, true);
+    const plan = await this.prisma.subscriptionPlan.create({ data: { code: input.code, ...data, ...stripe } });
     await this.catalog.refresh();
     await this.record(actor, actor.tenantId, 'super.plan_created', 'plan', plan.code, { name: plan.name });
     return plan;
   }
 
-  async updatePlan(actor: AuthUser, code: string, input: PlanInput) {
+  /** With `ifUnchangedSince`, a newer change by someone else is never overwritten. */
+  async updatePlan(actor: AuthUser, code: string, input: PlanInput, ifUnchangedSince?: Date) {
     const before = await this.prisma.subscriptionPlan.findUnique({ where: { code } });
     if (!before) throw new NotFoundException('Plan not found');
-    const plan = await this.prisma.subscriptionPlan.update({ where: { code }, data: this.planData(input) });
+    const data = this.planData(input);
+    // Asking Stripe can note the price with the plan, which is not a change by someone else.
+    const stripe = await this.billing.charge(before, { code, ...data }, !!input.sellOnline);
+    if (ifUnchangedSince) {
+      const { count } = await this.prisma.subscriptionPlan.updateMany({
+        where: { code, updatedAt: ifUnchangedSince },
+        data: { ...data, ...stripe },
+      });
+      if (!count) throw new ConflictException('Someone else changed this plan');
+    } else await this.prisma.subscriptionPlan.update({ where: { code }, data: { ...data, ...stripe } });
+    const plan = await this.prisma.subscriptionPlan.findUniqueOrThrow({ where: { code } });
     await this.catalog.refresh();
     const added = (a: string[], b: string[]) => b.filter((k) => !a.includes(k));
     await this.record(actor, actor.tenantId, 'super.plan_updated', 'plan', code, {
@@ -120,9 +165,21 @@ export class SuperAdminService {
       webRemoved: added(plan.webFeatures, before.webFeatures),
       mobileAdded: added(before.mobileFeatures, plan.mobileFeatures),
       mobileRemoved: added(plan.mobileFeatures, before.mobileFeatures),
+      ...(before.priceCents !== plan.priceCents || before.currency !== plan.currency || before.interval !== plan.interval
+        ? { priceFrom: priceLabel(before), priceTo: priceLabel(plan) }
+        : {}),
     });
     this.entitlements.changed();
     return plan;
+  }
+
+  /** The order of every plan, as on the websites. */
+  async orderPlans(actor: AuthUser, codes: string[]) {
+    await this.prisma.$transaction(
+      codes.map((code, sortOrder) => this.prisma.subscriptionPlan.update({ where: { code }, data: { sortOrder } })),
+    );
+    await this.catalog.refresh();
+    await this.record(actor, actor.tenantId, 'super.plans_ordered', 'plan', codes[0] ?? '', { order: codes });
   }
 
   async deletePlan(actor: AuthUser, code: string) {
@@ -136,17 +193,12 @@ export class SuperAdminService {
 
   // ---- Organizations -----------------------------------------------------------------------------
 
-  async listOrganizations(q?: string, status?: string) {
-    const where: Prisma.TenantWhereInput = {
-      ...(q
-        ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { users: { some: { email: { contains: q, mode: 'insensitive' } } } }] }
-        : {}),
-      ...(status === 'suspended' ? { suspendedAt: { not: null } } : status ? { subscriptionStatus: status, suspendedAt: null } : {}),
-    };
+  /** `page` is for callers that read every organization in parts (the Master Console connection). */
+  async listOrganizations(q?: string, status?: string, { id, ...page }: ListPart = { skip: 0, take: 500 }) {
     const rows = await this.prisma.tenant.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      take: 500,
+      where: { ...this.organizationWhere(q, status), ...(id ? { id } : {}) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...page,
       select: {
         id: true,
         name: true,
@@ -190,6 +242,19 @@ export class SuperAdminService {
     });
   }
 
+  countOrganizations(q?: string, status?: string) {
+    return this.prisma.tenant.count({ where: this.organizationWhere(q, status) });
+  }
+
+  private organizationWhere(q?: string, status?: string): Prisma.TenantWhereInput {
+    return {
+      ...(q
+        ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { users: { some: { email: { contains: q, mode: 'insensitive' } } } }] }
+        : {}),
+      ...(status === 'suspended' ? { suspendedAt: { not: null } } : status ? { subscriptionStatus: status, suspendedAt: null } : {}),
+    };
+  }
+
   async createOrganization(actor: AuthUser, input: CreateOrgInput) {
     if (await this.prisma.user.findUnique({ where: { email: input.adminEmail } }))
       throw new ConflictException('An account with this email already exists');
@@ -200,6 +265,7 @@ export class SuperAdminService {
       const tenant = await tx.tenant.create({
         data: {
           name: input.organization,
+          madeAsClient: true,
           plan: input.plan,
           subscriptionStatus: input.subscriptionStatus ?? 'active',
           subscriptionEndsAt: input.subscriptionEndsAt ? new Date(input.subscriptionEndsAt) : null,
@@ -209,6 +275,7 @@ export class SuperAdminService {
       const admin = await tx.user.create({
         data: { tenantId: tenant.id, email: input.adminEmail, name: input.adminName, role: 'ADMIN', passwordHash },
       });
+      await this.invitations.queue(tx, admin, !input.adminPassword && !generated);
       return { tenant, admin };
     });
     await this.record(actor, tenant.id, 'super.organization_created', 'tenant', tenant.id, { plan: tenant.plan, admin: admin.email });
@@ -216,9 +283,8 @@ export class SuperAdminService {
     let setup: { url: string; expiresAt: Date; emailed: boolean } | null = null;
     if (!input.adminPassword && !generated) {
       const link = await this.resets.create(admin, actor.id);
-      const emailed = await this.resets.email({ email: admin.email, name: admin.name }, link.url, link.expiresAt, true);
-      setup = { ...link, emailed };
-    }
+      setup = { ...link, emailed: await this.invitations.deliver(tenant.id, link) };
+    } else void this.invitations.deliver(tenant.id);
     return {
       organization: tenant,
       admin: { id: admin.id, email: admin.email, name: admin.name },
@@ -384,15 +450,23 @@ export class SuperAdminService {
 
   // ---- Members -----------------------------------------------------------------------------------
 
-  async listUsers(q?: string, tenantId?: string) {
+  private userWhere(q?: string, tenantId?: string): Prisma.UserWhereInput {
+    return {
+      ...(tenantId ? { tenantId } : {}),
+      ...(q ? { OR: [{ email: { contains: q, mode: 'insensitive' } }, { name: { contains: q, mode: 'insensitive' } }] } : {}),
+    };
+  }
+
+  countUsers(q?: string, tenantId?: string) {
+    return this.prisma.user.count({ where: this.userWhere(q, tenantId) });
+  }
+
+  async listUsers(q?: string, tenantId?: string, { id, ...page }: ListPart = { skip: 0, take: 500 }) {
     const users = await this.prisma.user.findMany({
-      where: {
-        ...(tenantId ? { tenantId } : {}),
-        ...(q ? { OR: [{ email: { contains: q, mode: 'insensitive' } }, { name: { contains: q, mode: 'insensitive' } }] } : {}),
-      },
+      where: { ...this.userWhere(q, tenantId), ...(id ? { id } : {}) },
       // MongoDB sorts null lowest, so never-seen members come last in descending order.
-      orderBy: [{ lastSeenAt: 'desc' }, { createdAt: 'desc' }],
-      take: 500,
+      orderBy: [{ lastSeenAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+      ...page,
       select: {
         id: true,
         email: true,
@@ -510,13 +584,16 @@ export class SuperAdminService {
 
   // ---- Activity ----------------------------------------------------------------------------------
 
-  async activity(q: ActivityQuery) {
+  /** `actions`: only these kinds (prefixes), for the Master Console, which sees administrative actions only. */
+  async activity(q: ActivityQuery & { actions?: string[]; contains?: string }) {
     const limit = Math.min(q.limit ?? 50, 200);
     const events = await this.prisma.auditEvent.findMany({
       where: {
         ...(q.tenantId ? { tenantId: q.tenantId } : {}),
         ...(q.userId ? { actorId: q.userId } : {}),
         ...(q.action ? { action: { startsWith: q.action } } : {}),
+        ...(q.actions ? { OR: q.actions.map((a) => ({ action: { startsWith: a } })) } : {}),
+        ...(q.contains ? { AND: [{ action: { contains: q.contains.trim().replace(/\s+/g, '_'), mode: 'insensitive' as const } }] } : {}),
         ...(q.before ? { createdAt: { lt: new Date(q.before) } } : {}),
       },
       orderBy: { createdAt: 'desc' },
@@ -542,7 +619,7 @@ export class SuperAdminService {
         entityId: e.entityId,
         data: e.data,
         organization: { id: e.tenantId, name: names.get(e.tenantId) ?? null },
-        actor: e.actorId ? (byId.get(e.actorId) ?? { id: e.actorId, email: null, name: null, role: null }) : null,
+        actor: e.actorId ? (byId.get(e.actorId) ?? consoleActor(e.actorId, e.data)) : null,
       })),
       next: more ? page[page.length - 1].createdAt.toISOString() : null,
     };
@@ -618,6 +695,13 @@ export function generatePassword(): string {
     // At least one capital, small letter and digit, so it passes any password rule.
     if (/[A-Z]/.test(pw) && /[a-z]/.test(pw) && /\d/.test(pw)) return pw;
   }
+}
+
+/** Who did something when it was no member: an administrator of the SampCode Console (ADR 0106), or a removed member. */
+function consoleActor(id: string, data: unknown) {
+  const d = (data && typeof data === 'object' ? data : {}) as { viaConsole?: unknown; bySuperAdmin?: unknown };
+  const name = typeof d.viaConsole === 'string' ? d.viaConsole : null;
+  return { id, email: name && typeof d.bySuperAdmin === 'string' ? d.bySuperAdmin : null, name, role: name ? 'CONSOLE' : null };
 }
 
 function loginDetails(email: string, password: string) {

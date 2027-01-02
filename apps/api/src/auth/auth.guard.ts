@@ -5,6 +5,7 @@ import type { Request } from 'express';
 import { type PrismaService } from '../common/prisma.service';
 import { parseApiKey, secretMatches } from './api-keys';
 import { API_KEY_PREFIX, AUTH_COOKIE, CLIENT_HEADER, CSRF_HEADER, lowerRole, type AuthUser, type RoleName } from './auth.types';
+import { IDENTITY_BLOCKED } from './account.service';
 import { SESSION_ALGORITHMS } from './session';
 import { type PlanCatalogService } from '../super-admin/plan-catalog.service';
 import { featureForRoute, resolveEntitlements, type Entitlements } from '../super-admin/features';
@@ -174,10 +175,12 @@ export class AuthGuard implements Authenticator {
     if (!payload) throw new UnauthorizedException('Session expired');
     const u = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { ...MEMBER_SELECT, sessionsRevokedAt: true },
+      select: { ...MEMBER_SELECT, sessionsRevokedAt: true, identityBlockedAt: true },
     });
     if (!u || u.tenantId !== payload.tid) throw new UnauthorizedException('Session expired');
     if (u.disabledAt) throw new UnauthorizedException('Your account is disabled');
+    // Suspended everywhere, from the Master Console (ADR 0107).
+    if (u.identityBlockedAt) throw new UnauthorizedException(IDENTITY_BLOCKED);
     // A viewer's or interviewer's access period (ADR 0072) ends on its own.
     const period = accessPeriodProblem(u);
     if (period) throw new UnauthorizedException(period);

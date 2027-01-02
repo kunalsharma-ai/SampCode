@@ -26,6 +26,7 @@ interface Discovery {
   authorization_endpoint: string;
   token_endpoint: string;
   jwks_uri: string;
+  end_session_endpoint?: string;
 }
 
 export interface SsoConfigInput {
@@ -103,7 +104,7 @@ export class SsoService {
   }
 
   /** Identity provider addresses must be https on a public host (unless SSO_ALLOW_INSECURE_ISSUER). */
-  private async checkUrl(raw: string, what: string) {
+  async checkUrl(raw: string, what: string) {
     let url: URL;
     try {
       url = new URL(raw);
@@ -120,8 +121,8 @@ export class SsoService {
     return url;
   }
 
-  async discover(issuer: string): Promise<Discovery> {
-    const cached = this.discoveries.get(issuer);
+  async discover(issuer: string, fresh = false): Promise<Discovery> {
+    const cached = fresh ? undefined : this.discoveries.get(issuer);
     if (cached && Date.now() - cached.at < DISCOVERY_TTL_MS) return cached.doc;
     const url = await this.checkUrl(`${issuer.replace(/\/$/, '')}/.well-known/openid-configuration`, 'issuer');
     const res = await guardedFetch(url, {
@@ -145,6 +146,7 @@ export class SsoService {
       ['jwks_uri', 'key set address'],
     ] as const)
       await this.checkUrl(doc[k]!, what);
+    if (doc.end_session_endpoint) await this.checkUrl(doc.end_session_endpoint, 'sign-out address');
     this.discoveries.set(issuer, { doc: doc as Discovery, at: Date.now() });
     return doc as Discovery;
   }
@@ -443,6 +445,7 @@ export class SsoService {
       }
     }
     if (user.disabledAt) throw new SsoError('Your account is disabled');
+    if (user.identityBlockedAt) throw new SsoError('Your Sampledge account is suspended. Contact Sampledge.');
     const period = accessPeriodProblem(user);
     if (period) throw new SsoError(period.message);
     return { id: user.id, tenantId: user.tenantId, role: user.role, email: user.email, projectScope: user.projectScope };

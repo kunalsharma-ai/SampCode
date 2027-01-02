@@ -200,6 +200,16 @@ S3 credentials are not SampCode settings: the AWS SDK uses its normal chain (the
 The first super admin is made with `node apps/api/dist/cli/set-super-admin.js <email>` (the member must
 belong to the organization that runs the installation; see `set-operator.js`). Remove with `--remove`.
 
+## SampCode Console and Master Samp Console _([ADR 0106](../adr/0106-sampcode-console.md))_
+
+| Variable                | What it does                                                                                                                  | Default                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `MASTER_CONSOLE_KEYS`   | public keys of the Master Samp Console, `k_id=key`, comma-separated; see [MASTER_CONSOLE.md](MASTER_CONSOLE.md) for the steps | not set (off, 404)     |
+| `SAMPLEDGE_WEBSITE_URL` | the Sampledge website, such as `https://www.sampledge.com`, where "Create an account" leads while Sampledge sign-in is on     | not set (no such link) |
+
+The first Console owner is set up by a super admin at `/console/setup`, or on the server with
+`node apps/api/dist/cli/set-console-owner.js <email> "<name>"`.
+
 ## Mobile app settings _(PR #40)_
 
 The mobile app has no environment file. The member types the server address (the studio address)

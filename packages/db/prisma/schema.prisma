@@ -157,6 +157,8 @@ model Tenant {
   billingSubscriptionId   String?
   /// Stripe subscription status (active, trialing, past_due, canceled, ...).
   billingStatus           String?
+  /// The Stripe price this organization pays. It stays the same when the plan gets a new price.
+  billingPriceId          String?
   billingPeriodEnd        DateTime?
   /// Settings > Plan & billing: a plan change an administrator asked for when the plan cannot be bought online,
   /// {plan, requestedAt, requestedById, requestedByName, requestedByEmail}. Cleared when the super admin changes the plan.
@@ -181,6 +183,8 @@ model Tenant {
   /// The organization that runs this installation (Integrations in the CRM). Its administrators set
   /// the platform-wide integrations: AI, IPinfo, Deepgram, Twilio, Stripe and file storage.
   platformOperator        Boolean         @default(false)
+  /// Made as a client, by a super admin, the Console or a free trial: never becomes the operator by itself.
+  madeAsClient            Boolean         @default(false)
   /// Super admin: subscription state (active, trialing, expired, cancelled) and when it ends (null: no end).
   subscriptionStatus      String          @default("active")
   subscriptionEndsAt      DateTime?
@@ -299,6 +303,8 @@ model User {
   lockedUntil       DateTime?
   /// Milestone 20: sessions issued before this moment no longer work ("sign out everywhere").
   sessionsRevokedAt DateTime?
+  /// The Sampledge account linked to this member is suspended everywhere (ADR 0107): no sign-in of any kind.
+  identityBlockedAt DateTime?
   /// Super admin of the whole installation: registers organizations, manages plans, features and integrations.
   superAdmin        Boolean          @default(false)
   /// Super admin: features removed from this one member, {web: {key: false}, mobile: {key: false}}.
@@ -349,45 +355,45 @@ enum CompanyKind {
 /// pick their client from it and vendors are added to projects from it, with the vendor's redirect
 /// end links filled in. Soft deleted, so old projects keep their names.
 model Company {
-  id          String      @id @default(cuid()) @map("_id")
-  tenantId    String
-  kind        CompanyKind
-  name        String
+  id             String      @id @default(cuid()) @map("_id")
+  tenantId       String
+  kind           CompanyKind
+  name           String
   /// Vendors: vendor ID used on links (vid=…), copied to the project vendor.
-  code        String?
-  contactName String?
+  code           String?
+  contactName    String?
   /// Clients: who runs this client's projects (ADR 0089). Typed text; the form suggests team member names. Reports
   /// filter and show it.
   projectManager String?
   /// Clients: the team member marked as a sales person (User.salesPerson) who looks after this client (ADR 0089).
   salesPersonId  String?
-  email       String?
-  phone       String?
-  website     String?
-  address     String?
-  country     String?
-  notes       String?
+  email          String?
+  phone          String?
+  website        String?
+  address        String?
+  country        String?
+  notes          String?
   /// Company logo (Kunal 2026-12-31) as a small data URL: PNG, JPEG or WebP, 200 KB at most (same rule as survey
   /// logos; SVG can carry script). Shown on the Companies list and form.
-  logo        String?
+  logo           String?
   /// Vendors: redirect end link per outcome status, e.g. {"complete": "https://…&uid=[UID]"}.
-  staticUrls  Json        @default("{}")
+  staticUrls     Json        @default("{}")
   /// Vendors: words sent for [STATUS] per outcome.
-  statusWords Json        @default("{}")
+  statusWords    Json        @default("{}")
   /// Vendors: name of the respondent id variable that ends their links (uid, pid, rid…).
-  uidParam    String?
+  uidParam       String?
   /// Vendors: security checks for this vendor on every survey (ADR 0075), {checkKey: true|false}; missing = inherit.
-  security    Json        @default("{}")
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-  deletedAt   DateTime?
+  security       Json        @default("{}")
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  deletedAt      DateTime?
 
   @@index([tenantId, kind, deletedAt])
 }
 
 /// A member with ASSIGNED project scope can see and work on this project (Milestone 6).
 model ProjectMember {
-  id String @id @default(cuid()) @map("_id")
+  id        String   @id @default(cuid()) @map("_id")
   projectId String
   project   Project  @relation(fields: [projectId], references: [id])
   userId    String
@@ -417,54 +423,54 @@ model SurveyViewer {
 }
 
 model Survey {
-  id              String           @id @default(cuid()) @map("_id")
-  tenantId        String
-  projectId       String
-  project         Project          @relation(fields: [projectId], references: [id])
-  name            String
+  id               String           @id @default(cuid()) @map("_id")
+  tenantId         String
+  projectId        String
+  project          Project          @relation(fields: [projectId], references: [id])
+  name             String
   /// Short description shown in the survey list (optional).
-  description     String?
+  description      String?
   /// Completes (respondents) the survey needs, asked after publishing (Kunal, 2026-12-24). Shown as completes/target.
-  targetCompletes Int?
-  status          SurveyStatus     @default(DRAFT)
+  targetCompletes  Int?
+  status           SurveyStatus     @default(DRAFT)
   /// The published version respondents currently receive.
-  liveVersionId   String?
+  liveVersionId    String?
   /// Custom ending of the survey's public URL (`/s/<slug>`). The ID-based URL `/s/<id>` always works too.
-  slug            String?          @unique
+  slug             String?          @unique
   /// Public link settings (see apps/api/src/surveys/survey-access.ts): open link on/off, password,
   /// schedule, response limit, one response per device, redirect after completion.
-  access          Json?
+  access           Json?
   /// Multi-country survey (ADR 0061, apps/api/src/surveys/survey-countries.ts): {linkMode, list: [{code, target, vendorIds}]}.
-  countries       Json?
+  countries        Json?
   /// Security checks of this survey (ADR 0075), {checkKey: true|false}; missing = inherit. Not versioned: applies at once.
-  security        Json             @default("{}")
+  security         Json             @default("{}")
   /// When the survey was first published.
   firstPublishedAt DateTime?
   /// Last edit of the survey's questions or design (draft saves), for "last modified".
-  editedAt        DateTime?
+  editedAt         DateTime?
   /// Archived: hidden from the survey lists (until restored); entries are turned away.
-  archivedAt      DateTime?
+  archivedAt       DateTime?
   /// Issue #145: secret of the survey's reportal link (status report page /reportal/<token>); null = no link.
-  reportalToken   String?          @unique
+  reportalToken    String?          @unique
   /// Who may open the reportal link: PUBLIC (anyone with the link) or MEMBERS (signed-in members who can see the survey).
-  reportalMode    String?
+  reportalMode     String?
   /// When the survey was added to the phone app (Fieldwork > Calls, ADR 0059). Null: not in the phone app.
-  phoneAppAt      DateTime?
-  phoneAppById    String?
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+  phoneAppAt       DateTime?
+  phoneAppById     String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
   /// Soft delete: hidden everywhere, kept for audit and data retention.
-  deletedAt       DateTime?
-  versions        SurveyVersion[]
-  responses       Response[]
-  quotaCounts     QuotaCount[]
-  qaRuns          QaRun[]
-  changeSets      ChangeSet[]
-  capiAssignments CapiAssignment[]
-  catiCases       CatiCase[]
-  reports         Report[]
-  MediaAsset      MediaAsset[]
-  viewers         SurveyViewer[]
+  deletedAt        DateTime?
+  versions         SurveyVersion[]
+  responses        Response[]
+  quotaCounts      QuotaCount[]
+  qaRuns           QaRun[]
+  changeSets       ChangeSet[]
+  capiAssignments  CapiAssignment[]
+  catiCases        CatiCase[]
+  reports          Report[]
+  MediaAsset       MediaAsset[]
+  viewers          SurveyViewer[]
 
   @@index([tenantId, projectId, deletedAt])
 }
@@ -1361,7 +1367,7 @@ model GlossaryTerm {
 
 /// Blueprint phase 2: how often each page of a least-fill block has been picked for a respondent.
 model BlockExposure {
-  id String @id @default(cuid()) @map("_id")
+  id       String @id @default(cuid()) @map("_id")
   surveyId String
   blockId  String
   pageId   String
@@ -1626,8 +1632,23 @@ model SubscriptionPlan {
   code           String   @id @map("_id")
   name           String
   description    String   @default("")
-  /// Price per interval in the smallest currency unit (display only; Stripe prices are separate).
+  /// Price per interval in the smallest currency unit. With Stripe on, only the amount Stripe charges is shown to anyone.
   priceCents     Int      @default(0)
+  /// Without a price: true is free of charge, false is "ask us". Empty: only the built-in free plan is free.
+  free           Boolean?
+  /// Shown instead of the price, such as "On request".
+  priceText      String   @default("")
+  /// Selling points in plain words, one a line on the websites.
+  points         String[] @default([])
+  highlighted    Boolean  @default(false)
+  /// Shown on the websites and offered to clients. A plan that is not active is never shown.
+  public         Boolean  @default(true)
+  /// The Stripe price new subscriptions pay.
+  stripePriceId  String?
+  /// The id typed for this plan in Integrations > Stripe when stripePriceId was set; another one typed later wins.
+  stripeMapped   String?
+  /// Every Stripe price this plan has had: {id: {priceCents, currency, interval, product} or null when it cannot be shown}.
+  stripePrices   Json     @default("{}")
   currency       String   @default("USD")
   interval       String   @default("month")
   limits         Json     @default("{}")
@@ -1910,4 +1931,233 @@ model SupportTicket {
 
   @@index([userId, createdAt])
   @@index([createdAt])
+}
+
+/// SampCode Console (ADR 0106): an administrator of the Console Admin at /console. Separate from `User`: a Console
+/// account belongs to no organization and cannot open the studio, and a studio member cannot open the Console.
+model ConsoleAdmin {
+  id                String    @id @default(cuid()) @map("_id")
+  email             String    @unique
+  name              String
+  /// Null until the person chooses a password from their setup link.
+  passwordHash      String?
+  /// OWNER, ADMIN, SUPPORT, VIEWER or CUSTOM (apps/api/src/console/console-permissions.ts).
+  role              String
+  /// The permissions of a CUSTOM role; other roles take theirs from the code.
+  permissions       String[]  @default([])
+  disabledAt        DateTime?
+  failedLogins      Int       @default(0)
+  lockedUntil       DateTime?
+  /// Two-step sign-in: the authenticator secret (sealed). Pending until a first code proves it works.
+  totpSealed        String?
+  totpPendingSealed String?
+  totpEnabledAt     DateTime?
+  /// The time step of the last accepted code, so a code works once.
+  totpLastStep      Int       @default(0)
+  /// One-time link to choose a password (SHA-256 of its token).
+  setupTokenHash    String?
+  setupExpiresAt    DateTime?
+  lastLoginAt       DateTime?
+  createdById       String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([setupTokenHash])
+}
+
+/// A signed-in Console browser. The id is the SHA-256 of the cookie's token; deleting the row signs it out.
+model ConsoleSession {
+  id         String   @id @map("_id")
+  adminId    String
+  ip         String?
+  /// Who opened the Console from the Master Console. They did two-step sign-in there.
+  masterName String?
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+
+  @@index([adminId])
+  @@index([expiresAt])
+}
+
+/// A one-time way into the Console from the Master Console, good for a minute. The id is the SHA-256 of the code.
+model ConsoleLaunch {
+  id         String   @id @map("_id")
+  adminId    String
+  masterName String
+  expiresAt  DateTime
+
+  @@index([expiresAt])
+}
+
+/// The Console's own security settings (one row, id "console").
+model ConsoleSettings {
+  id               String    @id @map("_id")
+  requireTwoStep   Boolean   @default(false)
+  sessionHours     Int       @default(12)
+  /// Whether new client organizations get the invitation email (ClientInvitation).
+  clientInvitation Boolean   @default(true)
+  /// The last test email sent with the shared mail server as it is now; cleared when the server or account changes.
+  mailTestAt       DateTime?
+  mailTestOk       Boolean?
+  mailTestMessage  String?
+  updatedAt        DateTime  @updatedAt
+}
+
+/// What a free trial started by the Master Samp Console includes (ADR 0106). One row, id "trial"; a change reaches later
+/// trials only. Without a row: 14 days on the first plan.
+model TrialOffer {
+  id        String   @id @map("_id")
+  /// Goes up with every save, so a newer edit is never overwritten.
+  revision  Int      @default(1)
+  days      Int
+  plan      String
+  /// {feature key: boolean}: only where the trial differs from the plan.
+  features  Json     @default("{}")
+  updatedAt DateTime @updatedAt
+}
+
+/// Signing in to the whole application through the company's own OpenID Connect server (ADR 0107). One row, id "platform".
+/// The providers of single organizations are in TenantSso and are not touched by this.
+model PlatformOidc {
+  id                 String    @id @map("_id")
+  /// Goes up with every save, so a newer edit is never overwritten.
+  revision           Int       @default(1)
+  enabled            Boolean   @default(false)
+  issuer             String
+  clientId           String
+  /// Client secret sealed with SecretBox.
+  clientSecretSealed String
+  /// [{id, name}]: the "Continue with ..." buttons; the id is the provider's name on the OIDC server.
+  buttons            Json      @default("[]")
+  /// The last check of these settings; cleared when the server, client or secret changes.
+  testAt             DateTime?
+  testOk             Boolean?
+  testMessage        String?
+  updatedAt          DateTime  @updatedAt
+}
+
+/// A person on the company's OIDC server (issuer and subject) and the member they sign in as.
+model OidcIdentity {
+  id         String   @id @default(cuid()) @map("_id")
+  issuer     String
+  subject    String
+  userId     String   @unique
+  /// The password hash SampCode made up for an account whose owner chose no password. While it is still the member's
+  /// passwordHash, the account has no password of its own.
+  madeUpHash String?
+  createdAt  DateTime @default(now())
+
+  @@unique([issuer, subject])
+}
+
+/// A Sampledge account that SampCode was told about: linked once, or suspended everywhere, also before it was linked.
+/// The id is the SHA-256 of issuer and subject.
+model OidcPerson {
+  id       String    @id @map("_id")
+  blocked  Boolean   @default(false)
+  /// The time of the newest message that set `blocked`; older ones are ignored.
+  at       DateTime?
+  /// Written with every link, so that linking and suspending at the same moment cannot miss each other.
+  linkedAt DateTime?
+}
+
+/// A SampCode session that started with a Sampledge account, so that signing out there ends it here. The id is the
+/// session's jti.
+model OidcSession {
+  id            String   @id @map("_id")
+  userId        String
+  issuer        String
+  subject       String
+  sid           String?
+  /// The ID token, sealed with SecretBox: the server asks for it when the person signs out.
+  idTokenSealed String
+  expiresAt     DateTime
+
+  @@index([issuer, subject])
+  @@index([expiresAt])
+}
+
+/// Sign-out messages that were used, so that none works twice. The id is the SHA-256 of issuer and jti.
+model OidcLogoutToken {
+  id        String   @id @map("_id")
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+/// A sign-in through the OIDC server that is under way, for ten minutes. The id is the SHA-256 of the browser's cookie.
+/// First the attempt (state, nonce, verifier); once the person is known but has no linked account, the person.
+model OidcFlow {
+  id            String   @id @map("_id")
+  issuer        String
+  clientId      String
+  button        String?
+  next          String
+  state         String?
+  nonce         String?
+  verifier      String?
+  subject       String?
+  email         String?
+  name          String?
+  sid           String?
+  idTokenSealed String?
+  /// The signed-in member who is linking their own account.
+  userId        String?
+  /// The hash of the invitation or reset link the person came with.
+  resetHash     String?
+  expiresAt     DateTime
+
+  @@index([expiresAt])
+}
+
+/// The newest sign-ins through the OIDC server, kept for 30 days. No tokens and no codes.
+model OidcSignIn {
+  id        String   @id @default(cuid()) @map("_id")
+  email     String?
+  button    String?
+  /// signed-in | refused
+  result    String
+  detail    String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// The result of a change made from the Master Samp Console, by its command id: the same id is answered once only.
+model MasterCommand {
+  id        String   @id @map("_id")
+  result    Json
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// The one invitation email of a new client organization (ADR 0106). The id is the tenant id, so there can only be one.
+/// Organizations that existed before have no row and are never mailed.
+model ClientInvitation {
+  id            String   @id @map("_id")
+  userId        String
+  email         String
+  /// The person has no password yet: the email carries a one-time link to choose one.
+  needsPassword Boolean
+  /// Sent by an administrator's click, also while the automatic invitation is switched off.
+  manual        Boolean  @default(false)
+  /// QUEUED | SENT | FAILED | SKIPPED
+  status        String
+  detail        String?
+  attempts      Int      @default(0)
+  nextAttemptAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([updatedAt])
+}
+
+/// Ids of requests from the Master Samp Console, kept for about a minute so that none is accepted twice.
+model MasterRequest {
+  id        String   @id @map("_id")
+  expiresAt DateTime
+
+  @@index([expiresAt])
 }

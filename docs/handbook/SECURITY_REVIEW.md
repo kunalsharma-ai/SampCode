@@ -238,6 +238,8 @@ finding ends with what the fix changed.
   set every platform-wide key.
 - **Why it matters:** on a new installation with `ALLOW_SIGNUP=true`, whoever signs up first becomes
   the operator.
+- **Since 2027-01-02:** an organization made as a client (super admin, Console, free trial) never becomes the operator by itself, and
+  with `MASTER_CONSOLE_KEYS` set no organization does.
 - **Suggested fix:** run `node apps/api/dist/cli/set-operator.js <org>` as part of go-live, and keep
   `ALLOW_SIGNUP=false` in production (already recommended).
 

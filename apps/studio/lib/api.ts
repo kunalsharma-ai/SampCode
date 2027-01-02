@@ -54,8 +54,10 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
     inFlight.clear();
     raw = await send(path, method, init.body);
   }
-  if (raw.status === 401 && typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
-    window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+  // The Console has its own sign-in (ADR 0106).
+  const signIn = path.startsWith('/console/') ? '/console/login' : '/login';
+  if (raw.status === 401 && typeof window !== 'undefined' && !window.location.pathname.startsWith(signIn)) {
+    window.location.href = `${signIn}?next=${encodeURIComponent(window.location.pathname)}`;
   }
   if (raw.status === 204) return undefined as T;
   // Each caller gets its own copy of the answer, so one changing it never affects another.
@@ -71,6 +73,12 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
   }
   if (!raw.ok) throw new ApiError(raw.status, data as ApiError['body']);
   return data as T;
+}
+
+/** Ends the session, and for someone who came with a Sampledge account also the one there (ADR 0107). */
+export async function signOut(everywhere = false) {
+  const r = await api<{ url?: string } | undefined>(everywhere ? '/auth/logout-all' : '/auth/logout', { method: 'POST' });
+  window.location.href = r?.url ?? '/login';
 }
 
 /** The member's features right now (super admin control), from GET /api/me/entitlements. */

@@ -106,7 +106,7 @@ export class PlatformAutomationService implements OnModuleInit, OnModuleDestroy 
     const r = await this.prisma.platformAutomation.create({
       data: { ...this.data(input), createdById: actor.id },
     });
-    await this.audit.record({ tenantId: actor.tenantId, id: actor.id }, 'super.automation_created', 'platform_automation', r.id, {
+    await this.audit.record(actor, 'super.automation_created', 'platform_automation', r.id, {
       name: r.name,
       bySuperAdmin: actor.email,
     });
@@ -118,7 +118,7 @@ export class PlatformAutomationService implements OnModuleInit, OnModuleDestroy 
     if (!before) throw new NotFoundException('Automation not found');
     const merged = automationSchema.parse({ ...readRule(before), ...input });
     const r = await this.prisma.platformAutomation.update({ where: { id }, data: this.data(merged) });
-    await this.audit.record({ tenantId: actor.tenantId, id: actor.id }, 'super.automation_updated', 'platform_automation', id, {
+    await this.audit.record(actor, 'super.automation_updated', 'platform_automation', id, {
       name: r.name,
       enabled: r.enabled,
       bySuperAdmin: actor.email,
@@ -130,7 +130,7 @@ export class PlatformAutomationService implements OnModuleInit, OnModuleDestroy 
     const r = await this.prisma.platformAutomation.findUnique({ where: { id } });
     if (!r) throw new NotFoundException('Automation not found');
     await this.prisma.platformAutomation.delete({ where: { id } });
-    await this.audit.record({ tenantId: actor.tenantId, id: actor.id }, 'super.automation_deleted', 'platform_automation', id, {
+    await this.audit.record(actor, 'super.automation_deleted', 'platform_automation', id, {
       name: r.name,
       bySuperAdmin: actor.email,
     });

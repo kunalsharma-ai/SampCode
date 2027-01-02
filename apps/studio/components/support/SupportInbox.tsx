@@ -6,7 +6,7 @@
  */
 import { useCallback, useState } from 'react';
 import { CheckCircle2, MessageCircle, RotateCcw, Ticket } from 'lucide-react';
-import { api } from '@/lib/api';
+import { adminApi as api } from '@/lib/console';
 import { ErrorNote } from '@/components/Shell';
 import { ChatComposer, ChatThread, supportRead, usePolling, type ChatMessage } from './SupportChat';
 import { TicketList, type InboxTicket } from './Tickets';

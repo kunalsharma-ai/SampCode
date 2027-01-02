@@ -1,11 +1,11 @@
 'use client';
 /**
- * Super admin: subscription plans. Each plan has a price (shown only; Stripe prices are set in
- * Integrations), limits, and the features it includes, separately for the web CRM and the mobile
+ * Super admin: subscription plans. Each plan has a price (with Stripe on, saving a new price also makes it
+ * there, and only what Stripe charges is shown to anyone), limits, and the features it includes, separately for the web CRM and the mobile
  * app. Changing a plan applies at once to every organization on it.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '@/lib/api';
+import { adminApi as api, Allowed, useCan } from '@/lib/console';
 import { ErrorNote } from '@/components/Shell';
 import { SuperAdminFrame } from '@/components/super-admin/SuperAdminFrame';
 import { FeatureMatrix, type FeatureDef, type Surface } from '@/components/super-admin/FeatureMatrix';
@@ -34,7 +34,23 @@ interface Plan {
   active: boolean;
   sortOrder: number;
   organizations: number;
+  free: boolean;
+  priceText: string;
+  points: string[];
+  highlighted: boolean;
+  public: boolean;
+  /** What visitors see. With Stripe on: what Stripe charges, or null. */
+  shownPrice: { priceCents: number; currency: string; interval: string } | null;
+  paidOnline: boolean;
 }
+
+const amount = (p: { priceCents: number; currency: string; interval: string }) => {
+  try {
+    return `${(p.priceCents / 100).toLocaleString(undefined, { style: 'currency', currency: p.currency })} / ${p.interval}`;
+  } catch {
+    return `${(p.priceCents / 100).toFixed(2)} ${p.currency} / ${p.interval}`;
+  }
+};
 
 const LIMITS: Array<{ key: keyof Omit<Limits, 'sso' | 'scim'>; label: string }> = [
   { key: 'seats', label: 'Team seats' },
@@ -56,7 +72,17 @@ const blank = (features: FeatureDef[]): Plan => ({
   active: true,
   sortOrder: 10,
   organizations: 0,
+  free: false,
+  priceText: '',
+  points: [],
+  highlighted: false,
+  public: true,
+  shownPrice: null,
+  paidOnline: false,
 });
+
+const samePrice = (a: Plan['shownPrice'], b: Plan) =>
+  !!a && a.priceCents === b.priceCents && a.currency === b.currency && a.interval === b.interval;
 
 function PlanEditor({ initial, features, isNew, onDone }: { initial: Plan; features: FeatureDef[]; isNew: boolean; onDone: () => void }) {
   const confirm = useConfirm();
@@ -73,7 +99,9 @@ function PlanEditor({ initial, features, isNew, onDone }: { initial: Plan; featu
       return { ...cur, [field]: on ? [...list, k] : list };
     });
   };
-  const save = async () => {
+  const [points, setPoints] = useState(initial.points.join('\n'));
+  const notOnSale = !isNew && initial.paidOnline && initial.priceCents > 0 && !samePrice(initial.shownPrice, initial);
+  const save = async (sellOnline = false) => {
     setBusy(true);
     setError(null);
     const body = {
@@ -87,6 +115,15 @@ function PlanEditor({ initial, features, isNew, onDone }: { initial: Plan; featu
       mobileFeatures: p.mobileFeatures,
       active: p.active,
       sortOrder: p.sortOrder,
+      free: p.priceCents === 0 && p.free,
+      priceText: p.priceText,
+      points: points
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean),
+      highlighted: p.highlighted,
+      public: p.public,
+      sellOnline,
     };
     try {
       if (isNew) await api('/super/plans', { body: { ...body, code: p.code } });
@@ -167,9 +204,35 @@ function PlanEditor({ initial, features, isNew, onDone }: { initial: Plan; featu
           <input type="checkbox" checked={p.active} onChange={(e) => setP({ ...p, active: e.target.checked })} /> Offered to new
           organizations
         </label>
+        <label className="check">
+          <input type="checkbox" checked={p.public} onChange={(e) => setP({ ...p, public: e.target.checked })} data-testid="plan-public" />{' '}
+          Shown on the websites
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={p.highlighted} onChange={(e) => setP({ ...p, highlighted: e.target.checked })} /> Recommended
+        </label>
+        {p.priceCents === 0 ? (
+          <label className="check">
+            <input type="checkbox" checked={p.free} onChange={(e) => setP({ ...p, free: e.target.checked })} /> Free of charge (otherwise
+            “Contact sales”)
+          </label>
+        ) : null}
+        <label className="field">
+          Text instead of the price
+          <input
+            maxLength={80}
+            value={p.priceText}
+            placeholder="e.g. On request"
+            onChange={(e) => setP({ ...p, priceText: e.target.value })}
+          />
+        </label>
         <label className="field wide">
           Description
           <input value={p.description} onChange={(e) => setP({ ...p, description: e.target.value })} />
+        </label>
+        <label className="field wide">
+          Selling points, one on each line
+          <textarea rows={4} value={points} onChange={(e) => setPoints(e.target.value)} data-testid="plan-points" />
         </label>
       </div>
       <p className="muted small" style={{ margin: 0 }}>
@@ -182,6 +245,18 @@ function PlanEditor({ initial, features, isNew, onDone }: { initial: Plan; featu
         onToggle={toggle}
       />
       <ErrorNote error={error} />
+      {notOnSale ? (
+        <div className="row" data-testid="plan-not-on-sale">
+          <span className="small">
+            {initial.shownPrice
+              ? `Stripe charges ${amount(initial.shownPrice)} for this plan, so that is what visitors see.`
+              : 'Stripe does not charge this price yet, so visitors see no price.'}
+          </span>
+          <button disabled={busy} onClick={() => void save(true)}>
+            Save and sell at {amount(p)}
+          </button>
+        </div>
+      ) : null}
       <div className="row">
         <button className="primary" disabled={busy} onClick={() => void save()} data-testid="save-plan">
           {isNew ? 'Create plan' : 'Save plan'}
@@ -204,6 +279,7 @@ function PlanEditor({ initial, features, isNew, onDone }: { initial: Plan; featu
 }
 
 export default function PlansPage() {
+  const mayChange = useCan()('plans.manage');
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [features, setFeatures] = useState<FeatureDef[]>([]);
   const [open, setOpen] = useState<string | null>(null);
@@ -221,9 +297,11 @@ export default function PlansPage() {
       title="Plans & features"
       intro="What each subscription includes. Organizations get their plan's features; you can still change single features for one organization on its page."
       actions={
-        <button className="primary" onClick={() => setOpen(open === '__new' ? null : '__new')} data-testid="new-plan">
-          New plan
-        </button>
+        mayChange ? (
+          <button className="primary" onClick={() => setOpen(open === '__new' ? null : '__new')} data-testid="new-plan">
+            New plan
+          </button>
+        ) : null
       }
     >
       <ErrorNote error={error} />
@@ -250,18 +328,26 @@ export default function PlansPage() {
             <div className="nx-card-head">
               <h2>
                 {p.name} <span className="muted small mono">{p.code}</span>
-                {!p.active ? <span className="badge">not offered</span> : null}
+                {!p.active ? (
+                  <span className="badge">not offered</span>
+                ) : !p.public ? (
+                  <span className="badge">not on the websites</span>
+                ) : null}
               </h2>
               <div className="row" style={{ gap: 10 }}>
                 <span className="small">
-                  {p.priceCents
-                    ? `${(p.priceCents / 100).toLocaleString(undefined, { style: 'currency', currency: p.currency })} / ${p.interval}`
-                    : 'No price set'}
+                  {p.shownPrice
+                    ? amount(p.shownPrice)
+                    : p.priceCents && p.paidOnline
+                      ? 'Not on sale in Stripe yet'
+                      : p.free
+                        ? 'Free'
+                        : 'No price set'}
                 </span>
                 <span className="muted small">{count(p)}</span>
                 <span className="badge">{p.organizations} organizations</span>
                 <button onClick={() => setOpen(open === p.code ? null : p.code)} data-testid={`edit-plan-${p.code}`}>
-                  {open === p.code ? 'Close' : 'Edit'}
+                  {open === p.code ? 'Close' : mayChange ? 'Edit' : 'View'}
                 </button>
               </div>
             </div>
@@ -270,7 +356,11 @@ export default function PlansPage() {
                 {p.description}
               </p>
             ) : null}
-            {open === p.code ? <PlanEditor key={JSON.stringify(p)} initial={p} features={features} isNew={false} onDone={load} /> : null}
+            {open === p.code ? (
+              <Allowed to="plans.manage">
+                <PlanEditor key={JSON.stringify(p)} initial={p} features={features} isNew={false} onDone={load} />
+              </Allowed>
+            ) : null}
           </section>
         ))}
       </div>

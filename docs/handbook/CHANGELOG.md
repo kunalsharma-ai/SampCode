@@ -7,6 +7,29 @@ for most, a module guide in [docs/modules/](../modules/).
 The format follows [Keep a Changelog](https://keepachangelog.com/): newest first, grouped by
 release. SampCode (called ZAPX until 2026-11-06) has no version numbers or git tags yet, so entries are grouped by milestone or PR.
 
+## SampCode Console (opened 2027-01-02)
+
+### Added
+
+- The SampCode Console at `/console`: the super admin controls with its own accounts, roles, two-step sign-in, billing overview,
+  email setup and system health ([ADR 0106](../adr/0106-sampcode-console.md)).
+- One invitation email to each new organization, queued with the organization and sent once.
+- `/api/master/v1` for the Master Samp Console, off until `MASTER_CONSOLE_KEYS` is set ([how](MASTER_CONSOLE.md)).
+- The `smtp` integration takes an optional sender address and reply address.
+- Free trials that the Master Samp Console starts for visitors of the Sampledge website, and what they include
+  ([how](MASTER_CONSOLE.md#free-trials-from-the-sampledge-website)).
+- Sign-in with one Sampledge account, at SampCode's own address and from the Sampledge website. Existing accounts are linked by their
+  owner and keep their password. Off until it is set up ([ADR 0107](../adr/0107-platform-oidc.md)).
+- Plans, features and prices can be changed from the Master Samp Console and show on the public page within a minute
+  ([ADR 0108](../adr/0108-plans-from-the-master-console.md)). Plans can be hidden, recommended, and have selling points.
+
+### Changed
+
+- People who sign up, and organizations registered with a generated password, now get an email with the sign-in address when email is
+  set up. The switch is under Console > Email.
+- With Stripe on, saving a plan's price makes it in Stripe, and no page shows a price that Stripe does not charge. Plans with any code
+  can be bought, not only the built-in four. The field "Plan prices" of the Stripe integration is optional.
+
 ## samp-code gateway (PRs #85 and #84, merged 2026-12-05; renamed from samp-intel-ai 2026-12-07)
 
 ### Changed

@@ -26,6 +26,14 @@ export const planSchema = z.object({
   mobileFeatures: featureList,
   active: z.boolean().optional(),
   sortOrder: z.number().int().min(0).max(1000).optional(),
+  /** What is left out from here on stays as it is. */
+  free: z.boolean().optional(),
+  priceText: z.string().trim().max(80).optional(),
+  points: z.array(z.string().trim().min(1).max(160)).max(30).optional(),
+  highlighted: z.boolean().optional(),
+  public: z.boolean().optional(),
+  /** Put the price on sale in Stripe, also when it did not change. */
+  sellOnline: z.boolean().optional(),
 });
 export type PlanInput = z.infer<typeof planSchema>;
 

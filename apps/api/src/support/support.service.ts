@@ -368,7 +368,7 @@ export class SupportService {
     await this.agent(user);
     const { body: textBody } = parseBody(messageInput, body);
     const conv = await this.conversation(id);
-    const me = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { name: true } });
+    const me = user.consoleAdmin ?? (await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { name: true } }));
     const now = new Date();
     const m = await this.prisma.supportMessage.create({
       data: {

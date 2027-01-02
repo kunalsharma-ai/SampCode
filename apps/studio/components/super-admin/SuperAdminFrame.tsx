@@ -1,7 +1,8 @@
 'use client';
 /**
  * Super admin console: the frame every console page shares (sidebar shell, title, section tabs) and
- * the access check. The API refuses every console route to anyone but a signed-in super admin; this
+ * the access check. The SampCode Console shows the same pages in its own shell (ConsoleShell, ADR 0106), so there this
+ * adds the title only. The API refuses every console route to anyone but a signed-in super admin; this
  * only avoids showing an empty page.
  */
 import type { HelpKey } from '@/lib/help';
@@ -9,9 +10,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Activity, Building2, CreditCard, Globe2, LayoutGrid, PlugZap, ShieldCheck, Users, Workflow } from 'lucide-react';
+import { ConsoleNote } from '@/components/console/ConsoleNote';
+import { consoleSection } from '@/components/console/sections';
 import { PageHeader } from '@/components/neon/PageHeader';
 import { Shell } from '@/components/Shell';
 import type { Crumb } from '@/components/Breadcrumbs';
+import { useInConsole } from '@/lib/console';
 import { useMe } from '@/lib/useMe';
 
 const SECTIONS = [
@@ -25,20 +29,36 @@ const SECTIONS = [
   { href: '/super-admin/website', label: 'Website & SEO', icon: Globe2 },
 ];
 
-export function SuperAdminFrame({
-  title,
-  help,
-  intro,
-  actions,
-  children,
-}: {
+interface FrameProps {
   title: string;
   /** Key of the "i" help card next to the title. */
   help?: HelpKey;
   intro?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
-}) {
+}
+
+export function SuperAdminFrame(props: FrameProps) {
+  return useInConsole() ? <ConsolePage {...props} /> : <StudioFrame {...props} />;
+}
+
+function ConsolePage({ title, help, intro, actions, children }: FrameProps) {
+  const path = usePathname();
+  const section = consoleSection(path);
+  return (
+    <>
+      {/* The Console's first page has its own, larger heading. */}
+      {path === '/console' ? null : (
+        <PageHeader icon={section?.icon ?? ShieldCheck} tone={section?.tone} title={title} help={help} actions={actions}>
+          {intro}
+        </PageHeader>
+      )}
+      {children}
+    </>
+  );
+}
+
+function StudioFrame({ title, help, intro, actions, children }: FrameProps) {
   const me = useMe();
   const path = usePathname() ?? '';
   // Super admin / section / page (an organization's own page sits under Organizations).
@@ -60,6 +80,7 @@ export function SuperAdminFrame({
       <PageHeader icon={ShieldCheck} title={title} help={help} actions={actions}>
         {intro}
       </PageHeader>
+      <ConsoleNote />
       <nav className="sa-tabs" aria-label="Super admin sections">
         {SECTIONS.map((s) => {
           const active = s.href === '/super-admin' ? path === s.href : path === s.href || path.startsWith(`${s.href}/`);

@@ -22,6 +22,7 @@ beside them and links to them. Where the older documents are out of date, this h
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md)     | fix a problem: app not starting, login failing, data not saving, slow pages, and so on |
 | [DEPLOYMENT.md](DEPLOYMENT.md)               | build for production, release to AWS, roll back, back up and restore                   |
 | [CONFIGURATION.md](CONFIGURATION.md)         | look up any environment variable                                                       |
+| [MASTER_CONSOLE.md](MASTER_CONSOLE.md)       | open the SampCode Console the first time, or connect the Master Samp Console           |
 | [SECURITY_REVIEW.md](SECURITY_REVIEW.md)     | see how security works and the issues found while writing this handbook                |
 | [CHANGELOG.md](CHANGELOG.md)                 | see what was built when, and how to record future changes                              |
 

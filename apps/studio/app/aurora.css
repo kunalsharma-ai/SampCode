@@ -1802,6 +1802,53 @@ button.au-auth-sso {
   border-radius: 14px;
   background: color-mix(in srgb, var(--q-surface) 70%, transparent);
 }
+.au-auth-oidc {
+  display: grid;
+  gap: 8px;
+}
+.au-auth-or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.au-auth-or::before,
+.au-auth-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--q-border);
+}
+.au-auth-oidc-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--q-border);
+  border-radius: 14px;
+  color: var(--q-text);
+  background: color-mix(in srgb, var(--q-surface) 70%, transparent);
+  font-weight: 600;
+  text-decoration: none;
+}
+.au-auth-oidc-btn:hover {
+  border-color: var(--q-accent);
+}
+.au-auth-oidc-btn[aria-disabled='true'] {
+  opacity: 0.6;
+}
+.au-auth-oidc-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  color: #fff;
+  background: linear-gradient(135deg, #6d28d9, #be185d);
+  font-size: 13px;
+  font-weight: 700;
+}
 .au-auth-links {
   display: flex;
   justify-content: space-between;

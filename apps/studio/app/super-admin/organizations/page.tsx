@@ -1,8 +1,7 @@
 'use client';
 /** Super admin: every organization, and registering a new organization with its first administrator. */
-import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '@/lib/api';
+import { adminApi as api, AdminLink as Link, useCan } from '@/lib/console';
 import { CopyField, ErrorNote } from '@/components/Shell';
 import { SuperAdminFrame, StatusBadge, ago, fmtDate, type PlanRow } from '@/components/super-admin/SuperAdminFrame';
 import { InfoTip } from '@/components/neon/InfoTip';
@@ -149,6 +148,7 @@ function RegisterForm({ plans, onDone }: { plans: PlanRow[]; onDone: (c: Created
 }
 
 export default function OrganizationsPage() {
+  const mayRegister = useCan()('clients.manage');
   const [orgs, setOrgs] = useState<OrgRow[] | null>(null);
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [q, setQ] = useState('');
@@ -190,9 +190,11 @@ export default function OrganizationsPage() {
       title="Organizations"
       intro="Each organization is one customer with its own administrators, members, plan and features."
       actions={
-        <button className="primary" onClick={() => setShowForm((v) => !v)} data-testid="show-register">
-          {showForm ? 'Close' : 'Register organization'}
-        </button>
+        mayRegister ? (
+          <button className="primary" onClick={() => setShowForm((v) => !v)} data-testid="show-register">
+            {showForm ? 'Close' : 'Register organization'}
+          </button>
+        ) : null
       }
     >
       <ErrorNote error={error} />

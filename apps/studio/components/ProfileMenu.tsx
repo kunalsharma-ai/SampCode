@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, LogOut, MonitorSmartphone, Settings, Sparkles, UserRound } from 'lucide-react';
-import { api, hasFeature, type Me } from '@/lib/api';
+import { api, hasFeature, signOut, type Me } from '@/lib/api';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 
 interface PlanSummary {
@@ -138,14 +138,7 @@ export function ProfileMenu({ me }: { me: Me }) {
             <Link href={settingsHref(me)} className="nx-text-btn nx-profile-item" data-testid="profile-settings" onClick={close}>
               <Settings size={14} aria-hidden="true" /> Settings
             </Link>
-            <button
-              type="button"
-              className="nx-text-btn nx-profile-item nx-sign-out"
-              onClick={async () => {
-                await api('/auth/logout', { method: 'POST' });
-                window.location.href = '/login';
-              }}
-            >
+            <button type="button" className="nx-text-btn nx-profile-item nx-sign-out" onClick={() => void signOut()}>
               <LogOut size={14} aria-hidden="true" /> Sign out
             </button>
             <button
@@ -164,8 +157,7 @@ export function ProfileMenu({ me }: { me: Me }) {
                   }))
                 )
                   return;
-                await api('/auth/logout-all', { method: 'POST' });
-                window.location.href = '/login';
+                await signOut(true);
               }}
             >
               <MonitorSmartphone size={14} aria-hidden="true" /> Sign out everywhere

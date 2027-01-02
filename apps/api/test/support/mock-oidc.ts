@@ -13,6 +13,10 @@ export interface MockLogin {
   /** Overrides for testing refusals. */
   audience?: string;
   nonce?: string;
+  issuer?: string;
+  expires?: string | number;
+  /** Signs with a key the provider does not publish. */
+  otherKey?: boolean;
 }
 
 export class MockOidc {
@@ -57,6 +61,21 @@ export class MockOidc {
     return { code, state: u.searchParams.get('state')!, redirectUri: u.searchParams.get('redirect_uri')! };
   }
 
+  /** A back-channel logout message, right unless the claims say otherwise. */
+  async logoutToken(claims: Record<string, unknown>, otherKey = false) {
+    const now = Math.floor(Date.now() / 1000);
+    return new SignJWT({
+      iss: this.issuer,
+      aud: this.clientId,
+      iat: now,
+      jti: randomBytes(8).toString('hex'),
+      events: { 'http://schemas.openid.net/event/backchannel-logout': {} },
+      ...claims,
+    })
+      .setProtectedHeader({ alg: 'RS256', kid: 'k1', typ: 'logout+jwt' })
+      .sign(otherKey ? (await generateKeyPair('RS256')).privateKey : this.key!);
+  }
+
   private async handle(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) {
     const json = (status: number, body: unknown) => {
       res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -69,6 +88,7 @@ export class MockOidc {
         authorization_endpoint: `${this.issuer}/authorize`,
         token_endpoint: `${this.issuer}/token`,
         jwks_uri: `${this.issuer}/jwks`,
+        end_session_endpoint: `${this.issuer}/logout`,
         response_types_supported: ['code'],
         id_token_signing_alg_values_supported: ['RS256'],
       });
@@ -88,11 +108,15 @@ export class MockOidc {
       let raw = '';
       for await (const chunk of req) raw += chunk;
       const form = new URLSearchParams(raw);
+      // The client signs in with HTTP Basic (the standard's default) or in the form.
+      const basic = /^Basic (.+)$/.exec(req.headers.authorization ?? '')?.[1];
+      const [id, secret] = basic
+        ? Buffer.from(basic, 'base64').toString().split(':').map(decodeURIComponent)
+        : [form.get('client_id'), form.get('client_secret')];
+      if (id !== this.clientId || secret !== this.clientSecret) return json(401, { error: 'invalid_client' });
       const entry = this.codes.get(form.get('code') ?? '');
       if (!entry) return json(400, { error: 'invalid_grant', error_description: 'Unknown code' });
       this.codes.delete(form.get('code')!);
-      if (form.get('client_id') !== this.clientId || form.get('client_secret') !== this.clientSecret)
-        return json(401, { error: 'invalid_client' });
       if (form.get('redirect_uri') !== entry.redirectUri) return json(400, { error: 'invalid_grant', error_description: 'redirect_uri' });
       const challenge = createHash('sha256')
         .update(form.get('code_verifier') ?? '')
@@ -100,11 +124,11 @@ export class MockOidc {
       if (challenge !== entry.challenge) return json(400, { error: 'invalid_grant', error_description: 'PKCE verification failed' });
       const idToken = await new SignJWT({ ...entry.login.claims, nonce: entry.login.nonce ?? entry.nonce })
         .setProtectedHeader({ alg: 'RS256', kid: 'k1' })
-        .setIssuer(this.issuer)
+        .setIssuer(entry.login.issuer ?? this.issuer)
         .setAudience(entry.login.audience ?? this.clientId)
         .setIssuedAt()
-        .setExpirationTime('5m')
-        .sign(this.key!);
+        .setExpirationTime(entry.login.expires ?? '5m')
+        .sign(entry.login.otherKey ? (await generateKeyPair('RS256')).privateKey : this.key!);
       return json(200, { access_token: 'unused', token_type: 'Bearer', id_token: idToken });
     }
     json(404, { error: 'not_found' });

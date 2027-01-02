@@ -5,13 +5,13 @@
  * features, and see its integrations and activity. Every change applies at once in the CRM and the
  * mobile app, and is written to the organization's audit log.
  */
-import Link from 'next/link';
 import { use, useCallback, useEffect, useState } from 'react';
-import { api } from '@/lib/api';
+import { adminApi as api, AdminLink as Link, Allowed, useInConsole } from '@/lib/console';
 import { CopyField, ErrorNote } from '@/components/Shell';
 import { SuperAdminFrame, StatusBadge, ago, fmtDate, type PlanRow } from '@/components/super-admin/SuperAdminFrame';
 import { FeatureMatrix, SURFACES, type FeatureDef, type Surface } from '@/components/super-admin/FeatureMatrix';
 import { ActivityFeed, type ActivityEvent } from '@/components/super-admin/ActivityFeed';
+import { Invitation } from '@/components/console/Invitation';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { CredentialsCard, CredentialsChoice, type LoginCredentials } from '@/components/super-admin/Credentials';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
@@ -80,21 +80,55 @@ function Subscription({ d, plans, onSaved }: { d: Detail; plans: PlanRow[]; onSa
   const [error, setError] = useState<unknown>(null);
   const [saved, setSaved] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const inConsole = useInConsole();
+  const confirm = useConfirm();
+  const [reason, setReason] = useState<string | null>(null);
+  /** In the Console the change is shown first, with what to watch out for, and it is made only after a yes. */
+  const agreed = async (body: unknown) => {
+    const p = await api<{ changes: Array<{ label: string; from: string; to: string }>; warnings: string[]; refused: string | null }>(
+      `/super/organizations/${o.id}/preview`,
+      { body },
+    );
+    if (p.refused) throw new Error(p.refused);
+    if (!p.changes.length) throw new Error('Nothing was changed.');
+    return confirm({
+      title: `Save these changes to ${o.name}?`,
+      message: (
+        <>
+          <ul className="cs-preview">
+            {p.changes.map((c) => (
+              <li key={c.label}>
+                {c.label}: {c.from ? `${c.from} → ` : ''}
+                <strong>{c.to}</strong>
+              </li>
+            ))}
+          </ul>
+          {p.warnings.map((w) => (
+            <p key={w} className="error-text small">
+              {w}
+            </p>
+          ))}
+        </>
+      ),
+      confirmLabel: 'Save changes',
+      tone: p.warnings.length ? 'danger' : 'default',
+    });
+  };
   const save = async () => {
     setBusy(true);
     setError(null);
     setSaved(false);
+    // An end date that was not touched keeps its exact time.
+    const endsAt =
+      f.endsAt === toDateInput(o.subscriptionEndsAt)
+        ? o.subscriptionEndsAt
+        : f.endsAt
+          ? new Date(`${f.endsAt}T23:59:59`).toISOString()
+          : null;
+    const body = { name: f.name, plan: f.plan, subscriptionStatus: f.status, subscriptionEndsAt: endsAt, notes: f.notes };
     try {
-      await api(`/super/organizations/${o.id}`, {
-        method: 'PATCH',
-        body: {
-          name: f.name,
-          plan: f.plan,
-          subscriptionStatus: f.status,
-          subscriptionEndsAt: f.endsAt ? new Date(`${f.endsAt}T23:59:59`).toISOString() : null,
-          notes: f.notes,
-        },
-      });
+      if (inConsole && !(await agreed(body))) return;
+      await api(`/super/organizations/${o.id}`, { method: 'PATCH', body });
       setSaved(true);
       onSaved();
     } catch (e) {
@@ -104,6 +138,7 @@ function Subscription({ d, plans, onSaved }: { d: Detail; plans: PlanRow[]; onSa
     }
   };
   const suspend = async () => {
+    if (inConsole) return setReason('');
     const reason = window.prompt('Why is this organization suspended? (its members see this is suspended, not the reason)') ?? null;
     if (reason === null) return;
     await api(`/super/organizations/${o.id}/suspend`, { body: { reason } }).then(onSaved, setError);
@@ -175,6 +210,29 @@ function Subscription({ d, plans, onSaved }: { d: Detail; plans: PlanRow[]; onSa
           </button>
         )}
       </div>
+      {reason !== null ? (
+        <form
+          className="stack sa-template"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void api(`/super/organizations/${o.id}/suspend`, { body: { reason } }).then(onSaved, setError);
+          }}
+        >
+          <label className="field">
+            Why is {o.name} suspended?
+            <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />
+            <span className="muted small">
+              Nobody in the organization can sign in until you reactivate it. They see that it is suspended, not the reason.
+            </span>
+          </label>
+          <div className="row">
+            <button className="danger">Suspend now</button>
+            <button type="button" onClick={() => setReason(null)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : null}
       <table className="data small">
         <tbody>
           {(
@@ -507,6 +565,7 @@ function AddMember({ orgId, onSaved }: { orgId: string; onSaved: () => void }) {
 
 export default function OrganizationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const inConsole = useInConsole();
   const [d, setD] = useState<Detail | null>(null);
   const [features, setFeatures] = useState<FeatureDef[]>([]);
   const [plans, setPlans] = useState<PlanRow[]>([]);
@@ -529,12 +588,14 @@ export default function OrganizationPage({ params }: { params: Promise<{ id: str
       {d ? (
         <>
           <div className="sa-grid">
-            <Subscription
-              key={`${d.organization.plan}${d.organization.subscriptionStatus}${d.organization.suspendedAt}`}
-              d={d}
-              plans={plans}
-              onSaved={load}
-            />
+            <Allowed to="clients.manage">
+              <Subscription
+                key={`${d.organization.plan}${d.organization.subscriptionStatus}${d.organization.suspendedAt}`}
+                d={d}
+                plans={plans}
+                onSaved={load}
+              />
+            </Allowed>
             <section className="panel nx-card stack" data-testid="org-integrations">
               <div className="nx-card-head">
                 <h2>
@@ -581,37 +642,42 @@ export default function OrganizationPage({ params }: { params: Promise<{ id: str
             </section>
           </div>
           <div className="sa-grid">
-            <OrgFeatures d={d} features={features} onSaved={load} />
+            <Allowed to="clients.manage">
+              <OrgFeatures d={d} features={features} onSaved={load} />
+            </Allowed>
           </div>
-          <section className="panel nx-card stack" style={{ marginTop: 16 }} data-testid="org-members">
-            <div className="nx-card-head">
-              <h2>
-                Members
-                <InfoTip k="sa.members" />
-              </h2>
-              <span className="muted small">{d.members.length} in this organization</span>
-            </div>
-            <div className="scroll-x">
-              <table className="data small">
-                <thead>
-                  <tr>
-                    <th>Member</th>
-                    <th>Role</th>
-                    <th>Access</th>
-                    <th>Last active</th>
-                    <th>Status</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.members.map((m) => (
-                    <MemberRow key={`${m.id}${JSON.stringify(m.featureOverrides)}`} m={m} d={d} features={features} onSaved={load} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <AddMember orgId={d.organization.id} onSaved={load} />
-          </section>
+          {inConsole ? <Invitation orgId={d.organization.id} waiting={d.members.every((m) => !m.lastSeenAt)} /> : null}
+          <Allowed to="users.manage">
+            <section className="panel nx-card stack" style={{ marginTop: 16 }} data-testid="org-members">
+              <div className="nx-card-head">
+                <h2>
+                  Members
+                  <InfoTip k="sa.members" />
+                </h2>
+                <span className="muted small">{d.members.length} in this organization</span>
+              </div>
+              <div className="scroll-x">
+                <table className="data small">
+                  <thead>
+                    <tr>
+                      <th>Member</th>
+                      <th>Role</th>
+                      <th>Access</th>
+                      <th>Last active</th>
+                      <th>Status</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {d.members.map((m) => (
+                      <MemberRow key={`${m.id}${JSON.stringify(m.featureOverrides)}`} m={m} d={d} features={features} onSaved={load} />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <AddMember orgId={d.organization.id} onSaved={load} />
+            </section>
+          </Allowed>
           <section className="panel nx-card" style={{ marginTop: 16 }}>
             <div className="nx-card-head">
               <h2>
