@@ -46,6 +46,14 @@ export {
   useExperience,
 } from './experience';
 export { DEFAULT_EYE_MESSAGES, EyeTrack, type EyeTrackMessages, type EyeTrackingHost, type FaceLandmarkSource } from './eyetrack';
+export {
+  AUTO_ADVANCE_CSS,
+  AutoAdvanceNote,
+  autoAdvanceEligible,
+  readyToAutoAdvance,
+  useAutoAdvance,
+  type AutoAdvanceSettings,
+} from './autoadvance';
 
 export type DisplayQuestion = Question & {
   renderedText?: string;

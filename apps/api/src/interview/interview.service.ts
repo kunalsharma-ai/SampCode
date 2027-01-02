@@ -143,6 +143,8 @@ export interface Look {
     | 'start'
     | 'next'
     | 'back'
+    | 'autoAdvancing'
+    | 'stayHere'
     | 'saving'
     | 'language'
     | 'fixErrors'
@@ -355,6 +357,8 @@ export function interviewContext(version: { definition: unknown; presentation: u
         start: msg.start,
         next: msg.next,
         back: msg.back,
+        autoAdvancing: msg.autoAdvancing,
+        stayHere: msg.stayHere,
         saving: msg.saving,
         language: msg.language,
         fixErrors: msg.fixErrors,
