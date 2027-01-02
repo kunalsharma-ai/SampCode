@@ -101,3 +101,38 @@ describe('device classification', () => {
     expect(classifyDevice('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130', { touch: true, screenShortSide: 1080 })).toBe('desktop');
   });
 });
+
+describe('welcome and thank you pages (issue #264)', () => {
+  it('offers their heading, content and button for translation and applies them', async () => {
+    const { textKeys, localizeDefinition } = await import('./index.js');
+    const { parseSurveyDefinition } = await import('@zapx/survey-schema');
+    const p = parseSurveyDefinition({
+      schemaVersion: 1,
+      title: 'T',
+      intro: { enabled: true, content: '<p>Hello</p>' },
+      outro: { enabled: true, title: 'Thanks', content: '<p>Bye</p>', buttonLabel: 'Site', buttonUrl: 'https://www.example.com' },
+      pages: [{ id: 'P1', questions: [{ id: 'Q1', type: 'open', text: 'Q' }] }],
+    });
+    if (!p.ok) throw new Error(JSON.stringify(p.issues));
+    const keys = textKeys(p.definition).map((k) => k.key);
+    expect(keys).toEqual(
+      expect.arrayContaining(['survey.intro.content', 'survey.outro.title', 'survey.outro.content', 'survey.outro.buttonLabel']),
+    );
+    const fr = localizeDefinition(p.definition, {
+      tag: 'fr',
+      name: 'Français',
+      texts: {
+        'survey.intro.content': { source: '<p>Hello</p>', text: '<p>Bonjour</p>' },
+        'survey.outro.title': { source: 'Thanks', text: 'Merci' },
+        'survey.outro.buttonLabel': { source: 'Site', text: 'Site web' },
+      },
+    } as never);
+    expect(fr.intro?.content).toBe('<p>Bonjour</p>');
+    expect(fr.outro).toMatchObject({
+      title: 'Merci',
+      content: '<p>Bye</p>',
+      buttonLabel: 'Site web',
+      buttonUrl: 'https://www.example.com',
+    });
+  });
+});

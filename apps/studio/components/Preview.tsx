@@ -26,6 +26,8 @@ import {
   SurveyHeader,
   SurveyWelcome,
   SurveyIntroPage,
+  RichContent,
+  pageBackgroundStyle,
   PageIntro,
   SurveyPage,
   SurveySide,
@@ -41,6 +43,7 @@ import {
 import {
   defaultPresentation,
   introPageOf,
+  outroPageOf,
   textDirection,
   type AnswerValue,
   type Answers,
@@ -195,6 +198,7 @@ export function Preview({
     [page, def, answers, seed],
   );
   const intro = introPageOf(def);
+  const outro = outroPageOf(def);
   const showIntro = !!intro && !started && Object.keys(answers).length === 0;
   const blockedOn = (d: Device) => !presentation.devices.allowed.includes(d);
   const blocked = blockedOn(device);
@@ -254,10 +258,17 @@ export function Preview({
           <div className="zx-card" data-testid="preview-outcome">
             <SurveyEndPage
               status={outcome.split(' ')[0]!}
-              title={endTitle(msg, outcome.split(' ')[0]!)}
+              title={(outcome.startsWith('complete') && outro?.title) || endTitle(msg, outcome.split(' ')[0]!)}
               message={outcomeMessage(msg, outcome.split(' ')[0]!, def.thankYou)}
               redirectUrl={null}
               delaySeconds={0}
+              {...(outcome.startsWith('complete') && outro
+                ? {
+                    body: outro.content ? <RichContent html={outro.content} testId="survey-thanks-content" /> : undefined,
+                    link: outro.buttonUrl ? { label: outro.buttonLabel || outro.buttonUrl, url: outro.buttonUrl } : undefined,
+                    style: pageBackgroundStyle(outro.background),
+                  }
+                : {})}
             />
             <p className="zx-help">
               Interview ended: <strong>{outcome}</strong>. Live respondents then go to the vendor&apos;s end link, or to www.sampledge.com
@@ -275,6 +286,8 @@ export function Preview({
               text={def.welcome}
               image={def.welcomeImage}
               instructions={intro.instructions}
+              content={intro.content}
+              background={intro.background}
               startLabel={intro.startLabel || msg.start}
               onStart={() => setStarted(true)}
             />

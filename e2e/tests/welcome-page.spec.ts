@@ -1,5 +1,5 @@
 /**
- * Welcome page (Kunal, 2026-12-25, ADR 0058): Survey settings has one place for the survey introduction
+ * Welcome page (Kunal, 2026-12-25, ADR 0058; first outline item since issue #264): one place for the survey introduction
  * and instructions; respondents see them on a page of their own before the first question and press
  * Start. Checked in the studio preview, on the test link and on the live link.
  */
@@ -54,15 +54,12 @@ test('welcome page with instructions and a Start button before the first questio
   const survey = await (await page.request.post(`/api/projects/${project.id}/surveys`, { data: { name: 'Coffee' }, headers: csrf })).json();
   expect((await page.request.put(`/api/surveys/${survey.id}/draft`, { data: { definition }, headers: csrf })).ok()).toBe(true);
 
-  // --- Studio: Survey settings > Welcome page ---
+  // --- Studio: Build outline > Welcome page (first item, issue #264) ---
   await page.goto(`/surveys/${survey.id}`);
-  await page
-    .getByRole('navigation', { name: 'Survey outline' })
-    .getByRole('button', { name: /^Survey settings/ })
-    .click();
+  await page.getByTestId('outline-welcome-page').click();
   const section = page.getByTestId('welcome-page-section');
   await expect(section.getByLabel('Instructions (one per line)')).toHaveCount(0);
-  await section.getByLabel('Show a welcome page with instructions before the first question').check();
+  await section.getByLabel('Show a welcome page before the first question').check();
   await section.getByLabel('Welcome page heading').fill('Before you begin');
   await section
     .getByLabel('Instructions (one per line)')

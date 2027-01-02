@@ -27,7 +27,11 @@ export function textKeys(def: SurveyDefinition, presentation?: Pick<Presentation
   add('survey.intro.title', def.intro?.title, 'Welcome page heading');
   add('survey.intro.instructions', def.intro?.instructions, 'Welcome page instructions (one per line)');
   add('survey.intro.startLabel', def.intro?.startLabel, 'Welcome page Start button');
+  add('survey.intro.content', def.intro?.content, 'Welcome page content (HTML: translate the words, keep the tags)');
   add('survey.thankYou', def.thankYou, 'Thank-you text');
+  add('survey.outro.title', def.outro?.title, 'Thank you page heading');
+  add('survey.outro.content', def.outro?.content, 'Thank you page content (HTML: translate the words, keep the tags)');
+  add('survey.outro.buttonLabel', def.outro?.buttonLabel, 'Thank you page button');
   for (const t of def.terminations ?? []) add(`term.${t.id}.message`, t.message, `Message when ${t.id} ends the survey`);
   for (const l of def.loops ?? []) l.items.forEach((it) => add(`loop.${l.id}.item.${it.code}`, it.label, `Loop ${l.id} item ${it.code}`));
   for (const p of def.pages) {
@@ -109,6 +113,17 @@ export function localizeDefinition(def: SurveyDefinition, lang: Language | undef
             title: tOpt('survey.intro.title', def.intro.title),
             instructions: tOpt('survey.intro.instructions', def.intro.instructions),
             startLabel: tOpt('survey.intro.startLabel', def.intro.startLabel),
+            content: tOpt('survey.intro.content', def.intro.content),
+          },
+        }
+      : {}),
+    ...(def.outro
+      ? {
+          outro: {
+            ...def.outro,
+            title: tOpt('survey.outro.title', def.outro.title),
+            content: tOpt('survey.outro.content', def.outro.content),
+            buttonLabel: tOpt('survey.outro.buttonLabel', def.outro.buttonLabel),
           },
         }
       : {}),

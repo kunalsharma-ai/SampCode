@@ -72,6 +72,7 @@ export function diffSurveys(before: SurveyDefinition, after: SurveyDefinition): 
       welcomeImage: before.welcomeImage?.id,
       welcomePage: before.intro,
       thankYou: before.thankYou,
+      thankYouPage: before.outro,
     },
     {
       title: after.title,
@@ -80,6 +81,7 @@ export function diffSurveys(before: SurveyDefinition, after: SurveyDefinition): 
       welcomeImage: after.welcomeImage?.id,
       welcomePage: after.intro,
       thankYou: after.thankYou,
+      thankYouPage: after.outro,
     },
   );
   if (meta.length)
