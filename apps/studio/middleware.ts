@@ -26,7 +26,51 @@ function policy(nonce: string, dev = process.env.NODE_ENV === 'development', sit
 /** The sign-in session cookie (apps/api auth.types AUTH_COOKIE). Its presence is all that is checked here. */
 const SESSION_COOKIE = 'zapx_token';
 
-export function middleware(request: NextRequest) {
+/** What the API says about the whole application (ADR 0109), asked at most every few seconds. Unknown counts as open. */
+const API = process.env.ZAPX_API_URL ?? 'http://localhost:4000';
+const STATE_MS = 3000;
+let asked = { at: 0, state: Promise.resolve<Closed | null>(null) };
+interface Closed {
+  title: string;
+  message: string;
+  /** Maintenance leaves the public website open. */
+  website: boolean;
+}
+async function readState(): Promise<Closed | null> {
+  try {
+    const res = await fetch(`${API}/api/public/service-state`, { cache: 'no-store', signal: AbortSignal.timeout(1500) });
+    const body = (await res.json()) as { code?: string; message?: string; maintenance?: string | null };
+    if (res.status === 503 && body.code === 'APPLICATION_OFF')
+      return { title: 'SampCode is closed', message: body.message ?? '', website: false };
+    return body.maintenance ? { title: 'Maintenance', message: body.maintenance, website: true } : null;
+  } catch {
+    return null;
+  }
+}
+function closedNow() {
+  if (Date.now() - asked.at > STATE_MS) asked = { at: Date.now(), state: readState() };
+  return asked.state;
+}
+
+const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const closedPage = ({ title, message }: Closed) =>
+  new NextResponse(
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title><style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.6 system-ui,sans-serif}main{max-width:32rem;padding:2rem;text-align:center}h1{font-size:1.6rem}p{white-space:pre-line;overflow-wrap:anywhere}</style></head><body><main data-testid="closed"><h1>${title}</h1><p>${escape(message)}</p></main></body></html>`,
+    {
+      status: 503,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Retry-After': '300',
+        'Cache-Control': 'no-store',
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+      },
+    },
+  );
+
+/** Shared survey status links and what search engines read stay open during maintenance, like the website. */
+const PUBLIC_PAGES = /^\/(why-sampcode|reportal|robots\.txt|sitemap\.xml)(\/|$)|\.(svg|png|ico|jpg|webp|woff2)$/;
+
+export async function middleware(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
   const path = request.nextUrl.pathname;
   // Kunal 2027-01-02: one common address. A visitor without a session at / sees the public website (same
@@ -34,6 +78,9 @@ export function middleware(request: NextRequest) {
   // the dashboard, which sends the browser to sign-in as it always did.
   const website = path === '/' && !request.cookies.has(SESSION_COOKIE);
   const site = website || path === '/why-sampcode';
+  // SampCode's own Console stays open in every state.
+  const closed = /^\/console(\/|$)/.test(path) ? null : await closedNow();
+  if (closed && !(closed.website && (website || PUBLIC_PAGES.test(path)))) return closedPage(closed);
   const csp = policy(nonce, undefined, site);
   const headers = new Headers(request.headers);
   headers.set('x-nonce', nonce);

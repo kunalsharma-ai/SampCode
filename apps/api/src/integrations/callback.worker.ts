@@ -9,6 +9,7 @@ import { type RedirectRepository } from './redirect.repository';
 import { type RedirectService } from './redirect.service';
 import { type HttpDelivery } from './http-delivery';
 import { type WebhookService, type WebhookRun } from './webhook.service';
+import { mayRun } from '../platform/controls';
 
 const LEASE_MS = 120_000;
 const BATCH = 25;
@@ -74,15 +75,19 @@ export class CallbackWorker implements OnApplicationBootstrap, OnModuleDestroy {
       abandoned: 0,
       webhooks: { delivered: 0, retrying: 0, failed: 0, dead: 0 },
     };
+    if (!mayRun()) return run;
     const cutoff = new Date(Date.now() - config().ABANDON_AFTER_MINUTES * 60_000);
     for (const r of await this.repo.abandonStale(cutoff, 200)) {
       run.abandoned++;
       await this.redirects.outcomeRecorded(r, 'partial');
     }
-    for (let round = 0; round < 4; round++) {
+    for (let round = 0; round < 4 && mayRun(); round++) {
       const due = await this.repo.claimDue(BATCH, LEASE_MS);
       if (due.length === 0) break;
-      for (const cb of due) run[await this.deliver(cb)]++;
+      for (const cb of due) {
+        if (!mayRun()) return run;
+        run[await this.deliver(cb)]++;
+      }
     }
     run.webhooks = await this.webhooks.deliverDue();
     return run;

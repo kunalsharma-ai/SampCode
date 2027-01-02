@@ -9,6 +9,7 @@ import { ConflictException, NotFoundException } from '../http/errors';
 import type { OnModuleDestroy, OnModuleInit } from '../http/lifecycle';
 import { Logger } from '../http/logger';
 import { oidcUrl } from './platform-oidc.service';
+import { mayRun } from './controls';
 
 const SWEEP_MS = 60_000;
 /** Longer than one send may take; after it, another process may try again. */
@@ -79,6 +80,7 @@ export class ClientInvitationService implements OnModuleInit, OnModuleDestroy {
   }
 
   async sweep() {
+    if (!mayRun()) return;
     const due = await this.prisma.clientInvitation.findMany({
       where: { status: 'QUEUED', nextAttemptAt: { lte: new Date() } },
       orderBy: { nextAttemptAt: 'asc' },

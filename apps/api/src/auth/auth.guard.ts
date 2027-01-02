@@ -7,8 +7,10 @@ import { parseApiKey, secretMatches } from './api-keys';
 import { API_KEY_PREFIX, AUTH_COOKIE, CLIENT_HEADER, CSRF_HEADER, lowerRole, type AuthUser, type RoleName } from './auth.types';
 import { IDENTITY_BLOCKED } from './account.service';
 import { SESSION_ALGORITHMS } from './session';
+import { assertNoMaintenance, FEATURE_OFF, featureOpen } from '../platform/controls';
+import { type ControlsService } from '../platform/controls.service';
 import { type PlanCatalogService } from '../super-admin/plan-catalog.service';
-import { featureForRoute, resolveEntitlements, type Entitlements } from '../super-admin/features';
+import { featureClosed, featureForRoute, resolveEntitlements, type Entitlements } from '../super-admin/features';
 import { accessForRoute, accessPeriodProblem, deniedMessage, effectiveAccess, gridRole } from './permissions';
 
 /** lastSeenAt is written at most this often per member. */
@@ -54,8 +56,9 @@ interface MemberRow {
 }
 
 export class FeatureDisabledError extends ForbiddenException {
-  constructor(feature: string) {
-    super({ message: 'This feature is not included in your subscription. Ask your administrator.', code: 'FEATURE_DISABLED', feature });
+  constructor(feature: string, everybody = false) {
+    const message = everybody ? FEATURE_OFF : 'This feature is not included in your subscription. Ask your administrator.';
+    super({ message, code: 'FEATURE_DISABLED', feature });
   }
 }
 
@@ -77,10 +80,12 @@ export class AuthGuard implements Authenticator {
     private readonly jwt: JwtService,
     private readonly prisma: PrismaService,
     private readonly plans: PlanCatalogService,
+    private readonly controls: ControlsService,
   ) {}
 
   async check(req: RequestWithUser, route: { public?: boolean; roles?: RoleName[]; controller: string; viewers?: boolean }): Promise<void> {
     if (route.public) return;
+    assertNoMaintenance();
 
     const header = req.headers.authorization;
     const bearer = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
@@ -94,7 +99,9 @@ export class AuthGuard implements Authenticator {
 
     const client = req.headers[CLIENT_HEADER] === 'mobile' ? 'mobile' : 'web';
     const viaKey = bearer?.startsWith(API_KEY_PREFIX);
-    const { user, member } = viaKey ? await this.fromApiKey(bearer!) : await this.fromSession(token);
+    const { user, member, since } = viaKey ? await this.fromApiKey(bearer!) : await this.fromSession(token);
+    // The switches for the whole application (ADR 0109).
+    await this.controls.assertAccess(member, since);
     req.user = { ...user, client };
     this.gate(req, member, client, route.controller);
 
@@ -144,7 +151,13 @@ export class AuthGuard implements Authenticator {
    */
   private gate(req: RequestWithUser, member: MemberRow, client: 'web' | 'mobile', controller: string) {
     const path = (req.route?.path ?? req.path ?? '').replace(/^\/?api\//, '').replace(/\/$/, '');
-    const ent = resolveEntitlements({ surface: client, plan: this.plans.get(member.tenant.plan), tenant: member.tenant, user: member });
+    const ent = resolveEntitlements({
+      surface: client,
+      plan: this.plans.get(member.tenant.plan),
+      tenant: member.tenant,
+      user: member,
+      open: featureOpen,
+    });
     req.entitlements = ent;
     this.touch(member, client);
     if (path === 'super' || path.startsWith('super/') || controller === 'SuperAdminController') {
@@ -160,7 +173,7 @@ export class AuthGuard implements Authenticator {
     if (!ent.surfaceAllowed)
       throw new ForbiddenException({ message: 'The mobile app is not enabled for your account.', code: 'MOBILE_DISABLED' });
     const feature = featureForRoute(req.method, path);
-    if (feature && !ent.features[feature]) throw new FeatureDisabledError(feature);
+    if (feature && !ent.features[feature]) throw new FeatureDisabledError(feature, featureClosed(feature, featureOpen));
   }
 
   /** Remember when the member was last active (shown to the super admin), at most once a minute. */
@@ -170,7 +183,7 @@ export class AuthGuard implements Authenticator {
     void this.prisma.user.update({ where: { id: member.id }, data: { lastSeenAt: new Date(), lastClient: client } }).catch(() => undefined);
   }
 
-  private async fromSession(token: string): Promise<{ user: AuthUser; member: MemberRow }> {
+  private async fromSession(token: string): Promise<{ user: AuthUser; member: MemberRow; since: number }> {
     const payload = await verifySession(this.jwt, token);
     if (!payload) throw new UnauthorizedException('Session expired');
     const u = await this.prisma.user.findUnique({
@@ -191,6 +204,7 @@ export class AuthGuard implements Authenticator {
     const member = u as MemberRow;
     return {
       member,
+      since: issuedAtMs(payload),
       user: {
         id: u.id,
         tenantId: u.tenantId,
@@ -203,7 +217,8 @@ export class AuthGuard implements Authenticator {
     };
   }
 
-  private async fromApiKey(token: string): Promise<{ user: AuthUser; member: MemberRow }> {
+  private async fromApiKey(token: string): Promise<{ user: AuthUser; member: MemberRow; since: null }> {
+    if (!featureOpen('api_keys')) throw new FeatureDisabledError('api_keys', true);
     const parsed = parseApiKey(token);
     const key = parsed
       ? await this.prisma.apiKey.findUnique({
@@ -237,7 +252,7 @@ export class AuthGuard implements Authenticator {
       apiKeyId: key.id,
       superAdmin: false,
     };
-    return { user, member };
+    return { user, member, since: null };
   }
 }
 

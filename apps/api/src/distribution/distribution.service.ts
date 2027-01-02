@@ -14,6 +14,7 @@ import { MAX_SMS_BODY, normalizePhone, smsProvider, type SmsProvider } from './s
 import { createManySkipDuplicates } from '../common/mongo-compat';
 import { assertNotArchived } from '../surveys/archived';
 import { firstName, type SurveyEmailContext, type SurveyEmailsService, type WaveEmailValues } from '../notifications/survey-emails.service';
+import { mayRun } from '../platform/controls';
 
 export const MAX_CONTACTS = 100_000;
 /** Code of the project source that invitation links enter through. */
@@ -401,6 +402,8 @@ export class DistributionService {
     sms: SmsProvider | null = smsProvider(),
   ): Promise<{ sent: number; failed: number; reminded: number }> {
     const out = { sent: 0, failed: 0, reminded: 0 };
+    const open = () => mayRun('distribution');
+    if (!open()) return out;
     // A channel whose sending is off waits (a wave can still be used for its personal links).
     const channels = [...(provider ? (['EMAIL'] as const) : []), ...(sms ? (['SMS'] as const) : [])];
     if (!channels.length) return out;
@@ -414,6 +417,7 @@ export class DistributionService {
     for (const d of sending) {
       const batch = await this.prisma.invitation.findMany({ where: { distributionId: d.id, state: 'QUEUED' }, take: SEND_BATCH });
       for (const inv of batch) {
+        if (!open()) return out;
         const r = await this.deliver(senders, d, inv, false, now);
         if (r === 'sent') out.sent++;
         else if (r === 'failed') out.failed++;
@@ -427,6 +431,7 @@ export class DistributionService {
       take: SEND_BATCH,
     });
     for (const inv of due) {
+      if (!open()) return out;
       if (
         await this.prisma.response.findFirst({
           where: { surveyId: inv.distribution.surveyId, uid: inv.uid, status: { in: [...FINISHED] } },

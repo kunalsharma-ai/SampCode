@@ -2,6 +2,7 @@ import type { Router } from 'express';
 import type { RouteKit } from './http/routes';
 import { type PrismaService } from './common/prisma.service';
 import { config } from './config';
+import { isOn, switchMessage } from './platform/controls';
 
 export interface LinkCheck {
   ok: boolean;
@@ -30,6 +31,11 @@ export function linkCheckHint(host: string, message: string): string {
 
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** For the studio's pages and the apps. While the application is closed this answers 503, like every route (http/app.ts). */
+  serviceState() {
+    return { maintenance: isOn('maintenance') ? switchMessage('maintenance') : null };
+  }
 
   async health() {
     await this.prisma.ping();
@@ -62,6 +68,20 @@ export class HealthController {
 /** Express routes of HealthController (mounted by src/http/app.ts). */
 export function healthControllerRoutes(r: Router, c: HealthController, kit: RouteKit) {
   r.get('/api/health', ...kit.route({ controller: 'HealthController', handler: 'health', method: 'get', public: true }, () => c.health()));
+  r.get(
+    '/api/public/service-state',
+    ...kit.route(
+      {
+        controller: 'HealthController',
+        handler: 'serviceState',
+        method: 'get',
+        public: true,
+        throttle: false,
+        headers: [['Cache-Control', 'no-store']],
+      },
+      () => c.serviceState(),
+    ),
+  );
   r.get(
     '/api/health/survey-links',
     ...kit.route({ controller: 'HealthController', handler: 'runtimeCheck', method: 'get', roles: ['ADMIN', 'PROGRAMMER'] }, () =>

@@ -44,6 +44,7 @@ import {
   TooManyRequestsException,
 } from '../http/errors';
 import { ACCEPTED_TEXT, MAX_FILE_MB, MAX_FILES, MAX_TOTAL_MB, safeFileName, sniffAttachment } from './support-files';
+import { isOn, NOTICES_OFF } from '../platform/controls';
 
 /** Where tickets are emailed, and where members' support emails come from (ADR 0087). */
 export const SUPPORT_EMAIL = SUPPORT_MAILBOX;
@@ -612,6 +613,7 @@ export class SupportService {
   private async deliver(
     mail: Omit<OutgoingEmail, 'fromName' | 'replyTo'> & { replyTo?: string | null },
   ): Promise<{ state: EmailState; error: string | null }> {
+    if (!isOn('notifications')) return { state: 'FAILED', error: NOTICES_OFF };
     let sender;
     try {
       sender = await this.sender();

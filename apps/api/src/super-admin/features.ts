@@ -168,6 +168,9 @@ export const allFeatures = (surface: Surface) => FEATURES.filter((f) => f.surfac
 /** Features that need another one: without the second, the first is off too. */
 const NEEDS: Record<string, string> = { 'surveys.edit': 'surveys.view', 'surveys.publish': 'surveys.view' };
 
+/** Closed for the whole application, by itself or through the one it needs. */
+export const featureClosed = (key: string, open: (feature: string) => boolean) => !open(key) || (!!NEEDS[key] && !open(NEEDS[key]));
+
 export type Overrides = Partial<Record<Surface, Record<string, boolean>>>;
 
 /** Stored JSON read leniently: only known surfaces, known keys and boolean values survive. */
@@ -189,6 +192,8 @@ export interface EntitlementInput {
   plan: { code: string; webFeatures: string[]; mobileFeatures: string[] } | null;
   tenant: { suspendedAt: Date | null; featureOverrides: unknown };
   user: { superAdmin: boolean; mobileAccess: boolean; featureOverrides: unknown };
+  /** Whether the feature is open for the whole application (ADR 0109). Left out: what the plan and overrides give. */
+  open?: (feature: string) => boolean;
 }
 
 export interface Entitlements {
@@ -202,7 +207,7 @@ export interface Entitlements {
 }
 
 export function resolveEntitlements(input: EntitlementInput): Entitlements {
-  const { surface, plan, tenant, user } = input;
+  const { surface, plan, tenant, user, open } = input;
   const suspended = !!tenant.suspendedAt && !user.superAdmin;
   const surfaceAllowed = surface === 'web' || user.mobileAccess || user.superAdmin;
   const fromPlan = new Set(plan ? (surface === 'web' ? plan.webFeatures : plan.mobileFeatures) : []);
@@ -211,7 +216,7 @@ export function resolveEntitlements(input: EntitlementInput): Entitlements {
   const features: Record<string, boolean> = {};
   for (const f of FEATURES) {
     let on = f.surfaces.includes(surface) && (org[f.key] ?? fromPlan.has(f.key));
-    if (own[f.key] === false) on = false;
+    if (own[f.key] === false || open?.(f.key) === false) on = false;
     // The super admin always has everything, so they can never lock themselves out.
     if (user.superAdmin) on = f.surfaces.includes(surface);
     features[f.key] = on && !suspended && surfaceAllowed;

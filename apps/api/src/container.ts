@@ -161,6 +161,7 @@ import { GreetingsController, greetingsControllerRoutes } from './users/greeting
 import { UsersController, usersControllerRoutes } from './users/users.controller';
 import { VendorsController, vendorsControllerRoutes } from './vendors/vendors.controller';
 import { VendorStatsController, vendorStatsControllerRoutes } from './vendors/vendor-stats.controller';
+import { ControlsService } from './platform/controls.service';
 import { ClientInvitationService } from './platform/client-invitation.service';
 import { PlatformEmailService } from './platform/platform-email.service';
 import { TrialOfferService } from './platform/trial-offer.service';
@@ -214,6 +215,7 @@ export const PROVIDERS: Array<[Token, Factory]> = [
   [SecretBox, () => new LocalSecretBox()],
   [RedirectService, (get) => new LocalRedirectService(get(RedirectRepository), get(SecretBox), get(WebhookService))],
   [SampleonService, (get) => new SampleonService(get(PrismaService), get(SurveysService), get(AuditService), get(SecretBox))],
+  [ControlsService, (get) => new ControlsService(get(PrismaService), get(AuditService), get(IntegrationSettingsService))],
   [IntegrationSettingsService, (get) => new IntegrationSettingsService(get(PrismaService), get(AuditService))],
   [CatiService, (get) => new CatiService(get(PrismaService), get(AuditService), get(AccessService), get(SecretBox), get(InterviewService))],
   [
@@ -231,7 +233,7 @@ export const PROVIDERS: Array<[Token, Factory]> = [
     PlanBillingService,
     (get) => new PlanBillingService(get(PrismaService), get(AuditService), get(BillingService), get(PlanService), get(PlanCatalogService)),
   ],
-  [ScimGuard, (get) => new ScimGuard(get(PrismaService), get(PlanService))],
+  [ScimGuard, (get) => new ScimGuard(get(PrismaService), get(PlanService), get(ControlsService))],
   [
     SurveysService,
     (get) =>
@@ -444,7 +446,7 @@ export const PROVIDERS: Array<[Token, Factory]> = [
   [DynamicAiProvider, () => new DynamicAiProvider()],
   [FileStore, () => new SwitchingFileStore()],
   [SwitchingFileStore, () => new SwitchingFileStore()],
-  [AuthGuard, (get) => new AuthGuard(get(JwtService), get(PrismaService), get(PlanCatalogService))],
+  [AuthGuard, (get) => new AuthGuard(get(JwtService), get(PrismaService), get(PlanCatalogService), get(ControlsService))],
   [JwtService, () => new JwtService()],
 ];
 
@@ -469,6 +471,7 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
         get(ClientInvitationService),
         get(AccountService),
         get(OidcSignInService),
+        get(ControlsService),
       ),
   ],
   [UsersController, (get) => new UsersController(get(PrismaService), get(AuditService), get(PlanService), get(PasswordResetService))],
@@ -479,8 +482,11 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
   [PhoneController, (get) => new PhoneController(get(PhoneService))],
   [AnalysisController, (get) => new AnalysisController(get(AnalysisService), get(ResearchAssistantService))],
   [MediaController, (get) => new MediaController(get(MediaService))],
-  [SsoController, (get) => new SsoController(get(SsoService), get(JwtService), get(SamlService))],
-  [OidcController, (get) => new OidcController(get(OidcSignInService), get(IdentityService), get(JwtService), get(PrismaService))],
+  [SsoController, (get) => new SsoController(get(SsoService), get(JwtService), get(SamlService), get(ControlsService))],
+  [
+    OidcController,
+    (get) => new OidcController(get(OidcSignInService), get(IdentityService), get(JwtService), get(PrismaService), get(ControlsService)),
+  ],
   [ScimController, (get) => new ScimController(get(PrismaService), get(AuditService), get(PlanService))],
   [ScimAdminController, (get) => new ScimAdminController(get(PrismaService), get(AuditService), get(PlanService))],
   [BillingController, (get) => new BillingController(get(BillingService), get(PlanBillingService))],
@@ -650,6 +656,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
       get(PlatformOidcService),
       get(IdentityService),
       get(ConsoleAuthService),
+      get(ControlsService),
       kit,
     ),
   (r, get, kit) => websiteSeoRoutes(r, get(WebsiteSeoService), kit),

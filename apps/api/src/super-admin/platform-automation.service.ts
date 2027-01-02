@@ -24,6 +24,7 @@ import {
   type PlatformAction,
   type TriggerParams,
 } from './platform-automation';
+import { isOn, mayRun, NOTICES_OFF } from '../platform/controls';
 
 const DAY = 86_400_000;
 /** At most this many organizations are handled per rule per sweep; the rest follow next time. */
@@ -213,7 +214,7 @@ export class PlatformAutomationService implements OnModuleInit, OnModuleDestroy 
 
   /** Check every enabled rule once. Returns how many firings ran. */
   async sweep(onlyId?: string) {
-    if (this.running) return 0;
+    if (this.running || !mayRun()) return 0;
     this.running = true;
     let fired = 0;
     try {
@@ -286,6 +287,7 @@ export class PlatformAutomationService implements OnModuleInit, OnModuleDestroy 
         return { type: a.type, ok: true, detail: `Notified ${admins.length} super admin(s)` };
       }
       case 'email_org_admins': {
+        if (!isOn('notifications')) return { type: a.type, ok: false, detail: NOTICES_OFF };
         const provider = emailProvider();
         if (!provider)
           return { type: a.type, ok: false, detail: 'Email sending is off (Settings > Integrations > SMTP email or SendGrid)' };

@@ -7,6 +7,19 @@ for most, a module guide in [docs/modules/](../modules/).
 The format follows [Keep a Changelog](https://keepachangelog.com/): newest first, grouped by
 release. SampCode (called ZAPX until 2026-11-06) has no version numbers or git tags yet, so entries are grouped by milestone or PR.
 
+## Switches for the whole application (opened 2027-01-02)
+
+### Added
+
+- The Master Samp Console can close SampCode, put it under maintenance, stop sign-in or sign-up, keep clients or their administrators
+  out, silence notices, and close a feature for everybody. Nothing changes until a switch is used
+  ([how](MASTER_CONSOLE.md#switches-for-the-whole-application)).
+- It also gets the contact email of each client and the number of people active in the last 30 days.
+
+### Fixed
+
+- In Docker, the studio's own pages did not know the API's address, so the public website could not show plans and saved texts.
+
 ## Trial end, search and security updates (opened 2027-01-02)
 
 ### Added

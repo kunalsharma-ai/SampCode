@@ -201,6 +201,9 @@ async function deviceTelemetry() {
   return out;
 }
 
+/** SampCode is closed for everybody (ADR 0109); the message says why. */
+class Closed extends Error {}
+
 async function api<T>(path: string, body?: unknown): Promise<{ status: number; data: T }> {
   const res = await fetch(`/api${path}`, {
     method: body === undefined ? 'GET' : 'POST',
@@ -208,6 +211,8 @@ async function api<T>(path: string, body?: unknown): Promise<{ status: number; d
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = (await res.json().catch(() => ({}))) as T;
+  const { code, message } = data as { code?: string; message?: string };
+  if (res.status === 503 && code === 'APPLICATION_OFF') throw new Closed(message);
   return { status: res.status, data };
 }
 
@@ -344,7 +349,9 @@ export function App() {
       } else {
         setFatal('This survey link is not valid.');
       }
-    })().catch(() => setFatal('We could not load the survey. Please check your connection and try again.'));
+    })().catch((e) =>
+      setFatal(e instanceof Closed ? e.message : 'We could not load the survey. Please check your connection and try again.'),
+    );
   }, [show, enter]);
 
   const onChange = (id: string, v: AnswerValue) => {
@@ -401,8 +408,8 @@ export function App() {
       } else if (status >= 400) {
         setFatal('Something went wrong. Please reload the page to continue.');
       } else show(data);
-    } catch {
-      setFatal('We could not save your answers. Please check your connection and try again.');
+    } catch (e) {
+      setFatal(e instanceof Closed ? e.message : 'We could not save your answers. Please check your connection and try again.');
     } finally {
       saving.current = false;
       setBusy(false);

@@ -6,6 +6,8 @@ import { config } from '../config';
 import { BadRequestException, HttpException } from '../http/errors';
 import { type JwtService } from '../http/jwt';
 import { Logger } from '../http/logger';
+import { assertLoginOpen, isOn } from '../platform/controls';
+import { type ControlsService } from '../platform/controls.service';
 import type { RouteKit } from '../http/routes';
 import { verifySession } from './auth.guard';
 import { AUTH_COOKIE, type AuthUser } from './auth.types';
@@ -31,6 +33,7 @@ export class OidcController {
     private readonly identities: IdentityService,
     private readonly jwt: JwtService,
     private readonly prisma: PrismaService,
+    private readonly controls: ControlsService,
   ) {}
 
   options() {
@@ -41,6 +44,7 @@ export class OidcController {
   async start(req: Request, res: Response) {
     const q = req.query;
     await this.orBack(res, async () => {
+      assertLoginOpen();
       const button = typeof q.button === 'string' ? q.button : undefined;
       const started = await this.signIn.start({ button, next: q.return ?? q.next, hint: q.login_hint, again: q.again === '1' });
       res.redirect(302, this.leave(res, started));
@@ -55,7 +59,8 @@ export class OidcController {
       const signedIn = token ? (await verifySession(this.jwt, token))?.sub : undefined;
       const r = await this.signIn.complete(req.query, cookie, signedIn);
       if ('user' in r) {
-        await this.openSession(res, r);
+        // Linking an account from the profile page goes on while signing in is off; the present session stays.
+        if (isOn('login') || r.user.id !== signedIn) await this.openSession(res, r);
         return res.redirect(302, r.next);
       }
       res.cookie(COOKIE, r.cookie, { ...cookieOptions(), maxAge: OIDC_FLOW_MS });
@@ -69,6 +74,7 @@ export class OidcController {
 
   link(req: Request, res: Response) {
     const { password } = parseBody(passwordSchema, req.body);
+    assertLoginOpen();
     return this.asAnswer(async () => {
       const r = await this.signIn.link(cookieOf(req), password);
       res.clearCookie(COOKIE, cookieOptions());
@@ -80,6 +86,7 @@ export class OidcController {
   /** From an invitation: the Sampledge account instead of a password. */
   invitation(req: Request, res: Response) {
     const { token } = parseBody(invitationSchema, req.body);
+    assertLoginOpen();
     return this.asAnswer(async () => ({ url: this.leave(res, await this.signIn.startWithLink(token)) }));
   }
 
@@ -120,6 +127,7 @@ export class OidcController {
 
   /** Noted first, so that a sign-out there can never miss the session. */
   private async openSession(res: Response, { user, session, after }: SignedIn) {
+    await this.controls.assertMaySignIn(user);
     const jti = newSessionId();
     await this.identities.noteSession(jti, user.id, session);
     await issueSession(this.jwt, res, user, after, jti);

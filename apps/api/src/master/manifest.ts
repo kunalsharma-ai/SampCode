@@ -16,6 +16,8 @@ export const OIDC_READ = 'oidc.read';
 export const OIDC_WRITE = 'oidc.write';
 export const IDENTITY_READ = 'identity.read';
 export const IDENTITY_WRITE = 'identity.write';
+export const CONTROLS_READ = 'controls.read';
+export const CONTROLS_WRITE = 'controls.write';
 export const LAUNCH_SCOPE = 'console.open';
 
 const scope = (key: string, label: string, area: Manifest['scopes'][number]['area']) => ({
@@ -52,6 +54,8 @@ const SCOPES = [
   { key: TRIAL.startScope, label: 'Start a free trial for a new client', area: 'clients' as const, access: 'write' as const },
   scope(OIDC_READ, 'See OIDC sign-in settings', 'settings'),
   scope(OIDC_WRITE, 'Change OIDC sign-in settings', 'settings'),
+  scope(CONTROLS_READ, 'See the switches for the whole application', 'settings'),
+  scope(CONTROLS_WRITE, 'Close or open the application, sign-in and features for everybody', 'settings'),
   scope(IDENTITY_READ, 'See who has an account', 'users'),
   scope(IDENTITY_WRITE, 'Suspend a person everywhere', 'users'),
 ];
@@ -84,6 +88,7 @@ export const LISTS: ResourceDefinition[] = [
     'clients.read',
     {
       name: ['Organization'],
+      email: ['Contact email'],
       plan: ['Plan'],
       status: ['Status', 'status'],
       endsOn: ['Ends', 'date'],
@@ -259,6 +264,7 @@ export const manifest = (): Manifest => ({
   trial: TRIAL,
   plans: { readScope: PLANS_READ, writeScope: PLANS_WRITE },
   oidc: { readScope: OIDC_READ, writeScope: OIDC_WRITE },
+  controls: { readScope: CONTROLS_READ, writeScope: CONTROLS_WRITE },
   identity: {
     readScope: IDENTITY_READ,
     writeScope: IDENTITY_WRITE,

@@ -1339,6 +1339,11 @@ _PR #41._ Super admin: a subscription plan. Its features are listed separately f
 | `createdAt`      | `DateTime` | yes        | default `now()`   |                                                                                                                      |
 | `updatedAt`      | `DateTime` | yes        | auto-updated      |                                                                                                                      |
 
+#### PlatformControls
+
+The switches for the whole application ([ADR 0109](../adr/0109-switches-for-the-whole-application.md)). One row, id `controls`, with
+`revision` and `switches` (`{switch: {on, message, at}}`): only what somebody switched.
+
 #### PlatformAutomation
 
 _PR #41._ Super admin automation: when a trigger matches an organization, run the actions.
