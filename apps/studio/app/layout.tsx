@@ -22,10 +22,15 @@ import './layouts.css';
 import './fonts.css';
 import './pro.css';
 
+/**
+ * Application pages are private: search engines are told not to index them. The public website
+ * (app/why-sampcode) and the sign-in page (app/login/layout.tsx) set their own search details (docs/seo/README.md).
+ */
 export const metadata = {
   title: 'SampCode',
   description: 'SampCode by Sampledge: write, run and ship surveys. AI survey programming, QA, fieldwork and analysis.',
   applicationName: 'SampCode',
+  robots: { index: false, follow: false },
 };
 
 const declarations = (vars: Record<string, string>) =>

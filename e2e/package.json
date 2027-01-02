@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "e2e": "playwright test",
-    "faq:images": "playwright test -c faq-shots.config.ts faq-images"
+    "faq:images": "playwright test -c faq-shots.config.ts faq-images",
+    "showcase:images": "playwright test -c showcase-shots.config.ts showcase-images"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",

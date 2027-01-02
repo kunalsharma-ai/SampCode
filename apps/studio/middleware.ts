@@ -11,19 +11,38 @@ import { NextResponse, type NextRequest } from 'next/server';
  */
 const BASE_POLICY = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; connect-src 'self'; worker-src 'self' blob:";
 
-function policy(nonce: string, dev = process.env.NODE_ENV === 'development') {
+/**
+ * The public website may send page statistics to Google Analytics / Tag Manager once the visitor agrees
+ * (components/showcase/Analytics.tsx, only when the super admin set an id). Only its pages allow those hosts.
+ */
+const ANALYTICS_CONNECT = 'https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com';
+const BASE_POLICY_PUBLIC = BASE_POLICY.replace("connect-src 'self'", `connect-src 'self' ${ANALYTICS_CONNECT}`);
+
+function policy(nonce: string, dev = process.env.NODE_ENV === 'development', site = false) {
   // The development server's fast refresh needs eval; production builds never do.
-  return `${BASE_POLICY}; script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`;
+  return `${site ? BASE_POLICY_PUBLIC : BASE_POLICY}; script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`;
 }
+
+/** The sign-in session cookie (apps/api auth.types AUTH_COOKIE). Its presence is all that is checked here. */
+const SESSION_COOKIE = 'zapx_token';
 
 export function middleware(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
-  const csp = policy(nonce);
+  const path = request.nextUrl.pathname;
+  // Kunal 2027-01-02: one common address. A visitor without a session at / sees the public website (same
+  // address, no redirect); a member with a session gets the dashboard as before. A stale cookie still reaches
+  // the dashboard, which sends the browser to sign-in as it always did.
+  const website = path === '/' && !request.cookies.has(SESSION_COOKIE);
+  const site = website || path === '/why-sampcode';
+  const csp = policy(nonce, undefined, site);
   const headers = new Headers(request.headers);
   headers.set('x-nonce', nonce);
   headers.set('Content-Security-Policy', csp);
-  const res = NextResponse.next({ request: { headers } });
+  const res = website
+    ? NextResponse.rewrite(new URL('/why-sampcode', request.url), { request: { headers } })
+    : NextResponse.next({ request: { headers } });
   res.headers.set('Content-Security-Policy', csp);
+  if (website) res.headers.set('Vary', 'Cookie');
   return res;
 }
 

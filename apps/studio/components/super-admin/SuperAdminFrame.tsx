@@ -8,7 +8,7 @@ import type { HelpKey } from '@/lib/help';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { Activity, Building2, CreditCard, LayoutGrid, PlugZap, ShieldCheck, Users, Workflow } from 'lucide-react';
+import { Activity, Building2, CreditCard, Globe2, LayoutGrid, PlugZap, ShieldCheck, Users, Workflow } from 'lucide-react';
 import { PageHeader } from '@/components/neon/PageHeader';
 import { Shell } from '@/components/Shell';
 import type { Crumb } from '@/components/Breadcrumbs';
@@ -22,6 +22,7 @@ const SECTIONS = [
   { href: '/super-admin/activity', label: 'Activity', icon: Activity },
   { href: '/super-admin/integrations', label: 'Integrations', icon: PlugZap },
   { href: '/super-admin/automation', label: 'Automation', icon: Workflow },
+  { href: '/super-admin/website', label: 'Website & SEO', icon: Globe2 },
 ];
 
 export function SuperAdminFrame({

@@ -7,7 +7,8 @@
  * Purely visual: every form inside keeps its own behaviour and calls.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { BarChart3, CircleHelp, FlaskConical, Moon, PenLine, Rocket, Sun, X } from 'lucide-react';
+import { BarChart3, CircleHelp, FlaskConical, Globe2, Moon, PenLine, Play, Rocket, Sun, X } from 'lucide-react';
+import { FilmButton } from '@/components/showcase/FilmButton';
 import { PRESETS, SIGNATURE_PRESET_IDS } from '@zapx/quantum';
 import { BrandWordmark } from '@/components/neon/Brand';
 import { AnimatedMark } from '@/components/neon/AnimatedLogo';
@@ -214,6 +215,15 @@ export function AuthFrame({ children }: { children: ReactNode }) {
         <p className="au-auth-foot muted small">
           <Rocket size={14} aria-hidden /> One workspace from the first question to the final report.
         </p>
+        {/* Kunal 2027-01-02: the film and the public website, one click from every signed-out page. */}
+        <div className="au-auth-film">
+          <FilmButton className="au-auth-film-btn">
+            <Play size={15} aria-hidden /> Watch the 30-second film
+          </FilmButton>
+          <a className="au-auth-film-btn" href="/why-sampcode">
+            <Globe2 size={15} aria-hidden /> Why SampCode?
+          </a>
+        </div>
       </section>
       <section className="nx-auth-form au-auth-form">{children}</section>
     </main>

@@ -1479,6 +1479,12 @@ const entries = {
     how: ['Set keys on the setup page; allow own integrations per organization.'],
     where: 'Use it when setting up the installation.',
   },
+  'sa.website': {
+    title: 'Website & SEO',
+    what: 'Search details of the public SampCode website and the sign-in page: titles, descriptions, keywords, site address, indexing, sharing picture, Search Console, Bing and analytics ids.',
+    how: ['Leave a field empty to use the built-in text.', 'Changes show on the website within five minutes.'],
+    where: 'Use it when launching the site, after a rename, or to connect Google Search Console.',
+  },
   'sa.activity': {
     title: 'Activity',
     what: 'Sign-ins, survey changes, team and integration changes and every super admin action, from all organizations.',
