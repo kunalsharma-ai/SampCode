@@ -5,8 +5,9 @@ import { parseBody } from '../common/validation';
 import type { MasterCommandService } from './master-command.service';
 import type { RouteKit } from '../http/routes';
 import { emailSaveSchema, emailTestSchema, type PlatformEmailService } from '../platform/platform-email.service';
-import { CONNECTION_SCOPE, EMAIL_READ, EMAIL_WRITE, LAUNCH_SCOPE, LISTS, manifest, STATS_SCOPE } from './manifest';
-import { launchRequestSchema } from './contract';
+import type { TrialOfferService } from '../platform/trial-offer.service';
+import { CONNECTION_SCOPE, EMAIL_READ, EMAIL_WRITE, LAUNCH_SCOPE, LISTS, manifest, STATS_SCOPE, TRIAL } from './manifest';
+import { launchRequestSchema, trialSaveSchema, trialStartSchema } from './contract';
 import type { MasterGuard, MasterRequest } from './master.guard';
 import type { MasterService } from './master.service';
 
@@ -26,6 +27,7 @@ export function masterRoutes(
   svc: MasterService,
   commands: MasterCommandService,
   email: PlatformEmailService,
+  trial: TrialOfferService,
   consoleAuth: ConsoleAuthService,
   kit: RouteKit,
 ) {
@@ -63,5 +65,13 @@ export function masterRoutes(
   on('post', 'email', EMAIL_WRITE, async (req) => email.save(await svc.actor(req.masterClaims!), parseBody(emailSaveSchema, req.body)));
   on('post', 'email/test', EMAIL_WRITE, async (req) =>
     email.test(await svc.actor(req.masterClaims!), parseBody(emailTestSchema, req.body).to),
+  );
+
+  get('trial', TRIAL.readScope, () => trial.status());
+  on('post', 'trial', TRIAL.writeScope, async (req) =>
+    trial.save(await svc.actor(req.masterClaims!), parseBody(trialSaveSchema, req.body)),
+  );
+  on('post', 'trial/start', TRIAL.startScope, async (req) =>
+    commands.startTrial(await svc.actor(req.masterClaims!), parseBody(trialStartSchema, req.body)),
   );
 }

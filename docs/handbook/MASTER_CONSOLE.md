@@ -31,6 +31,21 @@ To cut the connection, empty `MASTER_CONSOLE_KEYS` and restart the API. Every ad
 In the SampCode Console, **System health** shows whether the connection is on. Everything done from the Master Console is in the
 audit log as "Master Console: (name)".
 
+## Free trials from the Sampledge website
+
+The Master Console decides who gets a trial and what it includes; SampCode creates the client. Nothing happens until trials are
+switched on there.
+
+- **What it includes**: the number of days, the plan, and features added to or left out of that plan. Limits come with the plan.
+  Before anyone saves this, it is 14 days on the first plan of the list. A change reaches later trials only; change a running trial
+  on that client's page.
+- **Starting one** creates the organization with status Trial and an end date, and sends the ordinary invitation, in which the person
+  chooses a password. So SampCode's email must be set up and the invitation switched on. Without them no trial can start.
+- An email address that already has a SampCode account gets no second one.
+- **When a trial ends**, SampCode does nothing by itself: the client can go on until someone changes that. Switch on the
+  ready-made rule "Move to Free when a trial ends" under **Automation** in the SampCode Console, or add one that suspends them.
+- Do not use the ready-made rule "New organizations start a 14-day trial" together with this: it would add 14 days to these trials.
+
 ## What stays in the SampCode Console
 
 Keys of integrations, generated passwords, and a member's own feature switches. No key or password passes through the

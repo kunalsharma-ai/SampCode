@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { emailOfferSchema } from './email';
 import { launchOfferSchema } from './launch';
+import { trialOfferSchema } from './trial';
 
 /** What the connected applications expose under /master/v1. See docs/integration-contract.md. */
 export const CONTRACT_VERSION = 1;
@@ -37,7 +38,7 @@ export const RESOURCES = [
 ] as const;
 export type Resource = string;
 /** Names under /master/v1 that are not lists. */
-const RESERVED = ['manifest', 'health', 'stats', 'commands', 'email', 'events', 'launch'];
+const RESERVED = ['manifest', 'health', 'stats', 'commands', 'email', 'events', 'launch', 'oidc', 'trial'];
 export const resourceKey = z
   .string()
   .regex(/^[a-z][a-z0-9-]{0,39}$/)
@@ -134,6 +135,7 @@ export const manifestSchema = z
     commands: z.array(commandSchema).max(300),
     email: emailOfferSchema.optional(),
     launch: launchOfferSchema.optional(),
+    trial: trialOfferSchema.optional(),
   })
   .superRefine((m, ctx) => {
     const scopes = new Map(m.scopes.map((s) => [s.key, s]));
@@ -148,6 +150,15 @@ export const manifestSchema = z
       const s = m.email && scopes.get(m.email[k]);
       if (m.email && (s?.access !== access || s.area !== 'settings'))
         issue(`Email needs a ${access} scope of the area settings from the manifest`);
+    }
+    for (const [k, access, area] of [
+      ['readScope', 'read', 'subscriptions'],
+      ['writeScope', 'write', 'subscriptions'],
+      ['startScope', 'write', 'clients'],
+    ] as const) {
+      const s = m.trial && scopes.get(m.trial[k]);
+      if (m.trial && (s?.access !== access || s.area !== area))
+        issue(`Free trials need a ${access} scope of the area ${area} from the manifest`);
     }
     const open = m.launch && scopes.get(m.launch.scope);
     if (m.launch && (open?.access !== 'write' || open.area !== 'admins'))
@@ -292,3 +303,4 @@ export * from './email';
 export * from './launch';
 export * from './params';
 export * from './signing';
+export * from './trial';

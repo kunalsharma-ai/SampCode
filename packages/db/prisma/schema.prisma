@@ -1974,6 +1974,19 @@ model ConsoleSettings {
   updatedAt      DateTime @updatedAt
 }
 
+/// What a free trial started by the Master Samp Console includes (ADR 0102). One row, id "trial"; a change reaches later
+/// trials only. Without a row: 14 days on the first plan.
+model TrialOffer {
+  id        String   @id @map("_id")
+  /// Goes up with every save, so a newer edit is never overwritten.
+  revision  Int      @default(1)
+  days      Int
+  plan      String
+  /// {feature key: boolean}: only where the trial differs from the plan.
+  features  Json     @default("{}")
+  updatedAt DateTime @updatedAt
+}
+
 /// The result of a change made from the Master Samp Console, by its command id: the same id is answered once only.
 model MasterCommand {
   id        String   @id @map("_id")

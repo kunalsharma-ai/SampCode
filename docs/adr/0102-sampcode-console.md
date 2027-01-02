@@ -30,9 +30,12 @@ People should sign in once, at the Master Console.
   so a repeated command is made once.
 - **One sign-in.** `POST /api/master/v1/launch` gives a code that works once within 60 seconds and opens the Console as
   the linked Console account, with its rights and nothing more.
+- **Free trials.** `TrialOffer` keeps what a trial includes. Starting one uses the same service as registering an organization, in one
+  transaction with the saved answer, so a repeated request starts nothing twice. What happens at the end stays with the automation
+  rules. The ordinary sign-up does not use any of this.
 
 ## Consequences
 
 - New collections only: `ConsoleAdmin`, `ConsoleSession`, `ConsoleSettings`, `ConsoleLaunch`, `ClientInvitation`,
-  `MasterCommand`, `MasterRequest`. Run `pnpm db:migrate` for their indexes.
+  `MasterCommand`, `MasterRequest`, `TrialOffer`. Run `pnpm db:migrate` for their indexes.
 - "Change settings" is a high right: password links travel through the mail server set there.

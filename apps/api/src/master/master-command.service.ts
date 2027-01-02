@@ -9,9 +9,21 @@ import { AuditService } from '../common/audit.service';
 import { EntitlementsService } from '../super-admin/entitlements.service';
 import { PlanCatalogService } from '../super-admin/plan-catalog.service';
 import { COMMANDS, type Command } from './commands';
-import { checkParams, commandRequestSchema, type Change, type CommandResult, type Row, type Scalar } from './contract';
+import {
+  checkParams,
+  commandRequestSchema,
+  type Change,
+  type CommandResult,
+  type Row,
+  type Scalar,
+  type TrialStart,
+  type TrialStartResult,
+} from './contract';
 import { parseBody } from '../common/validation';
 import { LISTS } from './manifest';
+import { TrialOfferService } from '../platform/trial-offer.service';
+import { createOrgSchema } from '../super-admin/super-admin.schemas';
+import { SuperAdminService } from '../super-admin/super-admin.service';
 import { MasterService } from './master.service';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -21,6 +33,7 @@ export type GetService = <T>(token: abstract new (...args: never[]) => T) => T;
 /** Builds SampCode's services again, with some of them replaced. */
 export type BuildServices = (overrides: Array<[Token, unknown]>) => GetService;
 
+const DAY_MS = 86_400_000;
 const TX = { maxWait: 10_000, timeout: 20_000 };
 const byType = new Map(COMMANDS.map((c) => [c.def.type, c]));
 const RUNNING = 'This change was started before and did not finish. Look at the record in SampCode before you try again.';
@@ -122,6 +135,78 @@ export class MasterCommandService {
     return command.kind === 'undo' ? this.undoable(command, actor, ask) : this.direct(command, actor, ask);
   }
 
+  /** SampCode's own services inside one transaction. Emails are held back, for after it is saved. */
+  private async inside(tx: Prisma.TransactionClient) {
+    const db = joined(this.prisma, tx);
+    const resets = new HeldResets(db, this.live(PasswordResetService));
+    const invitations = new HeldInvitations(db, resets, new AuditService(db));
+    const get = this.build([
+      [PrismaService, db],
+      [PasswordResetService, resets],
+      [ClientInvitationService, invitations],
+    ]);
+    await get(PlanCatalogService).refresh();
+    return {
+      get,
+      emails: () => [...resets.held, ...invitations.held.map((id) => () => this.live(ClientInvitationService).deliver(id))],
+    };
+  }
+
+  /**
+   * A free trial for a visitor of a website, whose email address is confirmed: the ordinary new client, on trial. The
+   * answer is saved with the client, so the same request can never start a second one.
+   */
+  async startTrial(actor: AuthUser, req: TrialStart): Promise<TrialStartResult> {
+    const id = `trial:${req.id}`;
+    for (let attempt = 1; ; attempt++) {
+      const earlier = await this.prisma.masterCommand.findUnique({ where: { id } });
+      if (earlier) return earlier.result as unknown as TrialStartResult;
+      if (await this.prisma.user.findUnique({ where: { email: req.email }, select: { id: true } })) return { outcome: 'exists' };
+      const { blocked } = await this.live(TrialOfferService).status();
+      if (blocked) return { outcome: 'refused', message: blocked };
+      try {
+        const { result, emails } = await this.prisma.$transaction(async (tx) => {
+          const { get, emails } = await this.inside(tx);
+          const offer = await get(TrialOfferService).contents();
+          const endsAt = new Date(Date.now() + offer.days * DAY_MS).toISOString();
+          const admin = get(SuperAdminService);
+          const { organization: client } = await admin.createOrganization(
+            actor,
+            parseBody(createOrgSchema, {
+              organization: req.company,
+              adminName: req.name,
+              adminEmail: req.email,
+              plan: offer.plan,
+              subscriptionStatus: 'trialing',
+              subscriptionEndsAt: endsAt,
+              notes: [`Free trial from ${req.source}`, req.phone && `Phone: ${req.phone}`, req.country && `Country: ${req.country}`]
+                .filter(Boolean)
+                .join('\n'),
+            }),
+          );
+          if (Object.keys(offer.overrides).length) await admin.setOrganizationFeatures(actor, client.id, offer.overrides);
+          await get(AuditService).record({ ...actor, tenantId: client.id }, 'super.trial_started', 'tenant', client.id, {
+            source: req.source,
+            plan: offer.plan,
+            days: offer.days,
+            endsAt,
+            bySuperAdmin: actor.email,
+          });
+          const result: TrialStartResult = { outcome: 'started', client: { id: client.id, name: client.name }, endsAt };
+          await tx.masterCommand.create({ data: { id, result } });
+          return { result, emails: emails() };
+        }, TX);
+        for (const send of emails) void send().catch(() => undefined);
+        return result;
+      } catch (e) {
+        // The same person or request at the same moment: look again at what the other one made.
+        if (attempt < 4 && isCollision(e)) continue;
+        const refused = refusal(e);
+        return { outcome: 'refused', message: (refused.message || 'SampCode refused the trial').slice(0, 500) };
+      }
+    }
+  }
+
   /** Runs in one transaction with its saved result; a preview undoes it. */
   private async undoable(command: Command, actor: AuthUser, ask: Ask): Promise<CommandResult> {
     let after: Array<() => Promise<unknown>> = [];
@@ -130,15 +215,7 @@ export class MasterCommandService {
         // The same request may have been saved while this one waited.
         const earlier = ask.mode === 'execute' ? await tx.masterCommand.findUnique({ where: { id: ask.id } }) : null;
         if (earlier) return earlier.result as unknown as CommandResult;
-        const db = joined(this.prisma, tx);
-        const resets = new HeldResets(db, this.live(PasswordResetService));
-        const invitations = new HeldInvitations(db, resets, new AuditService(db));
-        const get = this.build([
-          [PrismaService, db],
-          [PasswordResetService, resets],
-          [ClientInvitationService, invitations],
-        ]);
-        await get(PlanCatalogService).refresh();
+        const { get, emails } = await this.inside(tx);
         const { target } = command.def;
         const before = target ? await get(MasterService).find(target, ask.targetId) : null;
         const stop = check(command, ask, before);
@@ -153,7 +230,7 @@ export class MasterCommandService {
         });
         if (ask.mode === 'preview') throw new Undo(result);
         await tx.masterCommand.create({ data: { id: ask.id, result: result as unknown as Prisma.InputJsonValue } });
-        after = [...resets.held, ...invitations.held.map((id) => () => this.live(ClientInvitationService).deliver(id))];
+        after = emails();
         return result;
       }, TX);
       if (result.outcome !== 'applied') return result;
@@ -269,6 +346,10 @@ const entered = (command: Command, p: Record<string, Scalar>): Change[] =>
     .filter((f) => p[f.key] !== undefined)
     .map((f) => ({ field: f.key, label: f.label, from: null, to: f.options?.find((o) => o.value === p[f.key])?.label ?? p[f.key]! }));
 
+/** Another transaction made or changed the same record: MongoDB reports a duplicate or a write conflict. */
+const isCollision = (e: unknown) =>
+  (e instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2034'].includes(e.code)) ||
+  (e instanceof HttpException && e.getStatus() === 409);
 const isDuplicate = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
 
 /** SampCode's own rules say no: an answer, not a failure. */

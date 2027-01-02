@@ -8,6 +8,7 @@ export const CONNECTION_SCOPE = 'connection';
 export const STATS_SCOPE = 'stats.read';
 export const EMAIL_READ = 'email.read';
 export const EMAIL_WRITE = 'email.write';
+export const TRIAL = { readScope: 'trial.read', writeScope: 'trial.write', startScope: 'trial.start' };
 export const LAUNCH_SCOPE = 'console.open';
 
 const scope = (key: string, label: string, area: Manifest['scopes'][number]['area']) => ({
@@ -39,6 +40,9 @@ const SCOPES = [
   scope(STATS_SCOPE, 'See counts', 'stats'),
   scope(EMAIL_READ, 'See email settings', 'settings'),
   scope(EMAIL_WRITE, 'Change email settings and send tests', 'settings'),
+  scope(TRIAL.readScope, 'See what a free trial includes', 'subscriptions'),
+  scope(TRIAL.writeScope, 'Change what a free trial includes', 'subscriptions'),
+  { key: TRIAL.startScope, label: 'Start a free trial for a new client', area: 'clients' as const, access: 'write' as const },
 ];
 
 type Kind = 'text' | 'number' | 'date' | 'status' | 'boolean';
@@ -241,4 +245,5 @@ export const manifest = (): Manifest => ({
   resources: LISTS,
   commands: COMMANDS.map((c) => c.def),
   email: { readScope: EMAIL_READ, writeScope: EMAIL_WRITE },
+  trial: TRIAL,
 });

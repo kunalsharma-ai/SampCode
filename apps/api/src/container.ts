@@ -157,6 +157,7 @@ import { VendorsController, vendorsControllerRoutes } from './vendors/vendors.co
 import { VendorStatsController, vendorStatsControllerRoutes } from './vendors/vendor-stats.controller';
 import { ClientInvitationService } from './platform/client-invitation.service';
 import { PlatformEmailService } from './platform/platform-email.service';
+import { TrialOfferService } from './platform/trial-offer.service';
 import { ConsoleAuthService } from './console/console-auth.service';
 import { ConsoleService } from './console/console.service';
 import { consoleRoutes } from './console/console.routes';
@@ -366,6 +367,10 @@ export const PROVIDERS: Array<[Token, Factory]> = [
   [
     PlatformEmailService,
     (get) => new PlatformEmailService(get(PrismaService), get(AuditService), get(IntegrationSettingsService), get(ClientInvitationService)),
+  ],
+  [
+    TrialOfferService,
+    (get) => new TrialOfferService(get(PrismaService), get(AuditService), get(PlanCatalogService), get(ClientInvitationService)),
   ],
   [ConsoleAuthService, (get) => new ConsoleAuthService(get(PrismaService), get(AuditService), get(SecretBox), get(PasswordResetService))],
   [
@@ -592,6 +597,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
       get(MasterService),
       get(MasterCommandService),
       get(PlatformEmailService),
+      get(TrialOfferService),
       get(ConsoleAuthService),
       kit,
     ),
