@@ -181,6 +181,10 @@ test('Studio feedback V2: theme switch, builder, conditions, demos, page IDs and
   await expect(picker).toBeHidden();
   await outline.getByRole('button', { name: /^Q1/ }).click();
   await page.getByTestId('question-preview').click();
+  await page
+    .getByTestId('question-demo')
+    .getByRole('button', { name: /^This question only/ })
+    .click();
   await expect(page.getByTestId('question-demo').getByText('Which of these best describes')).toBeVisible();
   await page.getByTestId('question-demo').getByLabel('Town').check();
   await page.getByTestId('question-demo').getByRole('button', { name: 'Next' }).click();

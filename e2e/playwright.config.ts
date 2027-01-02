@@ -29,7 +29,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:3000',
     // Kunal 2027-01-01: All surveys opens as a board; the older specs check the list view, so they start with it
-    // chosen (page-layouts.spec.ts covers the board).
+    // chosen (page-layouts.spec.ts covers the board). Likewise the Build outline starts in its Pages view (2027-01-02;
+    // build-preview-list.spec.ts covers the compact List view, the default for people).
     storageState: './list-view.storage.json',
     trace: 'retain-on-failure',
     // navigator.webdriver stays false, so test respondents are not flagged as automation (Milestone 12;
