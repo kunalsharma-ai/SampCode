@@ -4,6 +4,7 @@ import { GeistMono } from 'geist/font/mono';
 import { GeistSans } from 'geist/font/sans';
 import { DEFAULT_APPEARANCE, THEME_BOOT_SCRIPT, resolveTheme } from '@zapx/quantum';
 import { ConfirmProvider } from '@/components/neon/ConfirmDialog';
+import { ServiceNotice } from '@/components/ServiceNotice';
 import { ThemeProvider } from '@/lib/theme/ThemeProvider';
 import './globals.css';
 import './quantum.css';
@@ -62,6 +63,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body>
         <ThemeProvider>
           <ConfirmProvider>{children}</ConfirmProvider>
+          <ServiceNotice />
         </ThemeProvider>
       </body>
     </html>

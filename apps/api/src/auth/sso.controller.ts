@@ -5,6 +5,8 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { config } from '../config';
 import { parseBody } from '../common/validation';
+import { assertLoginOpen } from '../platform/controls';
+import { type ControlsService } from '../platform/controls.service';
 import type { AuthUser } from './auth.types';
 
 import { issueSession } from './session';
@@ -38,11 +40,13 @@ export class SsoController {
     private readonly sso: SsoService,
     private readonly jwt: JwtService,
     private readonly saml: SamlService,
+    private readonly controls: ControlsService,
   ) {}
 
   /** Step 1: the person typed their work email. Answers with the provider URL to send the browser to. */
   async start(body: unknown, res: Response) {
     const { email, next } = parseBody(startSchema, body);
+    assertLoginOpen();
     const { url, cookie, maxAgeMs } = await this.sso.begin(email, next);
     // OpenID Connect keeps its state in a cookie; SAML keeps the request on the server (see SamlService).
     if (cookie)
@@ -64,7 +68,9 @@ export class SsoController {
   /** SAML Assertion Consumer Service: the identity provider posts the response here. */
   async acs(body: Record<string, unknown>, res: Response) {
     try {
+      assertLoginOpen();
       const { user, next } = await this.sso.completeSaml(body ?? {});
+      await this.controls.assertMaySignIn(user);
       await issueSession(this.jwt, res, user);
       // A 303 turns the IdP's POST into a GET on the studio page.
       res.redirect(303, next);
@@ -80,7 +86,9 @@ export class SsoController {
     const cookie = (req.cookies as Record<string, string> | undefined)?.[SSO_COOKIE];
     res.clearCookie(SSO_COOKIE, { path: SSO_COOKIE_PATH });
     try {
+      assertLoginOpen();
       const { user, next } = await this.sso.complete(query, cookie);
+      await this.controls.assertMaySignIn(user);
       await issueSession(this.jwt, res, user);
       res.redirect(302, next);
     } catch (e) {

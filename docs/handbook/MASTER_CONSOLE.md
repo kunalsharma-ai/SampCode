@@ -96,6 +96,28 @@ keeps working. Nobody gets an account by signing in; registration is on the Samp
 
 Super admins and the operating organization always use SampCode's own sign-in.
 
+## Switches for the whole application
+
+The Master Console can close SampCode, or a part of it, for everybody. Nothing is off until somebody uses a switch, and a change
+works within seconds. Why it is built this way: [ADR 0109](../adr/0109-switches-for-the-whole-application.md).
+
+| Switch                              | What happens                                                                                                                                    |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Application off                     | Nobody can use SampCode: everybody is signed out, and the website, surveys and API keys answer with the message. Emails, webhooks and jobs wait |
+| Maintenance on                      | Members see the message and cannot work or sign in. The website and surveys for respondents stay open, and jobs go on                           |
+| Login off                           | Nobody new can sign in. Who is signed in goes on                                                                                                |
+| Sign-up off                         | Nobody can create an organization on the sign-in page. Before the first use, `ALLOW_SIGNUP` decides                                             |
+| Client access off, Admin access off | Members of clients, or only their administrators, are signed out and refused. Your own organization is not affected                             |
+| Notifications off                   | No emails about surveys, automation and support tickets. Invitations, password links and the bell go on                                         |
+| A feature off                       | Closed for every client at once. Plans and clients are not changed, so it comes back as it was                                                  |
+
+The SampCode Console and the Master Console work in every state. If the Master Console cannot be reached, use the server:
+
+```sh
+node apps/api/dist/cli/set-switch.js                  # shows every switch
+node apps/api/dist/cli/set-switch.js application on
+```
+
 ## What stays in the SampCode Console
 
 Keys of integrations, generated passwords, and a member's own feature switches. No key or password passes through the

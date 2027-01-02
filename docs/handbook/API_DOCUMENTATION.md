@@ -910,5 +910,8 @@ for every signed-in member, the rest are under `/api/super`:
   `callback`, `pending`, `link`, `invitation`, `backchannel-logout`. Signed in: `account`, `connect`, `disconnect`. The settings are at
   `/api/console/oidc`.
 - `GET /api/public/plan-catalogue`: the plans for the public page ([ADR 0108](../adr/0108-plans-from-the-master-console.md)). Public.
+- `GET /api/public/service-state`: `{ maintenance: message or null }`. Public. While SampCode is closed this and every other route
+  answers 503 with `code: "APPLICATION_OFF"`; during maintenance, routes of members answer 503 with `code: "MAINTENANCE"`
+  ([ADR 0109](../adr/0109-switches-for-the-whole-application.md)).
 - `POST /api/super/console`: a super admin sets up the first owner.
 - `/api/master/v1/*`: for the Master Samp Console only, signed requests, see [MASTER_CONSOLE.md](MASTER_CONSOLE.md).

@@ -111,5 +111,6 @@ they are accepted; a later record supersedes an earlier one.
 | [0106](0106-sampcode-console.md)                               | SampCode Console with its own accounts, and its connection to the Master Samp Console           | Accepted                                               |
 | [0107](0107-platform-oidc.md)                                  | One Sampledge account next to SampCode's own sign-in                                            | Accepted                                               |
 | [0108](0108-plans-from-the-master-console.md)                  | Plans and prices from one place, and never a price Stripe does not charge                       | Accepted                                               |
+| [0109](0109-switches-for-the-whole-application.md)             | Switches for the whole application, above plans and clients                                     | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.

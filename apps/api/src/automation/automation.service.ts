@@ -29,6 +29,7 @@ import {
 } from './automation-rules';
 import { claim } from '../common/mongo-compat';
 import { assertNotArchived } from '../surveys/archived';
+import { isOn, mayRun, NOTICES_OFF } from '../platform/controls';
 
 const BATCH = 50;
 const MAX_RECIPIENTS = 50;
@@ -262,6 +263,7 @@ export class AutomationService {
   /** One pass: queue due schedules, then work queued runs. */
   async pass(now = new Date()): Promise<{ scheduled: number; done: number; skipped: number; awaiting: number; failed: number }> {
     const out = { scheduled: 0, done: 0, skipped: 0, awaiting: 0, failed: 0 };
+    if (!mayRun('automation')) return out;
     const due = await this.prisma.automationRule.findMany({
       where: { trigger: 'schedule', enabled: true, nextRunAt: { lte: now } },
       take: BATCH,
@@ -280,7 +282,7 @@ export class AutomationService {
       });
       out.scheduled++;
     }
-    for (let round = 0; round < 4; round++) {
+    for (let round = 0; round < 4 && mayRun('automation'); round++) {
       const ids = await claim(this.prisma.automationRun, { state: 'PENDING' }, { createdAt: 'asc' }, BATCH, { state: 'RUNNING' });
       const runs = await this.prisma.automationRun.findMany({ where: { id: { in: ids } }, orderBy: { createdAt: 'asc' } });
       if (!runs.length) break;
@@ -371,6 +373,7 @@ export class AutomationService {
         return { type: a.type, ok: users.length > 0, detail: users.length ? `Notified ${users.length} member(s)` : 'Nobody to notify' };
       }
       case 'email': {
+        if (!isOn('notifications')) return { type: a.type, ok: false, detail: NOTICES_OFF };
         // The organization's mail server (Settings > Email, ADR 0074): its own SMTP or the shared one.
         const sender = await this.email.sender(r.tenantId).catch((e: unknown) => (e instanceof EmailError ? e : null));
         if (!sender || sender instanceof EmailError)

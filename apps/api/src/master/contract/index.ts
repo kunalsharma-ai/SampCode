@@ -1,5 +1,6 @@
 // Copied as it is from SampConsole (packages/contract/src). Change it there first.
 import { z } from 'zod';
+import { controlsOfferSchema } from './controls';
 import { emailOfferSchema } from './email';
 import { identityOfferSchema } from './identity';
 import { launchOfferSchema } from './launch';
@@ -41,7 +42,20 @@ export const RESOURCES = [
 ] as const;
 export type Resource = string;
 /** Names under /master/v1 that are not lists. */
-const RESERVED = ['manifest', 'health', 'stats', 'commands', 'email', 'events', 'identity', 'launch', 'oidc', 'plan-catalogue', 'trial'];
+const RESERVED = [
+  'manifest',
+  'health',
+  'stats',
+  'commands',
+  'controls',
+  'email',
+  'events',
+  'identity',
+  'launch',
+  'oidc',
+  'plan-catalogue',
+  'trial',
+];
 export const resourceKey = z
   .string()
   .regex(/^[a-z][a-z0-9-]{0,39}$/)
@@ -142,6 +156,7 @@ export const manifestSchema = z
     oidc: oidcOfferSchema.optional(),
     identity: identityOfferSchema.optional(),
     plans: plansOfferSchema.optional(),
+    controls: controlsOfferSchema.optional(),
   })
   .superRefine((m, ctx) => {
     const scopes = new Map(m.scopes.map((s) => [s.key, s]));
@@ -158,6 +173,8 @@ export const manifestSchema = z
     needs('Email', m.email?.writeScope, 'write', 'settings');
     needs('OIDC sign-in', m.oidc?.readScope, 'read', 'settings');
     needs('OIDC sign-in', m.oidc?.writeScope, 'write', 'settings');
+    needs('Switches', m.controls?.readScope, 'read', 'settings');
+    needs('Switches', m.controls?.writeScope, 'write', 'settings');
     needs('Plans', m.plans?.readScope, 'read', 'plans');
     needs('Plans', m.plans?.writeScope, 'write', 'plans');
     needs('Free trials', m.trial?.readScope, 'read', 'subscriptions');
@@ -211,6 +228,8 @@ export const statsSchema = z.object({
   clientsTrial: count,
   clientsPendingApproval: count,
   usersTotal: count,
+  /** People active in the last 30 days. */
+  usersActive: count,
   subscriptionsActive: count,
   subscriptionsExpiringSoon: count,
   subscriptionsExpired: count,
@@ -305,6 +324,7 @@ export const commandResultSchema = z.object({
 });
 export type CommandResult = z.infer<typeof commandResultSchema>;
 
+export * from './controls';
 export * from './email';
 export * from './identity';
 export * from './launch';

@@ -22,6 +22,7 @@ export interface ListQuery {
 }
 
 const SOON_MS = 30 * 86_400_000;
+const ACTIVE_MS = 30 * 86_400_000;
 /** Administrative actions only: what people do inside a client's own workspace stays there. */
 const ADMIN_ACTIONS = ['super.', 'console.', 'platform.'];
 const words = (s: string) => {
@@ -123,7 +124,7 @@ export class MasterService {
     const now = new Date();
     const orgs = (where: object = {}) => this.prisma.tenant.count({ where });
     const live = { suspendedAt: null };
-    const [total, suspended, active, trial, expired, cancelled, soon, users, open, resolved] = await Promise.all([
+    const [total, suspended, active, trial, expired, cancelled, soon, users, usersActive, open, resolved] = await Promise.all([
       orgs(),
       orgs({ suspendedAt: { not: null } }),
       orgs({ ...live, subscriptionStatus: 'active' }),
@@ -136,6 +137,7 @@ export class MasterService {
         subscriptionEndsAt: { gte: now, lte: new Date(now.getTime() + SOON_MS) },
       }),
       this.prisma.user.count({ where: { disabledAt: null } }),
+      this.prisma.user.count({ where: { disabledAt: null, lastSeenAt: { gte: new Date(now.getTime() - ACTIVE_MS) } } }),
       this.prisma.supportTicket.count({ where: { status: { in: ['OPEN', 'IN_PROGRESS'] } } }),
       this.prisma.supportTicket.count({ where: { status: { in: ['RESOLVED', 'CLOSED'] } } }),
     ]);
@@ -146,6 +148,7 @@ export class MasterService {
       clientsSuspended: suspended,
       clientsTrial: trial,
       usersTotal: users,
+      usersActive,
       subscriptionsActive: active,
       subscriptionsExpiringSoon: soon,
       subscriptionsExpired: expired,
@@ -249,6 +252,7 @@ export class MasterService {
         o.name,
         {
           name: o.name,
+          email: o.admins[0]?.email,
           plan: o.planName,
           planId: o.plan,
           status: o.suspendedAt ? 'Suspended' : subscription(o.subscriptionStatus),

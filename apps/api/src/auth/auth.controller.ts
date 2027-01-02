@@ -18,6 +18,8 @@ import { type SsoService } from './sso.service';
 import { type PasswordResetService, newPasswordSchema } from './password-reset.service';
 import { type EntitlementsService } from '../super-admin/entitlements.service';
 import { type IntegrationSettingsService } from '../platform/integration-settings.service';
+import { assertLoginOpen, isOn, switchMessage } from '../platform/controls';
+import { type ControlsService } from '../platform/controls.service';
 import { emailService } from '../distribution/mailer';
 import { type ClientInvitationService } from '../platform/client-invitation.service';
 import { type AccountService } from './account.service';
@@ -52,6 +54,7 @@ export class AuthController {
     private readonly invitations: ClientInvitationService,
     private readonly accounts: AccountService,
     private readonly oidc: OidcSignInService,
+    private readonly controls: ControlsService,
   ) {}
 
   private issue(res: Response, user: { id: string; tenantId: string; role: AuthUser['role']; email: string }) {
@@ -60,15 +63,20 @@ export class AuthController {
 
   async login(body: unknown, req: Request, res: Response) {
     const { email, password } = parseBody(loginSchema, body);
+    assertLoginOpen();
     const user = await this.accounts.checkPassword(email, password);
+    await this.controls.assertMaySignIn(user);
     const token = await this.issue(res, user);
     await this.audit.record({ ...user, role: user.role }, 'auth.login', 'user', user.id);
     return { user: { id: user.id, email: user.email, name: user.name, role: user.role }, token: bodyToken(req, token) };
   }
 
-  /** Self-service sign-up creating a new tenant. Disabled unless ALLOW_SIGNUP=true. */
+  /** Self-service sign-up creating a new tenant. Starts as ALLOW_SIGNUP says; the Master Console can switch it (ADR 0109). */
   async register(body: unknown, req: Request, res: Response) {
-    if (!config().ALLOW_SIGNUP) throw new ForbiddenException('Sign-up is disabled');
+    if (!isOn('registration')) throw new ForbiddenException(switchMessage('registration'));
+    // It signs the new administrator in as well.
+    assertLoginOpen();
+    for (const key of ['client-access', 'admin-access'] as const) if (!isOn(key)) throw new ForbiddenException(switchMessage(key));
     const input = parseBody(registerSchema, body);
     if (await this.prisma.user.findUnique({ where: { email: input.email } }))
       throw new ForbiddenException('An account with this email already exists');

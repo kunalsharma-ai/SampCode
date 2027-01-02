@@ -21,6 +21,7 @@ import {
   suspendSchema,
   userPatchSchema,
 } from './super-admin.schemas';
+import { onSwitchChange } from '../platform/controls';
 
 /** How often an open entitlements stream re-checks the database (changes made by other processes). */
 const STREAM_CHECK_MS = 3_000;
@@ -78,11 +79,17 @@ export class EntitlementsController {
     };
     await push();
     const off = this.entitlements.onChange(() => void push());
+    // A switch for the whole application changed: the browser connects again, and the sign-in check decides anew.
+    const offSwitch = onSwitchChange(() => {
+      closed = true;
+      res.end();
+    });
     const check = setInterval(() => void push(), STREAM_CHECK_MS);
     const ping = setInterval(() => !closed && res.write(': ping\n\n'), STREAM_PING_MS);
     req.on('close', () => {
       closed = true;
       off();
+      offSwitch();
       clearInterval(check);
       clearInterval(ping);
     });

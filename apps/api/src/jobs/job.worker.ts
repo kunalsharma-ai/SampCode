@@ -8,6 +8,7 @@ import { type CaptureService } from '../captures/capture.service';
 import { TranscriptionError, type TranscriptionService } from '../captures/transcription.service';
 import { type TelephonyService } from '../cati/telephony.service';
 import { config } from '../config';
+import { mayRun } from '../platform/controls';
 import type { AuthUser } from '../auth/auth.types';
 import { AiError, type AiDocument } from '../ai/ai-provider';
 import { type ProposeService } from '../ai/propose.service';
@@ -95,18 +96,19 @@ export class JobWorker implements OnApplicationBootstrap, OnModuleDestroy {
 
   private async pass(): Promise<WorkerPass> {
     const out: WorkerPass = { succeeded: 0, failed: 0, retrying: 0, cancelled: 0 };
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 20 && mayRun(); i++) {
       const job = await this.claim();
       if (!job) break;
       out[await this.execute(job)]++;
     }
+    if (!mayRun()) return out;
     // Blueprint phase 3: scheduled invitation emails and reminders.
     await this.distribution.pass().catch((e) => this.log.error(`Email pass failed: ${(e as Error).message}`));
     // Blueprint phase 5: scheduled rules and queued automation runs.
     await this.automation.pass().catch((e) => this.log.error(`Automation pass failed: ${(e as Error).message}`));
     // Settings > Email (ADR 0074): queued notification emails.
     await this.email?.deliverDue().catch((e) => this.log.error(`Notification email pass failed: ${(e as Error).message}`));
-    if (Date.now() - this.lastHousekeeping > HOUSEKEEPING_MS) {
+    if (mayRun() && Date.now() - this.lastHousekeeping > HOUSEKEEPING_MS) {
       this.lastHousekeeping = Date.now();
       await this.housekeeping().catch((e) => this.log.error(`Housekeeping failed: ${(e as Error).message}`));
     }

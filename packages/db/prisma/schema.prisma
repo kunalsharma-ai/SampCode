@@ -2018,6 +2018,17 @@ model TrialOffer {
   updatedAt DateTime @updatedAt
 }
 
+/// The switches for the whole application that the Master Samp Console sets (ADR 0109). One row, id "controls". Only what was
+/// changed is in it; without a row everything is as the server was set up.
+model PlatformControls {
+  id        String   @id @map("_id")
+  /// Goes up with every change, so a newer one is never overwritten.
+  revision  Int      @default(1)
+  /// {switch: {on, message, at}}
+  switches  Json     @default("{}")
+  updatedAt DateTime @updatedAt
+}
+
 /// Signing in to the whole application through the company's own OpenID Connect server (ADR 0107). One row, id "platform".
 /// The providers of single organizations are in TenantSso and are not touched by this.
 model PlatformOidc {

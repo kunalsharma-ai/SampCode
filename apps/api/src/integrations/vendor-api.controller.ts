@@ -1,4 +1,5 @@
-import { BadRequestException, UnauthorizedException } from '../http/errors';
+import { BadRequestException, ForbiddenException, UnauthorizedException } from '../http/errors';
+import { FEATURE_OFF, featureOpen } from '../platform/controls';
 import type { Router } from 'express';
 import type { RouteKit } from '../http/routes';
 import type { Request } from 'express';
@@ -16,6 +17,7 @@ export class VendorApiController {
   ) {}
 
   private async authenticate(req: Request) {
+    if (!featureOpen('integrations')) throw new ForbiddenException({ message: FEATURE_OFF, code: 'FEATURE_DISABLED' });
     const id = req.header('x-zapx-vendor') ?? '';
     const timestamp = req.header('x-zapx-timestamp');
     const signature = req.header('x-zapx-signature');

@@ -16,6 +16,7 @@ import { DbThrottlerStorage, throttleStore } from '../common/db-throttler-storag
 import { PrismaService } from '../common/prisma.service';
 import { config } from '../config';
 import { Container, PROVIDERS, ROUTES, type Token } from '../container';
+import { closedBody, isOn } from '../platform/controls';
 import { HttpException, statusTitle } from './errors';
 import { Logger } from './logger';
 import { createRouteKit } from './routes';
@@ -102,6 +103,14 @@ export function createApp(options: CreateAppOptions = {}): ApiApp {
   app.use((_req, res, next) => {
     for (const [k, v] of securityHeaders(secure)) res.setHeader(k, v);
     next();
+  });
+
+  // Closed for everybody from the Master Console (ADR 0109). The way back in, and the health check, stay open.
+  app.use((req, res, next) => {
+    const open = isOn('application') || req.path === '/api/health' || /^\/api\/(master\/v1|console)\//.test(req.path);
+    if (open) return next();
+    res.setHeader('Retry-After', '300');
+    res.status(503).json(closedBody('application'));
   });
 
   // Security review S4: in production the counters are shared by every API process (database store).

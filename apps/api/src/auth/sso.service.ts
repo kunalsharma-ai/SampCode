@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, NotFoundException } from '../http/errors';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '../http/errors';
 import { Logger } from '../http/logger';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
@@ -18,6 +18,7 @@ import { SsoError } from './sso-error';
 import { accessPeriodProblem } from './permissions';
 import { normalizeCerts, SamlService, SsoVerifyError } from './saml.service';
 import { signingKey } from '../common/signing-keys';
+import { FEATURE_OFF, featureOpen } from '../platform/controls';
 
 export { SsoError };
 
@@ -290,6 +291,7 @@ export class SsoService {
 
   /** Start a sign-in: returns the provider's authorization URL and the signed state for the cookie. */
   async begin(email: string, next: unknown): Promise<{ url: string; cookie: string | null; maxAgeMs: number }> {
+    if (!featureOpen('sso')) throw new ForbiddenException({ message: FEATURE_OFF, code: 'FEATURE_DISABLED', feature: 'sso' });
     const c = await this.providerFor(email.toLowerCase());
     if (c.protocol === 'SAML') {
       const url = await this.saml.begin(c, email, safeNext(next)).catch((e: unknown) => {
@@ -331,6 +333,7 @@ export class SsoService {
 
   /** Finish a sign-in: verify the state, exchange the code, verify the ID token, find or create the member. */
   async complete(query: { code?: string; state?: string; error?: string; error_description?: string }, cookie: string | undefined) {
+    if (!featureOpen('sso')) throw new SsoError(FEATURE_OFF);
     if (query.error) throw new SsoError(`The identity provider refused the sign-in: ${query.error_description ?? query.error}`);
     if (!cookie) throw new SsoError('The sign-in took too long or was started in another browser. Try again.');
     let st: LoginState;
@@ -393,6 +396,7 @@ export class SsoService {
 
   /** Finish a SAML sign-in posted by the identity provider. */
   async completeSaml(body: Record<string, unknown>) {
+    if (!featureOpen('sso')) throw new SsoError(FEATURE_OFF);
     let login;
     try {
       login = await this.saml.complete(body);
@@ -448,6 +452,7 @@ export class SsoService {
     if (user.identityBlockedAt) throw new SsoError('Your Sampledge account is suspended. Contact Sampledge.');
     const period = accessPeriodProblem(user);
     if (period) throw new SsoError(period.message);
-    return { id: user.id, tenantId: user.tenantId, role: user.role, email: user.email, projectScope: user.projectScope };
+    const { id, role, email: address, projectScope, superAdmin } = user;
+    return { id, tenantId: user.tenantId, role, email: address, projectScope, superAdmin };
   }
 }

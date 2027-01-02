@@ -9,6 +9,7 @@ import { type AutomationQueue } from '../automation/automation.queue';
 import { type EmailSettingsService } from '../notifications/email-settings.service';
 import { SIGNATURE_HEADER, signWebhook } from './webhook-signing';
 import { claim } from '../common/mongo-compat';
+import { mayRun } from '../platform/controls';
 
 export const WEBHOOK_EVENTS = [
   'response.finished',
@@ -176,7 +177,7 @@ export class WebhookService {
 
   async deliverDue(): Promise<WebhookRun> {
     const run: WebhookRun = { delivered: 0, retrying: 0, failed: 0, dead: 0 };
-    for (let round = 0; round < 4; round++) {
+    for (let round = 0; round < 4 && mayRun('webhooks'); round++) {
       // Lease: pushing nextAttemptAt forward keeps other workers away until it expires.
       const now = new Date();
       const ids = await claim(
@@ -188,7 +189,10 @@ export class WebhookService {
       );
       const due = await this.prisma.webhookDelivery.findMany({ where: { id: { in: ids } }, orderBy: { createdAt: 'asc' } });
       if (due.length === 0) break;
-      for (const d of due) run[await this.deliver(d)]++;
+      for (const d of due) {
+        if (!mayRun('webhooks')) return run;
+        run[await this.deliver(d)]++;
+      }
     }
     return run;
   }

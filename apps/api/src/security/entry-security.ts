@@ -28,6 +28,7 @@ import { type PrismaService } from '../common/prisma.service';
 import { signingKey } from '../common/signing-keys';
 import { type NetworkReputationService } from '../quality/network-reputation.service';
 import { type PlanCatalogService } from '../super-admin/plan-catalog.service';
+import { featureOpen } from '../platform/controls';
 import { tenantHasFeature } from '../super-admin/features';
 
 export interface EntryEvidence {
@@ -150,7 +151,10 @@ export class EntrySecurity {
     return {
       ipinfo: this.reputation.enabled(),
       // Camera checks are a plan feature the super admin turns on or off (ADR 0088).
-      cameraChecks: tenant?.plan === undefined ? undefined : tenantHasFeature(this.plans.get(tenant.plan), tenant, 'camera_checks'),
+      cameraChecks:
+        tenant?.plan === undefined
+          ? undefined
+          : featureOpen('camera_checks') && tenantHasFeature(this.plans.get(tenant.plan), tenant, 'camera_checks'),
       externalBlocked: !!tenant?.blockExternalProcessors,
       edgeCountry: !!config().GEO_COUNTRY_HEADER,
     };

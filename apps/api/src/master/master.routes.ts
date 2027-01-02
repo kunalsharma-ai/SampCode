@@ -8,9 +8,12 @@ import { emailSaveSchema, emailTestSchema, type PlatformEmailService } from '../
 import type { TrialOfferService } from '../platform/trial-offer.service';
 import type { IdentityService } from '../auth/identity.service';
 import type { PlanOfferService } from '../plans/plan-offer.service';
+import type { ControlsService } from '../platform/controls.service';
 import type { PlatformOidcService } from '../platform/platform-oidc.service';
 import {
   CONNECTION_SCOPE,
+  CONTROLS_READ,
+  CONTROLS_WRITE,
   EMAIL_READ,
   EMAIL_WRITE,
   LAUNCH_SCOPE,
@@ -26,6 +29,7 @@ import {
   IDENTITY_WRITE,
 } from './manifest';
 import {
+  controlChangeSchema,
   identityFindSchema,
   identityStateSchema,
   launchRequestSchema,
@@ -58,6 +62,7 @@ export function masterRoutes(
   oidc: PlatformOidcService,
   identity: IdentityService,
   consoleAuth: ConsoleAuthService,
+  controls: ControlsService,
   kit: RouteKit,
 ) {
   const on = (method: 'get' | 'post', path: string, scope: string | null, run: (req: MasterRequest) => unknown) =>
@@ -94,6 +99,11 @@ export function masterRoutes(
   on('post', 'email', EMAIL_WRITE, async (req) => email.save(await svc.actor(req.masterClaims!), parseBody(emailSaveSchema, req.body)));
   on('post', 'email/test', EMAIL_WRITE, async (req) =>
     email.test(await svc.actor(req.masterClaims!), parseBody(emailTestSchema, req.body).to),
+  );
+
+  get('controls', CONTROLS_READ, () => controls.status());
+  on('post', 'controls', CONTROLS_WRITE, async (req) =>
+    controls.save(await svc.actor(req.masterClaims!), parseBody(controlChangeSchema, req.body)),
   );
 
   get('trial', TRIAL.readScope, () => trial.status());

@@ -10,6 +10,7 @@ import { paysOnline, readPlanRequest, usageIssues, type PlanBillingService } fro
 import { type PlanCatalogService } from '../super-admin/plan-catalog.service';
 import { type SuperAdminService } from '../super-admin/super-admin.service';
 import type { OrgPatch } from '../super-admin/super-admin.schemas';
+import { mayRun, NOTICES_OFF } from '../platform/controls';
 
 const ONLINE =
   'This client pays online through Stripe, and Stripe sets the plan. Change or cancel the subscription in Stripe; the plan here follows by itself.';
@@ -156,9 +157,10 @@ export class ConsoleService {
       return { status: 'down' as const, checks: [{ name: 'Database', ok: false, detail: 'The database does not answer' }] };
     }
     const [late, failedJobs, failedEmails] = await Promise.all([
-      this.prisma.job.count({ where: { status: 'QUEUED', createdAt: { lt: new Date(Date.now() - JOB_LATE_MS) } } }),
+      // While SampCode is closed on purpose, jobs are meant to wait.
+      mayRun() && this.prisma.job.count({ where: { status: 'QUEUED', createdAt: { lt: new Date(Date.now() - JOB_LATE_MS) } } }),
       this.prisma.job.count({ where: { status: 'FAILED', finishedAt: { gte: day } } }),
-      this.prisma.supportTicket.count({ where: { emailState: 'FAILED', createdAt: { gte: day } } }),
+      this.prisma.supportTicket.count({ where: { emailState: 'FAILED', emailError: { not: NOTICES_OFF }, createdAt: { gte: day } } }),
     ]);
     const checks: Array<{ name: string; ok: boolean; detail?: string }> = [
       { name: 'Database', ok: true },

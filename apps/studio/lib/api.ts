@@ -37,6 +37,14 @@ async function send(path: string, method: string, body: unknown): Promise<Raw> {
   return { status: res.status, ok: res.ok, text: res.status === 204 ? '' : await res.text().catch(() => '') };
 }
 
+/** SampCode is closed or under maintenance (ADR 0109): components/ServiceNotice.tsx shows it over the page. */
+export const CLOSED_EVENT = 'sampcode:closed';
+function announceClosed(data: unknown) {
+  const { code, message } = data as { code?: string; message?: string };
+  if (code !== 'APPLICATION_OFF' && code !== 'MAINTENANCE') return;
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(CLOSED_EVENT, { detail: message }));
+}
+
 /** Fetch wrapper: same-origin cookie session + CSRF header on every change. */
 export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const method = init.method ?? (init.body === undefined ? 'GET' : 'POST');
@@ -71,6 +79,7 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
   if (raw.status === 403 && (data as { code?: string }).code === 'ORG_SUSPENDED' && typeof window !== 'undefined') {
     if (!window.location.pathname.startsWith('/suspended')) window.location.href = '/suspended';
   }
+  if (raw.status === 503) announceClosed(data);
   if (!raw.ok) throw new ApiError(raw.status, data as ApiError['body']);
   return data as T;
 }
@@ -120,6 +129,7 @@ export async function upload<T = unknown>(path: string, form: FormData): Promise
   if (res.status === 401 && typeof window !== 'undefined')
     window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
   const data = await res.json().catch(() => ({}));
+  if (res.status === 503) announceClosed(data);
   if (!res.ok) throw new ApiError(res.status, data);
   return data as T;
 }

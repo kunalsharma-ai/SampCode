@@ -75,23 +75,24 @@ before the apps see the change, because apps import the built `dist/` output.
 
 **Entry points and configuration**
 
-| File                                                                       | Kind       | Responsibility                                                                                                 |
-| -------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------- |
-| `src/main.ts`                                                              | entry      | starts the HTTP server on `API_PORT`                                                                           |
-| `src/worker.ts`                                                            | entry      | starts only the background loops (jobs, callbacks, webhooks); no HTTP                                          |
-| `src/container.ts`                                                         | config     | the composition root: every service and controller and what it is built from, start order, route mount order   |
-| `src/http/app.ts`                                                          | middleware | `createApp()`: Express app, body parsers, edge trust, security headers, routes, 404, error answers, start/stop |
-| `src/http/routes.ts`                                                       | utility    | `kit.route()`: one route's chain (rate limit, sign-in and roles, guards, upload, handler, answer)              |
-| `src/http/errors.ts`, `logger.ts`, `jwt.ts`, `throttle.ts`, `lifecycle.ts` | utility    | `HttpException` and subclasses, logger, session tokens, rate limits, start and stop hook types                 |
-| `src/bootstrap.ts`                                                         | middleware | CDN edge trust (`edgeTrust`), security headers (`securityHeaders`), the app logger                             |
-| `src/config.ts`                                                            | config     | reads and validates every environment variable; production safety checks                                       |
-| `src/database-url.ts`                                                      | config     | builds `DATABASE_URL` from `DB_*` parts (AWS)                                                                  |
-| `src/health.controller.ts`                                                 | controller | `GET /api/health` for load balancers and Docker                                                                |
-| `src/cli/migrate.ts`                                                       | entry      | `node apps/api/dist/cli/migrate.js` — creates collections and indexes (release)                                |
-| `src/cli/set-plan.ts`                                                      | entry      | `node apps/api/dist/cli/set-plan.js <org id or email> <plan>`                                                  |
-| `src/cli/set-super-admin.ts`                                               | entry      | `node apps/api/dist/cli/set-super-admin.js <email> [--remove]` — the only way to make a super admin (PR #41)   |
-| `src/cli/set-operator.ts`                                                  | entry      | marks the organization that runs the installation (`Tenant.platformOperator`) (PR #41)                         |
-| `package.json`, `tsconfig*.json`, `vitest.config.ts`                       | config     | build with `tsc`, tests with Vitest                                                                            |
+| File                                                                       | Kind       | Responsibility                                                                                                        |
+| -------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------- |
+| `src/main.ts`                                                              | entry      | starts the HTTP server on `API_PORT`                                                                                  |
+| `src/worker.ts`                                                            | entry      | starts only the background loops (jobs, callbacks, webhooks); no HTTP                                                 |
+| `src/container.ts`                                                         | config     | the composition root: every service and controller and what it is built from, start order, route mount order          |
+| `src/http/app.ts`                                                          | middleware | `createApp()`: Express app, body parsers, edge trust, security headers, routes, 404, error answers, start/stop        |
+| `src/http/routes.ts`                                                       | utility    | `kit.route()`: one route's chain (rate limit, sign-in and roles, guards, upload, handler, answer)                     |
+| `src/http/errors.ts`, `logger.ts`, `jwt.ts`, `throttle.ts`, `lifecycle.ts` | utility    | `HttpException` and subclasses, logger, session tokens, rate limits, start and stop hook types                        |
+| `src/bootstrap.ts`                                                         | middleware | CDN edge trust (`edgeTrust`), security headers (`securityHeaders`), the app logger                                    |
+| `src/config.ts`                                                            | config     | reads and validates every environment variable; production safety checks                                              |
+| `src/database-url.ts`                                                      | config     | builds `DATABASE_URL` from `DB_*` parts (AWS)                                                                         |
+| `src/health.controller.ts`                                                 | controller | `GET /api/health` for load balancers and Docker                                                                       |
+| `src/cli/migrate.ts`                                                       | entry      | `node apps/api/dist/cli/migrate.js` — creates collections and indexes (release)                                       |
+| `src/cli/set-plan.ts`                                                      | entry      | `node apps/api/dist/cli/set-plan.js <org id or email> <plan>`                                                         |
+| `src/cli/set-switch.ts`                                                    | entry      | `node apps/api/dist/cli/set-switch.js [<switch> on\|off ["message"]]` — a switch for the whole application (ADR 0109) |
+| `src/cli/set-super-admin.ts`                                               | entry      | `node apps/api/dist/cli/set-super-admin.js <email> [--remove]` — the only way to make a super admin (PR #41)          |
+| `src/cli/set-operator.ts`                                                  | entry      | marks the organization that runs the installation (`Tenant.platformOperator`) (PR #41)                                |
+| `package.json`, `tsconfig*.json`, `vitest.config.ts`                       | config     | build with `tsc`, tests with Vitest                                                                                   |
 
 **Shared building blocks (`src/common`, `src/auth`, `src/platform`)**
 

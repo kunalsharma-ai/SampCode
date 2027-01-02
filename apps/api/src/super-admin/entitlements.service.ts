@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { type PrismaService } from '../common/prisma.service';
+import { featureOpen } from '../platform/controls';
 import { type PlanCatalogService } from './plan-catalog.service';
 import { resolveEntitlements, type Entitlements, type Surface } from './features';
 
@@ -29,7 +30,7 @@ export class EntitlementsService {
         tenant: { select: { plan: true, suspendedAt: true, featureOverrides: true } },
       },
     });
-    const ent = resolveEntitlements({ surface, plan: this.plans.get(u.tenant.plan), tenant: u.tenant, user: u });
+    const ent = resolveEntitlements({ surface, plan: this.plans.get(u.tenant.plan), tenant: u.tenant, user: u, open: featureOpen });
     return { ...ent, updatedAt: new Date().toISOString() };
   }
 

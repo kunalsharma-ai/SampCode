@@ -48,6 +48,7 @@ import {
   type EmailEventKey,
   type EventSetting,
 } from './email-events';
+import { isOn, mayRun } from '../platform/controls';
 
 export const SMTP_PORTS = ['465', '587', '2525'] as const;
 const MAX_ATTEMPTS = 4;
@@ -623,7 +624,8 @@ export class EmailSettingsService {
   async enqueue(tenantId: string, event: string, data: Record<string, unknown>): Promise<number> {
     try {
       const key = eventFor(event, data);
-      if (!key) return 0;
+      // Not kept for later: nobody wants old notices all at once when they are switched on again (ADR 0109).
+      if (!key || !isOn('notifications')) return 0;
       const s = await this.row(tenantId);
       if (!s) return 0;
       const settings = readEventSettings(s.notifications);
@@ -837,7 +839,8 @@ export class EmailSettingsService {
   private async pass() {
     const out = { sent: 0, failed: 0, retrying: 0 };
     const senders = new Map<string, Sender | EmailError>();
-    for (let round = 0; round < 4; round++) {
+    const open = () => mayRun() && isOn('notifications');
+    for (let round = 0; round < 4 && open(); round++) {
       const now = new Date();
       const ids = await claim(
         this.prisma.emailMessage,
@@ -855,6 +858,7 @@ export class EmailSettingsService {
             m.tenantId,
             await this.sender(m.tenantId).catch((e: unknown) => (e instanceof EmailError ? e : new EmailError(String(e)))),
           );
+        if (!open()) return out;
         out[await this.deliver(m, senders.get(m.tenantId)!)]++;
       }
     }

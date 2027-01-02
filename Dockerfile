@@ -47,6 +47,9 @@ CMD ["node", "apps/api/dist/worker.js"]
 # ---- Studio ----------------------------------------------------------------------------------
 FROM base AS studio
 ENV NODE_ENV=production
+# The pages themselves ask the API too while running: website texts, plans, and whether SampCode is closed.
+ARG ZAPX_API_URL=http://api:4000
+ENV ZAPX_API_URL=$ZAPX_API_URL
 COPY --from=build --chown=node:node /app /app
 USER node
 WORKDIR /app/apps/studio
