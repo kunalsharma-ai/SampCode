@@ -1,0 +1,1041 @@
+/*
+ * One professional look (Kunal 2027-01-01, evening: "yeh pure platform ki theme alag alag kyu rakhi hai", chose
+ * "Yes, apply everywhere"). Loaded last. It takes over from the earlier neon, aurora, section-colour and dark-stage
+ * looks so every page reads the same: soft off-white background, white cards with a hairline and a soft shadow,
+ * slate text, one calm blue, IBM Plex Sans. Theme tokens come from the "SampCode Professional" preset; people who
+ * pick another theme still get this structure in that theme's colours. Features and markup are unchanged.
+ */
+
+/* ---------- 1. One colour family: no per-section colours, no aurora light ---------- */
+.nx-app,
+.nx-app[data-section] {
+  --sec-a: var(--q-accent);
+  --sec-b: var(--q-accent);
+  --pro-line: color-mix(in srgb, var(--q-text) 10%, transparent);
+  --pro-line-soft: color-mix(in srgb, var(--q-text) 6%, transparent);
+  --pro-muted: var(--q-text-muted, var(--muted));
+  --pro-soft: color-mix(in srgb, var(--q-accent) 9%, var(--q-surface));
+  --pro-card-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 0 0 1px var(--pro-line);
+  --pro-card-shadow-hover: 0 8px 24px -12px rgb(16 24 40 / 0.18), 0 0 0 1px var(--pro-line);
+  --pro-radius: 14px;
+}
+html body {
+  background: var(--q-bg) !important;
+  background-image: none !important;
+  letter-spacing: 0;
+}
+.nx-app::before,
+.nx-app::after,
+.nx-main::before,
+.nx-main::after,
+.au-page::before,
+.au-page::after {
+  display: none !important;
+}
+
+/* ---------- 2. Sidebar: white, hairline, calm active item ---------- */
+.nx-app .nx-sidebar {
+  background: var(--q-surface) !important;
+  background-image: none !important;
+  border-right: 1px solid var(--pro-line) !important;
+  box-shadow: none !important;
+}
+.nx-app .nx-sidebar::before,
+.nx-app .nx-sidebar::after,
+.nx-app .au-nav-foot-glow {
+  display: none !important;
+}
+.nx-app .nx-nav a {
+  color: color-mix(in srgb, var(--q-text) 78%, transparent);
+  border-radius: 9px;
+  font-weight: 500;
+  background: transparent;
+  box-shadow: none !important;
+}
+.nx-app .nx-nav a::before,
+.nx-app .nx-nav a::after {
+  display: none !important;
+}
+.nx-app .nx-nav a:hover {
+  background: color-mix(in srgb, var(--q-text) 5%, transparent) !important;
+  color: var(--q-text);
+}
+.nx-app .nx-nav a[aria-current='page'] {
+  background: var(--pro-soft) !important;
+  color: var(--q-accent) !important;
+  font-weight: 600;
+}
+.nx-app .nx-nav a[aria-current='page'] .au-nav-icon,
+.nx-app .nx-nav a[aria-current='page'] svg {
+  color: var(--q-accent) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.nx-app .au-nav-icon {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.nx-app .au-nav-group-head {
+  color: var(--pro-muted);
+  letter-spacing: 0.08em;
+}
+.nx-app .nx-logo-mark,
+.nx-app .au-logo-mark {
+  filter: none !important;
+  animation: none !important;
+}
+.nx-app .nx-logo-word,
+.nx-app .nx-logo-text {
+  background: none !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: var(--q-text) !important;
+}
+
+/* Help card in the menu: a plain, friendly card. */
+.nx-app .au-nav-help {
+  background: color-mix(in srgb, var(--q-accent) 5%, var(--q-surface)) !important;
+  background-image: none !important;
+  color: var(--q-text) !important;
+  border: 1px solid var(--pro-line) !important;
+  box-shadow: none !important;
+}
+.nx-app .au-nav-help::before,
+.nx-app .au-nav-help::after,
+.nx-app .au-help-beacon i {
+  display: none !important;
+}
+.nx-app .au-help-beacon {
+  background: var(--pro-soft) !important;
+  color: var(--q-accent) !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+.nx-app .au-nav-help strong,
+.nx-app .au-nav-help b {
+  background: none !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: var(--q-text) !important;
+}
+.nx-app .au-nav-help p,
+.nx-app .au-nav-help small {
+  color: var(--pro-muted) !important;
+}
+
+/* ---------- 3. Top bar: white, hairline, no glow edges ---------- */
+.nx-app .nx-topbar {
+  background: color-mix(in srgb, var(--q-surface) 92%, transparent) !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--pro-line) !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+  top: 0 !important;
+}
+.nx-app .nx-topbar::before,
+.nx-app .nx-topbar::after {
+  display: none !important;
+}
+.nx-app .nx-topbar .nx-search input {
+  background: color-mix(in srgb, var(--q-text) 4%, var(--q-surface)) !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+  color: var(--q-text) !important;
+}
+.nx-app .nx-topbar .nx-search input:focus {
+  border-color: var(--q-accent) !important;
+  background: var(--q-surface) !important;
+}
+.nx-app .nx-topbar button.nx-quick-create-btn,
+.nx-app .nx-topbar .nx-avatar {
+  box-shadow: none !important;
+}
+.nx-sticky-tabs {
+  top: 64px;
+}
+
+/* ---------- 4. Page headers: plain, confident titles ---------- */
+.nx-app .nx-head {
+  background: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+.nx-app .nx-head::before,
+.nx-app .nx-head::after,
+.nx-app .nx-head h1::before,
+.nx-app .nx-head h1::after {
+  display: none !important;
+}
+.nx-app .nx-head h1,
+.nx-app h1,
+.nx-app h2,
+.nx-app h3 {
+  background: none !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: var(--q-text);
+  letter-spacing: -0.01em;
+  font-family: var(--q-font);
+}
+.nx-app .nx-head h1 {
+  font-weight: 600;
+}
+.nx-app .nx-head-icon {
+  background: var(--pro-soft) !important;
+  background-image: none !important;
+  color: var(--q-accent) !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+
+/* ---------- 5. Cards: every panel is a soft white card ---------- */
+.nx-app .panel:not(.nx-modal):not(.sc-customize-menu):not(.opt-picture-menu):not([role='dialog']):not([role='menu']) {
+  background: var(--q-surface) !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-radius: var(--pro-radius) !important;
+  box-shadow: var(--pro-card-shadow) !important;
+  backdrop-filter: none !important;
+}
+.nx-app .panel:not(.nx-modal):not([role='dialog'])::before,
+.nx-app .panel:not(.nx-modal):not([role='dialog'])::after {
+  display: none !important;
+}
+/* Fields: simple, clear inputs. */
+.nx-app input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+.nx-app select,
+.nx-app textarea {
+  background-color: var(--q-surface) !important;
+  background-image: none;
+  border: 1px solid color-mix(in srgb, var(--q-text) 16%, transparent) !important;
+  border-radius: 9px;
+  box-shadow: none !important;
+  color: var(--q-text);
+}
+.nx-app select {
+  background-image: var(--q-select-arrow, none);
+}
+.nx-app input:not([type='checkbox']):not([type='radio']):focus,
+.nx-app select:focus,
+.nx-app textarea:focus {
+  border-color: var(--q-accent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--q-accent) 18%, transparent) !important;
+  outline: none;
+}
+
+/* ---------- 6. Buttons: one primary, one secondary style ---------- */
+.nx-app button.primary,
+.nx-app .btn.primary,
+.nx-app a.primary {
+  background: var(--q-accent) !important;
+  background-image: none !important;
+  border: 1px solid var(--q-accent) !important;
+  color: var(--q-on-accent, #fff) !important;
+  box-shadow: 0 4px 12px -6px color-mix(in srgb, var(--q-accent) 70%, transparent) !important;
+  animation: none !important;
+}
+.nx-app button.primary::before,
+.nx-app button.primary::after {
+  display: none !important;
+}
+.nx-app button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--q-accent) 88%, #000) !important;
+}
+
+/* ---------- 7. Quiet the decorative motion: nothing loops forever ---------- */
+.nx-app .au-aurora,
+.nx-app .au-scene,
+.nx-app .au-stars,
+.nx-app .sc-starfield {
+  display: none !important;
+}
+.nx-app .badge.live,
+.nx-app .sc-survey-head .badge.live {
+  animation: none !important;
+}
+
+/* ---------- 8. Survey page: a light card on top, not a dark stage ---------- */
+.nx-app .sc-stage {
+  background: var(--q-surface) !important;
+  background-image: none !important;
+  color: var(--q-text) !important;
+  box-shadow: var(--pro-card-shadow) !important;
+  border-radius: 16px !important;
+  animation: none !important;
+}
+.nx-app .sc-stage::after {
+  display: none !important;
+}
+.nx-app .sc-survey-head > .nx-head,
+.nx-app .sc-stage .sc-survey-head > .nx-head {
+  background: transparent !important;
+  color: var(--q-text) !important;
+}
+.nx-app .sc-survey-head .nx-head h1 {
+  color: var(--q-text) !important;
+}
+.nx-app .sc-survey-head .sc-autosave,
+.nx-app .sc-survey-head .nx-head-desc {
+  color: var(--pro-muted) !important;
+}
+.nx-app .sc-survey-head .nx-head-actions button.icon,
+.nx-app .sc-survey-head .nx-head-actions .btn:not(.primary),
+.nx-app .sc-survey-head .nx-head-actions select {
+  color: var(--q-text) !important;
+  border: 1px solid var(--pro-line) !important;
+  background: var(--q-surface) !important;
+}
+.nx-app .sc-survey-head .nx-head .nx-info {
+  color: var(--q-accent) !important;
+}
+.nx-app .sc-stage > .sc-linkbar,
+.nx-app .sc-stage > .sc-fwstrip {
+  border-top: 1px solid var(--pro-line-soft) !important;
+}
+.nx-app .sc-stage .sc-fwstrip .sc-fwstrip-stat {
+  border-left: 1px solid var(--pro-line-soft) !important;
+}
+.nx-app .sc-stage .sc-fwstrip-stat dd {
+  color: var(--q-text) !important;
+  background: none !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+.nx-app .sc-stage .sc-fwstrip-stat dt,
+.nx-app .sc-stage .sc-fwstrip-title {
+  color: var(--pro-muted) !important;
+}
+.nx-app .sc-linkbar .mono,
+.nx-app .sc-linkbar code {
+  background: color-mix(in srgb, var(--q-text) 4%, var(--q-surface)) !important;
+  border-color: var(--pro-line) !important;
+  color: var(--q-text) !important;
+}
+/* Tabs rail: calm active item. */
+.nx-app .sc-rail .nx-sticky-tabs button::before {
+  box-shadow: none !important;
+}
+/* Steps bar: done = green tick, now = blue ring. */
+.nx-app .au-steps button[aria-current='step'],
+.nx-app .au-steps button[aria-current='true'] {
+  box-shadow: 0 0 0 2px var(--q-accent) !important;
+  background: var(--q-surface) !important;
+  color: var(--q-accent) !important;
+}
+
+/* ---------- 9. Cards on layouts from the earlier rounds ---------- */
+.nx-app .sc-card,
+.nx-app .sc-spot,
+.nx-app .sc-co-profile,
+.nx-app .au-sd-kpis,
+.nx-app .au-sd-outcomes,
+.nx-app .au-sd-panel,
+.nx-app .au-sd-hero {
+  background: var(--q-surface) !important;
+  background-image: none !important;
+  box-shadow: var(--pro-card-shadow) !important;
+  border-radius: var(--pro-radius) !important;
+  color: var(--q-text);
+  animation: none;
+}
+.nx-app .sc-card::before,
+.nx-app .sc-spot::after,
+.nx-app .sc-co-hero::after,
+.nx-app .au-sd-hero::before,
+.nx-app .au-sd-hero::after {
+  display: none !important;
+}
+.nx-app .sc-card:hover {
+  box-shadow: var(--pro-card-shadow-hover) !important;
+}
+.nx-app .sc-co-profile {
+  padding: 22px 24px 24px;
+}
+.nx-app .sc-co-nums dd,
+.nx-app .sc-spot-text strong {
+  background: none !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: var(--q-text) !important;
+}
+.nx-app .sc-spot-fill {
+  filter: none !important;
+}
+.nx-app .sc-lane-dot,
+.nx-app .lane-live .sc-lane-dot::after {
+  box-shadow: none !important;
+  animation: none !important;
+}
+
+/* ---------- 10. Dashboard, Standard look (default): calm cards, ink numbers, quiet ring ---------- */
+.dash-pro .cc-head {
+  background: var(--q-surface) !important;
+  background-image: none !important;
+  box-shadow: var(--pro-card-shadow) !important;
+  border: 0 !important;
+  animation: none !important;
+}
+.dash-pro .cc-head::before,
+.dash-pro .cc-head::after {
+  display: none !important;
+}
+.dash-pro .cc-act {
+  background: var(--q-surface) !important;
+  background-image: none !important;
+  border: 1px solid var(--pro-line) !important;
+  box-shadow: none !important;
+  color: var(--q-text) !important;
+}
+.dash-pro .cc-act:hover {
+  border-color: color-mix(in srgb, var(--q-accent) 40%, transparent) !important;
+  box-shadow: var(--pro-card-shadow-hover) !important;
+}
+.dash-pro .cc-act-icon {
+  background: var(--pro-soft) !important;
+  background-image: none !important;
+  color: var(--q-accent) !important;
+  box-shadow: none !important;
+}
+.dash-pro .cc-act::before,
+.dash-pro .cc-act::after,
+.dash-pro .cc-new::after,
+.dash-pro .cc-metric::before,
+.dash-pro .cc-metric::after {
+  display: none !important;
+}
+.dash-pro .cc-band,
+.dash-pro .cc-panel {
+  background: var(--q-surface) !important;
+  background-image: none !important;
+  box-shadow: var(--pro-card-shadow) !important;
+  border: 0 !important;
+}
+.dash-pro .cc-band::before,
+.dash-pro .cc-band::after,
+.dash-pro .cc-panel::before,
+.dash-pro .cc-panel::after {
+  display: none !important;
+}
+.dash-pro .cc-metric-value {
+  background: none !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: var(--q-text) !important;
+  font-weight: 600;
+}
+.dash-pro .cc-metric-label i,
+.dash-pro .cc-metric-label::before {
+  background: var(--q-accent) !important;
+  box-shadow: none !important;
+}
+.dash-pro .cc-orbit {
+  background: color-mix(in srgb, var(--q-accent) 4%, var(--q-surface)) !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  border-radius: 16px;
+}
+.dash-pro .cc-orbit-ring {
+  display: none !important;
+}
+.dash-pro .cc-orbit-track {
+  stroke: color-mix(in srgb, var(--q-text) 9%, transparent) !important;
+}
+.dash-pro .cc-orbit-fill {
+  stroke: var(--q-accent) !important;
+  filter: none !important;
+}
+.dash-pro .cc-orbit-core,
+.dash-pro .cc-orbit-core b {
+  color: var(--q-text) !important;
+  background: none !important;
+  -webkit-text-fill-color: currentColor !important;
+  text-shadow: none !important;
+}
+.dash-pro .cc-orbit-core span,
+.dash-pro .cc-orbit-core em {
+  color: var(--pro-muted) !important;
+}
+.dash-pro .cc-look button[aria-pressed='true'] {
+  background: var(--q-accent) !important;
+  background-image: none !important;
+  color: var(--q-on-accent, #fff) !important;
+  box-shadow: none !important;
+}
+.dash-pro #dash-attention {
+  background: var(--q-surface) !important;
+  background-image: none !important;
+  box-shadow:
+    inset 3px 0 0 var(--q-warn),
+    var(--pro-card-shadow) !important;
+}
+.cc-look-dot.is-pro {
+  background: var(--q-accent);
+}
+
+/* Help card text stays readable. */
+.nx-app .au-help-text strong {
+  color: var(--q-text) !important;
+}
+.nx-app .au-help-text span {
+  color: var(--pro-muted) !important;
+}
+
+/* ---------- 11. Menu help card layout ---------- */
+.nx-app .au-nav-help {
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px !important;
+  border-radius: 12px !important;
+  text-decoration: none;
+}
+.nx-app .au-help-beacon {
+  position: static !important;
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 10px !important;
+  display: grid !important;
+  place-items: center;
+}
+.nx-app .au-help-text {
+  display: flex !important;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.nx-app .au-help-text strong {
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.nx-app .au-help-text span {
+  font-size: 12px;
+  line-height: 1.4;
+}
+.nx-app .au-help-go {
+  position: static !important;
+  color: var(--pro-muted);
+}
+
+/* ---------- 12. Tables: one clean style everywhere ---------- */
+.nx-app table.data {
+  width: 100%;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  margin-top: 0 !important;
+  font-variant-numeric: tabular-nums;
+}
+.nx-app table.data thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: color-mix(in srgb, var(--q-text) 3%, var(--q-surface)) !important;
+  color: var(--pro-muted) !important;
+  font-size: 12px !important;
+  font-weight: 600;
+  letter-spacing: 0.02em !important;
+  text-transform: none !important;
+  text-align: left;
+  white-space: nowrap;
+  padding: 11px 14px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--pro-line) !important;
+  vertical-align: middle;
+}
+.nx-app table.data thead th:first-child {
+  border-top-left-radius: 12px;
+}
+.nx-app table.data thead th:last-child {
+  border-top-right-radius: 12px;
+}
+.nx-app table.data tbody tr {
+  background: transparent !important;
+  animation: none !important;
+}
+.nx-app table.data tbody td {
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--pro-line-soft) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 12px 14px !important;
+  vertical-align: middle;
+  text-align: left;
+}
+.nx-app table.data tbody tr:last-child td {
+  border-bottom: 0 !important;
+}
+.nx-app table.data tbody tr:hover td {
+  background: color-mix(in srgb, var(--q-accent) 4%, var(--q-surface)) !important;
+  box-shadow: none !important;
+}
+.nx-app table.data th.num,
+.nx-app table.data td.num {
+  text-align: right !important;
+}
+/* The card around a table. */
+.nx-app .panel:has(> table.data),
+.nx-app .panel:has(> .table-wrap > table.data),
+.nx-app .panel:has(> .sc-table-scroll > table.data),
+.nx-app .panel.sc-table-wrap {
+  padding: 0 !important;
+  overflow: hidden;
+}
+.nx-app .panel:has(> table.data) > :is(h2, h3, h4, p, header, .row, .nx-card-head, .tt-bar, .sc-pager, .nx-pager),
+.nx-app .panel.sc-table-wrap > :is(h2, h3, h4, p, header, .row, .nx-card-head, .tt-bar, .sc-pager, .nx-pager) {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+.nx-app .sc-table-scroll,
+.nx-app .table-wrap {
+  overflow-x: auto;
+}
+
+/* Sortable headers. */
+.nx-app th.tt-sort {
+  padding: 0 !important;
+}
+.nx-app th.tt-sort > button {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 11px 14px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+.nx-app th.tt-sort.num > button {
+  justify-content: flex-end;
+}
+.nx-app th.tt-sort > button svg {
+  opacity: 0.35;
+  transition: opacity 0.15s;
+}
+.nx-app th.tt-sort > button:hover {
+  color: var(--q-text);
+}
+.nx-app th.tt-sort > button:hover svg,
+.nx-app th.tt-sort.is-sorted > button svg {
+  opacity: 1;
+  color: var(--q-accent);
+}
+.nx-app th.tt-sort.is-sorted > button {
+  color: var(--q-text);
+}
+.nx-app th.tt-sort > button:focus-visible {
+  outline: 2px solid var(--q-accent);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+.nx-app tr.tt-empty td {
+  text-align: center !important;
+  color: var(--pro-muted);
+  padding: 28px 14px !important;
+}
+
+/* Table toolbar: search, filters, calendar, count. */
+.tt-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 4px 0 12px;
+}
+.tt-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 300px;
+  min-width: 200px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: var(--q-surface);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--q-text) 14%, transparent);
+  color: var(--pro-muted, #667085);
+}
+.tt-search:focus-within {
+  box-shadow:
+    0 0 0 1px var(--q-accent),
+    0 0 0 4px color-mix(in srgb, var(--q-accent) 16%, transparent);
+}
+.nx-app .tt-search input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']) {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border: 0 !important;
+  box-shadow: none !important;
+  background-color: transparent !important;
+  padding: 0 !important;
+  outline: none;
+}
+.nx-app .tt-filter select {
+  height: 38px;
+  padding-right: 30px;
+}
+.tt-dates {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: var(--q-surface);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--q-text) 14%, transparent);
+  color: var(--pro-muted, #667085);
+}
+.nx-app .tt-dates input[type='date'] {
+  height: 30px;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 4px !important;
+  background: transparent !important;
+  color: var(--q-text);
+}
+.tt-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 0;
+  background: color-mix(in srgb, var(--q-text) 6%, transparent);
+  color: var(--q-text);
+  font-weight: 600;
+}
+.tt-count {
+  margin-left: auto;
+  color: var(--pro-muted, #667085);
+  font-size: 13px;
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .tt-search {
+    flex: 1 1 100%;
+  }
+  .tt-count {
+    margin-left: 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------------------
+ * 13. Graphs (Kunal 2027-01-01: "high quality graphs animations without impact on tool and server memory").
+ * CSS only, once on mount: the line draws in, its area rises, rings and bars grow. Nothing loops, nothing runs
+ * in JavaScript, and it all stops for reduced motion or the Motion off setting.
+ * ------------------------------------------------------------------------------------------------------- */
+@keyframes pro-draw {
+  from {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes pro-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pro-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pro-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes pro-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.nx-chart .nx-line {
+  animation: pro-draw 1.2s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 160ms);
+}
+.nx-chart .nx-area {
+  animation: pro-rise 0.9s ease-out both;
+  animation-delay: calc(300ms + var(--i, 0) * 160ms);
+}
+.nx-chart .nx-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pro-pop 0.18s ease-out both;
+}
+.nx-chart .nx-crosshair {
+  stroke: color-mix(in srgb, var(--q-text) 28%, transparent);
+  stroke-dasharray: 3 3;
+}
+.nx-chart .nx-grid {
+  stroke: color-mix(in srgb, var(--q-text) 8%, transparent);
+}
+.nx-chart .nx-axis {
+  fill: color-mix(in srgb, var(--q-text) 52%, transparent);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.nx-tooltip {
+  background: var(--q-surface, #fff);
+  color: var(--q-text);
+  border: 1px solid var(--pro-line, rgba(28, 36, 52, 0.1));
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(28, 36, 52, 0.14);
+  transition:
+    left 0.12s ease-out,
+    opacity 0.12s;
+}
+.nx-donut .nx-arc {
+  animation: pro-fade 0.6s ease-out both;
+  animation-delay: calc(var(--i, 0) * 120ms);
+  transition: stroke-width 0.15s;
+}
+.nx-sharebars .nx-grow {
+  display: block;
+  transform-origin: left center;
+  animation: pro-grow-x 0.9s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-chart .nx-line,
+  .nx-chart .nx-area,
+  .nx-chart .nx-dot,
+  .nx-donut .nx-arc,
+  .nx-sharebars .nx-grow {
+    animation: none;
+  }
+}
+[data-q-motion='off'] .nx-chart .nx-line,
+[data-q-motion='off'] .nx-chart .nx-area,
+[data-q-motion='off'] .nx-chart .nx-dot,
+[data-q-motion='off'] .nx-donut .nx-arc,
+[data-q-motion='off'] .nx-sharebars .nx-grow {
+  animation: none;
+}
+/* Rings sweep from zero to their real value (a from-only keyframe runs to the value set on the element). */
+@keyframes pro-sweep {
+  from {
+    stroke-dasharray: 0 999;
+  }
+}
+.au-ring .au-ring-fill,
+.cc-orbit .cc-orbit-fill {
+  animation: pro-sweep 1.3s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+.nx-donut .nx-arc {
+  animation: pro-sweep 1s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 140ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .au-ring .au-ring-fill,
+  .cc-orbit .cc-orbit-fill,
+  .nx-donut .nx-arc {
+    animation: none;
+  }
+}
+[data-q-motion='off'] .au-ring .au-ring-fill,
+[data-q-motion='off'] .cc-orbit .cc-orbit-fill,
+[data-q-motion='off'] .nx-donut .nx-arc {
+  animation: none;
+}
+
+/* ---------------------------------------------------------------------------------------------------------
+ * 14. "Your next step" card (dashboard, Standard look): one sentence, five stages, one big button, a 3D scene.
+ * ------------------------------------------------------------------------------------------------------- */
+.pro-next {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  align-items: center;
+  gap: 24px;
+  padding: 22px 26px;
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--q-accent) 12%, transparent), transparent 60%), var(--q-surface, #fff);
+  border: 1px solid var(--pro-line, rgba(28, 36, 52, 0.08));
+  box-shadow: var(--pro-card-shadow, 0 1px 2px rgba(28, 36, 52, 0.05), 0 8px 24px rgba(28, 36, 52, 0.06));
+  overflow: hidden;
+}
+.pro-next.is-loading {
+  min-height: 190px;
+}
+.pro-next-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--q-accent);
+}
+.pro-next h2 {
+  margin: 6px 0 4px;
+  font-size: 22px;
+  line-height: 1.25;
+  font-weight: 600;
+  color: var(--q-text);
+  letter-spacing: -0.01em;
+}
+.pro-next-name {
+  color: var(--q-accent);
+}
+.pro-next-note {
+  margin: 0 0 14px;
+  color: color-mix(in srgb, var(--q-text) 62%, transparent);
+  font-size: 14px;
+}
+.pro-next-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+}
+.pro-next-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px 5px 5px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  background: color-mix(in srgb, var(--q-text) 5%, transparent);
+  color: color-mix(in srgb, var(--q-text) 60%, transparent);
+}
+.pro-next-dot {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--q-surface, #fff);
+  color: color-mix(in srgb, var(--q-text) 55%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--q-text) 14%, transparent);
+}
+.pro-next-steps li.is-done {
+  background: color-mix(in srgb, #12a27a 12%, transparent);
+  color: #0c7a5c;
+}
+.pro-next-steps li.is-done .pro-next-dot {
+  background: #12a27a;
+  color: #fff;
+  box-shadow: none;
+}
+.pro-next-steps li.is-now {
+  background: color-mix(in srgb, var(--q-accent) 12%, transparent);
+  color: var(--q-accent);
+  font-weight: 600;
+}
+.pro-next-steps li.is-now .pro-next-dot {
+  background: var(--q-accent);
+  color: #fff;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--q-accent) 22%, transparent);
+}
+.pro-next-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.pro-next-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 12px;
+}
+.pro-next-more {
+  font-size: 14px;
+  font-weight: 500;
+}
+.pro-iso {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+@keyframes pro-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes pro-bar-up {
+  from {
+    transform: scaleY(0.2);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.pro-iso-float {
+  animation: pro-float 5s ease-in-out infinite;
+}
+.pro-iso-float.is-late {
+  animation-delay: -2.5s;
+}
+.pro-iso-bar {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: pro-bar-up 0.8s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  animation-delay: var(--d, 0s);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pro-iso-float,
+  .pro-iso-bar {
+    animation: none;
+  }
+}
+[data-q-motion='off'] .pro-iso-float,
+[data-q-motion='off'] .pro-iso-bar {
+  animation: none;
+}
+@media (max-width: 760px) {
+  .pro-next {
+    grid-template-columns: 1fr;
+    padding: 18px;
+  }
+  .pro-iso {
+    display: none;
+  }
+}
+
+/* Search boxes that draw their own frame: the input inside stays frameless (no box in a box). */
+.nx-app .sc-co-find input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+.nx-app .support-search-box input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+.nx-app .sc-search input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']) {
+  border: 0 !important;
+  box-shadow: none !important;
+  background-color: transparent !important;
+}

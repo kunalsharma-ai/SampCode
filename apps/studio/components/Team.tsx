@@ -12,6 +12,8 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { ErrorNote } from './Shell';
+import { useTable } from '@/lib/useTable';
+import { NoMatchRow, SortTh, TableToolbar } from '@/components/table/TableTools';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { InfoTip } from '@/components/neon/InfoTip';
 import { surveyStatusClass, surveyStatusLabel } from '@/lib/surveyStatus';
@@ -515,27 +517,64 @@ export function Team() {
     }
   };
 
+  // Kunal 2027-01-01: sort, search and filter the members list (on the page; no server work).
+  const table = useTable(members, {
+    columns: [
+      { key: 'name', sort: (m) => m.name },
+      { key: 'email', sort: (m) => m.email },
+      { key: 'role', sort: (m) => PICK_LABEL[pickOf(m)] },
+      { key: 'period', sort: (m) => m.accessExpiresAt ?? null },
+      { key: 'status', sort: (m) => (m.disabledAt ? 'Disabled' : 'Active') },
+    ],
+    search: (m) => [m.name, m.email],
+    date: (m) => m.createdAt,
+    filters: [
+      { key: 'role', label: 'Roles', value: (m) => PICK_LABEL[pickOf(m)] },
+      {
+        key: 'status',
+        label: 'Statuses',
+        value: (m) => (m.disabledAt ? 'disabled' : 'active'),
+        options: [
+          ['active', 'Active'],
+          ['disabled', 'Disabled'],
+        ],
+      },
+    ],
+  });
+
   return (
     <section className="panel stack wide" data-testid="team">
       <h2>
         Users and permissions
         <InfoTip k="section.team" />
       </h2>
+      <TableToolbar t={table} label="members" placeholder="Search name or email" dateLabel="Added" />
       <div className="sc-team-scroll">
         <table className="data">
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Email</th>
-              <th>Role</th>
+              <SortTh t={table} k="name">
+                Name
+              </SortTh>
+              <SortTh t={table} k="email">
+                Email
+              </SortTh>
+              <SortTh t={table} k="role">
+                Role
+              </SortTh>
               <th>Survey access</th>
               <th>Permissions</th>
-              <th>Access period</th>
-              <th>Status</th>
+              <SortTh t={table} k="period">
+                Access period
+              </SortTh>
+              <SortTh t={table} k="status">
+                Status
+              </SortTh>
             </tr>
           </thead>
           <tbody>
-            {members.map((m) => {
+            <NoMatchRow t={table} colSpan={7} />
+            {table.shown.map((m) => {
               const self = m.id === me?.id;
               const open = editing?.id === m.id ? editing : null;
               return (

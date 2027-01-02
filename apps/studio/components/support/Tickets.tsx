@@ -6,6 +6,8 @@
 import { Fragment, useEffect, useState } from 'react';
 import { ChevronDown, Mail, Paperclip, RotateCcw, Send } from 'lucide-react';
 import { PRIORITY_LABEL, type TicketView } from './TicketForm';
+import { useTable } from '@/lib/useTable';
+import { NoMatchRow, SortTh, TableToolbar } from '@/components/table/TableTools';
 
 export const TICKET_STATUS: Record<TicketView['status'], { label: string; cls: string }> = {
   OPEN: { label: 'Open', cls: 'warn' },
@@ -108,22 +110,66 @@ export function TicketList({
   onResend?: (t: InboxTicket) => void;
 }) {
   const [open, setOpen] = useState<string | null>(openId ?? null);
+  // Kunal 2027-01-01: sort, search, filter and pick dates on every ticket list (on the page; no server work).
+  const table = useTable(tickets, {
+    columns: [
+      { key: 'number', sort: (t) => t.number },
+      { key: 'subject', sort: (t) => t.subject },
+      { key: 'from', sort: (t) => t.member ?? null },
+      { key: 'priority', sort: (t) => Object.keys(PRIORITY_LABEL).indexOf(t.priority) },
+      { key: 'status', sort: (t) => Object.keys(TICKET_STATUS).indexOf(t.status) },
+      { key: 'raised', sort: (t) => t.createdAt },
+    ],
+    search: (t) => [t.number, t.subject, t.member, t.organization, t.email],
+    date: (t) => t.createdAt,
+    filters: [
+      {
+        key: 'status',
+        label: 'Statuses',
+        value: (t) => t.status,
+        options: (Object.keys(TICKET_STATUS) as TicketView['status'][]).map((s) => [s, TICKET_STATUS[s].label] as [string, string]),
+      },
+      {
+        key: 'priority',
+        label: 'Priorities',
+        value: (t) => t.priority,
+        options: Object.entries(PRIORITY_LABEL).map(([k, v]) => [k, String(v)] as [string, string]),
+      },
+    ],
+    initialSort: { key: 'raised', dir: 'desc' },
+  });
   return (
     <div className="support-table-wrap">
+      <TableToolbar t={table} label="tickets" placeholder="Search ticket, subject or person" dateLabel="Raised" />
       <table className="data support-tickets" data-testid={inbox ? 'inbox-tickets' : 'my-tickets'}>
         <thead>
           <tr>
-            <th>Ticket</th>
-            <th>Subject</th>
-            {inbox ? <th>From</th> : null}
-            <th>Priority</th>
-            <th>Status</th>
-            <th>Raised</th>
+            <SortTh t={table} k="number">
+              Ticket
+            </SortTh>
+            <SortTh t={table} k="subject">
+              Subject
+            </SortTh>
+            {inbox ? (
+              <SortTh t={table} k="from">
+                From
+              </SortTh>
+            ) : null}
+            <SortTh t={table} k="priority">
+              Priority
+            </SortTh>
+            <SortTh t={table} k="status">
+              Status
+            </SortTh>
+            <SortTh t={table} k="raised">
+              Raised
+            </SortTh>
             <th aria-label="Details" />
           </tr>
         </thead>
         <tbody>
-          {tickets.map((t) => {
+          <NoMatchRow t={table} colSpan={inbox ? 7 : 6} />
+          {table.shown.map((t) => {
             const st = TICKET_STATUS[t.status];
             const isOpen = open === t.id;
             return (

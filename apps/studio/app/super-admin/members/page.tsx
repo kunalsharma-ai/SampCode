@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { ErrorNote } from '@/components/Shell';
 import { SuperAdminFrame, ago } from '@/components/super-admin/SuperAdminFrame';
+import { useTable } from '@/lib/useTable';
+import { NoMatchRow, SortTh, TableToolbar } from '@/components/table/TableTools';
 
 interface Row {
   id: string;
@@ -30,6 +32,30 @@ export default function MembersPage() {
     return () => clearTimeout(t);
   }, [load]);
   const patch = (id: string, body: Record<string, unknown>) => api(`/super/users/${id}`, { method: 'PATCH', body }).then(load, setError);
+  // Kunal 2027-01-01: sort by heading, organization/role/status filters and last-active dates (search stays on the server).
+  const table = useTable(rows, {
+    columns: [
+      { key: 'name', sort: (u) => u.name },
+      { key: 'org', sort: (u) => u.tenant.name },
+      { key: 'role', sort: (u) => u.role },
+      { key: 'active', sort: (u) => u.lastSeenAt },
+      { key: 'status', sort: (u) => (u.disabledAt ? 'disabled' : 'active') },
+    ],
+    date: (u) => u.lastSeenAt,
+    filters: [
+      { key: 'org', label: 'Organizations', value: (u) => u.tenant.name },
+      { key: 'role', label: 'Roles', value: (u) => u.role },
+      {
+        key: 'status',
+        label: 'Statuses',
+        value: (u) => (u.disabledAt ? 'disabled' : 'active'),
+        options: [
+          ['active', 'Active'],
+          ['disabled', 'Disabled'],
+        ],
+      },
+    ],
+  });
 
   return (
     <SuperAdminFrame
@@ -48,19 +74,31 @@ export default function MembersPage() {
           style={{ width: '100%', maxWidth: 420 }}
         />
         <div className="scroll-x" style={{ marginTop: 12 }}>
+          <TableToolbar t={table} label="members" dateLabel="Last active" />
           <table className="data small" data-testid="members-table">
             <thead>
               <tr>
-                <th>Member</th>
-                <th>Organization</th>
-                <th>Role</th>
-                <th>Last active</th>
+                <SortTh t={table} k="name">
+                  Member
+                </SortTh>
+                <SortTh t={table} k="org">
+                  Organization
+                </SortTh>
+                <SortTh t={table} k="role">
+                  Role
+                </SortTh>
+                <SortTh t={table} k="active">
+                  Last active
+                </SortTh>
                 <th>Mobile app</th>
-                <th>Status</th>
+                <SortTh t={table} k="status">
+                  Status
+                </SortTh>
               </tr>
             </thead>
             <tbody>
-              {rows?.map((u) => {
+              <NoMatchRow t={table} colSpan={6} />
+              {table.shown.map((u) => {
                 const off =
                   (u.featureOverrides.web ? Object.keys(u.featureOverrides.web).length : 0) +
                   (u.featureOverrides.mobile ? Object.keys(u.featureOverrides.mobile).length : 0);

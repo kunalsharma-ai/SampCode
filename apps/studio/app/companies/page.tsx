@@ -11,6 +11,8 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, Briefcase, Building2, Check, LayoutList, Mail, MapPin, Phone, Search, Table2, UserRound, Users } from 'lucide-react';
 import { useViewChoice } from '@/lib/viewChoice';
+import { useTable } from '@/lib/useTable';
+import { NoMatchRow, SortTh, TableToolbar } from '@/components/table/TableTools';
 import { surveyStatusLabel } from '@/lib/surveyStatus';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
@@ -139,6 +141,33 @@ export default function CompaniesPage() {
     ? shown.filter((c) => [c.name, c.contactName, c.email, c.country, c.code].some((v) => v?.toLowerCase().includes(needle)))
     : shown;
   const selected = roster.find((c) => c.id === pick) ?? roster[0] ?? null;
+  // Kunal 2027-01-01: the table view sorts by any column, searches and filters (rows already loaded, no server work).
+  const table = useTable(shown, {
+    columns: [
+      { key: 'name', sort: (c) => c.name },
+      { key: 'contact', sort: (c) => c.contactName },
+      { key: 'email', sort: (c) => c.email },
+      { key: 'phone', sort: (c) => c.phone },
+      { key: 'country', sort: (c) => c.country },
+      { key: 'code', sort: (c) => (isVendorKind(c.kind) ? c.code : null) },
+      { key: 'links', sort: (c) => (isVendorKind(c.kind) ? Object.keys(c.staticUrls ?? {}).length : null) },
+      { key: 'type', sort: (c) => c.kind },
+    ],
+    search: (c) => [c.name, c.contactName, c.email, c.phone, c.country, c.code],
+    filters: [
+      { key: 'country', label: 'Countries', value: (c) => c.country },
+      {
+        key: 'complete',
+        label: 'Vendor details',
+        value: (c) => (isVendorKind(c.kind) ? (vendorCompanyGaps(c).length ? 'incomplete' : 'complete') : null),
+        options: [
+          ['complete', 'Complete vendors'],
+          ['incomplete', 'Incomplete vendors'],
+        ],
+      },
+    ],
+    initialSort: { key: 'name', dir: 'asc' },
+  });
 
   const remove = async (c: Company) => {
     if (
@@ -255,70 +284,90 @@ export default function CompaniesPage() {
                 {canEdit ? ' Press “+ Add company” to add the first one.' : ''}
               </p>
             ) : (
-              <div className="sc-table-scroll">
-                <table className="data">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Contact</th>
-                      <th>Email</th>
-                      <th>Phone</th>
-                      <th>Country</th>
-                      <th>Vendor ID</th>
-                      <th>Redirect end links</th>
-                      <th>Type</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {shown.map((c) => (
-                      <tr key={c.id} data-testid={`company-${c.name}`}>
-                        <td>
-                          <span className="au-company-name">
-                            {c.logo ? <img className="au-company-logo-sm" src={c.logo} alt="" /> : null}
-                            <Link
-                              href={`/companies/${c.id}`}
-                              className="au-company-link"
-                              data-testid={`company-open-${c.name}`}
-                              title={`Open ${c.name}'s dashboard`}
-                            >
-                              <strong>{c.name}</strong>
-                            </Link>
-                          </span>
-                        </td>
-                        <td>{c.contactName ?? '—'}</td>
-                        <td>{c.email ?? '—'}</td>
-                        <td>{c.phone ?? '—'}</td>
-                        <td>{c.country ?? '—'}</td>
-                        <td className="mono">{isVendorKind(c.kind) ? c.code : '—'}</td>
-                        <td className="small">
-                          {isVendorKind(c.kind) ? `${Object.keys(c.staticUrls ?? {}).length} of ${STATUSES.length} set` : '—'}
-                          {isVendorKind(c.kind) ? <VendorCompleteness company={c} /> : null}
-                        </td>
-                        <td>
-                          <KindTags kind={c.kind} />
-                        </td>
-                        <td>
-                          {canEdit || canDelete ? (
-                            <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-                              {canEdit ? (
-                                <button className="link" onClick={() => setEditing(c)} aria-label={`Edit ${c.name}`}>
-                                  Edit
-                                </button>
-                              ) : null}
-                              {canDelete ? (
-                                <button className="link danger" onClick={() => void remove(c)} aria-label={`Remove ${c.name}`}>
-                                  Remove
-                                </button>
-                              ) : null}
-                            </span>
-                          ) : null}
-                        </td>
+              <>
+                <TableToolbar t={table} label="companies" placeholder="Search name, contact, email, vendor ID" />
+                <div className="sc-table-scroll">
+                  <table className="data">
+                    <thead>
+                      <tr>
+                        <SortTh t={table} k="name">
+                          Name
+                        </SortTh>
+                        <SortTh t={table} k="contact">
+                          Contact
+                        </SortTh>
+                        <SortTh t={table} k="email">
+                          Email
+                        </SortTh>
+                        <SortTh t={table} k="phone">
+                          Phone
+                        </SortTh>
+                        <SortTh t={table} k="country">
+                          Country
+                        </SortTh>
+                        <SortTh t={table} k="code">
+                          Vendor ID
+                        </SortTh>
+                        <SortTh t={table} k="links">
+                          Redirect end links
+                        </SortTh>
+                        <SortTh t={table} k="type">
+                          Type
+                        </SortTh>
+                        <th />
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      <NoMatchRow t={table} colSpan={9} />
+                      {table.shown.map((c) => (
+                        <tr key={c.id} data-testid={`company-${c.name}`}>
+                          <td>
+                            <span className="au-company-name">
+                              {c.logo ? <img className="au-company-logo-sm" src={c.logo} alt="" /> : null}
+                              <Link
+                                href={`/companies/${c.id}`}
+                                className="au-company-link"
+                                data-testid={`company-open-${c.name}`}
+                                title={`Open ${c.name}'s dashboard`}
+                              >
+                                <strong>{c.name}</strong>
+                              </Link>
+                            </span>
+                          </td>
+                          <td>{c.contactName ?? '—'}</td>
+                          <td>{c.email ?? '—'}</td>
+                          <td>{c.phone ?? '—'}</td>
+                          <td>{c.country ?? '—'}</td>
+                          <td className="mono">{isVendorKind(c.kind) ? c.code : '—'}</td>
+                          <td className="small">
+                            {isVendorKind(c.kind) ? `${Object.keys(c.staticUrls ?? {}).length} of ${STATUSES.length} set` : '—'}
+                            {isVendorKind(c.kind) ? <VendorCompleteness company={c} /> : null}
+                          </td>
+                          <td>
+                            <KindTags kind={c.kind} />
+                          </td>
+                          <td>
+                            {canEdit || canDelete ? (
+                              <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                                {canEdit ? (
+                                  <button className="link" onClick={() => setEditing(c)} aria-label={`Edit ${c.name}`}>
+                                    Edit
+                                  </button>
+                                ) : null}
+                                {canDelete ? (
+                                  <button className="link danger" onClick={() => void remove(c)} aria-label={`Remove ${c.name}`}>
+                                    Remove
+                                  </button>
+                                ) : null}
+                              </span>
+                            ) : null}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </section>
         </>

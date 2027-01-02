@@ -18,6 +18,8 @@ import { ErrorNote, Shell } from '@/components/Shell';
 import { PageHeader } from '@/components/neon/PageHeader';
 import { SettingsNav } from '@/components/SettingsNav';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
+import { useTable } from '@/lib/useTable';
+import { NoMatchRow, SortTh, TableToolbar } from '@/components/table/TableTools';
 
 type Status = 'connected' | 'untested' | 'failed' | 'incomplete' | 'off';
 
@@ -778,54 +780,99 @@ export default function EmailSettingsPage() {
                 <RotateCcw size={13} aria-hidden="true" /> Refresh
               </button>
             </div>
-            <table className="data small">
-              <thead>
-                <tr>
-                  <th>When</th>
-                  <th>Email</th>
-                  <th>To</th>
-                  <th>Status</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {messages.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="muted">
-                      No emails yet.
-                    </td>
-                  </tr>
-                ) : null}
-                {messages.map((m) => (
-                  <tr key={m.id}>
-                    <td style={{ whiteSpace: 'nowrap' }}>{new Date(m.createdAt).toLocaleString()}</td>
-                    <td>
-                      {label(m.event)}
-                      <div className="muted">{m.subject}</div>
-                    </td>
-                    <td className="mono" style={{ wordBreak: 'break-all' }}>
-                      {m.toEmail}
-                    </td>
-                    <td>
-                      <span className={m.state === 'SENT' ? 'badge good' : m.state === 'FAILED' ? 'badge bad' : 'badge warn'}>
-                        {m.state === 'SENT' ? 'Sent' : m.state === 'FAILED' ? 'Failed' : m.attempts ? 'Retrying' : 'Queued'}
-                      </span>
-                      {m.lastError ? <div className="error-text">{m.lastError}</div> : null}
-                    </td>
-                    <td>
-                      {m.state === 'FAILED' && m.event !== 'test' ? (
-                        <button className="link small" disabled={busy} onClick={() => void resend(m.id)}>
-                          Send again
-                        </button>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <DeliveryLog messages={messages} label={label} busy={busy} onResend={(id) => void resend(id)} />
           </section>
         </div>
       )}
     </Shell>
+  );
+}
+
+/** Kunal 2027-01-01: the delivery log sorts by heading and filters by status, email type and date. */
+function DeliveryLog({
+  messages,
+  label,
+  busy,
+  onResend,
+}: {
+  messages: Message[];
+  label: (e: string) => string;
+  busy: boolean;
+  onResend: (id: string) => void;
+}) {
+  const stateLabel = (m: Message) => (m.state === 'SENT' ? 'Sent' : m.state === 'FAILED' ? 'Failed' : m.attempts ? 'Retrying' : 'Queued');
+  const table = useTable(messages, {
+    columns: [
+      { key: 'when', sort: (m) => m.createdAt },
+      { key: 'email', sort: (m) => label(m.event) },
+      { key: 'to', sort: (m) => m.toEmail },
+      { key: 'status', sort: (m) => stateLabel(m) },
+    ],
+    search: (m) => [m.toEmail, m.subject, label(m.event)],
+    date: (m) => m.createdAt,
+    filters: [
+      { key: 'status', label: 'Statuses', value: (m) => stateLabel(m) },
+      { key: 'email', label: 'Email types', value: (m) => label(m.event) },
+    ],
+    initialSort: { key: 'when', dir: 'desc' },
+  });
+  return (
+    <>
+      {messages.length ? <TableToolbar t={table} label="emails" placeholder="Search recipient or subject" dateLabel="Sent" /> : null}
+      <table className="data small">
+        <thead>
+          <tr>
+            <SortTh t={table} k="when">
+              When
+            </SortTh>
+            <SortTh t={table} k="email">
+              Email
+            </SortTh>
+            <SortTh t={table} k="to">
+              To
+            </SortTh>
+            <SortTh t={table} k="status">
+              Status
+            </SortTh>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {messages.length === 0 ? (
+            <tr>
+              <td colSpan={5} className="muted">
+                No emails yet.
+              </td>
+            </tr>
+          ) : null}
+          <NoMatchRow t={table} colSpan={5} />
+          {table.shown.map((m) => (
+            <tr key={m.id}>
+              <td style={{ whiteSpace: 'nowrap' }}>{new Date(m.createdAt).toLocaleString()}</td>
+              <td>
+                {label(m.event)}
+                <div className="muted">{m.subject}</div>
+              </td>
+              <td className="mono" style={{ wordBreak: 'break-all' }}>
+                {m.toEmail}
+              </td>
+              <td>
+                <span className={m.state === 'SENT' ? 'badge good' : m.state === 'FAILED' ? 'badge bad' : 'badge warn'}>
+                  {stateLabel(m)}
+                </span>
+                {m.lastError ? <div className="error-text">{m.lastError}</div> : null}
+              </td>
+              <td>
+                {m.state === 'FAILED' && m.event !== 'test' ? (
+                  <button className="link small" disabled={busy} onClick={() => onResend(m.id)}>
+                    Send again
+                  </button>
+                ) : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   );
 }
