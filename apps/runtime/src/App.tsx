@@ -21,6 +21,9 @@ import {
   SurveySide,
   answersToSubmit,
   defaultThemeCss,
+  AutoAdvanceNote,
+  readyToAutoAdvance,
+  useAutoAdvance,
   focusSteps,
   isOneAtATime,
   pendingMedia,
@@ -48,6 +51,8 @@ interface Look {
     start?: string;
     next: string;
     back: string;
+    autoAdvancing?: string;
+    stayHere?: string;
     saving: string;
     language: string;
     fixErrors: string;
@@ -211,6 +216,14 @@ export function App() {
   const [fatal, setFatal] = useState<string | null>(null);
   /** One-question-at-a-time layouts: the question of the page on screen. */
   const [step, setStep] = useState(0);
+  /** A page is being saved: blocks a second save (auto-advance and Next at the same time). */
+  const saving = useRef(false);
+  const submitRef = useRef<() => void>(() => undefined);
+  const autoAdvance = useAutoAdvance(
+    view?.state === 'in_progress' ? view.look.experience?.autoAdvance : undefined,
+    () => submitRef.current(),
+    view?.state === 'in_progress' ? `${view.page.id}:${step}` : 'none',
+  );
   /** The respondent pressed Start on the welcome page (kept when the language changes). */
   const [started, setStarted] = useState(false);
 
@@ -329,12 +342,19 @@ export function App() {
   }, [show, enter]);
 
   const onChange = (id: string, v: AnswerValue) => {
-    setAnswers((a) => ({ ...a, [id]: v }));
+    const next = { ...answers, [id]: v };
+    setAnswers(next);
     setErrors((e) => ({ ...e, [id]: undefined }));
+    if (view?.state === 'in_progress' && !busy)
+      autoAdvance.request(
+        readyToAutoAdvance(view.page.questions, next, view.context, id, isOneAtATime(view.look.theme) ? step : undefined) &&
+          pendingMedia(view.page.questions, next, view.context, played).length === 0,
+      );
   };
 
   const submit = async () => {
-    if (!token || view?.state !== 'in_progress') return;
+    if (!token || view?.state !== 'in_progress' || saving.current) return;
+    autoAdvance.cancel();
     // One question at a time: go to the next question of the page first; the page is sent at its end.
     if (isOneAtATime(view.look.theme)) {
       const steps = focusSteps(view.page.questions, answers, view.context);
@@ -350,6 +370,7 @@ export function App() {
       }
     }
     setBusy(true);
+    saving.current = true;
     try {
       const payload = answersToSubmit(view.page.questions, answers, view.context);
       const { status, data } = await api<State & { errors?: Array<{ questionId: string; message: string }>; message?: string }>(
@@ -377,9 +398,12 @@ export function App() {
     } catch {
       setFatal('We could not save your answers. Please check your connection and try again.');
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   };
+
+  submitRef.current = () => void submit();
 
   const switchLanguage = async (language: string) => {
     if (!token) return;
@@ -399,6 +423,7 @@ export function App() {
 
   const back = async () => {
     if (!token) return;
+    autoAdvance.cancel();
     if (step > 0 && view?.state === 'in_progress' && isOneAtATime(view.look.theme)) {
       setStep(step - 1);
       return;
@@ -574,6 +599,7 @@ export function App() {
             <form
               className="zx-card"
               {...signals.handlers}
+              onKeyDownCapture={autoAdvance.onKeyDown}
               tabIndex={-1}
               onSubmit={(e) => {
                 e.preventDefault();
@@ -617,6 +643,15 @@ export function App() {
               />
               <Honeypot inputRef={signals.honeypot} />
               {waiting ? <p className="zx-media-wait">{view.look.ui.playToEnd}</p> : null}
+              {view.look.experience?.autoAdvance?.enabled ? (
+                <AutoAdvanceNote
+                  pending={autoAdvance.pending}
+                  delayMs={autoAdvance.delayMs}
+                  text={view.look.ui.autoAdvancing ?? 'Moving on to the next question…'}
+                  stay={view.look.ui.stayHere ?? 'Stay here'}
+                  onStay={autoAdvance.cancel}
+                />
+              ) : null}
               <div className="zx-actions">
                 {(view.survey.allowBack && !view.isFirstPage) || (isOneAtATime(view.look.theme) && step > 0) ? (
                   <button type="button" className="zx-button zx-secondary" onClick={() => void back()} disabled={busy}>

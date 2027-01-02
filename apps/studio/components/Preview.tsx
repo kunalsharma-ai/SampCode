@@ -22,6 +22,9 @@ import {
   type SystemMessages,
 } from '@zapx/logic-engine';
 import {
+  AutoAdvanceNote,
+  readyToAutoAdvance,
+  useAutoAdvance,
   ExperienceProvider,
   SurveyEndPage,
   SurveyFooter,
@@ -207,6 +210,12 @@ export function Preview({
   };
 
   const page = pageIndex >= 0 ? def.pages[pageIndex] : undefined;
+  const nextRef = useRef<() => void>(() => undefined);
+  const autoAdvance = useAutoAdvance(
+    presentation.experience?.autoAdvance,
+    () => nextRef.current(),
+    `${pageIndex}:${step}:${outcome ?? ''}`,
+  );
   const questions = useMemo(
     () => (page ? page.questions.map((q) => renderQuestion(q, def, answers, seed)).filter((q) => !hasNoOptions(q)) : []),
     [page, def, answers, seed],
@@ -219,6 +228,7 @@ export function Preview({
 
   const next = () => {
     if (!page) return;
+    autoAdvance.cancel();
     const submitted = answersToSubmit(questions, pageAnswers, answers);
     const r = validatePage(def, page, answers, submitted, msg);
     const steps = oneAtATime ? focusSteps(questions, pageAnswers, answers) : [];
@@ -252,6 +262,7 @@ export function Preview({
     }
     setPageIndex(n);
   };
+  nextRef.current = next;
 
   const languages = [
     { tag: sourceDef.language, name: presentation.sourceLanguageName ?? sourceDef.language },
@@ -312,6 +323,7 @@ export function Preview({
             <form
               className="zx-card"
               key={`${page.id}-${language}`}
+              onKeyDownCapture={autoAdvance.onKeyDown}
               onSubmit={(e) => {
                 e.preventDefault();
                 next();
@@ -337,7 +349,11 @@ export function Preview({
                 answers={pageAnswers}
                 context={answers}
                 errors={errors}
-                onChange={(id: string, v: AnswerValue) => setPageAnswers((a) => ({ ...a, [id]: v }))}
+                onChange={(id: string, v: AnswerValue) => {
+                  const nextAnswers = { ...pageAnswers, [id]: v };
+                  setPageAnswers(nextAnswers);
+                  autoAdvance.request(readyToAutoAdvance(questions, nextAnswers, answers, id, oneAtATime ? step : undefined));
+                }}
                 onMediaPlayed={(id) => setPlayed((p) => new Set(p).add(id))}
                 readAloud={presentation.readAloud}
                 language={def.language}
@@ -351,9 +367,25 @@ export function Preview({
               {pendingMedia(questions, pageAnswers, answers, played).length ? (
                 <p className="zx-media-wait">{msg.playToEnd} (Preview: you can continue without playing it.)</p>
               ) : null}
+              {presentation.experience?.autoAdvance?.enabled ? (
+                <AutoAdvanceNote
+                  pending={autoAdvance.pending}
+                  delayMs={autoAdvance.delayMs}
+                  text={msg.autoAdvancing}
+                  stay={msg.stayHere}
+                  onStay={autoAdvance.cancel}
+                />
+              ) : null}
               <div className="zx-actions">
                 {oneAtATime && step > 0 ? (
-                  <button type="button" className="zx-button zx-secondary" onClick={() => setStep(step - 1)}>
+                  <button
+                    type="button"
+                    className="zx-button zx-secondary"
+                    onClick={() => {
+                      autoAdvance.cancel();
+                      setStep(step - 1);
+                    }}
+                  >
                     {msg.back}
                   </button>
                 ) : (

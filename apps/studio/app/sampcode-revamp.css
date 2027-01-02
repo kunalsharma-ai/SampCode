@@ -1564,6 +1564,10 @@ label.field {
   gap: 10px;
   min-width: 0;
 }
+.sc-brand-group textarea {
+  font-family: inherit;
+  font-size: 0.875rem;
+}
 .sc-brand-group legend {
   font-weight: 700;
   font-size: 0.9rem;

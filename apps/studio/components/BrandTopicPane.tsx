@@ -8,6 +8,7 @@
 import { Check } from 'lucide-react';
 import { SurveyIcon } from '@zapx/survey-renderer';
 import {
+  AUTO_ADVANCE_DELAYS,
   PANEL_BRANDS,
   PANEL_IDS,
   SURVEY_TOPICS,
@@ -196,6 +197,40 @@ export function BrandTopicPane({
             onChange={(ev) => set({ privacyNote: ev.target.value || undefined })}
           />
         </label>
+      </fieldset>
+      <fieldset className="sc-brand-group" disabled={readOnly}>
+        <legend>{brand ? '5' : '4'}. Moving on without Next</legend>
+        <label className="sc-toggle-row">
+          <input
+            type="checkbox"
+            checked={e.autoAdvance.enabled}
+            onChange={(ev) => set({ autoAdvance: { ...e.autoAdvance, enabled: ev.target.checked } })}
+            data-testid="auto-advance-toggle"
+          />
+          <span>
+            Go to the next question as soon as an answer is picked
+            <span className="muted small">
+              Only for single choice, rating and NPS questions, and only when the answer is complete. Multiple choice, grids, ranking and
+              text questions always keep the Next button. Answers are saved before moving on.
+            </span>
+          </span>
+        </label>
+        {e.autoAdvance.enabled ? (
+          <label className="field" style={{ width: 220 }}>
+            Pause before moving on
+            <select
+              value={e.autoAdvance.delayMs}
+              onChange={(ev) => set({ autoAdvance: { ...e.autoAdvance, delayMs: Number(ev.target.value) } })}
+              data-testid="auto-advance-delay"
+            >
+              {AUTO_ADVANCE_DELAYS.map((ms) => (
+                <option key={ms} value={ms}>
+                  {ms / 1000} {ms === 1000 ? 'second' : 'seconds'}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
       </fieldset>
     </section>
   );
