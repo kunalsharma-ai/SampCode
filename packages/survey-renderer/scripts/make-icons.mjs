@@ -49,4 +49,4 @@ writeFileSync(
     `// Each value is the inner SVG of a 24 x 24 icon drawn with stroke="currentColor".\n` +
     `export const ICON_SHAPES: Record<string, string> = {\n${body}\n};\n`,
 );
-console.log(`Wrote ${Object.keys(out).length} icons`);
+process.stdout.write(`Wrote ${Object.keys(out).length} icons\n`);
