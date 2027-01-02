@@ -20,6 +20,7 @@ release. SampCode (called ZAPX until 2026-11-06) has no version numbers or git t
 
 ### Security
 
+- The images are built on Node.js 26.15.1, nginx 1.31.11, MongoDB 8.0.40 and Alpine 3.22.8, as exact versions.
 - Updated `minimatch` (code checks), and `ws`, `terser` and `react-native-svg` in the mobile app. What is left, and why, is in
   [security.md](../security.md#accepted-exceptions).
 

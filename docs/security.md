@@ -25,6 +25,10 @@ zod was upgraded to 4 in Milestone 20, which closed GHSA-mrhx-c7xc-m3w5.
 Floors for transitive packages (`postcss`, `sharp`, `path-to-regexp`, `multer`, `uuid`, `unzipper`, `minimatch`) are set as overrides
 in `pnpm-workspace.yaml`.
 
+The images name exact versions, so a build never reuses an older copy of a base image, and Dependabot proposes the next one. At
+least these are needed: Node.js 26.15.1 (CVE-2026-143945, critical), nginx 1.31.11 and MongoDB 8.0.40, each with several fixes of
+December 2026.
+
 ## Secrets
 
 - Never in code or in the repository. Locally `.env` (git-ignored); on AWS Secrets Manager.
