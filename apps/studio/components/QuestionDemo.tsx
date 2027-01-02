@@ -5,10 +5,17 @@
  * a sample question of that type; nothing is saved. The same pop-up previews a question already in
  * the survey ("Preview").
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Eye, X } from 'lucide-react';
-import { catalogTypeOf, parseSurveyDefinition, type SurveyDefinition } from '@zapx/survey-schema';
+import {
+  catalogTypeOf,
+  defaultPresentation,
+  parseSurveyDefinition,
+  type Presentation,
+  type SurveyDefinition,
+  type Theme,
+} from '@zapx/survey-schema';
 import { Preview } from './Preview';
 import { buildFromLibrary, MORE_TYPES, newTypeHelp, type NewTypeKey } from './QuestionLibrary';
 import { InfoTip } from './neon/InfoTip';
@@ -51,12 +58,21 @@ export function DemoDialog({
   problem,
   note,
   onClose,
+  presentation,
+  endButton = false,
+  children,
 }: {
   title: string;
   def: SurveyDefinition | null;
   problem?: string | null;
   note?: string;
   onClose: () => void;
+  /** The survey's design (theme), for a survey preview. */
+  presentation?: Presentation;
+  /** Show the preview's "End survey" button. */
+  endButton?: boolean;
+  /** Extra controls between the note and the preview (the survey / question switch). */
+  children?: ReactNode;
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -76,8 +92,18 @@ export function DemoDialog({
         <p className="muted small" style={{ margin: 0 }}>
           {note ?? 'Try it as a respondent would. This is a live demo: answers are checked but nothing is saved.'}
         </p>
+        {children}
         {def ? (
-          <Preview key={JSON.stringify(def).length} def={def} compact devices={false} restartButton={false} mediaUrl={demoMediaUrl} />
+          <Preview
+            key={JSON.stringify(def).length}
+            def={def}
+            presentation={presentation}
+            compact
+            devices={false}
+            restartButton={false}
+            endButton={endButton}
+            mediaUrl={demoMediaUrl}
+          />
         ) : (
           <p className="error-text">{problem ?? 'No demo for this type.'}</p>
         )}
@@ -108,22 +134,57 @@ export function QuestionDemoButton({ typeKey, label = 'Demo' }: { typeKey: NewTy
 }
 
 /** "Preview" of a question already in the survey, in the same pop-up (no new tab needed). */
-export function QuestionPreviewButton({ def, questionId }: { def: SurveyDefinition; questionId: string }) {
+/**
+ * The question header's "Preview" (Kunal, 2027-01-02): it runs the whole survey so far, from the first
+ * question, in order and with its pages and logic, as a respondent would see it. "End survey" finishes it
+ * early and shows the end page. "This question only" tries just the question being edited. Nothing is
+ * recorded: the preview runs in the browser and never creates a response.
+ */
+export function QuestionPreviewButton({ def, questionId, theme }: { def: SurveyDefinition; questionId: string; theme?: Theme }) {
   const [open, setOpen] = useState(false);
-  const shown = useMemo(() => (open ? previewable(def, questionId) : { def: null, problem: null }), [open, def, questionId]);
+  const [only, setOnly] = useState(false);
+  const shown = useMemo(
+    () => (open ? previewable(def, only ? questionId : null) : { def: null, problem: null }),
+    [open, def, questionId, only],
+  );
+  const presentation = useMemo(() => (theme ? { ...defaultPresentation(), theme } : undefined), [theme]);
+  const count = def.pages.reduce((n, p) => n + p.questions.length, 0);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} title="Try this question as a respondent would" data-testid="question-preview">
+      <button
+        type="button"
+        onClick={() => {
+          setOnly(false);
+          setOpen(true);
+        }}
+        title="Try the whole survey so far as a respondent would, from the first question"
+        data-testid="question-preview"
+      >
         <Eye size={14} aria-hidden /> Preview
       </button>
       {open ? (
         <DemoDialog
-          title={`Preview: ${questionId}`}
+          title={only ? `Preview: ${questionId}` : 'Survey preview'}
           def={shown.def}
           problem={shown.problem}
-          note="This question on its own, with your unsaved changes. Its display condition is ignored here; nothing is saved."
+          presentation={only ? undefined : presentation}
+          endButton={!only}
+          note={
+            only
+              ? 'This question on its own, with your unsaved changes. Its display condition is ignored here; nothing is saved.'
+              : `All ${count} question${count === 1 ? '' : 's'} so far, in order, with pages and logic, as a respondent sees them. Press End survey to finish now. Test run only: no response is recorded.`
+          }
           onClose={() => setOpen(false)}
-        />
+        >
+          <div className="row preview-mode" role="group" aria-label="What to preview">
+            <button type="button" className="small" aria-pressed={!only} onClick={() => setOnly(false)}>
+              Whole survey
+            </button>
+            <button type="button" className="small" aria-pressed={only} onClick={() => setOnly(true)}>
+              This question only ({questionId})
+            </button>
+          </div>
+        </DemoDialog>
       ) : null}
     </>
   );

@@ -4,7 +4,7 @@
  * this editor are two views of the same object.
  */
 import { ConjointForm, MaxDiffForm } from './ChoiceForms';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Experience, Option, Page, Question, QuestionType, SurveyDefinition, Theme } from '@zapx/survey-schema';
 import { ThankYouPageEditor, WelcomePageEditor } from './SpecialPages';
 import { MediaLibraryProvider, OptionPictureCell, QuestionMediaEditor, useHasMediaLibrary, WelcomeImageEditor } from './MediaLibrary';
@@ -29,7 +29,8 @@ import { sanitizeQuestionHtml, textToHtml } from '@zapx/survey-renderer';
 import { openPreviewTab, syncPreviewTab } from './PreviewTab';
 import { ConditionBuilder, subjectsBefore } from './ConditionBuilder';
 import { QuestionPreviewButton } from './QuestionDemo';
-import { FilePlus2, GitBranch, Plus, Scissors, X } from 'lucide-react';
+import { FilePlus2, GitBranch, LayoutList, List, Plus, Scissors, Search, X } from 'lucide-react';
+import { TYPE_ICONS } from './questionTypeIcons';
 import { SkipLogicEditor } from './SkipLogic';
 import { insertPageBreak, pageBreakAfterEveryQuestion, removeAllPageBreaks, removePageBreak } from '@zapx/logic-engine';
 import { useConfirm } from '@/components/neon/ConfirmDialog';
@@ -340,6 +341,52 @@ function Editor({
     setOpen(new Set([0]));
   };
 
+  // Compact list (Kunal, 2027-01-02): every question on one line (number, type icon, short text), without the
+  // page cards, page break tools and add buttons, so any question is a short scroll away. Remembered per browser.
+  const [view, setView] = useState<'list' | 'pages'>(() => {
+    if (typeof window === 'undefined') return 'list';
+    try {
+      return window.localStorage.getItem('sampcode.builder.outline-view') === 'pages' ? 'pages' : 'list';
+    } catch {
+      return 'list';
+    }
+  });
+  const chooseView = (v: 'list' | 'pages') => {
+    setView(v);
+    try {
+      window.localStorage.setItem('sampcode.builder.outline-view', v);
+    } catch {
+      // Storage blocked: the choice lasts until the page is left.
+    }
+  };
+  const [find, setFind] = useState('');
+  const findText = find.trim().toLowerCase();
+  const matches = (q: Question, n: number) =>
+    !findText || String(n) === findText || q.id.toLowerCase().includes(findText) || plainLabel(q.text).toLowerCase().includes(findText);
+  // The outline keeps the item being edited in sight: it scrolls (inside the outline only) to the selection.
+  const navRef = useRef<HTMLElement>(null);
+  const selKey = sel.kind === 'question' ? `q${sel.page}.${sel.q}` : sel.kind === 'page' ? `p${sel.page}` : sel.kind;
+  useEffect(() => {
+    const nav = navRef.current;
+    const el = nav?.querySelector<HTMLElement>('[data-sel="true"]');
+    if (!nav || !el) return;
+    const top = el.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop;
+    if (top < nav.scrollTop + 8 || top + el.offsetHeight > nav.scrollTop + nav.clientHeight - 8) {
+      nav.scrollTop = Math.max(0, top - nav.clientHeight / 3);
+    }
+  }, [selKey, view]);
+  // Picking another item shows its editor from the top, even when the page was scrolled down a long question.
+  const formRef = useRef<HTMLElement>(null);
+  const firstSel = useRef(true);
+  useEffect(() => {
+    if (firstSel.current) {
+      firstSel.current = false;
+      return;
+    }
+    const top = formRef.current?.getBoundingClientRect().top;
+    if (top !== undefined && top < 0) window.scrollBy({ top: top - 80 });
+  }, [selKey]);
+
   // Drag and drop in the outline: pages reorder; questions move within or across pages.
   const [drag, setDrag] = useState<{ page: number; q?: number } | null>(null);
   const [dropAt, setDropAt] = useState<string | null>(null);
@@ -388,7 +435,7 @@ function Editor({
 
   return (
     <div className="editor" style={{ gridTemplateColumns: '260px minmax(0,1fr)' }}>
-      <nav className="panel outline" aria-label="Survey outline">
+      <nav className={`panel outline outline-view-${view}`} aria-label="Survey outline" ref={navRef} data-testid="builder-outline">
         <button
           className={`item ${sel.kind === 'survey' ? 'selected' : ''}`}
           onClick={() => setSel({ kind: 'survey' })}
@@ -411,19 +458,56 @@ function Editor({
             </span>
           </div>
         ) : null}
-        <div className="row outline-hint">
-          <span className="muted small">{readOnly ? '+ shows details' : 'Drag to reorder'}</span>
-          {def.pages.length ? (
-            <button
-              className="link small outline-all"
-              aria-expanded={allOpen}
-              onClick={() => setOpen(allOpen ? new Set() : new Set(def.pages.map((_, i) => i)))}
-            >
-              {allOpen ? 'Collapse all' : 'Expand all'}
-            </button>
-          ) : null}
+        <div className="row outline-view-switch" role="group" aria-label="Outline view">
+          <button
+            type="button"
+            className="small"
+            aria-pressed={view === 'list'}
+            onClick={() => chooseView('list')}
+            title="Every question on one line: number, type and short text"
+            data-testid="outline-view-list"
+          >
+            <List size={14} aria-hidden="true" /> List
+          </button>
+          <button
+            type="button"
+            className="small"
+            aria-pressed={view === 'pages'}
+            onClick={() => chooseView('pages')}
+            title="Questions grouped in page cards, with page breaks and add buttons"
+            data-testid="outline-view-pages"
+          >
+            <LayoutList size={14} aria-hidden="true" /> Pages
+          </button>
         </div>
-        {!readOnly && questionCount > 1 ? (
+        {view === 'list' && questionCount > 6 ? (
+          <label className="outline-find">
+            <Search size={14} aria-hidden="true" />
+            <input
+              type="search"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+              placeholder="Find a question (number, ID or text)"
+              aria-label="Find a question"
+              data-testid="outline-find"
+            />
+          </label>
+        ) : null}
+        {view === 'pages' ? (
+          <div className="row outline-hint">
+            <span className="muted small">{readOnly ? '+ shows details' : 'Drag to reorder'}</span>
+            {def.pages.length ? (
+              <button
+                className="link small outline-all"
+                aria-expanded={allOpen}
+                onClick={() => setOpen(allOpen ? new Set() : new Set(def.pages.map((_, i) => i)))}
+              >
+                {allOpen ? 'Collapse all' : 'Expand all'}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {!readOnly && questionCount > 1 && view === 'pages' ? (
           <div className="row outline-break-tools" data-testid="page-break-tools">
             <button
               type="button"
@@ -450,139 +534,213 @@ function Editor({
           type="button"
           className={`item outline-special ${sel.kind === 'welcome' ? 'selected' : ''}`}
           onClick={() => setSel({ kind: 'welcome' })}
+          data-sel={sel.kind === 'welcome' || undefined}
           data-testid="outline-welcome-page"
         >
           <span className="outline-label">Welcome page</span>
           <span className={`outline-special-state small ${def.intro?.enabled ? 'on' : ''}`}>{def.intro?.enabled ? 'On' : 'Off'}</span>
         </button>
-        {def.pages.map((p, pi) => (
-          <div key={pi} className="outline-page-wrap">
-            {pi > 0 ? (
-              <div className="outline-break" data-testid="outline-page-break">
-                <span className="outline-break-line" aria-hidden="true" />
-                <span className="small muted">Page break</span>
-                {!readOnly ? (
-                  <button
-                    type="button"
-                    className="link small"
-                    title={`Remove this page break: the questions of page ${pi + 1} join page ${pi}`}
-                    aria-label={`Remove page break before page ${pi + 1}`}
-                    onClick={() => joinPage(pi)}
-                  >
-                    Remove
-                  </button>
-                ) : null}
-                <span className="outline-break-line" aria-hidden="true" />
-              </div>
+        {view === 'list' ? (
+          <ol className="outline-list" data-testid="outline-list">
+            {def.pages.map((p, pi) => {
+              const rows = p.questions.map((q, qi) => ({ q, qi, n: numberOf(pi, qi) })).filter((r) => matches(r.q, r.n));
+              if (findText && !rows.length) return null;
+              return [
+                pi > 0 || p.title || p.condition ? (
+                  <li key={`p${pi}`} className="outline-list-page">
+                    <button
+                      type="button"
+                      className={`outline-list-break${sel.kind === 'page' && sel.page === pi ? ' selected' : ''}${dropAt === `p${pi}` ? ' drop-target' : ''}`}
+                      data-sel={(sel.kind === 'page' && sel.page === pi) || undefined}
+                      onClick={() => setSel({ kind: 'page', page: pi })}
+                      title={`Page ${pi + 1}${p.title ? ` · ${plainLabel(p.title)}` : ''}${p.condition ? ` · shown only if ${p.condition}` : ''}: open the page settings`}
+                      {...dndProps(`p${pi}`, { page: pi }, () => {
+                        // Dropped on the page divider: the question becomes the first of that page.
+                        if (drag?.q !== undefined) dropQuestion(pi, 0);
+                      })}
+                      draggable={false}
+                    >
+                      <span className="outline-break-line" aria-hidden="true" />
+                      <span>
+                        Page {pi + 1}
+                        {p.condition ? ' · if' : ''}
+                      </span>
+                      <span className="outline-break-line" aria-hidden="true" />
+                    </button>
+                  </li>
+                ) : null,
+                ...rows.map(({ q, qi, n }) => {
+                  const Icon = TYPE_ICONS[q.type];
+                  const on = sel.kind === 'question' && sel.page === pi && sel.q === qi;
+                  return (
+                    <li key={`q${pi}.${qi}`}>
+                      <button
+                        type="button"
+                        className={`item q-row${on ? ' selected' : ''}${dropAt === `q${pi}.${qi}` ? ' drop-target' : ''}`}
+                        data-sel={on || undefined}
+                        aria-current={on ? 'true' : undefined}
+                        onClick={() => setSel({ kind: 'question', page: pi, q: qi })}
+                        title={`Question ${n} · ID ${q.id} · ${plainLabel(q.text)} (${TYPE_LABELS[q.type]})${q.condition ? ` · shown only if ${q.condition}` : ''}`}
+                        aria-label={`${n}. ${q.id} ${plainLabel(q.text)}`}
+                        data-testid="outline-list-question"
+                        {...dndProps(`q${pi}.${qi}`, { page: pi, q: qi }, () => {
+                          if (drag?.q !== undefined) dropQuestion(pi, qi);
+                        })}
+                      >
+                        <span className="outline-num" aria-hidden="true">
+                          {n}.
+                        </span>
+                        <Icon size={14} aria-hidden="true" className="outline-type-icon" />
+                        <span className="outline-label outline-qtext">{plainLabel(q.text) || q.id}</span>
+                        {q.condition ? (
+                          <span className="outline-if" aria-hidden="true">
+                            if
+                          </span>
+                        ) : null}
+                      </button>
+                    </li>
+                  );
+                }),
+              ];
+            })}
+            {findText && !def.pages.some((p, pi) => p.questions.some((q, qi) => matches(q, numberOf(pi, qi)))) ? (
+              <li className="muted small outline-list-none">No question matches “{find.trim()}”.</li>
             ) : null}
-            <div
-              className={`outline-page${'page' in sel && sel.page === pi ? ' current' : ''}${open.has(pi) ? ' open' : ''}`}
-              data-testid="outline-page"
-            >
-              <div className="outline-page-head">
-                <button
-                  title={`Page ${pi + 1}${p.title ? ` · ${plainLabel(p.title)}` : ''} (ID ${p.id})${p.condition ? ` · shown only if ${p.condition}` : ''}`}
-                  className={`item page ${sel.kind === 'page' && sel.page === pi ? 'selected' : ''}${dropAt === `p${pi}` ? ' drop-target' : ''}`}
-                  onClick={() => setSel({ kind: 'page', page: pi })}
-                  {...dndProps(`p${pi}`, { page: pi }, () => {
-                    if (!drag) return;
-                    if (drag.q === undefined) {
-                      setPages(move(def.pages, drag.page, pi));
-                      setSel({ kind: 'page', page: pi });
-                    } else dropQuestion(pi, def.pages[pi]!.questions.length);
-                  })}
-                >
-                  <span className="outline-label">
-                    Page {pi + 1}
-                    {p.title ? <span className="outline-sub"> · {plainLabel(p.title)}</span> : null}
-                  </span>
-                  {p.condition ? (
-                    <span className="type" title={`Shown only if ${p.condition}`}>
-                      if
-                    </span>
+          </ol>
+        ) : null}
+        {view === 'pages' &&
+          def.pages.map((p, pi) => (
+            <div key={pi} className="outline-page-wrap">
+              {pi > 0 ? (
+                <div className="outline-break" data-testid="outline-page-break">
+                  <span className="outline-break-line" aria-hidden="true" />
+                  <span className="small muted">Page break</span>
+                  {!readOnly ? (
+                    <button
+                      type="button"
+                      className="link small"
+                      title={`Remove this page break: the questions of page ${pi + 1} join page ${pi}`}
+                      aria-label={`Remove page break before page ${pi + 1}`}
+                      onClick={() => joinPage(pi)}
+                    >
+                      Remove
+                    </button>
                   ) : null}
-                </button>
-                <button
-                  className="outline-toggle"
-                  aria-expanded={open.has(pi)}
-                  aria-label={`${open.has(pi) ? 'Collapse' : 'Expand'} Page ${pi + 1}`}
-                  title={open.has(pi) ? 'Hide question IDs, types and page links' : 'Show question IDs, types and page links'}
-                  onClick={() => toggleOpen(pi)}
-                >
-                  {open.has(pi) ? '−' : '+'}
-                </button>
-              </div>
-              {p.questions
-                .map((q, qi) => (
-                  <button
-                    key={qi}
-                    className={`item q ${sel.kind === 'question' && sel.page === pi && sel.q === qi ? 'selected' : ''}${dropAt === `q${pi}.${qi}` ? ' drop-target' : ''}`}
-                    onClick={() => setSel({ kind: 'question', page: pi, q: qi })}
-                    title={`Question ${numberOf(pi, qi)} · ID ${q.id} · ${plainLabel(q.text)} (${TYPE_LABELS[q.type]})${q.condition ? ` · shown only if ${q.condition}` : ''}`}
-                    aria-label={`${q.id} ${plainLabel(q.text)}`}
-                    {...dndProps(`q${pi}.${qi}`, { page: pi, q: qi }, () => {
-                      if (drag?.q !== undefined) dropQuestion(pi, qi);
-                    })}
-                  >
-                    <span className="outline-num" aria-hidden="true">
-                      {numberOf(pi, qi)}.
-                    </span>
-                    <span className="mono outline-id">{q.id}</span>
-                    <span className="outline-label outline-qtext">{plainLabel(q.text) || q.id}</span>
-                    <span className="type outline-type">{q.type}</span>
-                  </button>
-                ))
-                .flatMap((el, qi) =>
-                  !readOnly && open.has(pi) && qi < p.questions.length - 1
-                    ? [
-                        el,
-                        <button
-                          key={`brk${qi}`}
-                          type="button"
-                          className="link small outline-add-break"
-                          aria-label={`Insert page break after question ${numberOf(pi, qi)}`}
-                          title="Questions after this point move to a new page"
-                          onClick={() => addBreak(pi, qi)}
-                        >
-                          <Scissors size={12} aria-hidden="true" /> page break here
-                        </button>,
-                      ]
-                    : [el],
-                )}
-              {!readOnly ? (
-                <div className="outline-actions">
-                  <button
-                    type="button"
-                    className="outline-add-btn sc-add-btn sc-add-btn-main"
-                    aria-label="Add question"
-                    onClick={() => setPicker({ mode: 'question', at: lastSlot(pi) })}
-                  >
-                    <Plus size={15} aria-hidden="true" /> Question
-                  </button>
-                  <InsertFromBank
-                    def={def}
-                    onInsert={(q) => {
-                      setPage(pi, { ...p, questions: [...p.questions, q] });
-                      setSel({ kind: 'question', page: pi, q: p.questions.length });
-                    }}
-                  />
-                  <InsertBlockFromBank
-                    def={def}
-                    after={pi}
-                    onInsert={(d) => {
-                      onChange(d);
-                      setSel({ kind: 'page', page: pi + 1 });
-                    }}
-                  />
+                  <span className="outline-break-line" aria-hidden="true" />
                 </div>
               ) : null}
+              <div
+                className={`outline-page${'page' in sel && sel.page === pi ? ' current' : ''}${open.has(pi) ? ' open' : ''}`}
+                data-testid="outline-page"
+              >
+                <div className="outline-page-head">
+                  <button
+                    title={`Page ${pi + 1}${p.title ? ` · ${plainLabel(p.title)}` : ''} (ID ${p.id})${p.condition ? ` · shown only if ${p.condition}` : ''}`}
+                    className={`item page ${sel.kind === 'page' && sel.page === pi ? 'selected' : ''}${dropAt === `p${pi}` ? ' drop-target' : ''}`}
+                    data-sel={(sel.kind === 'page' && sel.page === pi) || undefined}
+                    onClick={() => setSel({ kind: 'page', page: pi })}
+                    {...dndProps(`p${pi}`, { page: pi }, () => {
+                      if (!drag) return;
+                      if (drag.q === undefined) {
+                        setPages(move(def.pages, drag.page, pi));
+                        setSel({ kind: 'page', page: pi });
+                      } else dropQuestion(pi, def.pages[pi]!.questions.length);
+                    })}
+                  >
+                    <span className="outline-label">
+                      Page {pi + 1}
+                      {p.title ? <span className="outline-sub"> · {plainLabel(p.title)}</span> : null}
+                    </span>
+                    {p.condition ? (
+                      <span className="type" title={`Shown only if ${p.condition}`}>
+                        if
+                      </span>
+                    ) : null}
+                  </button>
+                  <button
+                    className="outline-toggle"
+                    aria-expanded={open.has(pi)}
+                    aria-label={`${open.has(pi) ? 'Collapse' : 'Expand'} Page ${pi + 1}`}
+                    title={open.has(pi) ? 'Hide question IDs, types and page links' : 'Show question IDs, types and page links'}
+                    onClick={() => toggleOpen(pi)}
+                  >
+                    {open.has(pi) ? '−' : '+'}
+                  </button>
+                </div>
+                {p.questions
+                  .map((q, qi) => (
+                    <button
+                      key={qi}
+                      className={`item q ${sel.kind === 'question' && sel.page === pi && sel.q === qi ? 'selected' : ''}${dropAt === `q${pi}.${qi}` ? ' drop-target' : ''}`}
+                      data-sel={(sel.kind === 'question' && sel.page === pi && sel.q === qi) || undefined}
+                      aria-current={sel.kind === 'question' && sel.page === pi && sel.q === qi ? 'true' : undefined}
+                      onClick={() => setSel({ kind: 'question', page: pi, q: qi })}
+                      title={`Question ${numberOf(pi, qi)} · ID ${q.id} · ${plainLabel(q.text)} (${TYPE_LABELS[q.type]})${q.condition ? ` · shown only if ${q.condition}` : ''}`}
+                      aria-label={`${q.id} ${plainLabel(q.text)}`}
+                      {...dndProps(`q${pi}.${qi}`, { page: pi, q: qi }, () => {
+                        if (drag?.q !== undefined) dropQuestion(pi, qi);
+                      })}
+                    >
+                      <span className="outline-num" aria-hidden="true">
+                        {numberOf(pi, qi)}.
+                      </span>
+                      <span className="mono outline-id">{q.id}</span>
+                      <span className="outline-label outline-qtext">{plainLabel(q.text) || q.id}</span>
+                      <span className="type outline-type">{q.type}</span>
+                    </button>
+                  ))
+                  .flatMap((el, qi) =>
+                    !readOnly && open.has(pi) && qi < p.questions.length - 1
+                      ? [
+                          el,
+                          <button
+                            key={`brk${qi}`}
+                            type="button"
+                            className="link small outline-add-break"
+                            aria-label={`Insert page break after question ${numberOf(pi, qi)}`}
+                            title="Questions after this point move to a new page"
+                            onClick={() => addBreak(pi, qi)}
+                          >
+                            <Scissors size={12} aria-hidden="true" /> page break here
+                          </button>,
+                        ]
+                      : [el],
+                  )}
+                {!readOnly ? (
+                  <div className="outline-actions">
+                    <button
+                      type="button"
+                      className="outline-add-btn sc-add-btn sc-add-btn-main"
+                      aria-label="Add question"
+                      onClick={() => setPicker({ mode: 'question', at: lastSlot(pi) })}
+                    >
+                      <Plus size={15} aria-hidden="true" /> Question
+                    </button>
+                    <InsertFromBank
+                      def={def}
+                      onInsert={(q) => {
+                        setPage(pi, { ...p, questions: [...p.questions, q] });
+                        setSel({ kind: 'question', page: pi, q: p.questions.length });
+                      }}
+                    />
+                    <InsertBlockFromBank
+                      def={def}
+                      after={pi}
+                      onInsert={(d) => {
+                        onChange(d);
+                        setSel({ kind: 'page', page: pi + 1 });
+                      }}
+                    />
+                  </div>
+                ) : null}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
         <button
           type="button"
           className={`item outline-special ${sel.kind === 'thanks' ? 'selected' : ''}`}
           onClick={() => setSel({ kind: 'thanks' })}
+          data-sel={sel.kind === 'thanks' || undefined}
           data-testid="outline-thank-you-page"
         >
           <span className="outline-label">Thank you page</span>
@@ -614,7 +772,7 @@ function Editor({
         ) : null}
       </nav>
 
-      <section className="panel stack">
+      <section className="panel stack" ref={formRef}>
         <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0 }} className="stack">
           {sel.kind === 'survey' ? <SurveySettings def={def} onChange={onChange} /> : null}
           {sel.kind === 'welcome' ? <WelcomePageEditor def={def} onChange={onChange} theme={theme} /> : null}
@@ -654,6 +812,7 @@ function Editor({
               onChange={(q) => setQuestion(sel.page, sel.q, q)}
               onDefChange={readOnly ? undefined : onChange}
               typeLock={typeLock}
+              theme={theme}
               onPageBreak={!readOnly && sel.q < def.pages[sel.page]!.questions.length - 1 ? () => addBreak(sel.page, sel.q) : undefined}
               onAddFollowUp={(q, follow) => {
                 const page = def.pages[sel.page]!;
@@ -1569,9 +1728,12 @@ function QuestionForm({
   onPageBreak,
   onDefChange,
   typeLock,
+  theme,
 }: {
   q: Question;
   def: SurveyDefinition;
+  /** The survey design, for the survey preview. */
+  theme?: Theme;
   /** Where the question is: conditions may only use questions before it. */
   at: { page: number; question: number };
   /** Position of the question in the survey (1, 2, 3…), not its ID. */
@@ -1640,9 +1802,14 @@ function QuestionForm({
         >
           <GitBranch size={14} aria-hidden="true" /> Logic &amp; validation
         </button>
-        <QuestionPreviewButton def={def} questionId={q.id} />
+        <QuestionPreviewButton def={def} questionId={q.id} theme={theme} />
         {surveyId ? (
-          <button type="button" onClick={() => openPreviewTab(surveyId, def, q.id)} title="Open this question full page in a new tab">
+          <button
+            type="button"
+            onClick={() => openPreviewTab(surveyId, def, q.id, 'survey')}
+            title="Open the whole survey so far, full page, in a new tab"
+            data-testid="question-full-page"
+          >
             Full page
           </button>
         ) : null}
