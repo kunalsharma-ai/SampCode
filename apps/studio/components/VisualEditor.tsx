@@ -363,12 +363,16 @@ function Editor({
   const findText = find.trim().toLowerCase();
   const matches = (q: Question, n: number) =>
     !findText || String(n) === findText || q.id.toLowerCase().includes(findText) || plainLabel(q.text).toLowerCase().includes(findText);
-  // The outline keeps the item being edited in sight: it scrolls (inside the outline only) to the selection, also when the
-  // finder is cleared and the whole list comes back.
+  // The outline keeps the item being edited in sight: it scrolls inside itself to the selection. When the finder is cleared
+  // and the whole list comes back, the page follows too, because the outline can reach below the window; never further than
+  // the outline's own top, so the finder stays in sight.
   const finding = findText !== '';
+  const wasFinding = useRef(false);
   const navRef = useRef<HTMLElement>(null);
   const selKey = sel.kind === 'question' ? `q${sel.page}.${sel.q}` : sel.kind === 'page' ? `p${sel.page}` : sel.kind;
   useEffect(() => {
+    const cleared = wasFinding.current && !finding;
+    wasFinding.current = finding;
     const nav = navRef.current;
     const el = nav?.querySelector<HTMLElement>('[data-sel="true"]');
     if (!nav || !el) return;
@@ -376,6 +380,10 @@ function Editor({
     if (top < nav.scrollTop + 8 || top + el.offsetHeight > nav.scrollTop + nav.clientHeight - 8) {
       nav.scrollTop = Math.max(0, top - nav.clientHeight / 3);
     }
+    if (!cleared) return;
+    const below = el.getBoundingClientRect().bottom + 8 - window.innerHeight;
+    const room = nav.getBoundingClientRect().top - 72;
+    if (below > 0 && room > 0) window.scrollBy({ top: Math.min(below, room) });
   }, [selKey, view, finding]);
   // Picking another item shows its editor from the top, even when the page was scrolled down a long question.
   const formRef = useRef<HTMLElement>(null);
