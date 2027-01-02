@@ -43,6 +43,9 @@ export interface CreateAppOptions {
 
 type Hooks = { onModuleInit?(): unknown; onApplicationBootstrap?(): unknown; onModuleDestroy?(): unknown };
 
+/** Where the browser itself goes while signing in, from a button or back from an identity provider. */
+const SIGN_IN_PAGES = new Set(['oidc/start', 'oidc/callback', 'sso/callback', 'sso/saml/acs'].map((p) => `/api/auth/${p}`));
+
 const log = new Logger('ExceptionsHandler');
 
 /** Turns any error into the answer: HttpException as it says, body-parser errors as 400/413, anything else 500. */
@@ -109,6 +112,8 @@ export function createApp(options: CreateAppOptions = {}): ApiApp {
   app.use((req, res, next) => {
     const open = isOn('application') || req.path === '/api/health' || /^\/api\/(master\/v1|console)\//.test(req.path);
     if (open) return next();
+    // A browser comes to these by itself, not a script: the studio has a page that says so.
+    if (SIGN_IN_PAGES.has(req.path)) return res.redirect(303, '/login');
     res.setHeader('Retry-After', '300');
     res.status(503).json(closedBody('application'));
   });

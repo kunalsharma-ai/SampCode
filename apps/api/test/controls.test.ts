@@ -190,6 +190,10 @@ describe('the application', () => {
     await http.post('/api/public/s/some/start').send({}).expect(503);
     await login('super').expect(503);
     await register('closed').expect(503);
+    // The browser itself goes to these, so they lead to the studio's page with the message.
+    for (const path of ['oidc/start?next=/surveys', 'oidc/callback', 'sso/callback'])
+      expect((await http.get(`/api/auth/${path}`).expect(303)).headers.location).toBe('/login');
+    expect((await http.post('/api/auth/sso/saml/acs').expect(303)).headers.location).toBe('/login');
     // The way back: the health check, the Master Console, and SampCode's own Console.
     expect((await http.get('/api/health').expect(200)).body).toEqual({ ok: true });
     expect(before).toEqual(expect.arrayContaining(await failing()));
