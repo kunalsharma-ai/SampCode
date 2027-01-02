@@ -13,6 +13,8 @@ import type { MasterGuard } from '../master/master.guard';
 import type { ClientInvitationService } from '../platform/client-invitation.service';
 import type { PlatformIntegrationsController } from '../platform/integrations.controller';
 import { emailSaveSchema, emailSwitchSchema, emailTestSchema, type PlatformEmailService } from '../platform/platform-email.service';
+import { oidcSaveSchema } from '../master/contract';
+import type { PlatformOidcService } from '../platform/platform-oidc.service';
 import { FEATURES } from '../super-admin/features';
 import type { SuperAdminController } from '../super-admin/super-admin.controller';
 import { orgPatchSchema } from '../super-admin/super-admin.schemas';
@@ -30,6 +32,7 @@ interface Parts {
   support: SupportController;
   website: WebsiteSeoService;
   email: PlatformEmailService;
+  oidc: PlatformOidcService;
   invitations: ClientInvitationService;
   master: MasterGuard;
 }
@@ -172,6 +175,11 @@ export function consoleRoutes(r: Router, p: Parts, kit: RouteKit) {
   add('post', 'email/test', 'settings.manage', (req) => p.email.test(user(req), parseBody(emailTestSchema, req.body).to), {
     throttle: { limit: 10, ttl: 60_000 },
   });
+
+  // Sign-in through the company's OIDC server: the same settings the Master Console sees
+  add('get', 'oidc', 'settings.view', () => p.oidc.status());
+  add('post', 'oidc', 'settings.manage', (req) => p.oidc.save(user(req), parseBody(oidcSaveSchema, req.body)));
+  add('post', 'oidc/test', 'settings.manage', (req) => p.oidc.test(user(req)), { throttle: { limit: 10, ttl: 60_000 } });
 
   // Integrations, website and automation
   add('get', 'integrations', 'settings.view', (req) => admin.integrations(user(req)));

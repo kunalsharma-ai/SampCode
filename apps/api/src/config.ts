@@ -147,6 +147,14 @@ const schema = z
     STRIPE_API_BASE: z.string().url().default('https://api.stripe.com'),
     /** Public address of the studio; SSO callbacks are ${STUDIO_URL}/api/auth/sso/callback. */
     STUDIO_URL: z.string().url().default('http://localhost:3000'),
+    /**
+     * The Sampledge website, once its registration form is live (ADR 0103). While sign-in with a Sampledge account is on, "Create
+     * account" leads there instead of to SampCode's own sign-up. Empty: nothing leads there.
+     */
+    SAMPLEDGE_WEBSITE_URL: optionalString.refine(
+      (v) => !v || /^https?:\/\/[^/?#]+\/?$/.test(v),
+      'SAMPLEDGE_WEBSITE_URL must be an address like https://www.sampledge.com',
+    ),
     /** Oldest SampCode mobile app version allowed to sign in (e.g. 1.2.0); older apps are asked to update. */
     MOBILE_MIN_VERSION: z
       .string()

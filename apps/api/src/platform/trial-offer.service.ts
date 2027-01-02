@@ -50,10 +50,19 @@ export class TrialOfferService {
     const { plans, plan, days, chosen } = await this.offer();
     const known = plan !== null && plans.some((p) => p.code === plan);
     const contents = known ? this.catalog.get(plan) : null;
+    const limitsOf = (code: string) => Object.fromEntries(LIMITS.map(([key]) => [key, this.catalog.get(code).limits[key]]));
     const shown = {
       days,
       plan,
-      plans: plans.filter((p) => p.active || p.code === plan).map((p) => ({ value: p.code, label: p.name })),
+      plans: plans
+        .filter((p) => p.active || p.code === plan)
+        .map((p) => ({
+          value: p.code,
+          label: p.name,
+          // What another plan would set, to look at before it is saved.
+          features: Object.fromEntries(FEATURES.filter((f) => this.cannotAdd(p.code, f.key)).map((f) => [f.key, false])),
+          limits: limitsOf(p.code),
+        })),
       features: FEATURES.map((f) => {
         const fixed = !contents || this.cannotAdd(plan!, f.key);
         return {
@@ -88,6 +97,8 @@ export class TrialOfferService {
 
     const fields: Record<string, string> = {};
     const plan = plans.find((p) => p.code === settings.plan);
+    const { days } = settings;
+    if (days === null) fields.days = 'Enter the number of days';
     if (!plan || !(plan.active || plan.code === now.plan)) fields.plan = 'Choose a plan that is offered';
     for (const key of Object.keys(settings.limits))
       if (settings.limits[key] !== now.limits.find((l) => l.key === key)?.value) fields[key] = 'This comes with the plan. Change it there';
@@ -97,11 +108,12 @@ export class TrialOfferService {
       else if (plan && on && this.cannotAdd(plan.code, key)) fields[key] = `The ${plan.name} plan does not allow this`;
       else next[key] = on;
     }
-    if (!plan || Object.keys(fields).length) return { outcome: 'refused', message: 'Some values cannot be used', fields, status: now };
+    if (!plan || days === null || Object.keys(fields).length)
+      return { outcome: 'refused', message: 'Some values cannot be used', fields, status: now };
 
     // Only what differs from the plan is kept, so a feature added to the plan later reaches the trial as well.
     const differs = Object.fromEntries(Object.entries(next).filter(([k, on]) => on !== plan.webFeatures.includes(k)));
-    const data = { days: settings.days, plan: plan.code, features: differs };
+    const data = { days, plan: plan.code, features: differs };
     try {
       if (!row) await this.prisma.trialOffer.create({ data: { ...ROW, ...data } });
       else {

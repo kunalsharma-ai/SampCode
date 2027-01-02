@@ -1,10 +1,13 @@
 import { Prisma } from '@zapx/db';
 import type { AuthUser } from '../auth/auth.types';
+import { IdentityService } from '../auth/identity.service';
 import { PasswordResetService } from '../auth/password-reset.service';
+import { SsoError } from '../auth/sso-error';
 import { PrismaService } from '../common/prisma.service';
 import { emailProvider } from '../distribution/mailer';
 import { ForbiddenException, HttpException } from '../http/errors';
 import { ClientInvitationService } from '../platform/client-invitation.service';
+import { PlatformOidcService } from '../platform/platform-oidc.service';
 import { AuditService } from '../common/audit.service';
 import { EntitlementsService } from '../super-admin/entitlements.service';
 import { PlanCatalogService } from '../super-admin/plan-catalog.service';
@@ -162,6 +165,11 @@ export class MasterCommandService {
       const earlier = await this.prisma.masterCommand.findUnique({ where: { id } });
       if (earlier) return earlier.result as unknown as TrialStartResult;
       if (await this.prisma.user.findUnique({ where: { email: req.email }, select: { id: true } })) return { outcome: 'exists' };
+      // The Sampledge account the person registered with. While sign-in with it is off here, they get an ordinary account
+      // with a password, and link it later.
+      const person = req.identity && { issuer: req.identity.issuer, subject: req.identity.sub };
+      const linkTo = person && (await this.live(PlatformOidcService).live())?.issuer === person.issuer ? person : null;
+      if (linkTo && (await this.live(IdentityService).linked(linkTo))) return { outcome: 'exists' };
       const { blocked } = await this.live(TrialOfferService).status();
       if (blocked) return { outcome: 'refused', message: blocked };
       try {
@@ -192,6 +200,11 @@ export class MasterCommandService {
             endsAt,
             bySuperAdmin: actor.email,
           });
+          if (linkTo) {
+            const first = await tx.user.findUniqueOrThrow({ where: { email: req.email } });
+            // Nobody chose or knows this password; the invitation leads to the Sampledge account instead.
+            await this.live(IdentityService).linkIn(tx, linkTo, first.id, first.passwordHash);
+          }
           const result: TrialStartResult = { outcome: 'started', client: { id: client.id, name: client.name }, endsAt };
           await tx.masterCommand.create({ data: { id, result } });
           return { result, emails: emails() };
@@ -201,6 +214,7 @@ export class MasterCommandService {
       } catch (e) {
         // The same person or request at the same moment: look again at what the other one made.
         if (attempt < 4 && isCollision(e)) continue;
+        if (e instanceof SsoError) return { outcome: 'refused', message: e.message };
         const refused = refusal(e);
         return { outcome: 'refused', message: (refused.message || 'SampCode refused the trial').slice(0, 500) };
       }

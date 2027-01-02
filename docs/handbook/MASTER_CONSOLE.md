@@ -45,8 +45,19 @@ switched on there.
 - **When a trial ends**, SampCode does nothing by itself: the client can go on until someone changes that. Switch on the
   ready-made rule "Move to Free when a trial ends" under **Automation** in the SampCode Console, or add one that suspends them.
 - Do not use the ready-made rule "New organizations start a 14-day trial" together with this: it would add 14 days to these trials.
+## Sign-in through your own OpenID Connect server
+
+Why it is built this way: [ADR 0103](../adr/0103-platform-oidc.md). Set it up in the SampCode Console under **Client sign-in**, or in
+the Master Console on SampCode's page. Both show the same settings.
+
+1. On the OpenID Connect server, add a confidential client for SampCode with the return address
+   `https://<studio address>/api/auth/oidc/callback`. The ID token must carry `email` and `email_verified`.
+2. Enter the server address, client ID and secret, and the buttons. The provider name of a button goes to the server as
+   `kc_idp_hint`, so that it opens that provider directly.
+3. Choose what happens with someone who has no account. Creating accounts needs `ALLOW_SIGNUP=true`, as the ordinary sign-up does.
+4. Save, then check the connection.
 
 ## What stays in the SampCode Console
 
 Keys of integrations, generated passwords, and a member's own feature switches. No key or password passes through the
-Master Console, except the mail password, which SampCode stores encrypted and never sends back.
+Master Console, except the mail password and the OIDC client secret, which SampCode stores encrypted and never sends back.

@@ -8,6 +8,7 @@ import { emailProvider, plainMailError } from '../distribution/mailer';
 import { ConflictException, NotFoundException } from '../http/errors';
 import type { OnModuleDestroy, OnModuleInit } from '../http/lifecycle';
 import { Logger } from '../http/logger';
+import { oidcUrl } from './platform-oidc.service';
 
 const SWEEP_MS = 60_000;
 /** Longer than one send may take; after it, another process may try again. */
@@ -117,22 +118,29 @@ export class ClientInvitationService implements OnModuleInit, OnModuleDestroy {
       return false;
     }
     try {
-      const use = inv.needsPassword ? (link ?? (await this.resets.create(user, null, true))) : null;
+      const withAccount = await this.usesSampledgeAccount(user);
+      const use = inv.needsPassword && !withAccount ? (link ?? (await this.resets.create(user, null, true))) : null;
       const login = `${config().STUDIO_URL.replace(/\/$/, '')}/login`;
       const text = [
         `Hello ${user.name},`,
         '',
         `An account for ${tenant.name} is ready in SampCode.`,
         '',
-        ...(use
+        ...(withAccount
           ? [
-              `Choose your password here: ${use.url}`,
+              `Open SampCode here: ${oidcUrl('start')}?login_hint=${encodeURIComponent(user.email)}`,
               '',
-              `The link works once and expires on ${use.expiresAt.toUTCString()}.`,
-              '',
-              `After that, sign in at ${login} with ${user.email}.`,
+              'You sign in with your Sampledge account, so there is no other password to choose.',
             ]
-          : [`Sign in at ${login} with ${user.email}.`, '', 'If you do not know your password, choose "Forgot password" on that page.']),
+          : use
+            ? [
+                `Choose your password here: ${use.url}`,
+                '',
+                `The link works once and expires on ${use.expiresAt.toUTCString()}.`,
+                '',
+                `After that, sign in at ${login} with ${user.email}.`,
+              ]
+            : [`Sign in at ${login} with ${user.email}.`, '', 'If you do not know your password, choose "Forgot password" on that page.']),
       ].join('\n');
       await provider.send(
         { to: { email: user.email, name: user.name }, subject: `Your SampCode account for ${tenant.name.replace(/\s+/g, ' ')}`, text },
@@ -149,6 +157,15 @@ export class ClientInvitationService implements OnModuleInit, OnModuleDestroy {
     }
     await end('SENT', null);
     return true;
+  }
+
+  /** Came with a Sampledge account and never chose a password here (ADR 0103). */
+  private async usesSampledgeAccount(user: { id: string; passwordHash: string }) {
+    const [identity, oidc] = await Promise.all([
+      this.prisma.oidcIdentity.findUnique({ where: { userId: user.id } }),
+      this.prisma.platformOidc.findUnique({ where: { id: 'platform' } }),
+    ]);
+    return !!oidc?.enabled && identity?.issuer === oidc.issuer && identity.madeUpHash === user.passwordHash;
   }
 
   /** An administrator sends the invitation again (or for the first time, to an older client). */

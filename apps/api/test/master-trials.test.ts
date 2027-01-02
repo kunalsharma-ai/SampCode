@@ -210,7 +210,7 @@ describe('starting a trial', () => {
     const [t] = await client('first');
     expect(t).toMatchObject({ id: r.client.id, name: `Company first ${run}`, plan, subscriptionStatus: 'trialing' });
     expect(t!.subscriptionEndsAt!.toISOString()).toBe(r.endsAt);
-    expect(Math.round((Date.parse(r.endsAt) - Date.now()) / 86_400_000)).toBe(21);
+    expect(Math.round((Date.parse(r.endsAt!) - Date.now()) / 86_400_000)).toBe(21);
     expect(t!.featureOverrides).toEqual({ web: { analysis: true, reports: false }, mobile: { analysis: true } });
     expect(t!.adminNotes).toContain('Sampledge website');
     const log = await prisma.auditEvent.findFirstOrThrow({ where: { tenantId: t!.id, action: 'super.trial_started' } });
@@ -287,5 +287,54 @@ describe('starting a trial', () => {
     expect((await status()).blocked).toContain('switched off');
     expect((await start('off')).outcome).toBe('refused');
     expect(await client('off')).toHaveLength(0);
+  });
+});
+
+describe('a trial for someone with a Sampledge account', () => {
+  const issuer = 'https://accounts.example.test/realms/sampledge';
+  const connect = (enabled: boolean) =>
+    prisma.platformOidc.upsert({
+      where: { id: 'platform' },
+      create: { id: 'platform', enabled, issuer, clientId: 'sampcode', clientSecretSealed: '' },
+      update: { enabled, issuer },
+    });
+  beforeAll(async () => {
+    await prisma.consoleSettings.deleteMany();
+  });
+  const person = (who: string) => ({ identity: { issuer, sub: `sub-${who}-${run}` } });
+  afterAll(async () => {
+    await prisma.platformOidc.deleteMany({});
+  });
+
+  it('is linked at once, and the invitation leads to signing in instead of a password', async () => {
+    await connect(true);
+    expect((await start('ida', person('ida'))).outcome).toBe('started');
+    const user = (await client('ida'))[0]!.users[0]!;
+    expect(await prisma.oidcIdentity.findUnique({ where: { userId: user.id } })).toMatchObject({
+      subject: person('ida').identity.sub,
+      madeUpHash: user.passwordHash,
+    });
+    await until(() => sentTo('ida').length);
+    expect(sentTo('ida')[0]!.text).toContain('/api/auth/oidc/start?login_hint=');
+    expect(sentTo('ida')[0]!.text).not.toContain('reset-password');
+    // The same person with another email gets no second account.
+    expect((await start('ida2', person('ida'))).outcome).toBe('exists');
+    expect(await client('ida2')).toHaveLength(0);
+  });
+
+  it('is refused, without leaving anything behind, for a person who is suspended everywhere', async () => {
+    const { identity } = person('sam');
+    await call('POST', 'identity/state', 'identity.write', { ...identity, active: false, at: new Date().toISOString() }).expect(200);
+    expect(await start('sam', { identity })).toMatchObject({ outcome: 'refused', message: expect.stringContaining('suspended') });
+    expect(await client('sam')).toHaveLength(0);
+  });
+
+  it('has an ordinary account with a password while sign-in with Sampledge accounts is off', async () => {
+    await connect(false);
+    expect((await start('off', person('off'))).outcome).toBe('started');
+    const user = (await client('off'))[0]!.users[0]!;
+    expect(await prisma.oidcIdentity.count({ where: { userId: user.id } })).toBe(0);
+    await until(() => sentTo('off').length);
+    expect(sentTo('off')[0]!.text).toContain('reset-password');
   });
 });

@@ -5,6 +5,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { api } from '@/lib/api';
 import { ErrorNote } from '@/components/Shell';
 import { AuthBrand, AuthFrame } from '@/components/neon/AuthFrame';
+import { OidcMark, useOidcOptions } from '@/components/neon/OidcButtons';
 
 const noSubscribe = () => () => {};
 /**
@@ -25,6 +26,18 @@ function ResetForm() {
   const [error, setError] = useState<unknown>(null);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
+  const oidc = useOidcOptions();
+
+  const withAccount = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      window.location.href = (await api<{ url: string }>('/auth/oidc/invitation', { body: { token: token ?? '' } })).url;
+    } catch (err) {
+      setError(err);
+      setBusy(false);
+    }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,6 +69,15 @@ function ResetForm() {
         <p role="status">Your password was changed and you were signed out everywhere. Sign in with the new password.</p>
       ) : (
         <>
+          {oidc ? (
+            <div className="au-auth-oidc">
+              <button type="button" className="au-auth-oidc-btn" disabled={busy} onClick={() => void withAccount()}>
+                <OidcMark /> Continue with Sampledge account
+              </button>
+              <span className="muted small">You then need no SampCode password. An older one stops working.</span>
+              <span className="au-auth-or muted small">or choose a password</span>
+            </div>
+          ) : null}
           <label className="field">
             New password (at least 10 characters)
             <input

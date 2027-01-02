@@ -1,5 +1,7 @@
 // Copied as it is from SampConsole (packages/contract/src). Change it there first.
 import { z } from 'zod';
+import { personSchema } from './identity';
+import { registrationAnswersSchema } from './registration';
 
 /** Free trials: what a trial includes, and starting one for a visitor of a website. See docs/trial-contract.md. */
 
@@ -23,11 +25,20 @@ export const trialStatusSchema = z.object({
   blocked: z.string().max(300).nullable(),
   /** Who a change reaches: only trials that start later, or the running ones as well. */
   appliesTo: z.enum(['new', 'all']),
-  days: z.number().int().min(1).max(365),
+  /** Null for a free account without an end, as a marketplace has: no plan, no limits, and no length to set. */
+  days: z.number().int().min(1).max(365).nullable(),
   /** The plan a trial runs on, or null when the application has no such choice. */
   plan: z.string().max(200).nullable(),
   plans: z
-    .array(z.object({ value: z.string().min(1).max(200), label }))
+    .array(
+      z.object({
+        value: z.string().min(1).max(200),
+        label,
+        /** What this plan sets by itself, by key, for features and limits marked fixed. So another plan can be looked at before it is saved. */
+        features: z.record(key, z.boolean()).optional(),
+        limits: z.record(key, z.number().nullable()).optional(),
+      }),
+    )
     .max(100)
     .default([]),
   features: z
@@ -60,7 +71,7 @@ export const trialStatusSchema = z.object({
 export type TrialStatus = z.infer<typeof trialStatusSchema>;
 
 export const trialSettingsSchema = z.object({
-  days: z.number().int('Enter whole days').min(1, 'Enter at least 1 day').max(365, 'Enter 365 days at most'),
+  days: z.number().int('Enter whole days').min(1, 'Enter at least 1 day').max(365, 'Enter 365 days at most').nullable(),
   plan: z.string().min(1).max(200).nullable(),
   /** Only the ones that change. Ones left out stay as they are. */
   features: z.record(key, z.boolean()),
@@ -93,6 +104,10 @@ export const trialStartSchema = z.object({
     .nullable(),
   /** The website the person came from, for the application's own record. */
   source: z.string().max(120),
+  /** Everything the person answered in the common registration form, by field key. See docs/registration-contract.md. */
+  answers: registrationAnswersSchema.default({}),
+  /** The person's Sampledge account, which the first administrator is linked to. See docs/identity-contract.md. */
+  identity: personSchema.optional(),
 });
 export type TrialStart = z.infer<typeof trialStartSchema>;
 
@@ -100,7 +115,7 @@ export const trialStartResultSchema = z.discriminatedUnion('outcome', [
   z.object({
     outcome: z.literal('started'),
     client: z.object({ id: z.string().min(1).max(200), name: z.string().max(300) }),
-    endsAt: z.iso.datetime(),
+    endsAt: z.iso.datetime().nullable(),
   }),
   /** An account with this email exists. Nothing was created or changed. */
   z.object({ outcome: z.literal('exists'), message: z.string().max(500).optional() }),

@@ -8,6 +8,7 @@ import { AuthBrand, AuthFrame } from '@/components/neon/AuthFrame';
 import { AuthField, EMAIL_RE, passwordStrength, type FieldState } from '@/components/neon/AuthField';
 import { markIntroPending } from '@/components/neon/WelcomeIntro';
 import { IntroGate } from '@/components/showcase/IntroGate';
+import { OidcButtons, useOidcOptions } from '@/components/neon/OidcButtons';
 
 type Mode = 'login' | 'register';
 type Key = 'email' | 'password' | 'name' | 'organization' | 'confirm';
@@ -30,6 +31,7 @@ function LoginForm() {
   const [attempts, setAttempts] = useState(0);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const oidc = useOidcOptions();
   // A failed single sign-on comes back here with ?sso_error=.
   useEffect(() => {
     const ssoError = query().get('sso_error');
@@ -251,15 +253,22 @@ function LoginForm() {
           <ShieldCheck size={16} aria-hidden /> Sign in with SSO
         </button>
       ) : null}
+      {mode === 'login' ? <OidcButtons options={oidc} disabled={busy || done} /> : null}
       <div className="au-auth-links">
         {mode === 'login' ? (
           <Link href="/forgot-password" className="link">
             Forgot your password?
           </Link>
         ) : null}
-        <button type="button" className="link" onClick={switchMode}>
-          {mode === 'login' ? 'New here? Create an organization' : 'Have an account? Sign in'}
-        </button>
+        {mode === 'login' && oidc?.registerUrl ? (
+          <a className="link" href={oidc.registerUrl}>
+            New here? Create an account
+          </a>
+        ) : (
+          <button type="button" className="link" onClick={switchMode}>
+            {mode === 'login' ? 'New here? Create an organization' : 'Have an account? Sign in'}
+          </button>
+        )}
       </div>
     </form>
   );

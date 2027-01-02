@@ -323,6 +323,73 @@ function ChangePassword() {
   );
 }
 
+interface Linked {
+  offered: boolean;
+  linked: boolean;
+  since: string | null;
+  ownPassword: boolean;
+}
+
+/** Linking the one Sampledge account to this member, or taking it off again (ADR 0103). Hidden while that is not offered. */
+function SampledgeAccount() {
+  const [s, setS] = useState<Linked | null>(null);
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => api<Linked>('/auth/oidc/account').then(setS, () => undefined);
+  useEffect(() => void load(), []);
+  if (!s?.offered) return null;
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      if (!s.linked) {
+        window.location.href = (await api<{ url: string }>('/auth/oidc/connect', { body: { password } })).url;
+        return;
+      }
+      await api('/auth/oidc/disconnect', { body: { password } });
+      setPassword('');
+      await load();
+    } catch (err) {
+      setError(err);
+    }
+    setBusy(false);
+  };
+  return (
+    <form className="panel stack acct-card" onSubmit={submit} data-testid="sampledge-account">
+      <h2>Sampledge account</h2>
+      <p className="small muted" style={{ margin: 0 }}>
+        {s.linked
+          ? `Linked since ${date(s.since)}. It signs you in to SampCode without the SampCode password.`
+          : 'Link it to sign in to SampCode with the same account as the Sampledge website. Your SampCode password keeps working.'}
+      </p>
+      {s.linked && !s.ownPassword ? (
+        <p className="small" style={{ margin: 0 }}>
+          To unlink it, first choose a SampCode password: sign out and use &ldquo;Forgot your password?&rdquo;.
+        </p>
+      ) : (
+        <>
+          <label className="field">
+            SampCode password
+            <input
+              type="password"
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          <ErrorNote error={error} />
+          <button className={s.linked ? undefined : 'primary'} disabled={busy}>
+            {busy ? 'Please wait…' : s.linked ? 'Unlink' : 'Link Sampledge account'}
+          </button>
+        </>
+      )}
+    </form>
+  );
+}
+
 export default function AccountPage() {
   const me = useMe();
   const [account, setAccount] = useState<Account | null>(null);
@@ -350,6 +417,7 @@ export default function AccountPage() {
           </>
         ) : null}
         <ChangePassword />
+        <SampledgeAccount />
       </div>
     </Shell>
   );

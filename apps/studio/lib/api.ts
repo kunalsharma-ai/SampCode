@@ -75,6 +75,12 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
   return data as T;
 }
 
+/** Ends the session, and for someone who came with a Sampledge account also the one there (ADR 0103). */
+export async function signOut(everywhere = false) {
+  const r = await api<{ url?: string } | undefined>(everywhere ? '/auth/logout-all' : '/auth/logout', { method: 'POST' });
+  window.location.href = r?.url ?? '/login';
+}
+
 /** The member's features right now (super admin control), from GET /api/me/entitlements. */
 export interface Entitlements {
   version: string;

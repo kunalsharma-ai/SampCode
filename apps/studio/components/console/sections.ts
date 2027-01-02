@@ -5,6 +5,7 @@ import {
   CreditCard,
   Globe2,
   HeartPulse,
+  KeyRound,
   LayoutGrid,
   LifeBuoy,
   LockKeyhole,
@@ -51,6 +52,7 @@ export const SECTION_GROUPS: Array<{ label: string; sections: Section[] }> = [
     label: 'Platform',
     sections: [
       { href: '/console/email', label: 'Email', icon: Mail, tone: 1, need: 'settings.view' },
+      { href: '/console/client-sign-in', label: 'Client sign-in', icon: KeyRound, tone: 3, need: 'settings.view' },
       { href: '/console/integrations', label: 'Integrations', icon: PlugZap, tone: 2, need: 'settings.view' },
       { href: '/console/website', label: 'Website & SEO', icon: Globe2, tone: 0, need: 'settings.view' },
       { href: '/console/health', label: 'System health', icon: HeartPulse, tone: 4, need: 'settings.view' },

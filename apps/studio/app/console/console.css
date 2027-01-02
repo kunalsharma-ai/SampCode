@@ -337,6 +337,34 @@ a.cs-chip:hover {
   gap: 16px;
   align-items: start;
 }
+.cs-oidc-set {
+  border: 1px solid var(--q-border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin: 0;
+  min-width: 0;
+}
+.cs-oidc-set legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  font-weight: 600;
+}
+.cs-oidc-button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+}
+.cs-oidc-button > button {
+  margin-top: 26px;
+}
+.cs-oidc-address {
+  overflow-wrap: anywhere;
+  padding: 10px 12px;
+  border-radius: 10px;
+}
 .sa-form.cs-top {
   align-items: start;
 }

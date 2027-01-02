@@ -23,6 +23,10 @@ import { PasswordResetService } from './auth/password-reset.service';
 import { SamlService } from './auth/saml.service';
 import { SsoController, ssoControllerRoutes } from './auth/sso.controller';
 import { SsoService } from './auth/sso.service';
+import { AccountService } from './auth/account.service';
+import { IdentityService } from './auth/identity.service';
+import { OidcSignInService } from './auth/oidc-sign-in.service';
+import { OidcController, oidcControllerRoutes } from './auth/oidc.controller';
 import {
   AutomationController,
   NotificationsController,
@@ -158,6 +162,7 @@ import { VendorStatsController, vendorStatsControllerRoutes } from './vendors/ve
 import { ClientInvitationService } from './platform/client-invitation.service';
 import { PlatformEmailService } from './platform/platform-email.service';
 import { TrialOfferService } from './platform/trial-offer.service';
+import { PlatformOidcService } from './platform/platform-oidc.service';
 import { ConsoleAuthService } from './console/console-auth.service';
 import { ConsoleService } from './console/console.service';
 import { consoleRoutes } from './console/console.routes';
@@ -372,6 +377,33 @@ export const PROVIDERS: Array<[Token, Factory]> = [
     TrialOfferService,
     (get) => new TrialOfferService(get(PrismaService), get(AuditService), get(PlanCatalogService), get(ClientInvitationService)),
   ],
+  [AccountService, (get) => new AccountService(get(PrismaService), get(AuditService), get(SsoService), get(IntegrationSettingsService))],
+  [PlatformOidcService, (get) => new PlatformOidcService(get(PrismaService), get(AuditService), get(SecretBox), get(SsoService))],
+  [
+    IdentityService,
+    (get) =>
+      new IdentityService(
+        get(PrismaService),
+        get(AuditService),
+        get(PlatformOidcService),
+        get(AccountService),
+        get(SsoService),
+        get(SecretBox),
+      ),
+  ],
+  [
+    OidcSignInService,
+    (get) =>
+      new OidcSignInService(
+        get(PrismaService),
+        get(AuditService),
+        get(PlatformOidcService),
+        get(AccountService),
+        get(IdentityService),
+        get(PasswordResetService),
+        get(SecretBox),
+      ),
+  ],
   [ConsoleAuthService, (get) => new ConsoleAuthService(get(PrismaService), get(AuditService), get(SecretBox), get(PasswordResetService))],
   [
     ConsoleService,
@@ -424,6 +456,8 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
         get(IntegrationSettingsService),
         get(EntitlementsService),
         get(ClientInvitationService),
+        get(AccountService),
+        get(OidcSignInService),
       ),
   ],
   [UsersController, (get) => new UsersController(get(PrismaService), get(AuditService), get(PlanService), get(PasswordResetService))],
@@ -435,6 +469,7 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
   [AnalysisController, (get) => new AnalysisController(get(AnalysisService), get(ResearchAssistantService))],
   [MediaController, (get) => new MediaController(get(MediaService))],
   [SsoController, (get) => new SsoController(get(SsoService), get(JwtService), get(SamlService))],
+  [OidcController, (get) => new OidcController(get(OidcSignInService), get(IdentityService), get(JwtService), get(PrismaService))],
   [ScimController, (get) => new ScimController(get(PrismaService), get(AuditService), get(PlanService))],
   [ScimAdminController, (get) => new ScimAdminController(get(PrismaService), get(AuditService), get(PlanService))],
   [BillingController, (get) => new BillingController(get(BillingService), get(PlanBillingService))],
@@ -517,6 +552,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => platformIntegrationsControllerRoutes(r, get(PlatformIntegrationsController), kit),
   (r, get, kit) => telephonyControllerRoutes(r, get(TelephonyController), kit),
   (r, get, kit) => authControllerRoutes(r, get(AuthController), kit),
+  (r, get, kit) => oidcControllerRoutes(r, get(OidcController), kit),
   (r, get, kit) => usersControllerRoutes(r, get(UsersController), kit),
   (r, get, kit) => preferencesControllerRoutes(r, get(PreferencesController), kit),
   (r, get, kit) => greetingsControllerRoutes(r, get(GreetingsController), kit),
@@ -585,6 +621,7 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
         support: get(SupportController),
         website: get(WebsiteSeoService),
         email: get(PlatformEmailService),
+        oidc: get(PlatformOidcService),
         invitations: get(ClientInvitationService),
         master: get(MasterGuard),
       },
@@ -598,6 +635,8 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
       get(MasterCommandService),
       get(PlatformEmailService),
       get(TrialOfferService),
+      get(PlatformOidcService),
+      get(IdentityService),
       get(ConsoleAuthService),
       kit,
     ),

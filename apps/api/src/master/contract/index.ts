@@ -1,8 +1,10 @@
 // Copied as it is from SampConsole (packages/contract/src). Change it there first.
 import { z } from 'zod';
 import { emailOfferSchema } from './email';
+import { identityOfferSchema } from './identity';
 import { launchOfferSchema } from './launch';
 import { trialOfferSchema } from './trial';
+import { oidcOfferSchema } from './oidc';
 
 /** What the connected applications expose under /master/v1. See docs/integration-contract.md. */
 export const CONTRACT_VERSION = 1;
@@ -38,7 +40,7 @@ export const RESOURCES = [
 ] as const;
 export type Resource = string;
 /** Names under /master/v1 that are not lists. */
-const RESERVED = ['manifest', 'health', 'stats', 'commands', 'email', 'events', 'launch', 'oidc', 'trial'];
+const RESERVED = ['manifest', 'health', 'stats', 'commands', 'email', 'events', 'identity', 'launch', 'oidc', 'trial'];
 export const resourceKey = z
   .string()
   .regex(/^[a-z][a-z0-9-]{0,39}$/)
@@ -136,6 +138,8 @@ export const manifestSchema = z
     email: emailOfferSchema.optional(),
     launch: launchOfferSchema.optional(),
     trial: trialOfferSchema.optional(),
+    oidc: oidcOfferSchema.optional(),
+    identity: identityOfferSchema.optional(),
   })
   .superRefine((m, ctx) => {
     const scopes = new Map(m.scopes.map((s) => [s.key, s]));
@@ -143,23 +147,21 @@ export const manifestSchema = z
     if (scopes.size !== m.scopes.length) issue('A scope is listed twice');
     if (new Set(m.commands.map((c) => c.type)).size !== m.commands.length) issue('A command is listed twice');
     if (new Set(m.resources.map((r) => r.resource)).size !== m.resources.length) issue('A list is listed twice');
-    for (const [k, access] of [
-      ['readScope', 'read'],
-      ['writeScope', 'write'],
-    ] as const) {
-      const s = m.email && scopes.get(m.email[k]);
-      if (m.email && (s?.access !== access || s.area !== 'settings'))
-        issue(`Email needs a ${access} scope of the area settings from the manifest`);
-    }
-    for (const [k, access, area] of [
-      ['readScope', 'read', 'subscriptions'],
-      ['writeScope', 'write', 'subscriptions'],
-      ['startScope', 'write', 'clients'],
-    ] as const) {
-      const s = m.trial && scopes.get(m.trial[k]);
-      if (m.trial && (s?.access !== access || s.area !== area))
-        issue(`Free trials need a ${access} scope of the area ${area} from the manifest`);
-    }
+    const needs = (name: string, key: string | undefined, access: 'read' | 'write', area: string) => {
+      const s = key === undefined ? null : scopes.get(key);
+      if (key !== undefined && (s?.access !== access || s.area !== area))
+        issue(`${name} needs a ${access} scope of the area ${area} from the manifest`);
+    };
+    needs('Email', m.email?.readScope, 'read', 'settings');
+    needs('Email', m.email?.writeScope, 'write', 'settings');
+    needs('OIDC sign-in', m.oidc?.readScope, 'read', 'settings');
+    needs('OIDC sign-in', m.oidc?.writeScope, 'write', 'settings');
+    needs('Free trials', m.trial?.readScope, 'read', 'subscriptions');
+    needs('Free trials', m.trial?.writeScope, 'write', 'subscriptions');
+    needs('Free trials', m.trial?.startScope, 'write', 'clients');
+    needs('Sampledge accounts', m.identity?.readScope, 'read', 'users');
+    needs('Sampledge accounts', m.identity?.writeScope, 'write', 'users');
+    if (m.identity && !m.oidc) issue('Sampledge accounts need OIDC sign-in as well');
     const open = m.launch && scopes.get(m.launch.scope);
     if (m.launch && (open?.access !== 'write' || open.area !== 'admins'))
       issue('Launch needs a write scope of the area admins from the manifest');
@@ -300,7 +302,9 @@ export const commandResultSchema = z.object({
 export type CommandResult = z.infer<typeof commandResultSchema>;
 
 export * from './email';
+export * from './identity';
 export * from './launch';
+export * from './oidc';
 export * from './params';
 export * from './signing';
 export * from './trial';

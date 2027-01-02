@@ -1,9 +1,9 @@
-import { BadRequestException, ForbiddenException, HttpException, HttpStatus, UnauthorizedException } from '../http/errors';
+import { BadRequestException, ForbiddenException } from '../http/errors';
 import { type JwtService } from '../http/jwt';
-import { accessPeriodProblem, effectiveAccess, legacyPermissions } from './permissions';
+import { effectiveAccess, legacyPermissions } from './permissions';
 import type { Router } from 'express';
 import type { RouteKit } from '../http/routes';
-import { compare, hash, hashSync } from 'bcryptjs';
+import { compare, hash } from 'bcryptjs';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { config } from '../config';
@@ -20,6 +20,8 @@ import { type EntitlementsService } from '../super-admin/entitlements.service';
 import { type IntegrationSettingsService } from '../platform/integration-settings.service';
 import { emailService } from '../distribution/mailer';
 import { type ClientInvitationService } from '../platform/client-invitation.service';
+import { type AccountService } from './account.service';
+import { type OidcSignInService } from './oidc-sign-in.service';
 import { ALL_ROLES } from './decorators';
 
 const loginSchema = z.object({ email: z.string().email().toLowerCase(), password: z.string().min(1).max(200) });
@@ -38,9 +40,6 @@ const changePasswordSchema = z.object({ currentPassword: z.string().min(1).max(2
 const forgotSchema = z.object({ email: z.string().email().toLowerCase() });
 const resetSchema = z.object({ token: z.string().min(20).max(200), password: newPasswordSchema });
 
-/** Used when the email is unknown so that response timing does not reveal which accounts exist. */
-const DUMMY_HASH = hashSync('zapx-timing-equalizer', 10);
-
 export class AuthController {
   constructor(
     private readonly prisma: PrismaService,
@@ -51,6 +50,8 @@ export class AuthController {
     private readonly integrations: IntegrationSettingsService,
     private readonly entitlements: EntitlementsService,
     private readonly invitations: ClientInvitationService,
+    private readonly accounts: AccountService,
+    private readonly oidc: OidcSignInService,
   ) {}
 
   private issue(res: Response, user: { id: string; tenantId: string; role: AuthUser['role']; email: string }) {
@@ -59,43 +60,7 @@ export class AuthController {
 
   async login(body: unknown, req: Request, res: Response) {
     const { email, password } = parseBody(loginSchema, body);
-    const user = await this.prisma.user.findUnique({ where: { email } });
-    // Compare against a dummy hash when the user does not exist to keep timing uniform.
-    const ok = await compare(password, user?.passwordHash ?? DUMMY_HASH);
-    // Account lockout (Milestone 20): after LOGIN_MAX_FAILURES wrong passwords in a row the account
-    // refuses every password, right or wrong, until the lock ends. This stops password guessing that
-    // is spread over many addresses, which the per-address rate limit alone cannot.
-    if (user?.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
-      throw new HttpException(
-        { message: 'Too many failed sign-ins for this account. Try again later or ask your administrator.', code: 'ACCOUNT_LOCKED' },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
-    if (!user || !ok) {
-      if (user) await this.recordFailure(user);
-      throw new UnauthorizedException('Email or password is incorrect');
-    }
-    if (user.failedLogins > 0 || user.lockedUntil) {
-      await this.prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
-    }
-    if (user.disabledAt) throw new UnauthorizedException('Your account is disabled. Ask your administrator.');
-    // A viewer's or interviewer's access period (ADR 0072) ends on its own.
-    const period = accessPeriodProblem(user);
-    if (period) throw new UnauthorizedException(period);
-    if (!user.superAdmin) {
-      const t = await this.prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { suspendedAt: true } });
-      if (t?.suspendedAt)
-        throw new ForbiddenException({
-          message: 'Your organization is suspended. Contact the SampCode administrator.',
-          code: 'ORG_SUSPENDED',
-        });
-    }
-    if (await this.sso.passwordBlocked(user.tenantId, user.role)) {
-      throw new ForbiddenException({
-        message: 'Your organization signs in with single sign-on. Use "Sign in with SSO".',
-        code: 'SSO_REQUIRED',
-      });
-    }
+    const user = await this.accounts.checkPassword(email, password);
     const token = await this.issue(res, user);
     await this.audit.record({ ...user, role: user.role }, 'auth.login', 'user', user.id);
     return { user: { id: user.id, email: user.email, name: user.name, role: user.role }, token: bodyToken(req, token) };
@@ -127,21 +92,6 @@ export class AuthController {
     return { user: { id: user.id, email: user.email, name: user.name, role: user.role }, token: bodyToken(req, token) };
   }
 
-  private async recordFailure(user: { id: string; tenantId: string; role: AuthUser['role']; email: string }) {
-    const c = config();
-    const u = await this.prisma.user.update({
-      where: { id: user.id },
-      data: { failedLogins: { increment: 1 } },
-      select: { failedLogins: true },
-    });
-    if (u.failedLogins < c.LOGIN_MAX_FAILURES) return;
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { failedLogins: 0, lockedUntil: new Date(Date.now() + c.LOGIN_LOCK_MINUTES * 60_000) },
-    });
-    await this.audit.record(user, 'auth.locked', 'user', user.id, { minutes: c.LOGIN_LOCK_MINUTES });
-  }
-
   /** Signs this session out on the server too, so a copied token stops working (Milestone 20). */
   async logout(req: Request, res: Response) {
     const header = req.headers.authorization;
@@ -156,14 +106,26 @@ export class AuthController {
       update: {},
     });
     await this.prisma.revokedSession.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+    await this.leave(p.jti, res);
+  }
+
+  /**
+   * Someone who came with a Sampledge account signs out there as well (ADR 0103); otherwise the next click on a shared
+   * computer would sign them in again. Everyone else gets the empty answer as before.
+   */
+  private async leave(jti: string | undefined, res: Response) {
+    const url = jti ? await this.oidc.signOutUrl(jti) : null;
+    if (url) res.status(200).json({ url });
   }
 
   /** Ends every session of the signed-in member on every device (API keys are managed separately). */
-  async logoutAll(user: AuthUser, res: Response) {
+  async logoutAll(user: AuthUser, req: Request, res: Response) {
     if (user.apiKeyId) throw new ForbiddenException('Sign out everywhere needs a signed-in session, not an API key');
     await this.prisma.user.update({ where: { id: user.id }, data: { sessionsRevokedAt: new Date() } });
     res.clearCookie(AUTH_COOKIE, sessionCookieOptions());
     await this.audit.record(user, 'auth.logout_all', 'user', user.id);
+    const token = (req.cookies as Record<string, string> | undefined)?.[AUTH_COOKIE];
+    await this.leave(token ? (await verifySession(this.jwt, token))?.jti : undefined, res);
   }
 
   /**
@@ -202,7 +164,7 @@ export class AuthController {
   async forgot(body: unknown) {
     const { email } = parseBody(forgotSchema, body);
     const user = await this.prisma.user.findUnique({ where: { email } });
-    if (!user || user.disabledAt) return;
+    if (!user || user.disabledAt || user.identityBlockedAt) return;
     if (await this.sso.passwordBlocked(user.tenantId, user.role)) return;
     if (await this.resets.recentlySent(user.id)) return;
     const link = await this.resets.create(user, null);
@@ -298,7 +260,7 @@ export function authControllerRoutes(r: Router, c: AuthController, kit: RouteKit
   r.post(
     '/api/auth/logout-all',
     ...kit.route({ controller: 'AuthController', handler: 'logoutAll', method: 'post', status: 204, roles: [...ALL_ROLES] }, (req, res) =>
-      c.logoutAll(req.user as AuthUser, res),
+      c.logoutAll(req.user as AuthUser, req, res),
     ),
   );
   r.post(

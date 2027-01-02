@@ -6,8 +6,30 @@ import type { MasterCommandService } from './master-command.service';
 import type { RouteKit } from '../http/routes';
 import { emailSaveSchema, emailTestSchema, type PlatformEmailService } from '../platform/platform-email.service';
 import type { TrialOfferService } from '../platform/trial-offer.service';
-import { CONNECTION_SCOPE, EMAIL_READ, EMAIL_WRITE, LAUNCH_SCOPE, LISTS, manifest, STATS_SCOPE, TRIAL } from './manifest';
-import { launchRequestSchema, trialSaveSchema, trialStartSchema } from './contract';
+import type { IdentityService } from '../auth/identity.service';
+import type { PlatformOidcService } from '../platform/platform-oidc.service';
+import {
+  CONNECTION_SCOPE,
+  EMAIL_READ,
+  EMAIL_WRITE,
+  LAUNCH_SCOPE,
+  LISTS,
+  manifest,
+  OIDC_READ,
+  OIDC_WRITE,
+  STATS_SCOPE,
+  TRIAL,
+  IDENTITY_READ,
+  IDENTITY_WRITE,
+} from './manifest';
+import {
+  identityFindSchema,
+  identityStateSchema,
+  launchRequestSchema,
+  oidcSaveSchema,
+  trialSaveSchema,
+  trialStartSchema,
+} from './contract';
 import type { MasterGuard, MasterRequest } from './master.guard';
 import type { MasterService } from './master.service';
 
@@ -28,6 +50,8 @@ export function masterRoutes(
   commands: MasterCommandService,
   email: PlatformEmailService,
   trial: TrialOfferService,
+  oidc: PlatformOidcService,
+  identity: IdentityService,
   consoleAuth: ConsoleAuthService,
   kit: RouteKit,
 ) {
@@ -73,5 +97,14 @@ export function masterRoutes(
   );
   on('post', 'trial/start', TRIAL.startScope, async (req) =>
     commands.startTrial(await svc.actor(req.masterClaims!), parseBody(trialStartSchema, req.body)),
+  );
+
+  get('oidc', OIDC_READ, () => oidc.status());
+  on('post', 'oidc', OIDC_WRITE, async (req) => oidc.save(await svc.actor(req.masterClaims!), parseBody(oidcSaveSchema, req.body)));
+  on('post', 'oidc/test', OIDC_WRITE, async (req) => oidc.test(await svc.actor(req.masterClaims!)));
+
+  on('post', 'identity/find', IDENTITY_READ, (req) => identity.find(parseBody(identityFindSchema, req.body)));
+  on('post', 'identity/state', IDENTITY_WRITE, async (req) =>
+    identity.setState(await svc.actor(req.masterClaims!), parseBody(identityStateSchema, req.body)),
   );
 }

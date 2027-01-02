@@ -1,3 +1,4 @@
+import { oidcUrl } from '../platform/platform-oidc.service';
 import { FEATURES } from '../super-admin/features';
 import { COMMANDS } from './commands';
 import type { Manifest, ResourceDefinition } from './contract';
@@ -9,6 +10,10 @@ export const STATS_SCOPE = 'stats.read';
 export const EMAIL_READ = 'email.read';
 export const EMAIL_WRITE = 'email.write';
 export const TRIAL = { readScope: 'trial.read', writeScope: 'trial.write', startScope: 'trial.start' };
+export const OIDC_READ = 'oidc.read';
+export const OIDC_WRITE = 'oidc.write';
+export const IDENTITY_READ = 'identity.read';
+export const IDENTITY_WRITE = 'identity.write';
 export const LAUNCH_SCOPE = 'console.open';
 
 const scope = (key: string, label: string, area: Manifest['scopes'][number]['area']) => ({
@@ -43,6 +48,10 @@ const SCOPES = [
   scope(TRIAL.readScope, 'See what a free trial includes', 'subscriptions'),
   scope(TRIAL.writeScope, 'Change what a free trial includes', 'subscriptions'),
   { key: TRIAL.startScope, label: 'Start a free trial for a new client', area: 'clients' as const, access: 'write' as const },
+  scope(OIDC_READ, 'See OIDC sign-in settings', 'settings'),
+  scope(OIDC_WRITE, 'Change OIDC sign-in settings', 'settings'),
+  scope(IDENTITY_READ, 'See who has an account', 'users'),
+  scope(IDENTITY_WRITE, 'Suspend a person everywhere', 'users'),
 ];
 
 type Kind = 'text' | 'number' | 'date' | 'status' | 'boolean';
@@ -246,4 +255,11 @@ export const manifest = (): Manifest => ({
   commands: COMMANDS.map((c) => c.def),
   email: { readScope: EMAIL_READ, writeScope: EMAIL_WRITE },
   trial: TRIAL,
+  oidc: { readScope: OIDC_READ, writeScope: OIDC_WRITE },
+  identity: {
+    readScope: IDENTITY_READ,
+    writeScope: IDENTITY_WRITE,
+    startUrl: oidcUrl('start'),
+    backchannelUrl: oidcUrl('backchannel-logout'),
+  },
 });

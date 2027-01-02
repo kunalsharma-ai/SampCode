@@ -18,6 +18,8 @@ release. SampCode (called ZAPX until 2026-11-06) has no version numbers or git t
 - The `smtp` integration takes an optional sender address and reply address.
 - Free trials that the Master Samp Console starts for visitors of the Sampledge website, and what they include
   ([how](MASTER_CONSOLE.md#free-trials-from-the-sampledge-website)).
+- "Continue with ..." on the sign-in page through the company's own OpenID Connect server, and new organizations that start there. Off
+  until it is set up under Console > Client sign-in or in the Master Console ([ADR 0103](../adr/0103-platform-oidc.md)).
 
 ### Changed
 
