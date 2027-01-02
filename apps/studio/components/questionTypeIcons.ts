@@ -1,0 +1,42 @@
+/** One small icon per question type, for the Build outline's compact list (Kunal, 2027-01-02). */
+import {
+  AlignLeft,
+  ArrowUpDown,
+  Camera,
+  CircleDot,
+  Eye,
+  Gauge,
+  Grid3x3,
+  Hash,
+  Info,
+  Layers,
+  ListOrdered,
+  MousePointerClick,
+  PenLine,
+  ScanLine,
+  Shuffle,
+  Sigma,
+  SquareCheck,
+  type LucideIcon,
+} from 'lucide-react';
+import type { QuestionType } from '@zapx/survey-schema';
+
+export const TYPE_ICONS: Record<QuestionType, LucideIcon> = {
+  single: CircleDot,
+  multi: SquareCheck,
+  open: AlignLeft,
+  numeric: Hash,
+  grid: Grid3x3,
+  scale: Gauge,
+  ranking: ListOrdered,
+  sum: Sigma,
+  cardsort: Layers,
+  hotspot: MousePointerClick,
+  photo: Camera,
+  signature: PenLine,
+  barcode: ScanLine,
+  maxdiff: ArrowUpDown,
+  conjoint: Shuffle,
+  eyetrack: Eye,
+  info: Info,
+};

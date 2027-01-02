@@ -12,13 +12,19 @@ import { ErrorNote } from '@/components/Shell';
 
 export default function PreviewTabPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const [qid, setQid] = useState<string | null>(null);
+  /** The question the tab was opened from (for "This question only"). */
+  const [fromQ, setFromQ] = useState<string | null>(null);
+  /** Showing only that question; otherwise the whole survey runs from the start. */
+  const [only, setOnly] = useState(false);
+  const qid = only ? fromQ : null;
   const [raw, setRaw] = useState<unknown>(null);
   const [pres, setPres] = useState<Presentation>(defaultPresentation());
   const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
-    setQid(new URLSearchParams(window.location.search).get('q'));
+    const qs = new URLSearchParams(window.location.search);
+    setFromQ(qs.get('q'));
+    setOnly(!!qs.get('q') && qs.get('mode') !== 'survey');
     const local = readPreviewDraft(id);
     api<{ version: { definition: unknown; presentation: unknown } }>(`/surveys/${id}/draft`)
       .then((d) => {
@@ -49,12 +55,17 @@ export default function PreviewTabPage({ params }: { params: Promise<{ id: strin
         <strong>{qid ? `Question ${qid}` : 'Survey preview'}</strong>
         <span className="muted small">{def?.title}</span>
         <div style={{ flex: 1 }} />
-        {qid ? (
-          <button type="button" onClick={() => setQid(null)}>
-            Whole survey
-          </button>
+        {fromQ ? (
+          <div className="row preview-mode" role="group" aria-label="What to preview">
+            <button type="button" aria-pressed={!only} onClick={() => setOnly(false)}>
+              Whole survey
+            </button>
+            <button type="button" aria-pressed={only} onClick={() => setOnly(true)}>
+              This question only ({fromQ})
+            </button>
+          </div>
         ) : null}
-        <span className="muted small">Follows your unsaved edits. Nothing is recorded.</span>
+        <span className="muted small">Follows your unsaved edits. Test run only: nothing is recorded.</span>
       </header>
       <ErrorNote error={error} />
       {problem ? (
@@ -62,7 +73,7 @@ export default function PreviewTabPage({ params }: { params: Promise<{ id: strin
           {problem}
         </p>
       ) : null}
-      {shown ? <Preview key={`${qid}-${JSON.stringify(shown).length}`} def={shown} presentation={pres} fullPage /> : null}
+      {shown ? <Preview key={`${qid}-${JSON.stringify(shown).length}`} def={shown} presentation={pres} fullPage endButton={!qid} /> : null}
     </main>
   );
 }
