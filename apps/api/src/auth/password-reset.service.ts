@@ -26,12 +26,17 @@ export class PasswordResetService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Creates a reset link, voiding the member's older unused links. Returns the link and its expiry. */
-  async create(user: { id: string; tenantId: string }, createdById: string | null) {
+  /**
+   * Creates a reset link, voiding the member's older unused links (unless `keepOthers`: a client's invitation must not
+   * break the setup link an administrator was just shown). Returns the link and its expiry.
+   */
+  async create(user: { id: string; tenantId: string }, createdById: string | null, keepOthers = false) {
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + config().PASSWORD_RESET_HOURS * 3600_000);
     await this.prisma.$transaction([
-      this.prisma.passwordReset.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } }),
+      ...(keepOthers
+        ? []
+        : [this.prisma.passwordReset.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } })]),
       this.prisma.passwordReset.create({
         data: { tenantId: user.tenantId, userId: user.id, tokenHash: tokenHash(token), expiresAt, createdById },
       }),
@@ -69,6 +74,30 @@ export class PasswordResetService {
       return true;
     } catch (e) {
       this.log.warn(`Could not email a password reset link: ${(e as Error).message}`);
+      return false;
+    }
+  }
+
+  /** Emails a SampCode Console setup link (ADR 0101) when an email provider is configured. Returns whether it was sent. */
+  async emailConsoleLink(to: { email: string; name: string }, url: string, expiresAt: Date): Promise<boolean> {
+    const provider = emailProvider();
+    if (!provider) return false;
+    const text = [
+      `Hello ${to.name},`,
+      '',
+      'You have been given access to the SampCode Console. Choose your password here:',
+      url,
+      '',
+      `The link works once and expires on ${expiresAt.toUTCString()}.`,
+    ].join('\n');
+    try {
+      await provider.send(
+        { to: { email: to.email, name: to.name }, subject: 'Your SampCode Console access', text },
+        AbortSignal.timeout(15_000),
+      );
+      return true;
+    } catch (e) {
+      this.log.warn(`Could not email a Console link: ${(e as Error).message}`);
       return false;
     }
   }

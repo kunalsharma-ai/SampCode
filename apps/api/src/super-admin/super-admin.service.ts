@@ -6,6 +6,7 @@ import type { Prisma } from '@zapx/db';
 import { type PrismaService } from '../common/prisma.service';
 import { type AuditService } from '../common/audit.service';
 import { type PlanService } from '../plans/plan.service';
+import { type ClientInvitationService } from '../platform/client-invitation.service';
 import { type PasswordResetService } from '../auth/password-reset.service';
 import { type IntegrationSettingsService } from '../platform/integration-settings.service';
 import type { AuthUser, RoleName } from '../auth/auth.types';
@@ -18,6 +19,13 @@ import { assertCurrentPassword } from '../auth/confirm-password';
 
 const DAY = 86_400_000;
 
+interface ListPart {
+  skip: number;
+  take: number;
+  /** Only this record. */
+  id?: string;
+}
+
 export class SuperAdminService {
   constructor(
     private readonly prisma: PrismaService,
@@ -27,6 +35,7 @@ export class SuperAdminService {
     private readonly resets: PasswordResetService,
     private readonly integrations: IntegrationSettingsService,
     private readonly entitlements: EntitlementsService,
+    private readonly invitations: ClientInvitationService,
   ) {}
 
   private record(
@@ -37,7 +46,10 @@ export class SuperAdminService {
     entityId: string,
     data: Record<string, unknown> = {},
   ) {
-    return this.audit.record({ tenantId, id: actor.id }, action, entityType, entityId, { ...data, bySuperAdmin: actor.email });
+    return this.audit.record({ tenantId, id: actor.id, consoleAdmin: actor.consoleAdmin }, action, entityType, entityId, {
+      ...data,
+      bySuperAdmin: actor.email,
+    });
   }
 
   // ---- Overview ----------------------------------------------------------------------------------
@@ -136,17 +148,12 @@ export class SuperAdminService {
 
   // ---- Organizations -----------------------------------------------------------------------------
 
-  async listOrganizations(q?: string, status?: string) {
-    const where: Prisma.TenantWhereInput = {
-      ...(q
-        ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { users: { some: { email: { contains: q, mode: 'insensitive' } } } }] }
-        : {}),
-      ...(status === 'suspended' ? { suspendedAt: { not: null } } : status ? { subscriptionStatus: status, suspendedAt: null } : {}),
-    };
+  /** `page` is for callers that read every organization in parts (the Master Console connection). */
+  async listOrganizations(q?: string, status?: string, { id, ...page }: ListPart = { skip: 0, take: 500 }) {
     const rows = await this.prisma.tenant.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      take: 500,
+      where: { ...this.organizationWhere(q, status), ...(id ? { id } : {}) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...page,
       select: {
         id: true,
         name: true,
@@ -190,6 +197,19 @@ export class SuperAdminService {
     });
   }
 
+  countOrganizations(q?: string, status?: string) {
+    return this.prisma.tenant.count({ where: this.organizationWhere(q, status) });
+  }
+
+  private organizationWhere(q?: string, status?: string): Prisma.TenantWhereInput {
+    return {
+      ...(q
+        ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { users: { some: { email: { contains: q, mode: 'insensitive' } } } }] }
+        : {}),
+      ...(status === 'suspended' ? { suspendedAt: { not: null } } : status ? { subscriptionStatus: status, suspendedAt: null } : {}),
+    };
+  }
+
   async createOrganization(actor: AuthUser, input: CreateOrgInput) {
     if (await this.prisma.user.findUnique({ where: { email: input.adminEmail } }))
       throw new ConflictException('An account with this email already exists');
@@ -209,6 +229,7 @@ export class SuperAdminService {
       const admin = await tx.user.create({
         data: { tenantId: tenant.id, email: input.adminEmail, name: input.adminName, role: 'ADMIN', passwordHash },
       });
+      await this.invitations.queue(tx, admin, !input.adminPassword && !generated);
       return { tenant, admin };
     });
     await this.record(actor, tenant.id, 'super.organization_created', 'tenant', tenant.id, { plan: tenant.plan, admin: admin.email });
@@ -216,9 +237,8 @@ export class SuperAdminService {
     let setup: { url: string; expiresAt: Date; emailed: boolean } | null = null;
     if (!input.adminPassword && !generated) {
       const link = await this.resets.create(admin, actor.id);
-      const emailed = await this.resets.email({ email: admin.email, name: admin.name }, link.url, link.expiresAt, true);
-      setup = { ...link, emailed };
-    }
+      setup = { ...link, emailed: await this.invitations.deliver(tenant.id, link) };
+    } else void this.invitations.deliver(tenant.id);
     return {
       organization: tenant,
       admin: { id: admin.id, email: admin.email, name: admin.name },
@@ -384,15 +404,23 @@ export class SuperAdminService {
 
   // ---- Members -----------------------------------------------------------------------------------
 
-  async listUsers(q?: string, tenantId?: string) {
+  private userWhere(q?: string, tenantId?: string): Prisma.UserWhereInput {
+    return {
+      ...(tenantId ? { tenantId } : {}),
+      ...(q ? { OR: [{ email: { contains: q, mode: 'insensitive' } }, { name: { contains: q, mode: 'insensitive' } }] } : {}),
+    };
+  }
+
+  countUsers(q?: string, tenantId?: string) {
+    return this.prisma.user.count({ where: this.userWhere(q, tenantId) });
+  }
+
+  async listUsers(q?: string, tenantId?: string, { id, ...page }: ListPart = { skip: 0, take: 500 }) {
     const users = await this.prisma.user.findMany({
-      where: {
-        ...(tenantId ? { tenantId } : {}),
-        ...(q ? { OR: [{ email: { contains: q, mode: 'insensitive' } }, { name: { contains: q, mode: 'insensitive' } }] } : {}),
-      },
+      where: { ...this.userWhere(q, tenantId), ...(id ? { id } : {}) },
       // MongoDB sorts null lowest, so never-seen members come last in descending order.
-      orderBy: [{ lastSeenAt: 'desc' }, { createdAt: 'desc' }],
-      take: 500,
+      orderBy: [{ lastSeenAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+      ...page,
       select: {
         id: true,
         email: true,
@@ -510,13 +538,16 @@ export class SuperAdminService {
 
   // ---- Activity ----------------------------------------------------------------------------------
 
-  async activity(q: ActivityQuery) {
+  /** `actions`: only these kinds (prefixes), for the Master Console, which sees administrative actions only. */
+  async activity(q: ActivityQuery & { actions?: string[]; contains?: string }) {
     const limit = Math.min(q.limit ?? 50, 200);
     const events = await this.prisma.auditEvent.findMany({
       where: {
         ...(q.tenantId ? { tenantId: q.tenantId } : {}),
         ...(q.userId ? { actorId: q.userId } : {}),
         ...(q.action ? { action: { startsWith: q.action } } : {}),
+        ...(q.actions ? { OR: q.actions.map((a) => ({ action: { startsWith: a } })) } : {}),
+        ...(q.contains ? { AND: [{ action: { contains: q.contains.trim().replace(/\s+/g, '_'), mode: 'insensitive' as const } }] } : {}),
         ...(q.before ? { createdAt: { lt: new Date(q.before) } } : {}),
       },
       orderBy: { createdAt: 'desc' },
@@ -542,7 +573,7 @@ export class SuperAdminService {
         entityId: e.entityId,
         data: e.data,
         organization: { id: e.tenantId, name: names.get(e.tenantId) ?? null },
-        actor: e.actorId ? (byId.get(e.actorId) ?? { id: e.actorId, email: null, name: null, role: null }) : null,
+        actor: e.actorId ? (byId.get(e.actorId) ?? consoleActor(e.actorId, e.data)) : null,
       })),
       next: more ? page[page.length - 1].createdAt.toISOString() : null,
     };
@@ -618,6 +649,13 @@ export function generatePassword(): string {
     // At least one capital, small letter and digit, so it passes any password rule.
     if (/[A-Z]/.test(pw) && /[a-z]/.test(pw) && /\d/.test(pw)) return pw;
   }
+}
+
+/** Who did something when it was no member: an administrator of the SampCode Console (ADR 0101), or a removed member. */
+function consoleActor(id: string, data: unknown) {
+  const d = (data && typeof data === 'object' ? data : {}) as { viaConsole?: unknown; bySuperAdmin?: unknown };
+  const name = typeof d.viaConsole === 'string' ? d.viaConsole : null;
+  return { id, email: name && typeof d.bySuperAdmin === 'string' ? d.bySuperAdmin : null, name, role: name ? 'CONSOLE' : null };
 }
 
 function loginDetails(email: string, password: string) {

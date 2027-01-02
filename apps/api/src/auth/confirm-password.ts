@@ -23,7 +23,8 @@ export async function assertCurrentPassword(prisma: PrismaService, actor: AuthUs
       message: `Enter your current password to confirm: ${what.toLowerCase()}`,
       code: 'PASSWORD_CONFIRM_REQUIRED',
     });
-  const me = await prisma.user.findUnique({ where: { id: actor.id }, select: { passwordHash: true } });
-  if (!me || !(await compare(password, me.passwordHash)))
+  const who = { where: { id: actor.id }, select: { passwordHash: true } };
+  const me = actor.consoleAdmin ? await prisma.consoleAdmin.findUnique(who) : await prisma.user.findUnique(who);
+  if (!me?.passwordHash || !(await compare(password, me.passwordHash)))
     throw new BadRequestException({ message: 'Your current password is incorrect', code: 'PASSWORD_CONFIRM_WRONG' });
 }

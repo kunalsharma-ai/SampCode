@@ -1903,3 +1903,100 @@ model SupportTicket {
   @@index([userId, createdAt])
   @@index([createdAt])
 }
+
+/// SampCode Console (ADR 0101): an administrator of the Console Admin at /console. Separate from `User`: a Console
+/// account belongs to no organization and cannot open the studio, and a studio member cannot open the Console.
+model ConsoleAdmin {
+  id                String    @id @default(cuid()) @map("_id")
+  email             String    @unique
+  name              String
+  /// Null until the person chooses a password from their setup link.
+  passwordHash      String?
+  /// OWNER, ADMIN, SUPPORT, VIEWER or CUSTOM (apps/api/src/console/console-permissions.ts).
+  role              String
+  /// The permissions of a CUSTOM role; other roles take theirs from the code.
+  permissions       String[]  @default([])
+  disabledAt        DateTime?
+  failedLogins      Int       @default(0)
+  lockedUntil       DateTime?
+  /// Two-step sign-in: the authenticator secret (sealed). Pending until a first code proves it works.
+  totpSealed        String?
+  totpPendingSealed String?
+  totpEnabledAt     DateTime?
+  /// The time step of the last accepted code, so a code works once.
+  totpLastStep      Int       @default(0)
+  /// One-time link to choose a password (SHA-256 of its token).
+  setupTokenHash    String?
+  setupExpiresAt    DateTime?
+  lastLoginAt       DateTime?
+  createdById       String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([setupTokenHash])
+}
+
+/// A signed-in Console browser. The id is the SHA-256 of the cookie's token; deleting the row signs it out.
+model ConsoleSession {
+  id        String   @id @map("_id")
+  adminId   String
+  ip        String?
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([adminId])
+  @@index([expiresAt])
+}
+
+/// The Console's own security settings (one row, id "console").
+model ConsoleSettings {
+  id             String   @id @map("_id")
+  requireTwoStep Boolean  @default(false)
+  sessionHours   Int      @default(12)
+  /// Whether new client organizations get the invitation email (ClientInvitation).
+  clientInvitation Boolean @default(true)
+  /// The last test email sent with the shared mail server as it is now; cleared when the server or account changes.
+  mailTestAt      DateTime?
+  mailTestOk      Boolean?
+  mailTestMessage String?
+  updatedAt      DateTime @updatedAt
+}
+
+/// The result of a change made from the Master Samp Console, by its command id: the same id is answered once only.
+model MasterCommand {
+  id        String   @id @map("_id")
+  result    Json
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// The one invitation email of a new client organization (ADR 0101). The id is the tenant id, so there can only be one.
+/// Organizations that existed before have no row and are never mailed.
+model ClientInvitation {
+  id            String    @id @map("_id")
+  userId        String
+  email         String
+  /// The person has no password yet: the email carries a one-time link to choose one.
+  needsPassword Boolean
+  /// Sent by an administrator's click, also while the automatic invitation is switched off.
+  manual        Boolean   @default(false)
+  /// QUEUED | SENT | FAILED | SKIPPED
+  status        String
+  detail        String?
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([updatedAt])
+}
+
+/// Ids of requests from the Master Samp Console, kept for about a minute so that none is accepted twice.
+model MasterRequest {
+  id        String   @id @map("_id")
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}

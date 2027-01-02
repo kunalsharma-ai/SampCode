@@ -71,6 +71,14 @@ export function usageIssues(limits: PlanLimits, usage: Usage) {
   return { blockers, warnings };
 }
 
+/**
+ * Stripe decides the plan of an organization that has a subscription there: every event from Stripe writes the paid
+ * plan again (BillingService.sync), so a plan set by hand would be undone while the client keeps paying the old price.
+ * Only a subscription that has ended leaves the plan free to change.
+ */
+export const paysOnline = (t: { billingSubscriptionId: string | null; billingStatus: string | null }) =>
+  !!t.billingSubscriptionId && !['canceled', 'incomplete_expired'].includes(t.billingStatus ?? '');
+
 interface PlanRequest {
   plan: string;
   requestedAt: string;

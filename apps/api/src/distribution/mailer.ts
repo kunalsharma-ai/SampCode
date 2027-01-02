@@ -92,6 +92,8 @@ export interface SmtpSettings {
   fromName: string;
   /** The From address when it is not the SMTP user (an organization's own server, ADR 0074). */
   fromEmail?: string | null;
+  /** Where replies go when the email itself does not say. */
+  replyTo?: string | null;
   /** Connect to this address (checked to be public) and check the certificate against `host`. */
   address?: string;
 }
@@ -110,6 +112,8 @@ export function smtpSettings(values: Record<string, string>): SmtpSettings & { t
       user: values.user!,
       pass: values.password!,
       fromName: values.fromName!,
+      fromEmail: values.fromEmail,
+      replyTo: values.replyTo,
       testServer: true,
     };
   }
@@ -120,6 +124,8 @@ export function smtpSettings(values: Record<string, string>): SmtpSettings & { t
     user: values.user!,
     pass: values.password!,
     fromName: values.fromName!,
+    fromEmail: values.fromEmail,
+    replyTo: values.replyTo,
     testServer: false,
   };
 }
@@ -159,6 +165,20 @@ export function smtpErrorText(e: unknown): string {
   return `SMTP error: ${(err.message ?? String(e)).slice(0, 200)}`;
 }
 
+/**
+ * Why an account email did not go out, in our own words only: mail servers sometimes repeat what they were sent, and
+ * this text is shown in consoles and kept.
+ */
+export function plainMailError(e: unknown): string {
+  const err = ((e as Error).cause ?? e) as { code?: string; responseCode?: number };
+  if (err.code === 'EAUTH' || err.responseCode === 535) return 'The mail server did not accept the user name or password';
+  if (['ETIMEDOUT', 'ECONNECTION', 'ESOCKET', 'EDNS', 'ETLS'].includes(err.code ?? ''))
+    return 'Could not make a secure connection to the mail server. Check the server name, port and encryption';
+  if (err.code === 'EENVELOPE') return 'The mail server refused the sender or the recipient address';
+  if (err.responseCode) return `The mail server refused the email (code ${err.responseCode})`;
+  return 'The email could not be sent, or the mail server did not answer in time';
+}
+
 export class SmtpProvider implements EmailProvider {
   readonly name = 'smtp';
   private readonly transport: Transporter;
@@ -168,9 +188,10 @@ export class SmtpProvider implements EmailProvider {
 
   async send(mail: OutgoingEmail, signal: AbortSignal): Promise<void> {
     if (signal.aborted) throw new EmailError('Sending was cancelled');
+    const replyTo = mail.replyTo || this.settings.replyTo;
     const sending = this.transport.sendMail({
       from: { name: mail.fromName || this.settings.fromName, address: this.settings.fromEmail || this.settings.user },
-      ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
+      ...(replyTo ? { replyTo } : {}),
       to: mail.to.name ? { name: mail.to.name, address: mail.to.email } : mail.to.email,
       subject: mail.subject,
       text: mail.text,
@@ -190,7 +211,7 @@ export class SmtpProvider implements EmailProvider {
       await Promise.race([sending, aborted]);
     } catch (e) {
       if (e instanceof EmailError) throw e;
-      throw new EmailError(smtpErrorText(e));
+      throw new EmailError(smtpErrorText(e), { cause: e });
     } finally {
       if (onAbort) signal.removeEventListener('abort', onAbort);
       sending.catch(() => undefined);

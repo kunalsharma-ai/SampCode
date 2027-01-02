@@ -333,6 +333,18 @@ export const INTEGRATIONS: Record<IntegrationKey, IntegrationDef> = {
         fallback: () => 'SampCode surveys',
         check: maxLen(100),
       },
+      {
+        name: 'fromEmail',
+        label: 'From address (optional)',
+        help: 'Only when it differs from the sender email. The mail server must allow that mailbox to send from it.',
+        check: pattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'is not an email address'),
+      },
+      {
+        name: 'replyTo',
+        label: 'Reply-to address (optional)',
+        help: 'Where answers to these emails go. Empty: to the sender.',
+        check: pattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'is not an email address'),
+      },
     ],
     validate: (v) => ((v.port === '465') === (v.security === 'ssl') ? null : 'Use port 465 with ssl, or port 587 with starttls.'),
   },

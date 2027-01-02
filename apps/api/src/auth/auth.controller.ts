@@ -19,6 +19,7 @@ import { type PasswordResetService, newPasswordSchema } from './password-reset.s
 import { type EntitlementsService } from '../super-admin/entitlements.service';
 import { type IntegrationSettingsService } from '../platform/integration-settings.service';
 import { emailService } from '../distribution/mailer';
+import { type ClientInvitationService } from '../platform/client-invitation.service';
 import { ALL_ROLES } from './decorators';
 
 const loginSchema = z.object({ email: z.string().email().toLowerCase(), password: z.string().min(1).max(200) });
@@ -49,6 +50,7 @@ export class AuthController {
     private readonly resets: PasswordResetService,
     private readonly integrations: IntegrationSettingsService,
     private readonly entitlements: EntitlementsService,
+    private readonly invitations: ClientInvitationService,
   ) {}
 
   private issue(res: Response, user: { id: string; tenantId: string; role: AuthUser['role']; email: string }) {
@@ -107,7 +109,7 @@ export class AuthController {
       throw new ForbiddenException('An account with this email already exists');
     const user = await this.prisma.$transaction(async (tx) => {
       const tenant = await tx.tenant.create({ data: { name: input.organization, plan: config().DEFAULT_PLAN } });
-      return tx.user.create({
+      const admin = await tx.user.create({
         data: {
           tenantId: tenant.id,
           email: input.email,
@@ -116,7 +118,10 @@ export class AuthController {
           passwordHash: await hash(input.password, 10),
         },
       });
+      await this.invitations.queue(tx, admin, false);
+      return admin;
     });
+    void this.invitations.deliver(user.tenantId);
     const token = await this.issue(res, user);
     await this.audit.record(user, 'auth.register', 'tenant', user.tenantId);
     return { user: { id: user.id, email: user.email, name: user.name, role: user.role }, token: bodyToken(req, token) };

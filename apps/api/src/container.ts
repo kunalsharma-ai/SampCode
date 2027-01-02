@@ -155,6 +155,15 @@ import { GreetingsController, greetingsControllerRoutes } from './users/greeting
 import { UsersController, usersControllerRoutes } from './users/users.controller';
 import { VendorsController, vendorsControllerRoutes } from './vendors/vendors.controller';
 import { VendorStatsController, vendorStatsControllerRoutes } from './vendors/vendor-stats.controller';
+import { ClientInvitationService } from './platform/client-invitation.service';
+import { PlatformEmailService } from './platform/platform-email.service';
+import { ConsoleAuthService } from './console/console-auth.service';
+import { ConsoleService } from './console/console.service';
+import { consoleRoutes } from './console/console.routes';
+import { MasterGuard } from './master/master.guard';
+import { MasterCommandService, type GetService } from './master/master-command.service';
+import { MasterService } from './master/master.service';
+import { masterRoutes } from './master/master.routes';
 import { CompaniesController, companiesControllerRoutes } from './companies/companies.controller';
 import { InvoicesController, invoicesControllerRoutes } from './invoices/invoices.controller';
 
@@ -338,6 +347,7 @@ export const PROVIDERS: Array<[Token, Factory]> = [
         get(PasswordResetService),
         get(IntegrationSettingsService),
         get(EntitlementsService),
+        get(ClientInvitationService),
       ),
   ],
   [EntitlementsService, (get) => new EntitlementsService(get(PrismaService), get(PlanCatalogService))],
@@ -351,6 +361,36 @@ export const PROVIDERS: Array<[Token, Factory]> = [
         get(PlanCatalogService),
         get(EntitlementsService),
       ),
+  ],
+  [ClientInvitationService, (get) => new ClientInvitationService(get(PrismaService), get(PasswordResetService), get(AuditService))],
+  [
+    PlatformEmailService,
+    (get) => new PlatformEmailService(get(PrismaService), get(AuditService), get(IntegrationSettingsService), get(ClientInvitationService)),
+  ],
+  [ConsoleAuthService, (get) => new ConsoleAuthService(get(PrismaService), get(AuditService), get(SecretBox), get(PasswordResetService))],
+  [
+    ConsoleService,
+    (get) => new ConsoleService(get(PrismaService), get(SuperAdminService), get(PlanCatalogService), get(PlanBillingService)),
+  ],
+  [MasterGuard, (get) => new MasterGuard(get(PrismaService))],
+  [
+    MasterService,
+    (get) =>
+      new MasterService(
+        get(PrismaService),
+        get(SuperAdminService),
+        get(ConsoleAuthService),
+        get(ConsoleService),
+        get(SupportService),
+        get(IntegrationSettingsService),
+        get(PlatformAutomationService),
+        // A new one each time, without the short cache of the public pages: a change shows at once.
+        () => new WebsiteSeoService(get(PrismaService), get(AuditService)),
+      ),
+  ],
+  [
+    MasterCommandService,
+    (get) => new MasterCommandService(get(PrismaService), get as GetService, (o) => new Container(o).get as GetService),
   ],
   [AiProvider, () => new DynamicAiProvider()],
   [DynamicAiProvider, () => new DynamicAiProvider()],
@@ -378,6 +418,7 @@ export const CONTROLLERS: Array<[Token, Factory]> = [
         get(PasswordResetService),
         get(IntegrationSettingsService),
         get(EntitlementsService),
+        get(ClientInvitationService),
       ),
   ],
   [UsersController, (get) => new UsersController(get(PrismaService), get(AuditService), get(PlanService), get(PasswordResetService))],
@@ -528,6 +569,23 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
   (r, get, kit) => governanceControllerRoutes(r, get(GovernanceController), kit),
   (r, get, kit) => entitlementsControllerRoutes(r, get(EntitlementsController), kit),
   (r, get, kit) => superAdminControllerRoutes(r, get(SuperAdminController), kit),
+  (r, get, kit) =>
+    consoleRoutes(
+      r,
+      {
+        auth: get(ConsoleAuthService),
+        console: get(ConsoleService),
+        admin: get(SuperAdminController),
+        integrations: get(PlatformIntegrationsController),
+        support: get(SupportController),
+        website: get(WebsiteSeoService),
+        email: get(PlatformEmailService),
+        invitations: get(ClientInvitationService),
+        master: get(MasterGuard),
+      },
+      kit,
+    ),
+  (r, get, kit) => masterRoutes(r, get(MasterGuard), get(MasterService), get(MasterCommandService), get(PlatformEmailService), kit),
   (r, get, kit) => websiteSeoRoutes(r, get(WebsiteSeoService), kit),
   (r, get, kit) => sampleonControllerRoutes(r, get(SampleonController), kit),
   (r, get, kit) => integrationsControllerRoutes(r, get(IntegrationsController), kit),
