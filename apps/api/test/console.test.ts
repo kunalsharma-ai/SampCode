@@ -1,5 +1,5 @@
 /**
- * The SampCode Console (ADR 0102): its own accounts, roles and two-step sign-in, the online-payment check on plan
+ * The SampCode Console (ADR 0106): its own accounts, roles and two-step sign-in, the online-payment check on plan
  * changes, the account email settings and the one invitation each new client gets.
  */
 import { vi } from 'vitest';

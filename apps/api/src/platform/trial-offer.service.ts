@@ -20,7 +20,7 @@ const LIMITS = [
 ] as const;
 
 /**
- * What a free trial includes when the Master Samp Console starts one (ADR 0102): the days, the plan, and features that
+ * What a free trial includes when the Master Samp Console starts one (ADR 0106): the days, the plan, and features that
  * differ from the plan. Limits come with the plan, as for every organization. The ordinary sign-up does not use this.
  */
 export class TrialOfferService {

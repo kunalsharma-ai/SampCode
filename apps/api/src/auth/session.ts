@@ -21,7 +21,7 @@ export async function issueSession(
   user: { id: string; tenantId: string; role: AuthUser['role']; email: string },
   /** Make the session count as issued after this moment (used right after signing out other sessions). */
   issuedAfter?: Date,
-  /** The id of this session, when something was noted under it before (ADR 0103). */
+  /** The id of this session, when something was noted under it before (ADR 0107). */
   jti = newSessionId(),
 ) {
   // iatMs: issue time in milliseconds, so a session issued in the same second as "sign out other

@@ -34,7 +34,7 @@ const collided = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestErr
 export const madeUpPassword = () => hash(randomBytes(32).toString('base64url'), 10);
 
 /**
- * Which Sampledge account belongs to which SampCode member (ADR 0103), who is suspended everywhere, and which sessions
+ * Which Sampledge account belongs to which SampCode member (ADR 0107), who is suspended everywhere, and which sessions
  * came from there. Signing in itself is in oidc-sign-in.service.ts.
  */
 export class IdentityService {

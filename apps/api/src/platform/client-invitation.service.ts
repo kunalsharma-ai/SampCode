@@ -25,7 +25,7 @@ interface Link {
 }
 
 /**
- * The invitation to a new client organization (ADR 0102): one email to its first administrator, queued in the same
+ * The invitation to a new client organization (ADR 0106): one email to its first administrator, queued in the same
  * transaction as the organization. Mail trouble is retried here and never stops an account from being created.
  * Organizations that existed before this feature have no row, so switching it on never mails them.
  */
@@ -159,7 +159,7 @@ export class ClientInvitationService implements OnModuleInit, OnModuleDestroy {
     return true;
   }
 
-  /** Came with a Sampledge account and never chose a password here (ADR 0103). */
+  /** Came with a Sampledge account and never chose a password here (ADR 0107). */
   private async usesSampledgeAccount(user: { id: string; passwordHash: string }) {
     const [identity, oidc] = await Promise.all([
       this.prisma.oidcIdentity.findUnique({ where: { userId: user.id } }),

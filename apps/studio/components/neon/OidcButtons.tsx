@@ -1,6 +1,6 @@
 'use client';
 /**
- * "Continue with Sampledge account" on the sign-in page (ADR 0103), or the buttons switched on in the SampCode Console
+ * "Continue with Sampledge account" on the sign-in page (ADR 0107), or the buttons switched on in the SampCode Console
  * or the Master Console. They are links, because the browser leaves for the sign-in server. Nothing shows while it is off.
  */
 import { useEffect, useState } from 'react';

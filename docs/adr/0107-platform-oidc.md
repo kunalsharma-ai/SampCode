@@ -1,4 +1,4 @@
-# ADR 0103: One Sampledge account next to SampCode's own sign-in
+# ADR 0107: One Sampledge account next to SampCode's own sign-in
 
 Status: accepted, 2027-01-02
 

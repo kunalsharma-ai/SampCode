@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ExperienceProvider,
   Honeypot,
   SurveyFooter,
   SurveyHeader,
@@ -20,6 +21,10 @@ import {
   SurveySide,
   answersToSubmit,
   defaultThemeCss,
+  AutoAdvanceNote,
+  SectionCover,
+  readyToAutoAdvance,
+  useAutoAdvance,
   focusSteps,
   isOneAtATime,
   pendingMedia,
@@ -30,7 +35,7 @@ import {
   type PhotoHandler,
   type EndPageText,
 } from '@zapx/survey-renderer';
-import type { AnswerValue, Answers, Theme } from '@zapx/survey-schema';
+import type { AnswerValue, Answers, Experience, Theme } from '@zapx/survey-schema';
 import { textDirection } from '@zapx/survey-schema';
 import { eyeTrackingHost } from './eyetracking';
 import { CameraGate, type CameraAnswer, type CameraGateView } from './CameraGate';
@@ -38,6 +43,8 @@ import { FrameCollector, startCameraSampler } from './camera';
 
 interface Look {
   theme: Theme;
+  /** Panel brand, audience and topic design (ADR 0102); absent from older API versions. */
+  experience?: Experience;
   gridOnMobile: 'cards' | 'scroll';
   language: string;
   languages: Array<{ tag: string; name: string }>;
@@ -45,6 +52,10 @@ interface Look {
     start?: string;
     next: string;
     back: string;
+    autoAdvancing?: string;
+    stayHere?: string;
+    sectionKicker?: string;
+    sectionStart?: string;
     saving: string;
     language: string;
     fixErrors: string;
@@ -90,6 +101,7 @@ type State =
         title?: string;
         description?: string;
         image?: { id: string; alt?: string; caption?: string };
+        section?: { cover: boolean; icon?: string; kicker?: string };
         questions: DisplayQuestion[];
       };
       answers: Answers;
@@ -208,8 +220,18 @@ export function App() {
   const [fatal, setFatal] = useState<string | null>(null);
   /** One-question-at-a-time layouts: the question of the page on screen. */
   const [step, setStep] = useState(0);
+  /** A page is being saved: blocks a second save (auto-advance and Next at the same time). */
+  const saving = useRef(false);
+  const submitRef = useRef<() => void>(() => undefined);
+  const autoAdvance = useAutoAdvance(
+    view?.state === 'in_progress' ? view.look.experience?.autoAdvance : undefined,
+    () => submitRef.current(),
+    view?.state === 'in_progress' ? `${view.page.id}:${step}` : 'none',
+  );
   /** The respondent pressed Start on the welcome page (kept when the language changes). */
   const [started, setStarted] = useState(false);
+  /** Section covers already shown (ADR 0105): going back to a page does not show its cover again. */
+  const [covered, setCovered] = useState<ReadonlySet<string>>(new Set());
 
   const [look, setLook] = useState<Look | null>(null);
   /** Questions on this page whose video or audio has been played to the end. */
@@ -326,12 +348,19 @@ export function App() {
   }, [show, enter]);
 
   const onChange = (id: string, v: AnswerValue) => {
-    setAnswers((a) => ({ ...a, [id]: v }));
+    const next = { ...answers, [id]: v };
+    setAnswers(next);
     setErrors((e) => ({ ...e, [id]: undefined }));
+    if (view?.state === 'in_progress' && !busy)
+      autoAdvance.request(
+        readyToAutoAdvance(view.page.questions, next, view.context, id, isOneAtATime(view.look.theme) ? step : undefined) &&
+          pendingMedia(view.page.questions, next, view.context, played).length === 0,
+      );
   };
 
   const submit = async () => {
-    if (!token || view?.state !== 'in_progress') return;
+    if (!token || view?.state !== 'in_progress' || saving.current) return;
+    autoAdvance.cancel();
     // One question at a time: go to the next question of the page first; the page is sent at its end.
     if (isOneAtATime(view.look.theme)) {
       const steps = focusSteps(view.page.questions, answers, view.context);
@@ -347,6 +376,7 @@ export function App() {
       }
     }
     setBusy(true);
+    saving.current = true;
     try {
       const payload = answersToSubmit(view.page.questions, answers, view.context);
       const { status, data } = await api<State & { errors?: Array<{ questionId: string; message: string }>; message?: string }>(
@@ -374,9 +404,12 @@ export function App() {
     } catch {
       setFatal('We could not save your answers. Please check your connection and try again.');
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   };
+
+  submitRef.current = () => void submit();
 
   const switchLanguage = async (language: string) => {
     if (!token) return;
@@ -396,6 +429,7 @@ export function App() {
 
   const back = async () => {
     if (!token) return;
+    autoAdvance.cancel();
     if (step > 0 && view?.state === 'in_progress' && isOneAtATime(view.look.theme)) {
       setStep(step - 1);
       return;
@@ -423,6 +457,7 @@ export function App() {
   // the first page, or resuming with answers on it, shows the questions directly.
   const showIntro =
     view?.state === 'in_progress' && !!view.survey.intro && view.isFirstPage && Object.keys(view.answers ?? {}).length === 0 && !started;
+  const showCover = view?.state === 'in_progress' && !showIntro && !!view.page.section?.cover && !covered.has(view.page.id);
   const start = () => {
     setStarted(true);
     // Time on the first page (speeder checks) starts now, not when the welcome page opened.
@@ -454,181 +489,220 @@ export function App() {
     <div className="zx-root">
       <style>{defaultThemeCss}</style>
       {look ? <style>{themeCss(look.theme, { allowed: ['desktop', 'tablet', 'mobile'], gridOnMobile: look.gridOnMobile })}</style> : null}
-      <main className="zx-shell">
-        {view?.state === 'in_progress' ? (
-          <SurveySide theme={view.look.theme} title={view.survey.title} welcome={view.survey.welcome} />
-        ) : null}
-        {fatal ? (
-          <div className="zx-card" role="alert">
-            <p>{fatal}</p>
-          </div>
-        ) : !view ? (
-          <div className="zx-card" aria-busy="true">
-            <p>Loading…</p>
-          </div>
-        ) : view.state === 'password' ? (
-          <PasswordGate
-            title={view.title}
-            wrong={view.wrong}
-            busy={busy}
-            onSubmit={async (pw) => {
-              const key = window.location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)/)?.[1];
-              if (!key) return;
-              setBusy(true);
-              try {
-                await enter(key, pw);
-              } catch {
-                setFatal('We could not load the survey. Please check your connection and try again.');
-              } finally {
-                setBusy(false);
-              }
-            }}
-          />
-        ) : view.state === 'captcha' ? (
-          <CaptchaGate
-            key={view.challenge}
-            view={view}
-            busy={busy}
-            onSubmit={async (answer) => {
-              const key = window.location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)/)?.[1];
-              if (!key) return;
-              setBusy(true);
-              try {
-                await enter(key, undefined, { token: view.challenge, answer });
-              } catch {
-                setFatal('We could not load the survey. Please check your connection and try again.');
-              } finally {
-                setBusy(false);
-              }
-            }}
-          />
-        ) : view.state === 'camera' ? (
-          <CameraGate
-            key={view.challenge}
-            view={view}
-            busy={busy}
-            onAnswer={async (answer, collector) => {
-              const key = window.location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)/)?.[1];
-              if (!key) return collector?.stop();
-              cameraRef.current = collector;
-              setCameraLive(!!collector);
-              setBusy(true);
-              try {
-                await enter(key, undefined, undefined, answer);
-              } catch {
-                setFatal('We could not load the survey. Please check your connection and try again.');
-              } finally {
-                setBusy(false);
-              }
-            }}
-          />
-        ) : view.state === 'unavailable' ? (
-          <div className="zx-card">
-            <p>{view.message}</p>
-          </div>
-        ) : view.state === 'finished' ? (
-          <div className="zx-card" data-status={view.status}>
-            {view.look?.theme.logo ? <SurveyHeader theme={view.look.theme} /> : null}
-            {view.isTest ? <p className="zx-test-banner">Test response · status: {view.status}</p> : null}
-            <SurveyEndPage
-              status={view.status}
-              title={view.thanks?.title || view.end?.title}
-              message={view.message}
-              redirectUrl={view.redirectUrl}
-              delaySeconds={view.end?.delaySeconds ?? 1}
-              {...(view.end ? { text: view.end } : {})}
-              {...(view.thanks
-                ? {
-                    body: view.thanks.content ? <RichContent html={view.thanks.content} testId="survey-thanks-content" /> : undefined,
-                    link: view.thanks.button,
-                    style: pageBackgroundStyle(view.thanks.background),
-                  }
-                : {})}
-            />
-          </div>
-        ) : showIntro && view.survey.intro ? (
-          <div className="zx-card" tabIndex={-1} data-testid="survey-intro-card">
-            {languageMenu}
-            {view.isTest ? (
-              <p className="zx-test-banner">Test mode: this response is flagged as a test and does not count toward quotas.</p>
-            ) : null}
-            <SurveyHeader theme={view.look.theme} />
-            <SurveyIntroPage
-              title={view.survey.intro.title || view.survey.title}
-              text={view.survey.welcome}
-              image={view.survey.welcomeImage}
-              instructions={view.survey.intro.instructions}
-              content={view.survey.intro.content}
-              background={view.survey.intro.background}
-              startLabel={view.survey.intro.startLabel || view.look.ui.start || 'Start survey'}
-              onStart={start}
-              disabled={busy}
-            />
-            <SurveyFooter theme={view.look.theme} />
-          </div>
-        ) : (
-          <form
-            className="zx-card"
-            {...signals.handlers}
-            tabIndex={-1}
-            onSubmit={(e) => {
-              e.preventDefault();
-              void submit();
-            }}
-            noValidate
-          >
-            {languageMenu}
-            {view.camera && cameraLive ? (
-              <p className="zx-camera-on" role="status" data-testid="camera-on">
-                <span aria-hidden="true">● </span>
-                {view.camera.on}
-              </p>
-            ) : null}
-            {view.isTest ? (
-              <p className="zx-test-banner">Test mode: this response is flagged as a test and does not count toward quotas.</p>
-            ) : null}
-            <SurveyHeader
-              theme={view.look.theme}
-              progress={view.survey.showProgress ? view.progress : undefined}
-              progressLabel="Progress"
-            />
-            {(view.survey.welcome || view.survey.welcomeImage) && !view.survey.intro && (!isOneAtATime(view.look.theme) || step === 0) ? (
-              <SurveyWelcome text={view.survey.welcome} image={view.survey.welcomeImage} />
-            ) : null}
-            <PageIntro title={view.page.title} description={view.page.description} image={view.page.image} />
-            <SurveyPage
-              questions={view.page.questions}
-              answers={answers}
-              context={view.context}
-              errors={errors}
-              disabled={busy}
-              onChange={onChange}
-              onMediaPlayed={(id) => setPlayed((p) => new Set(p).add(id))}
-              readAloud={view.look.readAloud}
-              language={view.look.language}
-              messages={view.look.ui}
-              photos={photos}
-              eyeTracking={eyeTrackingHost}
-              focusIndex={isOneAtATime(view.look.theme) ? step : undefined}
-            />
-            <Honeypot inputRef={signals.honeypot} />
-            {waiting ? <p className="zx-media-wait">{view.look.ui.playToEnd}</p> : null}
-            <div className="zx-actions">
-              {(view.survey.allowBack && !view.isFirstPage) || (isOneAtATime(view.look.theme) && step > 0) ? (
-                <button type="button" className="zx-button zx-secondary" onClick={() => void back()} disabled={busy}>
-                  {view.look.ui.back}
-                </button>
-              ) : (
-                <span />
-              )}
-              <button type="submit" className="zx-button" disabled={busy || waiting}>
-                {busy ? view.look.ui.saving : view.look.ui.next}
-              </button>
+      <ExperienceProvider experience={look?.experience} theme={look?.theme}>
+        <main className="zx-shell">
+          {view?.state === 'in_progress' ? (
+            <SurveySide theme={view.look.theme} title={view.survey.title} welcome={view.survey.welcome} />
+          ) : null}
+          {fatal ? (
+            <div className="zx-card" role="alert">
+              <p>{fatal}</p>
             </div>
-            <SurveyFooter theme={view.look.theme} />
-          </form>
-        )}
-      </main>
+          ) : !view ? (
+            <div className="zx-card" aria-busy="true">
+              <p>Loading…</p>
+            </div>
+          ) : view.state === 'password' ? (
+            <PasswordGate
+              title={view.title}
+              wrong={view.wrong}
+              busy={busy}
+              onSubmit={async (pw) => {
+                const key = window.location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)/)?.[1];
+                if (!key) return;
+                setBusy(true);
+                try {
+                  await enter(key, pw);
+                } catch {
+                  setFatal('We could not load the survey. Please check your connection and try again.');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            />
+          ) : view.state === 'captcha' ? (
+            <CaptchaGate
+              key={view.challenge}
+              view={view}
+              busy={busy}
+              onSubmit={async (answer) => {
+                const key = window.location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)/)?.[1];
+                if (!key) return;
+                setBusy(true);
+                try {
+                  await enter(key, undefined, { token: view.challenge, answer });
+                } catch {
+                  setFatal('We could not load the survey. Please check your connection and try again.');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            />
+          ) : view.state === 'camera' ? (
+            <CameraGate
+              key={view.challenge}
+              view={view}
+              busy={busy}
+              onAnswer={async (answer, collector) => {
+                const key = window.location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)/)?.[1];
+                if (!key) return collector?.stop();
+                cameraRef.current = collector;
+                setCameraLive(!!collector);
+                setBusy(true);
+                try {
+                  await enter(key, undefined, undefined, answer);
+                } catch {
+                  setFatal('We could not load the survey. Please check your connection and try again.');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            />
+          ) : view.state === 'unavailable' ? (
+            <div className="zx-card">
+              <p>{view.message}</p>
+            </div>
+          ) : view.state === 'finished' ? (
+            <div className="zx-card" data-status={view.status}>
+              {view.look?.theme.logo ? <SurveyHeader theme={view.look.theme} /> : null}
+              {view.isTest ? <p className="zx-test-banner">Test response · status: {view.status}</p> : null}
+              <SurveyEndPage
+                status={view.status}
+                title={view.thanks?.title || view.end?.title}
+                message={view.message}
+                redirectUrl={view.redirectUrl}
+                delaySeconds={view.end?.delaySeconds ?? 1}
+                {...(view.end ? { text: view.end } : {})}
+                {...(view.thanks
+                  ? {
+                      body: view.thanks.content ? <RichContent html={view.thanks.content} testId="survey-thanks-content" /> : undefined,
+                      link: view.thanks.button,
+                      style: pageBackgroundStyle(view.thanks.background),
+                    }
+                  : {})}
+              />
+            </div>
+          ) : showIntro && view.survey.intro ? (
+            <div className="zx-card" tabIndex={-1} data-testid="survey-intro-card">
+              {languageMenu}
+              {view.isTest ? (
+                <p className="zx-test-banner">Test mode: this response is flagged as a test and does not count toward quotas.</p>
+              ) : null}
+              <SurveyHeader theme={view.look.theme} />
+              <SurveyIntroPage
+                title={view.survey.intro.title || view.survey.title}
+                text={view.survey.welcome}
+                image={view.survey.welcomeImage}
+                instructions={view.survey.intro.instructions}
+                content={view.survey.intro.content}
+                background={view.survey.intro.background}
+                startLabel={view.survey.intro.startLabel || view.look.ui.start || 'Start survey'}
+                onStart={start}
+                disabled={busy}
+              />
+              <SurveyFooter theme={view.look.theme} />
+            </div>
+          ) : showCover ? (
+            <div className="zx-card" tabIndex={-1} data-testid="section-cover-card">
+              {languageMenu}
+              <SurveyHeader
+                theme={view.look.theme}
+                progress={view.survey.showProgress ? view.progress : undefined}
+                progressLabel="Progress"
+              />
+              <SectionCover
+                title={view.page.title}
+                description={view.page.description}
+                image={view.page.image}
+                icon={view.page.section?.icon}
+                kicker={view.page.section?.kicker || view.look.ui.sectionKicker || 'Next section'}
+                startLabel={view.look.ui.sectionStart || 'Continue'}
+                onStart={() => {
+                  setCovered((c) => new Set(c).add(view.page.id));
+                  window.scrollTo({ top: 0 });
+                }}
+              />
+              <SurveyFooter theme={view.look.theme} />
+            </div>
+          ) : (
+            <form
+              className="zx-card"
+              {...signals.handlers}
+              onKeyDownCapture={autoAdvance.onKeyDown}
+              tabIndex={-1}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submit();
+              }}
+              noValidate
+            >
+              {languageMenu}
+              {view.camera && cameraLive ? (
+                <p className="zx-camera-on" role="status" data-testid="camera-on">
+                  <span aria-hidden="true">● </span>
+                  {view.camera.on}
+                </p>
+              ) : null}
+              {view.isTest ? (
+                <p className="zx-test-banner">Test mode: this response is flagged as a test and does not count toward quotas.</p>
+              ) : null}
+              <SurveyHeader
+                theme={view.look.theme}
+                progress={view.survey.showProgress ? view.progress : undefined}
+                progressLabel="Progress"
+              />
+              {(view.survey.welcome || view.survey.welcomeImage) && !view.survey.intro && (!isOneAtATime(view.look.theme) || step === 0) ? (
+                <SurveyWelcome text={view.survey.welcome} image={view.survey.welcomeImage} />
+              ) : null}
+              <PageIntro
+                title={view.page.title}
+                description={view.page.description}
+                image={view.page.image}
+                icon={view.page.section?.icon}
+              />
+              <SurveyPage
+                questions={view.page.questions}
+                answers={answers}
+                context={view.context}
+                errors={errors}
+                disabled={busy}
+                onChange={onChange}
+                onMediaPlayed={(id) => setPlayed((p) => new Set(p).add(id))}
+                readAloud={view.look.readAloud}
+                language={view.look.language}
+                messages={view.look.ui}
+                photos={photos}
+                eyeTracking={eyeTrackingHost}
+                focusIndex={isOneAtATime(view.look.theme) ? step : undefined}
+              />
+              <Honeypot inputRef={signals.honeypot} />
+              {waiting ? <p className="zx-media-wait">{view.look.ui.playToEnd}</p> : null}
+              {view.look.experience?.autoAdvance?.enabled ? (
+                <AutoAdvanceNote
+                  pending={autoAdvance.pending}
+                  delayMs={autoAdvance.delayMs}
+                  text={view.look.ui.autoAdvancing ?? 'Moving on to the next question…'}
+                  stay={view.look.ui.stayHere ?? 'Stay here'}
+                  onStay={autoAdvance.cancel}
+                />
+              ) : null}
+              <div className="zx-actions">
+                {(view.survey.allowBack && !view.isFirstPage) || (isOneAtATime(view.look.theme) && step > 0) ? (
+                  <button type="button" className="zx-button zx-secondary" onClick={() => void back()} disabled={busy}>
+                    {view.look.ui.back}
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <button type="submit" className="zx-button" disabled={busy || waiting}>
+                  {busy ? view.look.ui.saving : view.look.ui.next}
+                </button>
+              </div>
+              <SurveyFooter theme={view.look.theme} />
+            </form>
+          )}
+        </main>
+      </ExperienceProvider>
     </div>
   );
 }

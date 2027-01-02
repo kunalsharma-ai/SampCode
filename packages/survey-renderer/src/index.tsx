@@ -8,13 +8,14 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { conditionHoldsFor, conjointTasksFor, maxDiffSetsFor } from '@zapx/logic-engine';
 import type { AnswerValue, Answers, DeviceSettings, Option, Question, QuestionMedia, Theme } from '@zapx/survey-schema';
-import { formatNumber, instructionLines, textDirection } from '@zapx/survey-schema';
+import { SURVEY_TOPICS, answerIcons, formatNumber, instructionLines, textDirection } from '@zapx/survey-schema';
 import { DEFAULT_EYE_MESSAGES, EYETRACK_CSS, EyeTrack, type EyeTrackMessages, type EyeTrackingHost } from './eyetrack';
 import { sanitizeQuestionHtml } from './html';
 import { footerHasHtml, parseFooter, type FooterNode } from './footer';
 import { parseRich, richIsEmpty, type RichNode } from './rich';
 import { ENDPAGE_CSS } from './endpage';
 import { fontFaceCss, fontStack } from './fonts';
+import { BrandedWelcome, PanelLogo, SurveyIcon, sectionIconFor, useExperience } from './experience';
 
 export * from './gaze';
 export { DEFAULT_END_TEXT, SurveyEndPage, displayHost, type EndPageText, type EndStatus } from './endpage';
@@ -31,7 +32,29 @@ export {
   type SurveyFont,
   type SurveyFontKind,
 } from './fonts';
+export {
+  BrandedEndFoot,
+  BrandedEndTop,
+  BrandedWelcome,
+  ExperienceProvider,
+  PanelLogo,
+  SURVEY_ICON_SET,
+  SurveyIcon,
+  TopicHero,
+  experienceCss,
+  sectionIconFor,
+  useExperience,
+} from './experience';
 export { DEFAULT_EYE_MESSAGES, EyeTrack, type EyeTrackMessages, type EyeTrackingHost, type FaceLandmarkSource } from './eyetrack';
+export {
+  AUTO_ADVANCE_CSS,
+  AutoAdvanceNote,
+  autoAdvanceEligible,
+  readyToAutoAdvance,
+  useAutoAdvance,
+  type AutoAdvanceSettings,
+} from './autoadvance';
+export { COVER_CSS, SectionCover } from './sections';
 
 export type DisplayQuestion = Question & {
   renderedText?: string;
@@ -451,6 +474,7 @@ export function QuestionView({
           onChange={onChange}
           mediaUrl={mediaUrl}
           cards={q.display === 'cards'}
+          icons={q.answerIcons !== false}
         />
       ) : null}
       {q.type === 'multi' && q.display !== 'dropdown' ? (
@@ -462,6 +486,7 @@ export function QuestionView({
           onChange={onChange}
           mediaUrl={mediaUrl}
           cards={q.display === 'cards'}
+          icons={q.answerIcons !== false}
         />
       ) : null}
       {q.type === 'scale' ? <Scale question={q} name={id} value={value} onChange={onChange} /> : null}
@@ -718,6 +743,7 @@ function ChoiceList({
   onChange,
   mediaUrl = defaultMediaUrl,
   cards,
+  icons: iconsAllowed = true,
 }: {
   name: string;
   options: Option[];
@@ -727,8 +753,15 @@ function ChoiceList({
   mediaUrl?: (id: string) => string;
   /** Large tiles (picture choice, interactive cards). */
   cards?: boolean;
+  /** The question allows answer icons (ADR 0102); they show only when the survey's brand design has them on. */
+  icons?: boolean;
 }) {
+  const experience = useExperience();
   const withImages = options.some((o) => o.image);
+  const icons = useMemo(
+    () => (experience && !withImages ? answerIcons(options, experience.topic, experience.answerIcons && iconsAllowed) : null),
+    [experience, withImages, options, iconsAllowed],
+  );
   const selected = new Set<number>(Array.isArray(value) ? value : typeof value === 'number' ? [value] : []);
   const toggle = (o: Option) => {
     if (!multiple) return onChange(o.code);
@@ -743,10 +776,10 @@ function ChoiceList({
   };
   return (
     <div
-      className={`zx-options${withImages ? ' zx-image-options' : ''}${cards ? ' zx-card-options' : ''}`}
+      className={`zx-options${withImages ? ' zx-image-options' : ''}${cards ? ' zx-card-options' : ''}${icons ? ' zx-icon-options' : ''}`}
       role={multiple ? 'group' : 'radiogroup'}
     >
-      {options.map((o) => (
+      {options.map((o, i) => (
         <label key={o.code} className={`zx-option${selected.has(o.code) ? ' zx-selected' : ''}${o.image ? ' zx-has-image' : ''}`}>
           {/* The label text names the picture, so the image itself is decorative for screen readers. */}
           {o.image ? <img className="zx-option-img" src={mediaUrl(o.image)} alt="" loading="lazy" /> : null}
@@ -758,6 +791,15 @@ function ChoiceList({
               checked={selected.has(o.code)}
               onChange={() => toggle(o)}
             />
+            {icons ? (
+              <span className="zx-opt-icon" aria-hidden="true" data-icon={icons[i] ?? ''}>
+                {icons[i] ? (
+                  <SurveyIcon id={icons[i]!} size={cards ? 24 : 19} />
+                ) : (
+                  <span className="zx-opt-letter">{String.fromCharCode(65 + (i % 26))}</span>
+                )}
+              </span>
+            ) : null}
             <span>{o.label}</span>
           </span>
         </label>
@@ -2196,9 +2238,26 @@ export function themeCss(theme: Theme, devices?: DeviceSettings): string {
 /** Logo and progress header shared by the runtime and the studio preview. */
 export function SurveyHeader({ theme, progress, progressLabel }: { theme?: Theme; progress?: number; progressLabel?: string }) {
   const style = theme?.progress ?? 'bar';
+  const experience = useExperience();
+  // A panel survey shows the panel's logo only (brands are never mixed, ADR 0102); otherwise the survey's own logo.
+  const brandHeader = experience ? (
+    <div className="zx-brand-header" data-testid="brand-header">
+      {experience.panel !== 'none' ? (
+        <PanelLogo panel={experience.panel} />
+      ) : theme?.logo ? (
+        <img className="zx-logo" src={theme.logo} alt={theme.logoAlt ?? ''} />
+      ) : (
+        <span />
+      )}
+      <span className="zx-topic-tag">
+        <SurveyIcon id={SURVEY_TOPICS[experience.topic].icon} size={14} />
+        {SURVEY_TOPICS[experience.topic].label}
+      </span>
+    </div>
+  ) : null;
   return (
     <>
-      {theme?.logo ? <img className="zx-logo" src={theme.logo} alt={theme.logoAlt ?? ''} /> : null}
+      {brandHeader ?? (theme?.logo ? <img className="zx-logo" src={theme.logo} alt={theme.logoAlt ?? ''} /> : null)}
       {theme?.headerText ? <p className="zx-header-text">{theme.headerText}</p> : null}
       {progress !== undefined && style === 'bar' ? (
         <div
@@ -2360,6 +2419,30 @@ export function SurveyIntroPage({
 }) {
   const lines = instructionLines(instructions);
   const bg = pageBackgroundStyle(background);
+  const experience = useExperience();
+  if (experience) {
+    return (
+      <BrandedWelcome
+        e={experience}
+        title={title}
+        text={text}
+        image={
+          image ? (
+            <figure className="zx-welcome-figure zx-media">
+              <img className="zx-welcome-img" src={mediaUrl(image.id)} alt={image.alt ?? ''} />
+              {image.caption ? <figcaption>{image.caption}</figcaption> : null}
+            </figure>
+          ) : undefined
+        }
+        lines={lines}
+        content={content && !richIsEmpty(content) ? <RichContent html={content} testId="survey-intro-content" /> : undefined}
+        startLabel={startLabel}
+        onStart={onStart}
+        disabled={disabled}
+        style={bg}
+      />
+    );
+  }
   return (
     <section className={`zx-intro${bg ? ' zx-page-bg' : ''}`} style={bg} data-testid="survey-intro" aria-labelledby="zx-intro-title">
       {image ? (
@@ -2402,14 +2485,39 @@ export function PageIntro({
   title,
   description,
   image,
+  icon,
   mediaUrl = defaultMediaUrl,
 }: {
   title?: string;
   description?: string;
   image?: { id: string; alt?: string; caption?: string };
+  /** The page's own section icon (ADR 0105); else one from the topic. */
+  icon?: string;
   mediaUrl?: (id: string) => string;
 }) {
+  const experience = useExperience();
   if (!title && !description && !image) return null;
+  if (experience?.sectionVisuals && title) {
+    return (
+      <div className="zx-page-intro" data-testid="page-intro">
+        {image ? (
+          <figure className="zx-page-figure zx-media">
+            <img className="zx-page-img" src={mediaUrl(image.id)} alt={image.alt ?? ''} />
+            {image.caption ? <figcaption>{image.caption}</figcaption> : null}
+          </figure>
+        ) : null}
+        <div className="zx-section-band" data-testid="section-band">
+          <span className="zx-section-chip" aria-hidden="true">
+            <SurveyIcon id={sectionIconFor(experience, title, icon)} size={24} />
+          </span>
+          <div>
+            <h1 className="zx-title">{title}</h1>
+            {description ? <p className="zx-page-desc">{description}</p> : null}
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="zx-page-intro" data-testid="page-intro">
       {image ? (

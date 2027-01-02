@@ -38,7 +38,7 @@ export interface StartOptions {
 }
 
 /**
- * Signing in with a Sampledge account, through the company's own OpenID Connect server (ADR 0103): authorization code
+ * Signing in with a Sampledge account, through the company's own OpenID Connect server (ADR 0107): authorization code
  * with PKCE, state and nonce, kept on the server and bound to one browser. An account with the same email is linked
  * after its password was given once, because SampCode never confirmed the emails of its accounts. Nothing is created here.
  */

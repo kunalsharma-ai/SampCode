@@ -22,7 +22,7 @@ const cookieOf = (req: Request) => (req.cookies as Record<string, string> | unde
 const passwordSchema = z.object({ password: z.string().min(1).max(200) });
 const invitationSchema = z.object({ token: z.string().min(20).max(200) });
 
-/** Signing in with a Sampledge account (ADR 0103). Settings: PlatformOidcService. */
+/** Signing in with a Sampledge account (ADR 0107). Settings: PlatformOidcService. */
 export class OidcController {
   private readonly log = new Logger('OIDC');
 

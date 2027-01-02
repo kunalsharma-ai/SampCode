@@ -21,7 +21,7 @@ export const oidcCallbackUrl = () => oidcUrl('callback');
 export type OidcResult = 'signed-in' | 'refused';
 
 /**
- * The application-wide sign-in through the company's own OpenID Connect server (ADR 0103): its settings, for the
+ * The application-wide sign-in through the company's own OpenID Connect server (ADR 0107): its settings, for the
  * SampCode Console and the Master Console. Signing in itself is in auth/oidc-sign-in.service.ts. The provider an
  * organization connects for its own staff (TenantSso) is separate and is not read or changed here.
  */

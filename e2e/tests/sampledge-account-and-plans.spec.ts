@@ -1,6 +1,6 @@
 /**
- * One Sampledge account next to SampCode's own sign-in (ADR 0103), and a price changed in one place that shows on the
- * public website (ADR 0104), through the real UI. The identity server is a small one for tests.
+ * One Sampledge account next to SampCode's own sign-in (ADR 0107), and a price changed in one place that shows on the
+ * public website (ADR 0108), through the real UI. The identity server is a small one for tests.
  */
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';

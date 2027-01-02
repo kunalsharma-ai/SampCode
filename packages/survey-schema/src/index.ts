@@ -9,6 +9,7 @@
 import { z } from 'zod';
 import { repairIds } from './ids.js';
 import { normalizeForeignSurvey } from './compat.js';
+import { experienceSchema } from './experience.js';
 
 /** Variable names: start with a letter, then letters, digits or underscores (e.g. Q1, S2a, AGE). */
 export const VARIABLE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
@@ -61,6 +62,14 @@ export const optionSchema = z.object({
   exclusive: z.boolean().optional(),
   /** Image choice: a picture shown with (or instead of) the label. The label stays the alternative text. */
   image: z.string().regex(MEDIA_ID).optional(),
+  /**
+   * Answer icon (ADR 0102): an icon id of the survey icon set, or "none" for no icon. Empty: the icon that matches
+   * the answer text, when the survey's brand design shows answer icons.
+   */
+  icon: z
+    .string()
+    .regex(/^[a-z0-9-]{1,40}$/)
+    .optional(),
 });
 export type Option = z.infer<typeof optionSchema>;
 
@@ -139,6 +148,8 @@ export const singleQuestionSchema = z.object({
    * an option (long lists such as countries or brands); cards: large picture or icon tiles.
    */
   display: z.enum(['list', 'dropdown', 'search', 'cards']).optional(),
+  /** Answer icons for this question (ADR 0102); false turns them off here even when the design shows them. */
+  answerIcons: z.boolean().optional(),
 });
 
 export const multiQuestionSchema = z.object({
@@ -151,6 +162,8 @@ export const multiQuestionSchema = z.object({
   maxSelected: z.number().int().min(1).optional(),
   /** list: checkboxes (default); dropdown: a compact multi-select dropdown; cards: large tiles. */
   display: z.enum(['list', 'dropdown', 'cards']).optional(),
+  /** Answer icons for this question (ADR 0102); false turns them off here even when the design shows them. */
+  answerIcons: z.boolean().optional(),
 });
 
 export const openQuestionSchema = z.object({
@@ -564,6 +577,20 @@ export const pageSchema = z.object({
   image: mediaRefSchema.extend({ kind: z.literal('image') }).optional(),
   /** Show the page only when this expression is true. */
   condition: expression.optional(),
+  /**
+   * Section cover (ADR 0105): respondents first see a cover screen with the page title, description and an
+   * icon, then the questions. `kicker` is the small line above the title ("Part 2", "About your car").
+   */
+  section: z
+    .object({
+      cover: z.boolean().default(false),
+      icon: z
+        .string()
+        .regex(/^[a-z0-9-]{1,40}$/)
+        .optional(),
+      kicker: z.string().max(60).optional(),
+    })
+    .optional(),
   questions: z.array(questionSchema).min(1),
 });
 export type Page = z.infer<typeof pageSchema>;
@@ -1247,6 +1274,8 @@ export const presentationSchema = z.object({
   languages: z.array(languageSchema).max(60).default([]),
   /** Offer a "Read aloud" button that speaks the question with the device's own voices (no upload). */
   readAloud: z.boolean().default(false),
+  /** Panel brand, audience and topic design (ADR 0102). Absent in older surveys: no panel, general topic. */
+  experience: experienceSchema.prefault({}),
 });
 export type Presentation = z.infer<typeof presentationSchema>;
 export type PresentationInput = z.input<typeof presentationSchema>;
@@ -1316,3 +1345,5 @@ export * from './ids.js';
 export * from './contact.js';
 export * from './invoice.js';
 export * from './vendor-offer.js';
+export * from './experience.js';
+export * from './survey-emails.js';

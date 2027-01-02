@@ -1,6 +1,6 @@
 'use client';
 /**
- * Console: signing in to SampCode with a Sampledge account, through the company's OpenID Connect server (ADR 0103). These are the same settings as the Master Console's OIDC page. The secret is never shown.
+ * Console: signing in to SampCode with a Sampledge account, through the company's OpenID Connect server (ADR 0107). These are the same settings as the Master Console's OIDC page. The secret is never shown.
  */
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Copy, History, KeyRound, Link2, Plus, Trash2, Zap } from 'lucide-react';

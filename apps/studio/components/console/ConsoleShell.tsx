@@ -1,6 +1,6 @@
 'use client';
 /**
- * The SampCode Console's own frame (ADR 0102): menu by permission, top bar and the signed-in administrator. It uses the
+ * The SampCode Console's own frame (ADR 0106): menu by permission, top bar and the signed-in administrator. It uses the
  * Console session only, never the studio's. Keeps people out of pages their role cannot open; the API does too.
  */
 import Link from 'next/link';

@@ -1,4 +1,4 @@
-# ADR 0104: Plans and prices from one place, and never a price Stripe does not charge
+# ADR 0108: Plans and prices from one place, and never a price Stripe does not charge
 
 Status: accepted, 2027-01-02
 

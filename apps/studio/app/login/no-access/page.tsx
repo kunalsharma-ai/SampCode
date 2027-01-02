@@ -1,5 +1,5 @@
 'use client';
-/** Signed in with a Sampledge account that has no SampCode account (ADR 0103). Nothing was created. */
+/** Signed in with a Sampledge account that has no SampCode account (ADR 0107). Nothing was created. */
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { AuthBrand, AuthFrame } from '@/components/neon/AuthFrame';

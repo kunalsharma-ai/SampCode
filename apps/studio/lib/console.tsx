@@ -1,6 +1,6 @@
 'use client';
 /**
- * The super admin pages serve two places (ADR 0102): the studio at /super-admin and the SampCode Console at /console.
+ * The super admin pages serve two places (ADR 0106): the studio at /super-admin and the SampCode Console at /console.
  * This file holds what differs: which API address is called, where links lead, and what the signed-in Console
  * administrator may change. In the studio everything is as before.
  */

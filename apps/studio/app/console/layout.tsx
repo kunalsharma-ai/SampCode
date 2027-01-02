@@ -5,7 +5,7 @@ import './console.css';
 
 export const metadata: Metadata = { title: 'SampCode Console', robots: { index: false, follow: false } };
 
-/** The SampCode Console (ADR 0102). Shares the super admin pages' styles and adds its own. */
+/** The SampCode Console (ADR 0106). Shares the super admin pages' styles and adds its own. */
 export default function ConsoleLayout({ children }: { children: ReactNode }) {
   return children;
 }

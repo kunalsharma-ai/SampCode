@@ -148,7 +148,7 @@ const schema = z
     /** Public address of the studio; SSO callbacks are ${STUDIO_URL}/api/auth/sso/callback. */
     STUDIO_URL: z.string().url().default('http://localhost:3000'),
     /**
-     * The Sampledge website, once its registration form is live (ADR 0103). While sign-in with a Sampledge account is on, "Create
+     * The Sampledge website, once its registration form is live (ADR 0107). While sign-in with a Sampledge account is on, "Create
      * account" leads there instead of to SampCode's own sign-up. Empty: nothing leads there.
      */
     SAMPLEDGE_WEBSITE_URL: optionalString.refine(

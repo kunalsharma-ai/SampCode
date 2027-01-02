@@ -1,5 +1,5 @@
 /**
- * The SampCode Console (ADR 0102), through the real UI: an owner chooses a password from a one-time link, registers a
+ * The SampCode Console (ADR 0106), through the real UI: an owner chooses a password from a one-time link, registers a
  * client, sees what a plan change does before making it, suspends and reactivates, gives a colleague the Support role
  * (who cannot open anything else), and turns on two-step sign-in, which the next sign-in asks for.
  */

@@ -179,7 +179,7 @@ export class AuthGuard implements Authenticator {
     });
     if (!u || u.tenantId !== payload.tid) throw new UnauthorizedException('Session expired');
     if (u.disabledAt) throw new UnauthorizedException('Your account is disabled');
-    // Suspended everywhere, from the Master Console (ADR 0103).
+    // Suspended everywhere, from the Master Console (ADR 0107).
     if (u.identityBlockedAt) throw new UnauthorizedException(IDENTITY_BLOCKED);
     // A viewer's or interviewer's access period (ADR 0072) ends on its own.
     const period = accessPeriodProblem(u);

@@ -200,7 +200,7 @@ S3 credentials are not SampCode settings: the AWS SDK uses its normal chain (the
 The first super admin is made with `node apps/api/dist/cli/set-super-admin.js <email>` (the member must
 belong to the organization that runs the installation; see `set-operator.js`). Remove with `--remove`.
 
-## SampCode Console and Master Samp Console _([ADR 0102](../adr/0102-sampcode-console.md))_
+## SampCode Console and Master Samp Console _([ADR 0106](../adr/0106-sampcode-console.md))_
 
 | Variable                | What it does                                                                                                                  | Default                |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------- |

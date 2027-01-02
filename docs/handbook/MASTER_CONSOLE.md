@@ -1,6 +1,6 @@
 # SampCode Console and Master Samp Console
 
-Why it is built this way: [ADR 0102](../adr/0102-sampcode-console.md).
+Why it is built this way: [ADR 0106](../adr/0106-sampcode-console.md).
 
 ## Open the SampCode Console for the first time
 
@@ -75,7 +75,7 @@ The Master Console changes SampCode's own plans; the Super admin page changes th
 
 ## One Sampledge account
 
-Why it is built this way: [ADR 0103](../adr/0103-platform-oidc.md). The identity server and the clients in it are set up from the Master
+Why it is built this way: [ADR 0107](../adr/0107-platform-oidc.md). The identity server and the clients in it are set up from the Master
 Console, which can connect SampCode by itself. The same settings are in the SampCode Console under **Client sign-in**.
 
 1. The identity server needs SampCode's addresses: return address `https://<studio address>/api/auth/oidc/callback`, sign-in from the

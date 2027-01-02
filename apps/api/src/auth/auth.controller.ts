@@ -110,7 +110,7 @@ export class AuthController {
   }
 
   /**
-   * Someone who came with a Sampledge account signs out there as well (ADR 0103); otherwise the next click on a shared
+   * Someone who came with a Sampledge account signs out there as well (ADR 0107); otherwise the next click on a shared
    * computer would sign them in again. Everyone else gets the empty answer as before.
    */
   private async leave(jti: string | undefined, res: Response) {

@@ -1,4 +1,4 @@
-/** Signing in with one Sampledge account (ADR 0103): settings, sign-in, links, suspending, signing out, trials. */
+/** Signing in with one Sampledge account (ADR 0107): settings, sign-in, links, suspending, signing out, trials. */
 import { vi } from 'vitest';
 
 const keys = vi.hoisted(() => {

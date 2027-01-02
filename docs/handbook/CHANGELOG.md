@@ -12,16 +12,16 @@ release. SampCode (called ZAPX until 2026-11-06) has no version numbers or git t
 ### Added
 
 - The SampCode Console at `/console`: the super admin controls with its own accounts, roles, two-step sign-in, billing overview,
-  email setup and system health ([ADR 0102](../adr/0102-sampcode-console.md)).
+  email setup and system health ([ADR 0106](../adr/0106-sampcode-console.md)).
 - One invitation email to each new organization, queued with the organization and sent once.
 - `/api/master/v1` for the Master Samp Console, off until `MASTER_CONSOLE_KEYS` is set ([how](MASTER_CONSOLE.md)).
 - The `smtp` integration takes an optional sender address and reply address.
 - Free trials that the Master Samp Console starts for visitors of the Sampledge website, and what they include
   ([how](MASTER_CONSOLE.md#free-trials-from-the-sampledge-website)).
 - Sign-in with one Sampledge account, at SampCode's own address and from the Sampledge website. Existing accounts are linked by their
-  owner and keep their password. Off until it is set up ([ADR 0103](../adr/0103-platform-oidc.md)).
+  owner and keep their password. Off until it is set up ([ADR 0107](../adr/0107-platform-oidc.md)).
 - Plans, features and prices can be changed from the Master Samp Console and show on the public page within a minute
-  ([ADR 0104](../adr/0104-plans-from-the-master-console.md)). Plans can be hidden, recommended, and have selling points.
+  ([ADR 0108](../adr/0108-plans-from-the-master-console.md)). Plans can be hidden, recommended, and have selling points.
 
 ### Changed
 

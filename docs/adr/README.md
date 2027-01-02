@@ -104,8 +104,12 @@ they are accepted; a later record supersedes an earlier one.
 | [0099](0099-designs-always-show-their-colours.md)              | Survey designs always show their own colours (dark mode is opt-in)                              | Accepted                                               |
 | [0100](0100-welcome-and-thank-you-pages.md)                    | Designable Welcome and Thank you pages (first and last items of the Build outline)              | Accepted                                               |
 | [0101](0101-public-website-at-root.md)                         | Public website at the studio root, cinematic film, SEO managed by the super admin               | Accepted                                               |
-| [0102](0102-sampcode-console.md)                               | SampCode Console with its own accounts, and its connection to the Master Samp Console           | Accepted                                               |
-| [0103](0103-platform-oidc.md)                                  | One Sampledge account next to SampCode's own sign-in                                            | Accepted                                               |
-| [0104](0104-plans-from-the-master-console.md)                  | Plans and prices from one place, and never a price Stripe does not charge                       | Accepted                                               |
+| [0102](0102-panel-brand-audience-topic-design.md)              | Panel brand, audience and topic design engine (T2O, MFR, MHO)                                   | Accepted                                               |
+| [0103](0103-auto-advance.md)                                   | Auto-advance after single choice, rating and NPS answers                                        | Accepted                                               |
+| [0104](0104-branded-survey-emails.md)                          | Branded survey lifecycle emails per panel                                                       | Accepted                                               |
+| [0105](0105-section-covers-end-variants.md)                    | Section covers and end page wording per outcome                                                 | Accepted                                               |
+| [0106](0106-sampcode-console.md)                               | SampCode Console with its own accounts, and its connection to the Master Samp Console           | Accepted                                               |
+| [0107](0107-platform-oidc.md)                                  | One Sampledge account next to SampCode's own sign-in                                            | Accepted                                               |
+| [0108](0108-plans-from-the-master-console.md)                  | Plans and prices from one place, and never a price Stripe does not charge                       | Accepted                                               |
 
 Template: copy an existing record; sections are Context, Decision, Consequences.

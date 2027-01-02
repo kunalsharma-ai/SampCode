@@ -54,7 +54,7 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
     inFlight.clear();
     raw = await send(path, method, init.body);
   }
-  // The Console has its own sign-in (ADR 0102).
+  // The Console has its own sign-in (ADR 0106).
   const signIn = path.startsWith('/console/') ? '/console/login' : '/login';
   if (raw.status === 401 && typeof window !== 'undefined' && !window.location.pathname.startsWith(signIn)) {
     window.location.href = `${signIn}?next=${encodeURIComponent(window.location.pathname)}`;
@@ -75,7 +75,7 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
   return data as T;
 }
 
-/** Ends the session, and for someone who came with a Sampledge account also the one there (ADR 0103). */
+/** Ends the session, and for someone who came with a Sampledge account also the one there (ADR 0107). */
 export async function signOut(everywhere = false) {
   const r = await api<{ url?: string } | undefined>(everywhere ? '/auth/logout-all' : '/auth/logout', { method: 'POST' });
   window.location.href = r?.url ?? '/login';

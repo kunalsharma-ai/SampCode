@@ -79,7 +79,7 @@ export class PasswordResetService {
     }
   }
 
-  /** Emails a SampCode Console setup link (ADR 0102) when an email provider is configured. Returns whether it was sent. */
+  /** Emails a SampCode Console setup link (ADR 0106) when an email provider is configured. Returns whether it was sent. */
   async emailConsoleLink(to: { email: string; name: string }, url: string, expiresAt: Date): Promise<boolean> {
     const provider = emailProvider();
     if (!provider) return false;

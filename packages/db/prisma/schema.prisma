@@ -303,7 +303,7 @@ model User {
   lockedUntil       DateTime?
   /// Milestone 20: sessions issued before this moment no longer work ("sign out everywhere").
   sessionsRevokedAt DateTime?
-  /// The Sampledge account linked to this member is suspended everywhere (ADR 0103): no sign-in of any kind.
+  /// The Sampledge account linked to this member is suspended everywhere (ADR 0107): no sign-in of any kind.
   identityBlockedAt DateTime?
   /// Super admin of the whole installation: registers organizations, manages plans, features and integrations.
   superAdmin        Boolean          @default(false)
@@ -1504,6 +1504,10 @@ model Distribution {
   reminderDays    Int                 @default(0)
   maxReminders    Int                 @default(0)
   reminderSubject String?
+  /// ADR 0104: "panel" = branded HTML emails from the survey's panel templates; empty or "plain" = plain text as before.
+  design          String?
+  /// ADR 0104: wave values for the templates ({reward, deadline}), plain text.
+  emailValues     Json?
   state           DistributionState   @default(SCHEDULED)
   createdById     String
   sentAt          DateTime?
@@ -1762,6 +1766,8 @@ model EmailSettings {
   replyTo          String?
   /// Per event key: {enabled, team, admins, respondent, extra[], subject, body, every}.
   notifications    Json      @default("{}")
+  /// Branded survey emails (ADR 0104): per panel brand and email kind, only the templates the org changed.
+  surveyEmails     Json?
   /// When the mail server settings last changed: a test older than this no longer counts.
   serverChangedAt  DateTime  @default(now())
   lastTestOk       Boolean?
@@ -1786,6 +1792,8 @@ model EmailMessage {
   dedupeKey     String?   @unique
   subject       String
   text          String
+  /// HTML version of branded survey emails (ADR 0104), built by the safe renderer; text stays the fallback.
+  html          String?
   /// PENDING, SENT or FAILED.
   state         String    @default("PENDING")
   attempts      Int       @default(0)
@@ -1925,7 +1933,7 @@ model SupportTicket {
   @@index([createdAt])
 }
 
-/// SampCode Console (ADR 0102): an administrator of the Console Admin at /console. Separate from `User`: a Console
+/// SampCode Console (ADR 0106): an administrator of the Console Admin at /console. Separate from `User`: a Console
 /// account belongs to no organization and cannot open the studio, and a studio member cannot open the Console.
 model ConsoleAdmin {
   id                String    @id @default(cuid()) @map("_id")
@@ -1995,7 +2003,7 @@ model ConsoleSettings {
   updatedAt        DateTime  @updatedAt
 }
 
-/// What a free trial started by the Master Samp Console includes (ADR 0102). One row, id "trial"; a change reaches later
+/// What a free trial started by the Master Samp Console includes (ADR 0106). One row, id "trial"; a change reaches later
 /// trials only. Without a row: 14 days on the first plan.
 model TrialOffer {
   id        String   @id @map("_id")
@@ -2008,7 +2016,7 @@ model TrialOffer {
   updatedAt DateTime @updatedAt
 }
 
-/// Signing in to the whole application through the company's own OpenID Connect server (ADR 0103). One row, id "platform".
+/// Signing in to the whole application through the company's own OpenID Connect server (ADR 0107). One row, id "platform".
 /// The providers of single organizations are in TenantSso and are not touched by this.
 model PlatformOidc {
   id                 String    @id @map("_id")
@@ -2124,7 +2132,7 @@ model MasterCommand {
   @@index([createdAt])
 }
 
-/// The one invitation email of a new client organization (ADR 0102). The id is the tenant id, so there can only be one.
+/// The one invitation email of a new client organization (ADR 0106). The id is the tenant id, so there can only be one.
 /// Organizations that existed before have no row and are never mailed.
 model ClientInvitation {
   id            String   @id @map("_id")

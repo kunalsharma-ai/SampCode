@@ -330,7 +330,7 @@ interface Linked {
   ownPassword: boolean;
 }
 
-/** Linking the one Sampledge account to this member, or taking it off again (ADR 0103). Hidden while that is not offered. */
+/** Linking the one Sampledge account to this member, or taking it off again (ADR 0107). Hidden while that is not offered. */
 function SampledgeAccount() {
   const [s, setS] = useState<Linked | null>(null);
   const [password, setPassword] = useState('');

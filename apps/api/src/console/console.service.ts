@@ -1,5 +1,5 @@
 /**
- * What the SampCode Console adds to the services it shares with the super admin pages (ADR 0102): what a change to a
+ * What the SampCode Console adds to the services it shares with the super admin pages (ADR 0106): what a change to a
  * client would do before it is made, the online-payment check, and limits on who may touch the operator's own people.
  */
 import type { AuthUser } from '../auth/auth.types';

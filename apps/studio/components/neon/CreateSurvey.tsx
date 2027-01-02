@@ -3,12 +3,18 @@ import { useEffect, useRef, useState } from 'react';
 import { leaveSurveyEvent } from '@/lib/greetings/client';
 import { FileJson, FileUp, LayoutTemplate, PenLine, Sparkles, X } from 'lucide-react';
 import {
+  PANEL_BRANDS,
+  PANEL_IDS,
   SURVEY_FILE_MAX_BYTES,
   SURVEY_FOOTER_MAX,
+  SURVEY_TOPICS,
   THEME_PRESETS,
+  TOPIC_IDS,
   readSurveyFile,
+  type PanelId,
   type Presentation,
   type SurveyDefinition,
+  type TopicId,
 } from '@zapx/survey-schema';
 import { api } from '@/lib/api';
 import { ErrorNote } from '@/components/Shell';
@@ -101,6 +107,10 @@ export function CreateSurveyDialog({
   const [shownTitle, setShownTitle] = useState('');
   const [titleEdited, setTitleEdited] = useState(false);
   const [footer, setFooter] = useState('');
+  // Brand & topic (ADR 0102): the panel, its audience and the topic; the survey's design follows them.
+  const [panel, setPanel] = useState<'none' | PanelId>('none');
+  const [audience, setAudience] = useState('');
+  const [topic, setTopic] = useState<TopicId>('general');
   const [mode, setMode] = useState<StartMode>(initialMode);
   const [prompt, setPrompt] = useState('');
   const [template, setTemplate] = useState('');
@@ -191,6 +201,9 @@ export function CreateSurveyDialog({
           category: newCategory || undefined,
           title: respondentTitle.trim(),
           footer: footer.trim(),
+          ...(panel !== 'none' || topic !== 'general'
+            ? { experience: { panel, topic, ...(panel !== 'none' && audience ? { audience } : {}) } }
+            : {}),
           ...(mode === 'template' ? templateBody(template) : {}),
           ...(mode === 'file' && file ? { definition: file.definition, presentation: file.presentation } : {}),
         },
@@ -279,6 +292,60 @@ export function CreateSurveyDialog({
             data-testid="create-survey-description"
           />
         </label>
+        <div className="sc-three" data-testid="create-survey-brand">
+          <label className="field">
+            Panel
+            <select
+              value={panel}
+              onChange={(e) => {
+                const v = e.target.value as 'none' | PanelId;
+                setPanel(v);
+                setAudience(v === 'none' ? '' : PANEL_BRANDS[v].audiences[0]!.id);
+                if (v === 'mho' && topic === 'general') setTopic('healthcare');
+              }}
+              data-testid="create-survey-panel"
+            >
+              <option value="none">Own design (no panel)</option>
+              {PANEL_IDS.map((id) => (
+                <option key={id} value={id}>
+                  {PANEL_BRANDS[id].name} ({PANEL_BRANDS[id].short})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            Audience
+            <select
+              value={audience}
+              onChange={(e) => setAudience(e.target.value)}
+              disabled={panel === 'none'}
+              data-testid="create-survey-audience"
+            >
+              {panel === 'none' ? <option value="">Choose a panel first</option> : null}
+              {panel !== 'none'
+                ? PANEL_BRANDS[panel].audiences.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))
+                : null}
+            </select>
+          </label>
+          <label className="field">
+            Topic
+            <select value={topic} onChange={(e) => setTopic(e.target.value as TopicId)} data-testid="create-survey-topic">
+              {TOPIC_IDS.map((t) => (
+                <option key={t} value={t}>
+                  {SURVEY_TOPICS[t].name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p className="muted small" style={{ marginTop: -6 }}>
+          The panel&apos;s logo and colours, a look for its audience and topic pictures and icons are used on every respondent screen.
+          Change them later in Design → Brand &amp; topic.
+        </p>
         <div className="sc-two" data-testid="respondent-title-footer">
           <label className="field">
             <span>

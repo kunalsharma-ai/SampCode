@@ -66,7 +66,7 @@ const featuresOf = (r: Pick<SubscriptionPlan, 'webFeatures' | 'mobileFeatures' |
 
 /**
  * The plans, features and prices of SampCode for the Master Samp Console, which changes them, and for the public pages,
- * which show them (ADR 0104). The plans themselves are the ones of the Super admin page, saved by the same service.
+ * which show them (ADR 0108). The plans themselves are the ones of the Super admin page, saved by the same service.
  */
 export class PlanOfferService {
   constructor(

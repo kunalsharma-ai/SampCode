@@ -1,6 +1,6 @@
 'use client';
 /**
- * The first time someone comes with a Sampledge account whose email already has a SampCode account (ADR 0103): the
+ * The first time someone comes with a Sampledge account whose email already has a SampCode account (ADR 0107): the
  * SampCode password, once, links the two.
  */
 import Link from 'next/link';

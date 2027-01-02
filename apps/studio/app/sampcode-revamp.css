@@ -1549,3 +1549,355 @@ label.field {
   color: var(--q-text-dim, inherit);
   font-weight: 600;
 }
+
+/* ---- Design studio: Brand & topic (ADR 0102) ---- */
+.sc-pane-tabs button {
+  white-space: nowrap;
+  font-size: 0.86rem;
+}
+.sc-brand-group {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.sc-brand-group textarea {
+  font-family: inherit;
+  font-size: 0.875rem;
+}
+.sc-brand-group legend {
+  font-weight: 700;
+  font-size: 0.9rem;
+  margin-bottom: 8px;
+  padding: 0;
+}
+.sc-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.sc-panel-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+  min-height: 78px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--q-border, #d9deea);
+  background: var(--q-surface, #fff);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.sc-panel-card img {
+  height: 30px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+.sc-panel-own {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.sc-panel-card[aria-checked='true'],
+.sc-audience[aria-checked='true'],
+.sc-topic[aria-checked='true'] {
+  border-color: var(--q-accent, #3f5bd8);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--q-accent, #3f5bd8) 22%, transparent);
+}
+.sc-panel-tick {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  color: var(--q-accent, #3f5bd8);
+}
+.sc-audience-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sc-audience {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--q-border, #d9deea);
+  background: var(--q-surface, #fff);
+  text-align: left;
+  cursor: pointer;
+}
+.sc-audience > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sc-audience-swatch {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.sc-topic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 6px;
+}
+.sc-topic {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 10px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--q-border, #d9deea);
+  background: var(--q-surface, #fff);
+  font-size: 0.78rem;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+.sc-topic .zx-icon {
+  color: var(--q-accent, #3f5bd8);
+}
+.sc-brand-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sc-toggle-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.sc-toggle-row > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sc-toggle-row input {
+  margin-top: 3px;
+}
+.opt-icon-col {
+  width: 190px;
+}
+.sc-answer-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sc-answer-icon select {
+  width: 150px;
+}
+.sc-answer-icon-preview {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--q-accent, #3f5bd8);
+  background: color-mix(in srgb, var(--q-accent, #3f5bd8) 12%, transparent);
+}
+.sc-three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.sc-three .field select {
+  width: 100%;
+}
+@media (max-width: 640px) {
+  .sc-three {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Settings > Email > Survey emails (ADR 0104) */
+.sc-mail-brands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sc-mail-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border, #e2e5ec);
+  background: #fff;
+  font-weight: 600;
+}
+.sc-mail-brand img {
+  height: 22px;
+  width: auto;
+}
+.sc-mail-brand.is-on {
+  border-color: var(--accent, #3f5bd8);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #3f5bd8) 22%, transparent);
+}
+.sc-mail-grid {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 18px;
+  align-items: start;
+}
+.sc-mail-kinds {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sc-mail-kind {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+}
+.sc-mail-kind.is-on {
+  background: color-mix(in srgb, var(--accent, #3f5bd8) 9%, #fff);
+  border-color: color-mix(in srgb, var(--accent, #3f5bd8) 30%, transparent);
+}
+.sc-mail-edit textarea,
+.sc-mail-edit input {
+  width: 100%;
+  font-family: inherit;
+}
+.sc-mail-vars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sc-chip {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.75rem;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border, #e2e5ec);
+  background: #f7f8fb;
+}
+.sc-mail-problems {
+  margin: 0;
+  padding: 8px 12px 8px 28px;
+  border-radius: 8px;
+  background: #fff7e6;
+  color: #8a5300;
+  font-size: 0.85rem;
+}
+.sc-mail-edit .sc-mail-to {
+  width: 220px;
+}
+.sc-note-ok {
+  color: #1c7c4a;
+  margin: 0;
+}
+.sc-seg {
+  display: inline-flex;
+  border: 1px solid var(--border, #e2e5ec);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.sc-seg button {
+  border: 0;
+  border-radius: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: #fff;
+}
+.sc-seg button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent, #3f5bd8) 12%, #fff);
+  font-weight: 600;
+}
+.sc-mail-aud select {
+  min-width: 180px;
+}
+.sc-mail-inbox {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  margin: 10px 0;
+  border: 1px solid var(--border, #e2e5ec);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+.sc-mail-inbox > * {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sc-mail-frame {
+  display: block;
+  border: 1px solid var(--border, #e2e5ec);
+  border-radius: 12px;
+  background: #fff;
+  height: 720px;
+  margin: 0 auto;
+  transition: width 0.2s ease;
+}
+.sc-mail-desktop {
+  width: 100%;
+}
+.sc-mail-phone {
+  width: 375px;
+  max-width: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-mail-frame {
+    transition: none;
+  }
+}
+@media (max-width: 1280px) {
+  .sc-mail-grid {
+    grid-template-columns: 170px minmax(0, 1fr);
+  }
+  .sc-mail-preview {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 760px) {
+  .sc-mail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sc-mail-kinds {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+/* Brand & topic: end page for each outcome, section cover editor (ADR 0105) */
+.sc-end-variant {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border, #e2e5ec);
+  border-radius: 10px;
+}
+.sc-end-variant input,
+.sc-end-variant textarea {
+  width: 100%;
+  font-family: inherit;
+  font-size: 0.875rem;
+}
+.sc-cover-editor {
+  padding-top: 6px;
+  border-top: 1px dashed var(--border, #e2e5ec);
+}

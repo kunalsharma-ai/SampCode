@@ -16,6 +16,11 @@ export interface OutgoingEmail {
   to: { email: string; name?: string | null };
   subject: string;
   text: string;
+  /**
+   * Optional HTML version (ADR 0104: branded survey emails). Built only by the safe survey email renderer; the
+   * plain text stays the fallback part.
+   */
+  html?: string;
   /** One-click unsubscribe (RFC 8058): the List-Unsubscribe URL that accepts a POST. Not set for emails to members. */
   unsubscribeUrl?: string;
   /** Settings > Email (ADR 0074): the organization's own From name, instead of the server's. */
@@ -56,7 +61,7 @@ export class SendGridProvider implements EmailProvider {
         from: mail.fromName ? { ...this.from, name: mail.fromName } : this.from,
         ...(mail.replyTo ? { reply_to: { email: mail.replyTo } } : {}),
         subject: mail.subject,
-        content: [{ type: 'text/plain', value: mail.text }],
+        content: [{ type: 'text/plain', value: mail.text }, ...(mail.html ? [{ type: 'text/html', value: mail.html }] : [])],
         ...(mail.attachments?.length
           ? {
               attachments: mail.attachments.map((a) => ({
@@ -195,6 +200,7 @@ export class SmtpProvider implements EmailProvider {
       to: mail.to.name ? { name: mail.to.name, address: mail.to.email } : mail.to.email,
       subject: mail.subject,
       text: mail.text,
+      ...(mail.html ? { html: mail.html } : {}),
       ...(mail.attachments?.length
         ? { attachments: mail.attachments.map((a) => ({ filename: a.filename, contentType: a.contentType, content: a.content })) }
         : {}),

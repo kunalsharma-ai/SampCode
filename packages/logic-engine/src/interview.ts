@@ -322,6 +322,12 @@ export const SYSTEM_MESSAGES = {
   start: 'Start survey',
   next: 'Next',
   back: 'Back',
+  /** Auto-advance (ADR 0103): shown while the survey waits to move on after an answer is picked. */
+  autoAdvancing: 'Moving on to the next question…',
+  stayHere: 'Stay here',
+  /** Section cover (ADR 0105). */
+  sectionKicker: 'Next section',
+  sectionStart: 'Continue',
   saving: 'Saving…',
   language: 'Language',
   fixErrors: 'Please check the highlighted answers.',

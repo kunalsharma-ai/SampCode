@@ -18,6 +18,7 @@ import {
   validatePage,
 } from '@zapx/logic-engine';
 import {
+  ExperienceProvider,
   PageIntro,
   SurveyHeader,
   SurveyIntroPage,
@@ -256,159 +257,165 @@ export function Interview({ survey, record, onExit }: { survey: PackagedSurvey; 
     <div className="zx-root" lang={current.language} dir={textDirection(current.language)}>
       <style>{defaultThemeCss}</style>
       <style>{themeCss(presentation.theme, presentation.devices)}</style>
-      <div className="capi-bar">
-        <button className="capi-link" onClick={onExit}>
-          ← Interviews
-        </button>
-        <span className="capi-muted">
-          {survey.name} · <span className="capi-mono">{current.clientId.slice(0, 8)}</span>
-        </span>
-        {recording ? (
-          <span className="capi-pill capi-recording" role="status">
-            {recorder.current?.video ? '● Recording video' : '● Recording'}
+      <ExperienceProvider experience={presentation.experience} theme={presentation.theme}>
+        <div className="capi-bar">
+          <button className="capi-link" onClick={onExit}>
+            ← Interviews
+          </button>
+          <span className="capi-muted">
+            {survey.name} · <span className="capi-mono">{current.clientId.slice(0, 8)}</span>
           </span>
-        ) : null}
-        {languages.length > 1 && current.state === 'in_progress' ? (
-          <select aria-label="Interview language" value={current.language} onChange={(e) => save({ ...current, language: e.target.value })}>
-            {languages.map((l) => (
-              <option key={l.tag} value={l.tag}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-        ) : null}
-      </div>
-      <div className="zx-shell">
-        {notice ? (
-          <p className="capi-note" role="status">
-            {notice}
-          </p>
-        ) : null}
-        {paused !== null ? (
-          <div className="zx-card" data-testid="capi-paused">
-            <h1 className="zx-title">Interview paused</h1>
-            <p>The pause is logged with the interview. Time paused does not count toward the interview length.</p>
-            <button
-              type="button"
-              className="zx-button"
-              onClick={() => {
-                const since = paused;
-                setPaused(null);
-                void interrupted('paused', since);
+          {recording ? (
+            <span className="capi-pill capi-recording" role="status">
+              {recorder.current?.video ? '● Recording video' : '● Recording'}
+            </span>
+          ) : null}
+          {languages.length > 1 && current.state === 'in_progress' ? (
+            <select
+              aria-label="Interview language"
+              value={current.language}
+              onChange={(e) => save({ ...current, language: e.target.value })}
+            >
+              {languages.map((l) => (
+                <option key={l.tag} value={l.tag}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          ) : null}
+        </div>
+        <div className="zx-shell">
+          {notice ? (
+            <p className="capi-note" role="status">
+              {notice}
+            </p>
+          ) : null}
+          {paused !== null ? (
+            <div className="zx-card" data-testid="capi-paused">
+              <h1 className="zx-title">Interview paused</h1>
+              <p>The pause is logged with the interview. Time paused does not count toward the interview length.</p>
+              <button
+                type="button"
+                className="zx-button"
+                onClick={() => {
+                  const since = paused;
+                  setPaused(null);
+                  void interrupted('paused', since);
+                }}
+              >
+                Resume the interview
+              </button>
+            </div>
+          ) : ending ? (
+            <div className="zx-card" aria-busy="true">
+              Saving the interview{capture?.gps !== 'off' ? ' and its location' : ''}…
+            </div>
+          ) : askConsent ? (
+            <div className="zx-card capi-consent" data-testid="capi-consent">
+              <h1 className="zx-title">Ask before recording</h1>
+              <p>Read this to the respondent:</p>
+              <blockquote>{capture?.consentText ?? (capture?.video ? DEFAULT_VIDEO_CONSENT : DEFAULT_RECORDING_CONSENT)}</blockquote>
+              <div className="zx-actions">
+                <button type="button" className="zx-button zx-secondary" onClick={() => void consent(false)}>
+                  Respondent declines
+                </button>
+                <button type="button" className="zx-button" onClick={() => void consent(true)}>
+                  Respondent agrees: start recording
+                </button>
+              </div>
+            </div>
+          ) : current.state !== 'in_progress' ? (
+            <div className="zx-card" data-testid="capi-finished">
+              <h1 className="zx-title">Interview saved on this device</h1>
+              <p>
+                Result on this device: <strong>{current.localOutcome}</strong>. It is checked, counted toward quotas and scored for quality
+                when you sync, so the final result can differ (for example quota full if the quota filled meanwhile).
+              </p>
+              <button className="zx-button" onClick={onExit}>
+                Back to interviews
+              </button>
+            </div>
+          ) : page && intro && showIntro ? (
+            <div className="zx-card" data-testid="capi-intro">
+              <SurveyHeader theme={presentation.theme} />
+              <SurveyIntroPage
+                title={intro.title || def.title}
+                text={def.welcome}
+                image={def.welcomeImage}
+                instructions={intro.instructions}
+                content={intro.content}
+                background={intro.background}
+                startLabel={intro.startLabel || msg.start}
+                onStart={() => {
+                  // The first page's time starts now, not when the welcome page opened.
+                  shownAt.current = Date.now();
+                  shownIso.current = new Date().toISOString();
+                  setStarted(true);
+                }}
+              />
+            </div>
+          ) : page ? (
+            <form
+              className="zx-card"
+              key={page.id + current.language}
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                void next();
               }}
             >
-              Resume the interview
-            </button>
-          </div>
-        ) : ending ? (
-          <div className="zx-card" aria-busy="true">
-            Saving the interview{capture?.gps !== 'off' ? ' and its location' : ''}…
-          </div>
-        ) : askConsent ? (
-          <div className="zx-card capi-consent" data-testid="capi-consent">
-            <h1 className="zx-title">Ask before recording</h1>
-            <p>Read this to the respondent:</p>
-            <blockquote>{capture?.consentText ?? (capture?.video ? DEFAULT_VIDEO_CONSENT : DEFAULT_RECORDING_CONSENT)}</blockquote>
-            <div className="zx-actions">
-              <button type="button" className="zx-button zx-secondary" onClick={() => void consent(false)}>
-                Respondent declines
-              </button>
-              <button type="button" className="zx-button" onClick={() => void consent(true)}>
-                Respondent agrees: start recording
-              </button>
-            </div>
-          </div>
-        ) : current.state !== 'in_progress' ? (
-          <div className="zx-card" data-testid="capi-finished">
-            <h1 className="zx-title">Interview saved on this device</h1>
-            <p>
-              Result on this device: <strong>{current.localOutcome}</strong>. It is checked, counted toward quotas and scored for quality
-              when you sync, so the final result can differ (for example quota full if the quota filled meanwhile).
-            </p>
-            <button className="zx-button" onClick={onExit}>
-              Back to interviews
-            </button>
-          </div>
-        ) : page && intro && showIntro ? (
-          <div className="zx-card" data-testid="capi-intro">
-            <SurveyHeader theme={presentation.theme} />
-            <SurveyIntroPage
-              title={intro.title || def.title}
-              text={def.welcome}
-              image={def.welcomeImage}
-              instructions={intro.instructions}
-              content={intro.content}
-              background={intro.background}
-              startLabel={intro.startLabel || msg.start}
-              onStart={() => {
-                // The first page's time starts now, not when the welcome page opened.
-                shownAt.current = Date.now();
-                shownIso.current = new Date().toISOString();
-                setStarted(true);
-              }}
-            />
-          </div>
-        ) : page ? (
-          <form
-            className="zx-card"
-            key={page.id + current.language}
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              void next();
-            }}
-          >
-            <SurveyHeader
-              theme={presentation.theme}
-              progress={def.settings.showProgress ? progressPercent(def, current.pageIndex, current.clientId) : undefined}
-              progressLabel="Progress"
-            />
-            <PageIntro
-              title={page.title ? pipeText(page.title, def, current.answers) : undefined}
-              description={page.description ? pipeText(page.description, def, current.answers) : undefined}
-              image={page.image}
-            />
-            <SurveyPage
-              questions={questions}
-              answers={pageAnswers}
-              context={current.answers}
-              errors={errors}
-              onChange={(id: string, v: AnswerValue) => {
-                setPageAnswers((a) => ({ ...a, [id]: v }));
-                setErrors((e) => ({ ...e, [id]: undefined }));
-              }}
-              onMediaPlayed={(id) => setPlayed((p) => new Set(p).add(`${current.pageIndex}:${id}`))}
-              readAloud={presentation.readAloud}
-              language={def.language}
-              messages={msg}
-              photos={photos}
-            />
-            {waiting ? <p className="zx-media-wait">{msg.playToEnd}</p> : null}
-            <div className="zx-actions">
-              {def.settings.allowBack && current.pageIndex !== nextPageIndex(def, current.answers, -1, current.clientId) ? (
-                <button type="button" className="zx-button zx-secondary" onClick={() => void back()}>
-                  {msg.back}
+              <SurveyHeader
+                theme={presentation.theme}
+                progress={def.settings.showProgress ? progressPercent(def, current.pageIndex, current.clientId) : undefined}
+                progressLabel="Progress"
+              />
+              <PageIntro
+                title={page.title ? pipeText(page.title, def, current.answers) : undefined}
+                description={page.description ? pipeText(page.description, def, current.answers) : undefined}
+                image={page.image}
+              />
+              <SurveyPage
+                questions={questions}
+                answers={pageAnswers}
+                context={current.answers}
+                errors={errors}
+                onChange={(id: string, v: AnswerValue) => {
+                  setPageAnswers((a) => ({ ...a, [id]: v }));
+                  setErrors((e) => ({ ...e, [id]: undefined }));
+                }}
+                onMediaPlayed={(id) => setPlayed((p) => new Set(p).add(`${current.pageIndex}:${id}`))}
+                readAloud={presentation.readAloud}
+                language={def.language}
+                messages={msg}
+                photos={photos}
+              />
+              {waiting ? <p className="zx-media-wait">{msg.playToEnd}</p> : null}
+              <div className="zx-actions">
+                {def.settings.allowBack && current.pageIndex !== nextPageIndex(def, current.answers, -1, current.clientId) ? (
+                  <button type="button" className="zx-button zx-secondary" onClick={() => void back()}>
+                    {msg.back}
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <button className="zx-button" disabled={waiting}>
+                  {msg.next}
                 </button>
-              ) : (
-                <span />
-              )}
-              <button className="zx-button" disabled={waiting}>
-                {msg.next}
-              </button>
-            </div>
-            <p style={{ marginTop: 16, display: 'flex', gap: 16 }}>
-              <button type="button" className="capi-link" onClick={() => setPaused(Date.now())}>
-                Pause
-              </button>
-              <button type="button" className="capi-link capi-danger" onClick={() => void breakOff()}>
-                End interview early
-              </button>
-            </p>
-          </form>
-        ) : (
-          <div className="zx-card">No page can be shown.</div>
-        )}
-      </div>
+              </div>
+              <p style={{ marginTop: 16, display: 'flex', gap: 16 }}>
+                <button type="button" className="capi-link" onClick={() => setPaused(Date.now())}>
+                  Pause
+                </button>
+                <button type="button" className="capi-link capi-danger" onClick={() => void breakOff()}>
+                  End interview early
+                </button>
+              </p>
+            </form>
+          ) : (
+            <div className="zx-card">No page can be shown.</div>
+          )}
+        </div>
+      </ExperienceProvider>
     </div>
   );
 }
