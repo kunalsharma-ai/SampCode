@@ -2327,3 +2327,16 @@ table.plan-compare button {
   gap: 6px;
   width: 100%;
 }
+
+/* Issue #262: page break tools at the top of the Build outline. */
+.outline-break-tools {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 2px 0 6px;
+}
+.outline-break-tools > button:not(.link) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

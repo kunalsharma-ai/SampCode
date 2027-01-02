@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { parseSurveyDefinition, type SurveyDefinition } from '@zapx/survey-schema';
-import { analyzeSurvey, insertPageBreak, removePageBreak, fromZapxXml, toZapxXml } from './index.js';
+import {
+  analyzeSurvey,
+  insertPageBreak,
+  pageBreakAfterEveryQuestion,
+  removeAllPageBreaks,
+  removePageBreak,
+  fromZapxXml,
+  toZapxXml,
+} from './index.js';
 
 const parse = (raw: unknown) => {
   const p = parseSurveyDefinition(raw);
@@ -81,5 +89,60 @@ describe('page breaks', () => {
     const def = parse(back.definition);
     expect(def.pages[0]!.description).toBe('A few questions about you.');
     expect(def.pages[0]!.image).toEqual({ kind: 'image', id: 'logo_abcdefghij', alt: 'Logo' });
+  });
+});
+
+describe('page break after every question (issue #262)', () => {
+  it('gives every question its own page, keeping order, IDs, conditions and page details', () => {
+    const { def: d, added } = pageBreakAfterEveryQuestion(survey);
+    expect(added).toBe(2);
+    expect(d.pages.map((p) => p.questions.map((q) => q.id))).toEqual([['AGE'], ['KIDS'], ['PETS'], ['NKIDS'], ['END']]);
+    expect(d.pages.map((p) => p.id)).toEqual(['P1', 'P4', 'P5', 'P2', 'P3']);
+    expect(d.pages[0]).toMatchObject({ title: 'About you', description: 'A few questions about you.' });
+    expect(d.pages[1]!.title).toBeUndefined();
+    expect(d.pages[3]!.condition).toBe('KIDS == 1');
+    expect(d.pages[3]!.questions[0]!.condition).toBe('AGE > 20');
+    expect(analyzeSurvey(d).issues.filter((i) => i.severity === 'error')).toEqual([]);
+  });
+
+  it('adds nothing twice and no empty page at the end', () => {
+    const once = pageBreakAfterEveryQuestion(survey).def;
+    const twice = pageBreakAfterEveryQuestion(once);
+    expect(twice.added).toBe(0);
+    expect(twice.def).toEqual(once);
+    expect(once.pages.every((p) => p.questions.length === 1)).toBe(true);
+  });
+
+  it('copies a page condition to its new pages and keeps loops and blocks in step', () => {
+    const looped = parse({
+      ...survey,
+      pages: [
+        { id: 'P1', questions: [{ id: 'A', type: 'info', text: 'a' }] },
+        {
+          id: 'P2',
+          condition: 'true',
+          questions: [
+            { id: 'B', type: 'info', text: 'b' },
+            { id: 'C', type: 'info', text: 'c' },
+          ],
+        },
+      ],
+      blocks: [{ id: 'BL', pages: ['P1', 'P2'] }],
+    });
+    const d = pageBreakAfterEveryQuestion(looped).def;
+    expect(d.pages.map((p) => p.id)).toEqual(['P1', 'P2', 'P3']);
+    expect(d.pages[2]!.condition).toBe('true');
+    expect(d.blocks![0]!.pages).toEqual(['P1', 'P2', 'P3']);
+  });
+
+  it('removes all page breaks again, back to the same questions on one page', () => {
+    const split = pageBreakAfterEveryQuestion(survey).def;
+    const r = removeAllPageBreaks(split);
+    expect(r.removed).toBe(4);
+    expect(r.kept).toEqual([]);
+    expect(r.def.pages).toHaveLength(1);
+    expect(r.def.pages[0]!.questions.map((q) => q.id)).toEqual(['AGE', 'KIDS', 'PETS', 'NKIDS', 'END']);
+    // The page condition of the old P2 now sits on its question, combined with the question's own.
+    expect(r.def.pages[0]!.questions[3]!.condition).toBe('(KIDS == 1) and (AGE > 20)');
   });
 });

@@ -30,7 +30,8 @@ import { ConditionBuilder, subjectsBefore } from './ConditionBuilder';
 import { QuestionPreviewButton } from './QuestionDemo';
 import { FilePlus2, GitBranch, Plus, Scissors, X } from 'lucide-react';
 import { SkipLogicEditor } from './SkipLogic';
-import { insertPageBreak, removePageBreak } from '@zapx/logic-engine';
+import { insertPageBreak, pageBreakAfterEveryQuestion, removeAllPageBreaks, removePageBreak } from '@zapx/logic-engine';
+import { useConfirm } from '@/components/neon/ConfirmDialog';
 import { newQuestion } from './newQuestion';
 import { ChangeQuestionType, type TypeLock } from './ChangeQuestionType';
 import { toPageId, toVariableName } from '@/lib/ids';
@@ -260,6 +261,41 @@ function Editor({
     setOpen((cur) => new Set([...cur].filter((x) => x !== pi).map((x) => (x > pi ? x - 1 : x))).add(pi - 1));
   };
 
+  // Issue #262: every question on its own page in one click, and the way back.
+  const confirm = useConfirm();
+  const questionCount = def.pages.reduce((n, p) => n + p.questions.length, 0);
+  const canBreakAll = def.pages.some((p) => p.questions.length > 1);
+  const breakEveryQuestion = async () => {
+    const ok = await confirm({
+      title: 'Put every question on its own page?',
+      message: `A page break goes after each of the ${questionCount} questions, so respondents see one question per screen. Question order, numbering and logic stay the same. Existing page breaks are kept, and you can undo this.`,
+      confirmLabel: 'Add page breaks',
+    });
+    if (!ok) return;
+    const r = pageBreakAfterEveryQuestion(def);
+    onChange(r.def);
+    setBreakNote(`Added ${r.added} page break${r.added === 1 ? '' : 's'}: every question now has its own page.`);
+    setOpen(new Set());
+  };
+  const removeAllBreaks = async () => {
+    const ok = await confirm({
+      title: 'Remove all page breaks?',
+      message:
+        'All pages are joined into one, in the same order. A page’s display condition moves onto its questions, so the same people still see them. Page breaks around loops and randomized blocks are kept. You can undo this.',
+      confirmLabel: 'Remove page breaks',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    const r = removeAllPageBreaks(def);
+    onChange(r.def);
+    const notes = [`Removed ${r.removed} page break${r.removed === 1 ? '' : 's'}.`];
+    if (r.kept.length) notes.push(`Kept ${r.kept.length}: ${r.kept.join(' ')}`);
+    if (r.removedBlocks.length) notes.push(`Randomized block ${r.removedBlocks.join(', ')} had fewer than 2 pages left and was removed.`);
+    setBreakNote(notes.join(' '));
+    setSel({ kind: 'page', page: 0 });
+    setOpen(new Set([0]));
+  };
+
   // Drag and drop in the outline: pages reorder; questions move within or across pages.
   const [drag, setDrag] = useState<{ page: number; q?: number } | null>(null);
   const [dropAt, setDropAt] = useState<string | null>(null);
@@ -343,6 +379,24 @@ function Editor({
             </button>
           ) : null}
         </div>
+        {!readOnly && questionCount > 1 ? (
+          <div className="row outline-break-tools" data-testid="page-break-tools">
+            <button
+              type="button"
+              className="small"
+              onClick={() => void breakEveryQuestion()}
+              disabled={!canBreakAll}
+              title={canBreakAll ? 'Puts each question on a separate page in one click' : 'Every question already has its own page'}
+            >
+              <Scissors size={14} aria-hidden="true" /> Page break after every question
+            </button>
+            {def.pages.length > 1 ? (
+              <button type="button" className="link small" onClick={() => void removeAllBreaks()}>
+                Remove all page breaks
+              </button>
+            ) : null}
+          </div>
+        ) : null}
         {breakNote ? (
           <p className="small nx-note" role="status" data-testid="page-break-note">
             {breakNote}
