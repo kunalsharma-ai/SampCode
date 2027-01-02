@@ -18,6 +18,7 @@ release. SampCode (called ZAPX until 2026-11-06) has no version numbers or git t
 
 ### Fixed
 
+- Build tab: clearing the finder keeps the chosen question in sight.
 - In Docker, the studio's own pages did not know the API's address, so the public website could not show plans and saved texts.
 
 ## Trial end, search and security updates (opened 2027-01-02)

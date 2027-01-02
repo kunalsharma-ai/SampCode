@@ -363,7 +363,9 @@ function Editor({
   const findText = find.trim().toLowerCase();
   const matches = (q: Question, n: number) =>
     !findText || String(n) === findText || q.id.toLowerCase().includes(findText) || plainLabel(q.text).toLowerCase().includes(findText);
-  // The outline keeps the item being edited in sight: it scrolls (inside the outline only) to the selection.
+  // The outline keeps the item being edited in sight: it scrolls (inside the outline only) to the selection, also when the
+  // finder is cleared and the whole list comes back.
+  const finding = findText !== '';
   const navRef = useRef<HTMLElement>(null);
   const selKey = sel.kind === 'question' ? `q${sel.page}.${sel.q}` : sel.kind === 'page' ? `p${sel.page}` : sel.kind;
   useEffect(() => {
@@ -374,7 +376,7 @@ function Editor({
     if (top < nav.scrollTop + 8 || top + el.offsetHeight > nav.scrollTop + nav.clientHeight - 8) {
       nav.scrollTop = Math.max(0, top - nav.clientHeight / 3);
     }
-  }, [selKey, view]);
+  }, [selKey, view, finding]);
   // Picking another item shows its editor from the top, even when the page was scrolled down a long question.
   const formRef = useRef<HTMLElement>(null);
   const firstSel = useRef(true);
