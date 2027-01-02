@@ -1941,10 +1941,22 @@ model ConsoleSession {
   id        String   @id @map("_id")
   adminId   String
   ip        String?
+  /// Who opened the Console from the Master Console. They did two-step sign-in there.
+  masterName String?
   createdAt DateTime @default(now())
   expiresAt DateTime
 
   @@index([adminId])
+  @@index([expiresAt])
+}
+
+/// A one-time way into the Console from the Master Console, good for a minute. The id is the SHA-256 of the code.
+model ConsoleLaunch {
+  id         String   @id @map("_id")
+  adminId    String
+  masterName String
+  expiresAt  DateTime
+
   @@index([expiresAt])
 }
 

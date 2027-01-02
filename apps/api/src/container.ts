@@ -585,7 +585,16 @@ export const ROUTES: Array<(r: Router, get: Get, kit: RouteKit) => void> = [
       },
       kit,
     ),
-  (r, get, kit) => masterRoutes(r, get(MasterGuard), get(MasterService), get(MasterCommandService), get(PlatformEmailService), kit),
+  (r, get, kit) =>
+    masterRoutes(
+      r,
+      get(MasterGuard),
+      get(MasterService),
+      get(MasterCommandService),
+      get(PlatformEmailService),
+      get(ConsoleAuthService),
+      kit,
+    ),
   (r, get, kit) => websiteSeoRoutes(r, get(WebsiteSeoService), kit),
   (r, get, kit) => sampleonControllerRoutes(r, get(SampleonController), kit),
   (r, get, kit) => integrationsControllerRoutes(r, get(IntegrationsController), kit),

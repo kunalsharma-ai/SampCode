@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import { AdminLink as Link } from '@/lib/console';
 import { ago, fmtTime } from './SuperAdminFrame';
 
 export interface ActivityEvent {

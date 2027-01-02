@@ -1,6 +1,7 @@
 // Copied as it is from SampConsole (packages/contract/src). Change it there first.
 import { z } from 'zod';
 import { emailOfferSchema } from './email';
+import { launchOfferSchema } from './launch';
 
 /** What the connected applications expose under /master/v1. See docs/integration-contract.md. */
 export const CONTRACT_VERSION = 1;
@@ -132,6 +133,7 @@ export const manifestSchema = z
     resources: z.array(resourceSchema).max(80),
     commands: z.array(commandSchema).max(300),
     email: emailOfferSchema.optional(),
+    launch: launchOfferSchema.optional(),
   })
   .superRefine((m, ctx) => {
     const scopes = new Map(m.scopes.map((s) => [s.key, s]));
@@ -147,6 +149,11 @@ export const manifestSchema = z
       if (m.email && (s?.access !== access || s.area !== 'settings'))
         issue(`Email needs a ${access} scope of the area settings from the manifest`);
     }
+    const open = m.launch && scopes.get(m.launch.scope);
+    if (m.launch && (open?.access !== 'write' || open.area !== 'admins'))
+      issue('Launch needs a write scope of the area admins from the manifest');
+    if (m.launch && !m.resources.find((r) => r.resource === 'admins' && !r.parent && r.columns.some((c) => c.key === 'email')))
+      issue('Launch needs the list admins, with the column email');
     const lists = new Map(m.resources.map((r) => [r.resource, r]));
     for (const r of m.resources) {
       if (scopes.get(r.scope)?.access !== 'read') issue(`List ${r.resource} must use a read scope from the manifest`);
@@ -282,5 +289,6 @@ export const commandResultSchema = z.object({
 export type CommandResult = z.infer<typeof commandResultSchema>;
 
 export * from './email';
+export * from './launch';
 export * from './params';
 export * from './signing';

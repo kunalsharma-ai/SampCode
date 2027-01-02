@@ -378,3 +378,60 @@ describe('changes', () => {
     await prisma.consoleAdmin.deleteMany();
   });
 });
+
+describe('opening the Console without a second sign-in', () => {
+  afterAll(() => prisma.consoleAdmin.deleteMany({ where: { email: { endsWith: `-${run}@test.zapx` } } }));
+  const json = { 'Content-Type': 'application/json' };
+  const open = (code: string) => http.post('/api/console/open').set(json).send({ code });
+  const launch = async (admin: string) => (await post('launch', 'console.open', { admin }).expect(200)).body;
+  const codeOf = (url: string) => url.split('/console/open#')[1]!;
+
+  it('gives the linked account its own session, once, within a minute, and no more rights than it has', async () => {
+    const a = await prisma.consoleAdmin.create({ data: { name: 'Vera', email: `vera-${run}@test.zapx`, role: 'VIEWER' } });
+    await prisma.consoleSettings.upsert({
+      where: { id: 'console' },
+      create: { id: 'console', requireTwoStep: true },
+      update: { requireTwoStep: true },
+    });
+    try {
+      await post('launch', 'admins.write', { admin: a.id }).expect(403);
+      const r = await launch(a.id);
+      expect(r.outcome).toBe('ready');
+      const code = codeOf(r.url);
+      const kept = await prisma.consoleLaunch.findFirstOrThrow({ where: { adminId: a.id } });
+      expect(JSON.stringify(kept)).not.toContain(code);
+
+      // Two at the same moment: one gets in.
+      const both = await Promise.all([open(code), open(code)]);
+      expect(both.map((x) => x.status).sort()).toEqual([204, 400]);
+      const cookie = both.find((x) => x.status === 204)!.headers['set-cookie']![0]!.split(';')[0]!;
+      const me = await http.get('/api/console/me').set('Cookie', cookie).expect(200);
+      // Two-step sign-in was done in the Master Console, so it is not asked for again.
+      expect(me.body).toMatchObject({ email: a.email, fromMaster: true, twoStepRequired: false });
+      await http.get('/api/console/organizations').set('Cookie', cookie).expect(200);
+      await http.get('/api/console/admins').set('Cookie', cookie).expect(403);
+      await http.get('/api/super/overview').set('Cookie', cookie).expect(401);
+
+      const log = await prisma.auditEvent.findMany({ where: { entityId: a.id }, orderBy: { createdAt: 'asc' } });
+      expect(log.map((e) => e.action)).toEqual(['console.launch_requested', 'console.opened_from_master']);
+      for (const e of log) expect(e.data).toMatchObject({ account: a.email, viaConsole: 'Master Console: Master Admin' });
+      expect(JSON.stringify(log)).not.toContain(code);
+    } finally {
+      await prisma.consoleSettings.update({ where: { id: 'console' }, data: { requireTwoStep: false } });
+    }
+  });
+
+  it('refuses a disabled or unknown account and a code that ran out, all codes alike', async () => {
+    const a = await prisma.consoleAdmin.create({ data: { name: 'Dora', email: `dora-${run}@test.zapx`, role: 'ADMIN' } });
+    expect((await launch('nobody')).outcome).toBe('refused');
+    const late = codeOf((await launch(a.id)).url);
+    await prisma.consoleLaunch.updateMany({ where: { adminId: a.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    const answers = [await open(late), await open('x'.repeat(43))];
+    const live = codeOf((await launch(a.id)).url);
+    await prisma.consoleAdmin.update({ where: { id: a.id }, data: { disabledAt: new Date() } });
+    answers.push(await open(live));
+    expect(answers.map((x) => x.status)).toEqual([400, 400, 400]);
+    expect(new Set(answers.map((x) => x.body.message)).size).toBe(1);
+    expect((await launch(a.id)).outcome).toBe('refused');
+  });
+});

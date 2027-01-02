@@ -1,10 +1,12 @@
 import type { Router } from 'express';
 import { z } from 'zod';
+import type { ConsoleAuthService } from '../console/console-auth.service';
 import { parseBody } from '../common/validation';
 import type { MasterCommandService } from './master-command.service';
 import type { RouteKit } from '../http/routes';
 import { emailSaveSchema, emailTestSchema, type PlatformEmailService } from '../platform/platform-email.service';
-import { CONNECTION_SCOPE, EMAIL_READ, EMAIL_WRITE, LISTS, manifest, STATS_SCOPE } from './manifest';
+import { CONNECTION_SCOPE, EMAIL_READ, EMAIL_WRITE, LAUNCH_SCOPE, LISTS, manifest, STATS_SCOPE } from './manifest';
+import { launchRequestSchema } from './contract';
 import type { MasterGuard, MasterRequest } from './master.guard';
 import type { MasterService } from './master.service';
 
@@ -24,6 +26,7 @@ export function masterRoutes(
   svc: MasterService,
   commands: MasterCommandService,
   email: PlatformEmailService,
+  consoleAuth: ConsoleAuthService,
   kit: RouteKit,
 ) {
   const on = (method: 'get' | 'post', path: string, scope: string | null, run: (req: MasterRequest) => unknown) =>
@@ -51,6 +54,10 @@ export function masterRoutes(
     if (l.details) on('get', `${l.resource}/:id`, l.scope, (req) => svc.detail(l.resource, String(req.params.id)));
   }
   on('post', 'commands', null, async (req) => commands.handle(await svc.actor(req.masterClaims!), req.masterClaims!.scope, req.body));
+
+  on('post', 'launch', LAUNCH_SCOPE, async (req) =>
+    consoleAuth.launch(await svc.actor(req.masterClaims!), parseBody(launchRequestSchema, req.body).admin),
+  );
 
   get('email', EMAIL_READ, () => email.status());
   on('post', 'email', EMAIL_WRITE, async (req) => email.save(await svc.actor(req.masterClaims!), parseBody(emailSaveSchema, req.body)));

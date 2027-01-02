@@ -4,10 +4,9 @@
  * ready-made rule with one click, or build one: pick a trigger, then add actions. Rules are checked
  * every minute; each firing happens once per organization and is logged below.
  */
-import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Play, Plus, Trash2, Zap } from 'lucide-react';
-import { api } from '@/lib/api';
+import { adminApi as api, AdminLink as Link, Allowed, useCan, useInConsole } from '@/lib/console';
 import { ErrorNote } from '@/components/Shell';
 import { SuperAdminFrame, ago, fmtTime, type PlanRow } from '@/components/super-admin/SuperAdminFrame';
 import type { FeatureDef } from '@/components/super-admin/FeatureMatrix';
@@ -310,6 +309,8 @@ export default function SuperAutomationPage() {
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [features, setFeatures] = useState<FeatureDef[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
+  const mayChange = useCan()('settings.manage');
+  const inConsole = useInConsole();
   const [preview, setPreview] = useState<{ id: string; organizations: Array<{ id: string; name: string; alreadyDone: boolean }> } | null>(
     null,
   );
@@ -350,14 +351,16 @@ export default function SuperAutomationPage() {
       title="Automation"
       intro="Let SampCode handle subscriptions on its own: warn before they end, suspend or downgrade when they end, start trials, and alert you about usage. Rules are checked every minute."
       actions={
-        <>
-          <button onClick={() => void runNow().catch(setError)} data-testid="run-all">
-            <Play size={14} aria-hidden="true" /> Run all now
-          </button>
-          <button className="primary" onClick={() => setEditing('__new')} data-testid="new-rule">
-            <Plus size={14} aria-hidden="true" /> New rule
-          </button>
-        </>
+        mayChange ? (
+          <>
+            <button onClick={() => void runNow().catch(setError)} data-testid="run-all">
+              <Play size={14} aria-hidden="true" /> Run all now
+            </button>
+            <button className="primary" onClick={() => setEditing('__new')} data-testid="new-rule">
+              <Plus size={14} aria-hidden="true" /> New rule
+            </button>
+          </>
+        ) : null
       }
     >
       <ErrorNote error={error} />
@@ -367,140 +370,148 @@ export default function SuperAutomationPage() {
         </p>
       ) : null}
 
-      {vocab ? (
-        <section className="panel nx-card stack" data-testid="templates">
+      {inConsole ? (
+        <p className="muted small">
+          A rule that changes the plan does so for every client it matches, also one who pays through Stripe. Stripe does not notice and
+          keeps charging as before. Check &ldquo;Who matches now?&rdquo; first.
+        </p>
+      ) : null}
+      <Allowed to="settings.manage">
+        {vocab ? (
+          <section className="panel nx-card stack" data-testid="templates">
+            <div className="nx-card-head">
+              <h2>
+                <Zap size={18} aria-hidden="true" /> Ready-made rules
+                <InfoTip k="sa.readyRules" />
+              </h2>
+              <span className="muted small">One click adds the rule switched on. You can change it afterwards.</span>
+            </div>
+            <div className="sa-grid">
+              {vocab.templates.map((t) => (
+                <div key={t.id} className="sa-template" data-testid={`template-${t.id}`}>
+                  <h3>{t.rule.name}</h3>
+                  <p className="muted small" style={{ margin: 0 }}>
+                    {t.description}
+                  </p>
+                  <div>
+                    <button className="small primary" disabled={used.has(t.rule.name)} onClick={() => void create(t.rule).catch(setError)}>
+                      {used.has(t.rule.name) ? 'Added' : 'Add this rule'}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {editing === '__new' && vocab ? (
+          <section className="panel nx-card" style={{ marginTop: 16 }}>
+            <h2>
+              New rule
+              <InfoTip k="sa.newRule" />
+            </h2>
+            <RuleBuilder
+              vocab={vocab}
+              plans={plans}
+              features={features}
+              initial={{
+                name: '',
+                enabled: true,
+                trigger: 'subscription_ending',
+                params: { days: 7 },
+                actions: [{ type: 'notify_super_admins', message: '' }],
+              }}
+              onSave={create}
+              onCancel={() => setEditing(null)}
+            />
+          </section>
+        ) : null}
+
+        <section className="panel nx-card stack" style={{ marginTop: 16 }} data-testid="rules">
           <div className="nx-card-head">
             <h2>
-              <Zap size={18} aria-hidden="true" /> Ready-made rules
-              <InfoTip k="sa.readyRules" />
+              Your rules
+              <InfoTip k="sa.yourRules" />
             </h2>
-            <span className="muted small">One click adds the rule switched on. You can change it afterwards.</span>
+            <span className="muted small">{rules?.filter((r) => r.enabled).length ?? 0} on</span>
           </div>
-          <div className="sa-grid">
-            {vocab.templates.map((t) => (
-              <div key={t.id} className="sa-template" data-testid={`template-${t.id}`}>
-                <h3>{t.rule.name}</h3>
-                <p className="muted small" style={{ margin: 0 }}>
-                  {t.description}
-                </p>
-                <div>
-                  <button className="small primary" disabled={used.has(t.rule.name)} onClick={() => void create(t.rule).catch(setError)}>
-                    {used.has(t.rule.name) ? 'Added' : 'Add this rule'}
+          {rules && !rules.length ? <p className="muted small">No rules yet. Add a ready-made one above.</p> : null}
+          {rules?.map((r) => (
+            <div key={r.id} className="sa-template" data-testid={`rule-${r.name}`}>
+              <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                <h3>{r.name}</h3>
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={r.enabled}
+                      onChange={(e) => void update(r.id, { enabled: e.target.checked }).catch(setError)}
+                    />{' '}
+                    On
+                  </label>
+                  <button
+                    className="small"
+                    onClick={() =>
+                      void api<{ organizations: Array<{ id: string; name: string; alreadyDone: boolean }> }>(
+                        `/super/automation/rules/${r.id}/preview`,
+                      ).then((p) => setPreview({ id: r.id, organizations: p.organizations }), setError)
+                    }
+                  >
+                    Who matches now?
+                  </button>
+                  <button className="small" onClick={() => void runNow(r.id).catch(setError)}>
+                    Run now
+                  </button>
+                  <button className="small" onClick={() => setEditing(editing === r.id ? null : r.id)}>
+                    Edit
+                  </button>
+                  <button
+                    className="small danger"
+                    onClick={async () => {
+                      if (await confirm({ title: `Delete the rule "${r.name}"?`, confirmLabel: 'Delete', tone: 'danger' }))
+                        void api(`/super/automation/rules/${r.id}`, { method: 'DELETE' }).then(load, setError);
+                    }}
+                  >
+                    Delete
                   </button>
                 </div>
               </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {editing === '__new' && vocab ? (
-        <section className="panel nx-card" style={{ marginTop: 16 }}>
-          <h2>
-            New rule
-            <InfoTip k="sa.newRule" />
-          </h2>
-          <RuleBuilder
-            vocab={vocab}
-            plans={plans}
-            features={features}
-            initial={{
-              name: '',
-              enabled: true,
-              trigger: 'subscription_ending',
-              params: { days: 7 },
-              actions: [{ type: 'notify_super_admins', message: '' }],
-            }}
-            onSave={create}
-            onCancel={() => setEditing(null)}
-          />
-        </section>
-      ) : null}
-
-      <section className="panel nx-card stack" style={{ marginTop: 16 }} data-testid="rules">
-        <div className="nx-card-head">
-          <h2>
-            Your rules
-            <InfoTip k="sa.yourRules" />
-          </h2>
-          <span className="muted small">{rules?.filter((r) => r.enabled).length ?? 0} on</span>
-        </div>
-        {rules && !rules.length ? <p className="muted small">No rules yet. Add a ready-made one above.</p> : null}
-        {rules?.map((r) => (
-          <div key={r.id} className="sa-template" data-testid={`rule-${r.name}`}>
-            <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-              <h3>{r.name}</h3>
-              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={r.enabled}
-                    onChange={(e) => void update(r.id, { enabled: e.target.checked }).catch(setError)}
-                  />{' '}
-                  On
-                </label>
-                <button
-                  className="small"
-                  onClick={() =>
-                    void api<{ organizations: Array<{ id: string; name: string; alreadyDone: boolean }> }>(
-                      `/super/automation/rules/${r.id}/preview`,
-                    ).then((p) => setPreview({ id: r.id, organizations: p.organizations }), setError)
-                  }
-                >
-                  Who matches now?
-                </button>
-                <button className="small" onClick={() => void runNow(r.id).catch(setError)}>
-                  Run now
-                </button>
-                <button className="small" onClick={() => setEditing(editing === r.id ? null : r.id)}>
-                  Edit
-                </button>
-                <button
-                  className="small danger"
-                  onClick={async () => {
-                    if (await confirm({ title: `Delete the rule "${r.name}"?`, confirmLabel: 'Delete', tone: 'danger' }))
-                      void api(`/super/automation/rules/${r.id}`, { method: 'DELETE' }).then(load, setError);
-                  }}
-                >
-                  Delete
-                </button>
-              </div>
+              <p className="small" style={{ margin: 0 }}>
+                {r.summary}
+              </p>
+              <p className="muted small" style={{ margin: 0 }}>
+                Ran {r.runs} time{r.runs === 1 ? '' : 's'} · last checked {ago(r.lastRunAt)}
+              </p>
+              {preview?.id === r.id ? (
+                <div className="small" data-testid="rule-preview">
+                  {preview.organizations.length ? (
+                    <ul style={{ margin: 0, paddingLeft: 18 }}>
+                      {preview.organizations.map((o) => (
+                        <li key={o.id}>
+                          <Link href={`/super-admin/organizations/${o.id}`}>{o.name}</Link>
+                          {o.alreadyDone ? <span className="muted"> (already done)</span> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <span className="muted">No organization matches right now.</span>
+                  )}
+                </div>
+              ) : null}
+              {editing === r.id && vocab ? (
+                <RuleBuilder
+                  vocab={vocab}
+                  plans={plans}
+                  features={features}
+                  initial={{ name: r.name, enabled: r.enabled, trigger: r.trigger, params: r.params, actions: r.actions }}
+                  onSave={(nr) => update(r.id, nr)}
+                  onCancel={() => setEditing(null)}
+                />
+              ) : null}
             </div>
-            <p className="small" style={{ margin: 0 }}>
-              {r.summary}
-            </p>
-            <p className="muted small" style={{ margin: 0 }}>
-              Ran {r.runs} time{r.runs === 1 ? '' : 's'} · last checked {ago(r.lastRunAt)}
-            </p>
-            {preview?.id === r.id ? (
-              <div className="small" data-testid="rule-preview">
-                {preview.organizations.length ? (
-                  <ul style={{ margin: 0, paddingLeft: 18 }}>
-                    {preview.organizations.map((o) => (
-                      <li key={o.id}>
-                        <Link href={`/super-admin/organizations/${o.id}`}>{o.name}</Link>
-                        {o.alreadyDone ? <span className="muted"> (already done)</span> : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <span className="muted">No organization matches right now.</span>
-                )}
-              </div>
-            ) : null}
-            {editing === r.id && vocab ? (
-              <RuleBuilder
-                vocab={vocab}
-                plans={plans}
-                features={features}
-                initial={{ name: r.name, enabled: r.enabled, trigger: r.trigger, params: r.params, actions: r.actions }}
-                onSave={(nr) => update(r.id, nr)}
-                onCancel={() => setEditing(null)}
-              />
-            ) : null}
-          </div>
-        ))}
-      </section>
+          ))}
+        </section>
+      </Allowed>
 
       <section className="panel nx-card" style={{ marginTop: 16 }} data-testid="runs">
         <div className="nx-card-head">

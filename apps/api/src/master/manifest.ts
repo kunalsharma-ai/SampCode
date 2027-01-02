@@ -8,6 +8,7 @@ export const CONNECTION_SCOPE = 'connection';
 export const STATS_SCOPE = 'stats.read';
 export const EMAIL_READ = 'email.read';
 export const EMAIL_WRITE = 'email.write';
+export const LAUNCH_SCOPE = 'console.open';
 
 const scope = (key: string, label: string, area: Manifest['scopes'][number]['area']) => ({
   key,
@@ -24,6 +25,7 @@ const SCOPES = [
   scope('users.write', 'Add and disable members, send password links', 'users'),
   scope('admins.read', 'See Console admins and sign-in rules', 'admins'),
   scope('admins.write', 'Add and change Console admins and sign-in rules', 'admins'),
+  { key: LAUNCH_SCOPE, label: "Open SampCode's own Console, already signed in", area: 'admins' as const, access: 'write' as const },
   scope('plans.read', 'See plans, prices and limits', 'plans'),
   scope('plans.write', 'Add, change and delete plans', 'plans'),
   scope('features.read', 'See features and which plans include them', 'features'),
@@ -235,6 +237,7 @@ export const manifest = (): Manifest => ({
   },
   modules: FEATURES.map((f) => ({ key: f.key, label: f.label })),
   scopes: SCOPES,
+  launch: { scope: LAUNCH_SCOPE },
   resources: LISTS,
   commands: COMMANDS.map((c) => c.def),
   email: { readScope: EMAIL_READ, writeScope: EMAIL_WRITE },

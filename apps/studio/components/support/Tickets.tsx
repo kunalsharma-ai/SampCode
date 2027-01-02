@@ -6,6 +6,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import { ChevronDown, Mail, Paperclip, RotateCcw, Send } from 'lucide-react';
 import { PRIORITY_LABEL, type TicketView } from './TicketForm';
+import { useInConsole } from '@/lib/console';
 import { useTable } from '@/lib/useTable';
 import { NoMatchRow, SortTh, TableToolbar } from '@/components/table/TableTools';
 
@@ -109,6 +110,7 @@ export function TicketList({
   onStatus?: (t: InboxTicket, status: TicketView['status'], note?: string) => Promise<boolean>;
   onResend?: (t: InboxTicket) => void;
 }) {
+  const inConsole = useInConsole();
   const [open, setOpen] = useState<string | null>(openId ?? null);
   // Kunal 2027-01-01: sort, search, filter and pick dates on every ticket list (on the page; no server work).
   const table = useTable(tickets, {
@@ -241,7 +243,7 @@ export function TicketList({
                             {t.attachments.map((a) => (
                               <li key={a.id}>
                                 <Paperclip size={13} aria-hidden="true" />{' '}
-                                <a href={`/api/support/tickets/${t.id}/files/${a.id}`} download={a.name}>
+                                <a href={`/api${inConsole ? '/console' : ''}/support/tickets/${t.id}/files/${a.id}`} download={a.name}>
                                   {a.name}
                                 </a>{' '}
                                 <span className="muted small">({Math.max(1, Math.round(a.size / 1024))} KB)</span>

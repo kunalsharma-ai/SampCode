@@ -4,9 +4,8 @@
  * Stripe, file storage, SampAudience, CDN) are set up on the Integrations settings page; each organization's own integrations
  * (single sign-on, SCIM, webhooks, API keys, vendors, AI) can be allowed or blocked here.
  */
-import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '@/lib/api';
+import { adminApi as api, AdminLink as Link, useCan } from '@/lib/console';
 import { ErrorNote } from '@/components/Shell';
 import { SuperAdminFrame } from '@/components/super-admin/SuperAdminFrame';
 import { InfoTip } from '@/components/neon/InfoTip';
@@ -49,6 +48,7 @@ function status(p: Platform) {
 }
 
 export default function SuperIntegrationsPage() {
+  const mayChange = useCan()('clients.manage');
   const [data, setData] = useState<{ platform: Platform[]; organizations: OrgRow[] } | null>(null);
   const [error, setError] = useState<unknown>(null);
   const load = useCallback(
@@ -142,6 +142,7 @@ export default function SuperIntegrationsPage() {
                             <input
                               type="checkbox"
                               checked={o.allowed[c.key]}
+                              disabled={!mayChange}
                               aria-label={`${c.label} for ${o.name}`}
                               data-testid={`allow-${c.key}-${o.id}`}
                               onChange={(e) => void toggle(o.id, c.key, e.target.checked)}

@@ -1,8 +1,7 @@
 'use client';
 /** Super admin: every member of every organization, with when and where (web or mobile) they were last active. */
-import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '@/lib/api';
+import { adminApi as api, AdminLink as Link, useCan } from '@/lib/console';
 import { ErrorNote } from '@/components/Shell';
 import { SuperAdminFrame, ago } from '@/components/super-admin/SuperAdminFrame';
 import { useTable } from '@/lib/useTable';
@@ -23,6 +22,7 @@ interface Row {
 }
 
 export default function MembersPage() {
+  const mayChange = useCan()('users.manage');
   const [rows, setRows] = useState<Row[] | null>(null);
   const [q, setQ] = useState('');
   const [error, setError] = useState<unknown>(null);
@@ -131,11 +131,16 @@ export default function MembersPage() {
                         type="checkbox"
                         aria-label={`Mobile app for ${u.email}`}
                         checked={u.mobileAccess}
+                        disabled={!mayChange}
                         onChange={(e) => void patch(u.id, { mobileAccess: e.target.checked })}
                       />
                     </td>
                     <td>
-                      <button className="small" disabled={u.superAdmin} onClick={() => void patch(u.id, { disabled: !u.disabledAt })}>
+                      <button
+                        className="small"
+                        disabled={u.superAdmin || !mayChange}
+                        onClick={() => void patch(u.id, { disabled: !u.disabledAt })}
+                      >
                         {u.disabledAt ? 'Enable' : 'Disable'}
                       </button>{' '}
                       {u.disabledAt ? <span className="badge bad">Disabled</span> : <span className="badge good">Active</span>}

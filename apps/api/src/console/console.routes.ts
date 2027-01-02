@@ -71,7 +71,8 @@ export function consoleRoutes(r: Router, p: Parts, kit: RouteKit) {
   add('get', 'status', null, () => auth.status());
   add('post', 'login', null, (req, _me, res) => auth.login(req.body, req, res), { throttle: SIGN_IN });
   add('post', 'welcome', null, (req) => auth.accept(req.body), { throttle: SIGN_IN });
-  add('get', 'me', 'signed-in', (_req, me) => auth.me(me));
+  add('post', 'open', null, (req, _me, res) => auth.open(req.body, req, res), { status: 204, throttle: SIGN_IN });
+  add('get', 'me', 'signed-in', (req, me) => auth.me(me, (req as ConsoleRequest).fromMaster));
   add('post', 'logout', 'signed-in', (req, _me, res) => auth.logout(req, res), { status: 204 });
   add('post', 'me/password', 'signed-in', (req, me, res) => auth.changePassword(me, req.body, req, res), {
     status: 204,

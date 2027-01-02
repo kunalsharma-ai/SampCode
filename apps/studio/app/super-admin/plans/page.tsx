@@ -5,7 +5,7 @@
  * app. Changing a plan applies at once to every organization on it.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '@/lib/api';
+import { adminApi as api, Allowed, useCan } from '@/lib/console';
 import { ErrorNote } from '@/components/Shell';
 import { SuperAdminFrame } from '@/components/super-admin/SuperAdminFrame';
 import { FeatureMatrix, type FeatureDef, type Surface } from '@/components/super-admin/FeatureMatrix';
@@ -204,6 +204,7 @@ function PlanEditor({ initial, features, isNew, onDone }: { initial: Plan; featu
 }
 
 export default function PlansPage() {
+  const mayChange = useCan()('plans.manage');
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [features, setFeatures] = useState<FeatureDef[]>([]);
   const [open, setOpen] = useState<string | null>(null);
@@ -221,9 +222,11 @@ export default function PlansPage() {
       title="Plans & features"
       intro="What each subscription includes. Organizations get their plan's features; you can still change single features for one organization on its page."
       actions={
-        <button className="primary" onClick={() => setOpen(open === '__new' ? null : '__new')} data-testid="new-plan">
-          New plan
-        </button>
+        mayChange ? (
+          <button className="primary" onClick={() => setOpen(open === '__new' ? null : '__new')} data-testid="new-plan">
+            New plan
+          </button>
+        ) : null
       }
     >
       <ErrorNote error={error} />
@@ -261,7 +264,7 @@ export default function PlansPage() {
                 <span className="muted small">{count(p)}</span>
                 <span className="badge">{p.organizations} organizations</span>
                 <button onClick={() => setOpen(open === p.code ? null : p.code)} data-testid={`edit-plan-${p.code}`}>
-                  {open === p.code ? 'Close' : 'Edit'}
+                  {open === p.code ? 'Close' : mayChange ? 'Edit' : 'View'}
                 </button>
               </div>
             </div>
@@ -270,7 +273,11 @@ export default function PlansPage() {
                 {p.description}
               </p>
             ) : null}
-            {open === p.code ? <PlanEditor key={JSON.stringify(p)} initial={p} features={features} isNew={false} onDone={load} /> : null}
+            {open === p.code ? (
+              <Allowed to="plans.manage">
+                <PlanEditor key={JSON.stringify(p)} initial={p} features={features} isNew={false} onDone={load} />
+              </Allowed>
+            ) : null}
           </section>
         ))}
       </div>

@@ -1,9 +1,8 @@
 'use client';
 /** Super admin console: overview of every organization, subscription and member on this installation. */
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Building2, CalendarClock, ShieldOff, Smartphone, UserCheck, Users } from 'lucide-react';
-import { api } from '@/lib/api';
+import { adminApi as api, AdminLink as Link } from '@/lib/console';
 import { ErrorNote } from '@/components/Shell';
 import { Donut, ShareBars } from '@/components/neon/Charts';
 import { SuperAdminFrame, StatusBadge, fmtDate } from '@/components/super-admin/SuperAdminFrame';

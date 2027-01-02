@@ -20,6 +20,7 @@ const PRIVATE = [
   '/reportal',
   '/settings',
   '/super-admin',
+  '/console',
   '/account',
   '/support',
   '/appearance',

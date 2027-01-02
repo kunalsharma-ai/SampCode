@@ -30,6 +30,8 @@ import { checkTotp, newTotpSecret, otpauthUrl } from './totp';
 export const CONSOLE_COOKIE = 'sampcode_console';
 const SETTINGS_ID = 'console';
 const SETUP_LINK_HOURS = 24;
+/** How long a way in from the Master Console works. */
+const LAUNCH_SECONDS = 60;
 /** Compared against when the email is unknown, so the answer takes as long as for a real account. */
 const DUMMY_HASH = hashSync('sampcode-console-timing-equalizer', 10);
 
@@ -61,6 +63,8 @@ export type ConsoleActor = Pick<ConsoleAdmin, 'id' | 'name' | 'email' | 'totpEna
 
 export interface ConsoleRequest extends ApiRequest {
   consoleAdmin?: ConsoleAdmin;
+  /** "Master Console: <name>" when opened from there, where two-step sign-in was done. */
+  fromMaster?: string | null;
 }
 
 const view = (a: ConsoleAdmin) => ({
@@ -98,13 +102,16 @@ export class ConsoleAuthService {
           session && session.expiresAt > new Date() ? await this.prisma.consoleAdmin.findUnique({ where: { id: session.adminId } }) : null;
         if (!admin || admin.disabledAt) throw new UnauthorizedException('Console session expired');
         if (need !== 'signed-in') {
-          if (!admin.totpEnabledAt && (await this.security()).requireTwoStep)
+          if (!admin.totpEnabledAt && !session?.masterName && (await this.security()).requireTwoStep)
             throw new ForbiddenException({ message: 'Set up two-step sign-in first', code: 'TWO_STEP_REQUIRED' });
           if (need === 'owner' ? admin.role !== 'OWNER' : !permissionsOf(admin).includes(need))
             throw new ForbiddenException({ message: 'Your Console role cannot do this', code: 'CONSOLE_PERMISSION' });
         }
         req.consoleAdmin = admin;
-        req.user = await this.actor(admin);
+        req.fromMaster = session?.masterName ?? null;
+        const actor = await this.actor(admin);
+        // So that the audit log tells who it was when the Console was opened from the Master Console.
+        req.user = req.fromMaster ? { ...actor, consoleAdmin: { name: `${admin.name} (${req.fromMaster})` } } : actor;
         return true;
       },
     };
@@ -229,12 +236,12 @@ export class ConsoleAuthService {
     return { httpOnly: true, sameSite: 'strict', secure: config().COOKIE_SECURE, path: '/api/console' };
   }
 
-  private async startSession(a: ConsoleAdmin, req: Request, res: Response) {
+  private async startSession(a: ConsoleAdmin, req: Request, res: Response, masterName: string | null = null) {
     const token = randomBytes(32).toString('base64url');
     const maxAge = (await this.security()).sessionHours * 3600_000;
     await this.prisma.consoleSession.deleteMany({ where: { expiresAt: { lt: new Date() } } });
     await this.prisma.consoleSession.create({
-      data: { id: sha256(token), adminId: a.id, ip: req.ip ?? null, expiresAt: new Date(Date.now() + maxAge) },
+      data: { id: sha256(token), adminId: a.id, ip: req.ip ?? null, masterName, expiresAt: new Date(Date.now() + maxAge) },
     });
     res.cookie(CONSOLE_COOKIE, token, { ...this.cookie(), maxAge });
   }
@@ -245,10 +252,51 @@ export class ConsoleAuthService {
     res.clearCookie(CONSOLE_COOKIE, this.cookie());
   }
 
+  // ---- Opened from the Master Console ----------------------------------------------------------
+
+  /**
+   * A one-time address that opens the Console signed in as `adminId`, for the Master administrator a Master Owner linked
+   * to that account. It gives the account's own rights and nothing more, and never makes an account.
+   */
+  async launch(by: AuthUser, adminId: string) {
+    const a = await this.prisma.consoleAdmin.findUnique({ where: { id: adminId } });
+    if (!a) return { outcome: 'refused' as const, message: 'This Console account no longer exists.' };
+    if (a.disabledAt) return { outcome: 'refused' as const, message: 'This Console account is disabled.' };
+    const secret = randomBytes(32).toString('base64url');
+    await this.prisma.consoleLaunch.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+    await this.prisma.consoleLaunch.create({
+      data: { id: sha256(secret), adminId, masterName: by.email, expiresAt: new Date(Date.now() + LAUNCH_SECONDS * 1000) },
+    });
+    await this.audit.record(by, 'console.launch_requested', 'console_admin', a.id, { account: a.email, bySuperAdmin: by.email });
+    return { outcome: 'ready' as const, url: `${config().STUDIO_URL.replace(/\/$/, '')}/console/open#${secret}` };
+  }
+
+  /** Trades the one-time code for that account's normal session. Every bad code gets the same answer. */
+  async open(body: unknown, req: Request, res: Response) {
+    const id = sha256(parseBody(z.object({ code: z.string().max(100) }), body).code);
+    const launch = await this.prisma.consoleLaunch.findUnique({ where: { id } });
+    const used = launch && (await this.prisma.consoleLaunch.deleteMany({ where: { id, expiresAt: { gt: new Date() } } })).count === 1;
+    const a = used ? await this.prisma.consoleAdmin.findUnique({ where: { id: launch.adminId } }) : null;
+    if (!launch || !a || a.disabledAt)
+      throw new BadRequestException('This way in has run out. Open the Console from the Master Console again.');
+    await this.startSession(a, req, res, launch.masterName);
+    await this.audit.record(
+      { ...(await this.actor(a)), consoleAdmin: { name: launch.masterName } },
+      'console.opened_from_master',
+      'console_admin',
+      a.id,
+      { account: a.email, bySuperAdmin: launch.masterName, ip: req.ip ?? null },
+    );
+  }
+
   // ---- My account ------------------------------------------------------------------------------
 
-  async me(a: ConsoleAdmin) {
-    return { ...view(a), twoStepRequired: !a.totpEnabledAt && (await this.security()).requireTwoStep };
+  async me(a: ConsoleAdmin, fromMaster?: string | null) {
+    return {
+      ...view(a),
+      fromMaster: !!fromMaster,
+      twoStepRequired: !fromMaster && !a.totpEnabledAt && (await this.security()).requireTwoStep,
+    };
   }
 
   private async confirm(a: ConsoleAdmin, password: unknown) {
@@ -261,7 +309,7 @@ export class ConsoleAuthService {
     await this.confirm(a, input.currentPassword);
     await this.prisma.consoleAdmin.update({ where: { id: a.id }, data: { passwordHash: await hash(input.newPassword, 10) } });
     await this.prisma.consoleSession.deleteMany({ where: { adminId: a.id } });
-    await this.startSession(a, req, res);
+    await this.startSession(a, req, res, (req as ConsoleRequest).fromMaster);
     await this.record(a, 'password_changed', a.id);
   }
 
