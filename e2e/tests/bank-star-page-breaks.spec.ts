@@ -116,7 +116,7 @@ test('question bank star, page title section and page breaks', async ({ page }) 
   // --- Page title section with description and image ---
   await outline.getByRole('button', { name: 'Page 1', exact: true }).click();
   const intro = page.getByTestId('page-title-section');
-  await intro.getByLabel('Page title').fill('Your snacking');
+  await intro.getByRole('textbox', { name: 'Page title' }).fill('Your snacking');
   await intro.getByLabel('Page description').fill('A few quick questions about the snacks you eat.');
   const img = page.getByTestId('page-image');
   await img.getByLabel('Upload logo or image (file)').setInputFiles({ name: 'crisps-pack.png', mimeType: 'image/png', buffer: PNG });
