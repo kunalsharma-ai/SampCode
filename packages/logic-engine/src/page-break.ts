@@ -103,3 +103,66 @@ export function removePageBreak(def: SurveyDefinition, pi: number): MergeResult 
     removedBlocks,
   };
 }
+
+/** What "Page break after every question" changed, for the builder to tell the user. */
+export interface EveryQuestionResult {
+  def: SurveyDefinition;
+  /** Page breaks added (0 when every question already has its own page). */
+  added: number;
+}
+
+/**
+ * Issue #262: puts a page break after every question, so each question gets its own page, in one step.
+ * Pages that already hold one question are left as they are (no page break is added twice) and no empty
+ * page is made after the last question. Question order, IDs, numbering and logic stay the same: each new
+ * page keeps its page's display condition and joins the same loops and randomized blocks, as with
+ * insertPageBreak. A page's title, description and picture stay on its first question's page.
+ */
+export function pageBreakAfterEveryQuestion(def: SurveyDefinition): EveryQuestionResult {
+  let out = def;
+  let added = 0;
+  // From the last page backwards, so the indexes of earlier pages stay valid. Within a page, the first
+  // question is split off, then the first of the rest, so new page IDs follow the question order.
+  for (let pi = def.pages.length - 1; pi >= 0; pi--) {
+    const breaks = def.pages[pi]!.questions.length - 1;
+    for (let k = 0; k < breaks; k++) {
+      out = insertPageBreak(out, pi + k, 0);
+      added++;
+    }
+  }
+  return { def: out, added };
+}
+
+/** What "Remove all page breaks" changed. */
+export interface RemoveAllResult {
+  def: SurveyDefinition;
+  /** Page breaks removed. */
+  removed: number;
+  /** Page breaks kept, and why (between pages of different loops or randomized blocks). */
+  kept: string[];
+  /** Randomized blocks left with fewer than 2 pages and so removed. */
+  removedBlocks: string[];
+}
+
+/**
+ * Undo for pageBreakAfterEveryQuestion and the like: removes every page break that removePageBreak can
+ * remove, joining the pages. Page breaks between a loop or randomized block and the pages around it are
+ * kept (joining them would change who sees what) and listed in `kept`.
+ */
+export function removeAllPageBreaks(def: SurveyDefinition): RemoveAllResult {
+  let out = def;
+  let removed = 0;
+  const kept: string[] = [];
+  const removedBlocks: string[] = [];
+  for (let pi = def.pages.length - 1; pi >= 1; pi--) {
+    const r = removePageBreak(out, pi);
+    if (r.blocked) {
+      kept.push(r.blocked);
+      continue;
+    }
+    out = r.def;
+    removed++;
+    removedBlocks.push(...r.removedBlocks);
+  }
+  return { def: out, removed, kept: kept.reverse(), removedBlocks };
+}
