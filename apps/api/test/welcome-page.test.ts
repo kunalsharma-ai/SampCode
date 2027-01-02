@@ -124,4 +124,67 @@ describe('Welcome page', () => {
     expect(plain.survey.intro).toBeUndefined();
     expect(plain.survey.welcome).toBe('Thank you for taking part.');
   });
+
+  it('sends the designed content and background, and the Thank you page to respondents who complete (issue #264)', async () => {
+    const { key } = await publishedLinkKey({
+      ...definition,
+      intro: { ...definition.intro, content: '<h2>Hello</h2><p>Welcome</p>', background: { color: '#1e3a8a', textColor: '#ffffff' } },
+      outro: {
+        enabled: true,
+        title: 'Thank you!',
+        content: '<p>All done.</p>',
+        buttonLabel: 'Visit us',
+        buttonUrl: 'https://www.sampledge.com',
+        background: { color: '#ecfdf5' },
+      },
+      terminations: [{ id: 'T1', condition: 'Q1 == 2' }],
+    });
+    const start = (
+      await http
+        .post(`/api/public/s/${key}/start`)
+        .send({ query: { uid: 'wp3' } })
+        .expect(200)
+    ).body;
+    expect(start.survey.intro).toMatchObject({
+      content: '<h2>Hello</h2><p>Welcome</p>',
+      background: { color: '#1e3a8a', textColor: '#ffffff' },
+    });
+    await http
+      .post(`/api/public/r/${start.token}/answers`)
+      .send({ pageId: 'P1', answers: { Q1: 1 } })
+      .expect(200);
+    const done = (
+      await http
+        .post(`/api/public/r/${start.token}/answers`)
+        .send({ pageId: 'P2', answers: { Q2: 'Because' } })
+        .expect(200)
+    ).body;
+    expect(done.state).toBe('finished');
+    expect(done.status).toBe('complete');
+    expect(done.thanks).toEqual({
+      title: 'Thank you!',
+      content: '<p>All done.</p>',
+      button: { label: 'Visit us', url: 'https://www.sampledge.com' },
+      background: { color: '#ecfdf5' },
+    });
+    // No end link of its own: the designed page stays (no 5 s move to the Sampledge site).
+    expect(done.redirectUrl).toBeNull();
+
+    // Terminated respondents keep the normal end page.
+    const s2 = (
+      await http
+        .post(`/api/public/s/${key}/start`)
+        .send({ query: { uid: 'wp4' } })
+        .expect(200)
+    ).body;
+    const out = (
+      await http
+        .post(`/api/public/r/${s2.token}/answers`)
+        .send({ pageId: 'P1', answers: { Q1: 2 } })
+        .expect(200)
+    ).body;
+    expect(out.state).toBe('finished');
+    expect(out.status).not.toBe('complete');
+    expect(out.thanks).toBeUndefined();
+  });
 });

@@ -881,6 +881,26 @@ export function capiSettingsOf(def: { settings?: { capi?: unknown } }): CapiSett
   return parsed.success ? parsed.data : capiSettingsSchema.parse({});
 }
 
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #2f5bea');
+
+/**
+ * Longest rich content of a Welcome or Thank you page (issue #264), in characters. Pictures are embedded in it
+ * as data URLs, so it is larger than plain text fields.
+ */
+export const RICH_PAGE_MAX = 400_000;
+/** Background of a Welcome or Thank you page: a colour and/or an uploaded picture (PNG, JPEG or WebP). */
+export const pageBackgroundSchema = z.object({
+  color: hexColor.optional(),
+  /** Text colour on this background, so text stays readable on a dark colour or picture. */
+  textColor: hexColor.optional(),
+  image: z
+    .string()
+    .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/, 'Background must be a PNG, JPEG or WebP image')
+    .refine((v) => Math.floor(((v.length - v.indexOf(',') - 1) * 3) / 4) <= 600_000, 'Background must be 600 KB or smaller')
+    .optional(),
+});
+export type PageBackground = z.infer<typeof pageBackgroundSchema>;
+
 export const surveyIntroSchema = z.object({
   enabled: z.boolean().default(false),
   /** Heading of the welcome page; the survey title when empty. */
@@ -889,8 +909,43 @@ export const surveyIntroSchema = z.object({
   instructions: z.string().max(10000).optional(),
   /** Text of the Start button; the "Start survey" system message (translatable) when empty. */
   startLabel: z.string().max(80).optional(),
+  /**
+   * Designed content (issue #264): formatted text, links and pictures written in the visual editor or as HTML
+   * with inline CSS. Shown under the heading; unsafe HTML is removed when it is shown (survey-renderer rich.ts).
+   */
+  content: z.string().max(RICH_PAGE_MAX).optional(),
+  background: pageBackgroundSchema.optional(),
+  /** Ready-made template the page started from (informational; the content is the author's to edit). */
+  template: z.string().max(40).optional(),
 });
 export type SurveyIntro = z.infer<typeof surveyIntroSchema>;
+
+/**
+ * Thank you page (issue #264): a designed page shown to respondents who complete the survey, always last. Other
+ * outcomes (screened out, over quota) keep their own end pages, and end links and redirects work as before.
+ */
+export const surveyOutroSchema = z.object({
+  enabled: z.boolean().default(false),
+  /** Heading; the standard "Thank you" end title when empty. */
+  title: z.string().max(300).optional(),
+  /** Designed content, as on the Welcome page; the thank-you text when empty. */
+  content: z.string().max(RICH_PAGE_MAX).optional(),
+  /** Optional button to a web page (e.g. the client's site). Only shown with a link. */
+  buttonLabel: z.string().max(80).optional(),
+  buttonUrl: z
+    .string()
+    .max(2000)
+    .regex(/^https:\/\/[^\s/]+\.[^\s]+$/, 'The button link must be a web address starting with https://')
+    .optional(),
+  background: pageBackgroundSchema.optional(),
+  template: z.string().max(40).optional(),
+});
+export type SurveyOutro = z.infer<typeof surveyOutroSchema>;
+
+/** The Thank you page for completes, or null when the survey has none. */
+export function outroPageOf(def: { outro?: SurveyOutro }): SurveyOutro | null {
+  return def.outro?.enabled ? def.outro : null;
+}
 
 /** The welcome page to show before the first question, or null when the survey has none. */
 export function introPageOf(def: { intro?: SurveyIntro }): SurveyIntro | null {
@@ -928,6 +983,8 @@ export const surveyDefinitionSchema = z.object({
    */
   intro: surveyIntroSchema.optional(),
   thankYou: z.string().optional(),
+  /** Thank you page for completes (issue #264); off: the standard end page with the thank-you text. */
+  outro: surveyOutroSchema.optional(),
   pages: z.array(pageSchema).min(1),
   terminations: z.array(terminationSchema).default([]),
   quotas: z.array(quotaSchema).default([]),
@@ -1022,8 +1079,6 @@ export function emptySurvey(title: string): SurveyDefinition {
 // ---- Presentation layer (Milestone 3) ---------------------------------------------------------
 // Themes, translations and device settings are layered on top of the definition. They are keyed by
 // question id and text key and can never change ids, answer codes or routing.
-
-const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #2f5bea');
 
 /** Logos are embedded as small data URLs (PNG, JPEG or WebP only; SVG can carry script). */
 export const LOGO_MAX_BYTES = 200_000;
@@ -1208,6 +1263,7 @@ export function defaultPresentation(): Presentation {
 export * from './templates.js';
 export * from './designs.js';
 export * from './format-guide.js';
+export * from './page-templates.js';
 export * from './catalog.js';
 
 /** Languages written right to left (by primary subtag). */

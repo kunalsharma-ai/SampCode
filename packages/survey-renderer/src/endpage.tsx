@@ -4,7 +4,7 @@
  * "Continue now" / "Stay on this page" buttons. When no end link is set the server sends the Sampledge
  * site as the redirect, with a five-second countdown.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 export type EndStatus =
   'complete' | 'terminate' | 'quota_full' | 'quality_fail' | 'security_reject' | 'duplicate' | 'partial' | 'technical_error';
@@ -165,6 +165,9 @@ export function SurveyEndPage({
   delaySeconds,
   text = DEFAULT_END_TEXT,
   onRedirect = (url) => window.location.replace(url),
+  body,
+  link,
+  style,
 }: {
   status: string;
   title?: string;
@@ -173,6 +176,12 @@ export function SurveyEndPage({
   delaySeconds: number;
   text?: EndPageText;
   onRedirect?: (url: string) => void;
+  /** Thank you page (issue #264): designed content shown in place of the message. */
+  body?: ReactNode;
+  /** Thank you page button to a web page (opens in a new tab, so the end link still runs). */
+  link?: { label: string; url: string };
+  /** Thank you page background. */
+  style?: CSSProperties;
 }) {
   const status = asStatus(rawStatus);
   const total = redirectUrl ? Math.max(0, Math.round(delaySeconds)) : 0;
@@ -211,7 +220,14 @@ export function SurveyEndPage({
   const C = 2 * Math.PI * R;
 
   return (
-    <section className="zx-end" data-tone={tone} data-status={status} data-testid="survey-end" aria-labelledby="zx-end-title">
+    <section
+      className={`zx-end${style ? ' zx-page-bg' : ''}`}
+      style={style}
+      data-tone={tone}
+      data-status={status}
+      data-testid="survey-end"
+      aria-labelledby="zx-end-title"
+    >
       <div className="zx-end-hero">
         <div className="zx-end-badge">
           <span className="zx-end-pulse" aria-hidden="true" />
@@ -226,7 +242,12 @@ export function SurveyEndPage({
       <h1 className="zx-end-title" id="zx-end-title">
         {title || CHIP[status]}
       </h1>
-      <p className="zx-end-message">{message}</p>
+      {body ? <div className="zx-end-body">{body}</div> : <p className="zx-end-message">{message}</p>}
+      {link ? (
+        <a className="zx-button zx-end-link" href={link.url} target="_blank" rel="noopener noreferrer" data-testid="survey-thanks-link">
+          {link.label}
+        </a>
+      ) : null}
       {redirectUrl ? (
         <div className="zx-end-redirect" data-testid="survey-end-redirect">
           <div className="zx-end-timer" role="timer" aria-live="off">
@@ -279,6 +300,8 @@ export const ENDPAGE_CSS = `
 .zx-end-chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;}
 .zx-end-title{font-size:1.6rem;font-weight:750;line-height:1.2;margin:2px 0 0;color:var(--zx-text);animation:zx-end-rise .5s .2s ease both;}
 .zx-end-message{color:var(--zx-muted);margin:0;max-width:46ch;white-space:pre-line;animation:zx-end-rise .5s .3s ease both;}
+.zx-end-body{max-width:60ch;width:100%;text-align:left;animation:zx-end-rise .5s .3s ease both;}
+.zx-end-link{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;margin-top:4px;}
 .zx-end-redirect{margin-top:14px;padding:16px;border-radius:var(--zx-radius,12px);width:100%;max-width:420px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:10px;
   background:color-mix(in srgb,var(--zx-tone) 6%,var(--zx-card,#fff));border:1px solid color-mix(in srgb,var(--zx-tone) 22%,var(--zx-border,#d9deea));animation:zx-end-rise .5s .45s ease both;}
 .zx-end-timer{position:relative;width:56px;height:56px;}

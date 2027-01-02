@@ -13,6 +13,8 @@ import {
   SurveyWelcome,
   SurveyIntroPage,
   SurveyEndPage,
+  RichContent,
+  pageBackgroundStyle,
   PageIntro,
   SurveyPage,
   SurveySide,
@@ -72,7 +74,13 @@ type State =
         welcome?: string;
         welcomeImage?: { id: string; alt?: string; caption?: string };
         /** Welcome page before the first question (sent with the first page only). */
-        intro?: { title?: string; instructions?: string; startLabel?: string };
+        intro?: {
+          title?: string;
+          instructions?: string;
+          startLabel?: string;
+          content?: string;
+          background?: { color?: string; textColor?: string; image?: string };
+        };
         showProgress: boolean;
         allowBack: boolean;
         language: string;
@@ -103,6 +111,13 @@ type State =
       look?: Look;
       /** End page heading, countdown and labels (older servers send none). */
       end?: EndPageText & { delaySeconds: number; fallback: boolean };
+      /** Thank you page of a complete (issue #264). */
+      thanks?: {
+        title?: string;
+        content?: string;
+        button?: { label: string; url: string };
+        background?: { color?: string; textColor?: string; image?: string };
+      };
     }
   | { state: 'unavailable'; message: string }
   | { state: 'password'; title: string; wrong: boolean; look?: Look }
@@ -517,11 +532,18 @@ export function App() {
             {view.isTest ? <p className="zx-test-banner">Test response · status: {view.status}</p> : null}
             <SurveyEndPage
               status={view.status}
-              title={view.end?.title}
+              title={view.thanks?.title || view.end?.title}
               message={view.message}
               redirectUrl={view.redirectUrl}
               delaySeconds={view.end?.delaySeconds ?? 1}
               {...(view.end ? { text: view.end } : {})}
+              {...(view.thanks
+                ? {
+                    body: view.thanks.content ? <RichContent html={view.thanks.content} testId="survey-thanks-content" /> : undefined,
+                    link: view.thanks.button,
+                    style: pageBackgroundStyle(view.thanks.background),
+                  }
+                : {})}
             />
           </div>
         ) : showIntro && view.survey.intro ? (
@@ -536,6 +558,8 @@ export function App() {
               text={view.survey.welcome}
               image={view.survey.welcomeImage}
               instructions={view.survey.intro.instructions}
+              content={view.survey.intro.content}
+              background={view.survey.intro.background}
               startLabel={view.survey.intro.startLabel || view.look.ui.start || 'Start survey'}
               onStart={start}
               disabled={busy}

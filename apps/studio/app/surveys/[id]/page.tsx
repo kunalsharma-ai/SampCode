@@ -1150,6 +1150,7 @@ export default function SurveyPage({ params }: { params: Promise<{ id: string }>
                     typeLock={typeLock}
                     openAll={buildKey > 0}
                     startAt={imported?.firstAdded}
+                    theme={pres.theme}
                   />
                 )
               ) : (

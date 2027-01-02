@@ -244,9 +244,15 @@ export function toZapxXml(def: SurveyDefinition): string {
   let out = `<?xml version="1.0" encoding="UTF-8"?>\n<survey${attr('schemaVersion', def.schemaVersion)}${attr('title', def.title)}${attr('language', def.language)}>\n`;
   out += textEl('welcome', def.welcome, '  ');
   if (def.welcomeImage) out += `  <welcomeImage${scalarAttrs(def.welcomeImage as unknown as Record<string, unknown>, [])}/>\n`;
-  if (def.intro)
-    out += `  <intro${attr('enabled', def.intro.enabled)}${attr('title', def.intro.title)}${attr('startLabel', def.intro.startLabel)}>${def.intro.instructions ? esc(def.intro.instructions) : ''}</intro>\n`;
+  const bgAttrs = (bg?: { color?: string; textColor?: string; image?: string }) =>
+    `${attr('bgColor', bg?.color)}${attr('bgTextColor', bg?.textColor)}${attr('bgImage', bg?.image)}`;
+  if (def.intro) {
+    out += `  <intro${attr('enabled', def.intro.enabled)}${attr('title', def.intro.title)}${attr('startLabel', def.intro.startLabel)}${attr('template', def.intro.template)}${bgAttrs(def.intro.background)}>${def.intro.instructions ? esc(def.intro.instructions) : ''}</intro>\n`;
+    out += textEl('introContent', def.intro.content, '  ');
+  }
   out += textEl('thankYou', def.thankYou, '  ');
+  if (def.outro)
+    out += `  <thankYouPage${attr('enabled', def.outro.enabled)}${attr('title', def.outro.title)}${attr('buttonLabel', def.outro.buttonLabel)}${attr('buttonUrl', def.outro.buttonUrl)}${attr('template', def.outro.template)}${bgAttrs(def.outro.background)}>${def.outro.content ? esc(def.outro.content) : ''}</thankYouPage>\n`;
   const st = def.settings;
   out += `  <settings${attr('allowBack', st.allowBack)}${attr('showProgress', st.showProgress)}>\n`;
   const qs = st.quality as unknown as Record<string, unknown>;
@@ -418,6 +424,15 @@ export function fromZapxXml(src: string): XmlReadResult {
     }
     return out;
   };
+  /** Page background attributes (Welcome and Thank you pages) as the schema's background object. */
+  const background = (color: unknown, textColor: unknown, image: unknown) => {
+    const bg = {
+      ...(typeof color === 'string' ? { color } : {}),
+      ...(typeof textColor === 'string' ? { textColor } : {}),
+      ...(typeof image === 'string' ? { image } : {}),
+    };
+    return Object.keys(bg).length ? { background: bg } : {};
+  };
   const unexpected = (el: XmlElement, where: string) =>
     warn({ line: el.line, message: `<${el.name}> is not supported inside ${where}; it was ignored.` });
 
@@ -442,9 +457,33 @@ export function fromZapxXml(src: string): XmlReadResult {
         def.welcomeImage = attrsTo(el, new Set(['kind', 'id', 'alt', 'caption']));
         break;
       case 'intro': {
-        const intro = attrsTo(el, new Set(['enabled', 'title', 'startLabel']));
+        const { bgColor, bgTextColor, bgImage, ...intro } = attrsTo(
+          el,
+          new Set(['enabled', 'title', 'startLabel', 'template', 'bgColor', 'bgTextColor', 'bgImage']),
+        );
         const instructions = textOf(el);
-        def.intro = { enabled: false, ...intro, ...(instructions ? { instructions } : {}) };
+        const prev = (def.intro ?? {}) as Record<string, unknown>;
+        def.intro = {
+          enabled: false,
+          ...prev,
+          ...intro,
+          ...(instructions ? { instructions } : {}),
+          ...background(bgColor, bgTextColor, bgImage),
+        };
+        break;
+      }
+      case 'introContent': {
+        const content = textOf(el);
+        def.intro = { enabled: false, ...((def.intro ?? {}) as Record<string, unknown>), ...(content ? { content } : {}) };
+        break;
+      }
+      case 'thankYouPage': {
+        const { bgColor, bgTextColor, bgImage, ...outro } = attrsTo(
+          el,
+          new Set(['enabled', 'title', 'buttonLabel', 'buttonUrl', 'template', 'bgColor', 'bgTextColor', 'bgImage']),
+        );
+        const content = textOf(el);
+        def.outro = { enabled: false, ...outro, ...(content ? { content } : {}), ...background(bgColor, bgTextColor, bgImage) };
         break;
       }
       case 'settings': {

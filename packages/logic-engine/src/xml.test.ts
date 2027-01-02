@@ -173,3 +173,36 @@ describe('Decipher-style XML migration', () => {
     expect(analyzeSurvey(def).ok).toBe(true);
   });
 });
+
+describe('welcome and thank you pages in XML (issue #264)', () => {
+  it('round-trip with content, background and button', () => {
+    const p = parseSurveyDefinition({
+      schemaVersion: 1,
+      title: 'T',
+      intro: {
+        enabled: true,
+        title: 'Hi',
+        instructions: 'One\nTwo',
+        content: '<h2 style="text-align: center">Welcome & more</h2>\n<p>Line</p>',
+        background: { color: '#1e3a8a', textColor: '#ffffff' },
+        template: 'corporate',
+      },
+      outro: {
+        enabled: true,
+        title: 'Thanks',
+        content: '<p>Bye "now"</p>',
+        buttonLabel: 'Site',
+        buttonUrl: 'https://www.example.com/?a=1&b=2',
+        background: { color: '#ecfdf5' },
+      },
+      pages: [{ id: 'P1', questions: [{ id: 'Q1', type: 'open', text: 'Q' }] }],
+    });
+    if (!p.ok) throw new Error(JSON.stringify(p.issues));
+    const read = fromZapxXml(toZapxXml(p.definition));
+    expect(read.warnings).toEqual([]);
+    const back = parseSurveyDefinition(read.definition);
+    if (!back.ok) throw new Error(JSON.stringify(back.issues));
+    expect(back.definition.intro).toEqual(p.definition.intro);
+    expect(back.definition.outro).toEqual(p.definition.outro);
+  });
+});

@@ -5,7 +5,8 @@
  */
 import { ConjointForm, MaxDiffForm } from './ChoiceForms';
 import { useEffect, useState, type ReactNode } from 'react';
-import type { Option, Page, Question, QuestionType, SurveyDefinition } from '@zapx/survey-schema';
+import type { Option, Page, Question, QuestionType, SurveyDefinition, Theme } from '@zapx/survey-schema';
+import { ThankYouPageEditor, WelcomePageEditor } from './SpecialPages';
 import { MediaLibraryProvider, OptionPictureCell, QuestionMediaEditor, useHasMediaLibrary, WelcomeImageEditor } from './MediaLibrary';
 import {
   BlocksEditor,
@@ -56,7 +57,12 @@ const plainLabel = (text: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-type Selection = { kind: 'survey' } | { kind: 'page'; page: number } | { kind: 'question'; page: number; q: number };
+type Selection =
+  | { kind: 'survey' }
+  | { kind: 'welcome' }
+  | { kind: 'thanks' }
+  | { kind: 'page'; page: number }
+  | { kind: 'question'; page: number; q: number };
 
 const TYPE_LABELS: Record<QuestionType, string> = {
   single: 'Single choice',
@@ -94,10 +100,13 @@ export function VisualEditor({
   typeLock,
   openAll,
   startAt,
+  theme,
 }: {
   def: SurveyDefinition;
   onChange: (d: SurveyDefinition) => void;
   readOnly?: boolean;
+  /** The survey design, for the Welcome and Thank you page previews. */
+  theme?: Theme;
   /** Enables media uploads and pickers. */
   surveyId?: string;
   /** Published question types and responses: a question with collected answers keeps its type. */
@@ -113,7 +122,16 @@ export function VisualEditor({
     return () => clearTimeout(t);
   }, [surveyId, def]);
   const editor = (
-    <Editor def={def} onChange={onChange} readOnly={readOnly} surveyId={surveyId} typeLock={typeLock} openAll={openAll} startAt={startAt} />
+    <Editor
+      def={def}
+      onChange={onChange}
+      readOnly={readOnly}
+      surveyId={surveyId}
+      typeLock={typeLock}
+      openAll={openAll}
+      startAt={startAt}
+      theme={theme}
+    />
   );
   return surveyId ? (
     <MediaLibraryProvider surveyId={surveyId} readOnly={!!readOnly}>
@@ -131,7 +149,7 @@ function initialSelection(def: SurveyDefinition, surveyId?: string): Selection {
   try {
     const saved = JSON.parse(window.localStorage.getItem(`sampcode-builder-sel:${surveyId}`) ?? 'null') as Selection | null;
     if (!saved) return first;
-    if (saved.kind === 'survey') return saved;
+    if (saved.kind === 'survey' || saved.kind === 'welcome' || saved.kind === 'thanks') return saved;
     const page = def.pages[saved.page];
     if (!page) return first;
     if (saved.kind === 'page') return saved;
@@ -149,6 +167,7 @@ function Editor({
   typeLock,
   openAll,
   startAt,
+  theme,
 }: {
   def: SurveyDefinition;
   onChange: (d: SurveyDefinition) => void;
@@ -157,6 +176,7 @@ function Editor({
   typeLock?: TypeLock;
   openAll?: boolean;
   startAt?: string;
+  theme?: Theme;
 }) {
   // Opens on the question the user worked on last in this survey (remembered per browser), else the first
   // question, so opening a draft from the dashboard lands in the question list (Kunal, 2026-12-16).
@@ -183,7 +203,7 @@ function Editor({
   const [picker, setPicker] = useState<{ mode: 'question'; at: number } | { mode: 'page' } | null>(null);
   // Outline pages are compact (page name + question labels) until "+" opens one to show IDs, types and its links.
   const [open, setOpen] = useState<ReadonlySet<number>>(() =>
-    openAll ? new Set(def.pages.map((_, i) => i)) : new Set(sel.kind === 'survey' ? [] : [sel.page]),
+    openAll ? new Set(def.pages.map((_, i) => i)) : new Set('page' in sel ? [sel.page] : []),
   );
   const toggleOpen = (pi: number) =>
     setOpen((cur) => {
@@ -402,6 +422,15 @@ function Editor({
             {breakNote}
           </p>
         ) : null}
+        <button
+          type="button"
+          className={`item outline-special ${sel.kind === 'welcome' ? 'selected' : ''}`}
+          onClick={() => setSel({ kind: 'welcome' })}
+          data-testid="outline-welcome-page"
+        >
+          <span className="outline-label">Welcome page</span>
+          <span className={`outline-special-state small ${def.intro?.enabled ? 'on' : ''}`}>{def.intro?.enabled ? 'On' : 'Off'}</span>
+        </button>
         {def.pages.map((p, pi) => (
           <div key={pi} className="outline-page-wrap">
             {pi > 0 ? (
@@ -423,7 +452,7 @@ function Editor({
               </div>
             ) : null}
             <div
-              className={`outline-page${sel.kind !== 'survey' && sel.page === pi ? ' current' : ''}${open.has(pi) ? ' open' : ''}`}
+              className={`outline-page${'page' in sel && sel.page === pi ? ' current' : ''}${open.has(pi) ? ' open' : ''}`}
               data-testid="outline-page"
             >
               <div className="outline-page-head">
@@ -526,6 +555,15 @@ function Editor({
             </div>
           </div>
         ))}
+        <button
+          type="button"
+          className={`item outline-special ${sel.kind === 'thanks' ? 'selected' : ''}`}
+          onClick={() => setSel({ kind: 'thanks' })}
+          data-testid="outline-thank-you-page"
+        >
+          <span className="outline-label">Thank you page</span>
+          <span className={`outline-special-state small ${def.outro?.enabled ? 'on' : ''}`}>{def.outro?.enabled ? 'On' : 'Off'}</span>
+        </button>
         {!readOnly ? (
           <div className="outline-pane outline-new-page" data-testid="new-page-pane">
             <span className="outline-pane-title">Pages</span>
@@ -555,6 +593,8 @@ function Editor({
       <section className="panel stack">
         <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0 }} className="stack">
           {sel.kind === 'survey' ? <SurveySettings def={def} onChange={onChange} /> : null}
+          {sel.kind === 'welcome' ? <WelcomePageEditor def={def} onChange={onChange} theme={theme} /> : null}
+          {sel.kind === 'thanks' ? <ThankYouPageEditor def={def} onChange={onChange} theme={theme} /> : null}
           {sel.kind === 'page' && selected ? (
             <PageForm
               key={`page-${sel.page}`}
@@ -802,52 +842,6 @@ function MoreOptions({ items }: { items: Array<{ title: string; help: HelpKey; c
   );
 }
 
-/**
- * Welcome page (Kunal, 2026-12-25): one place for the survey's introduction and instructions, shown
- * on a screen of its own before the first question, with a Start button. The welcome text and image
- * above move onto it.
- */
-function WelcomePageEditor({ def, onChange }: { def: SurveyDefinition; onChange: (d: SurveyDefinition) => void }) {
-  const intro = def.intro ?? { enabled: false };
-  const set = (patch: Partial<NonNullable<SurveyDefinition['intro']>>) => onChange({ ...def, intro: { ...intro, ...patch } });
-  return (
-    <section className="page-intro-editor stack" aria-label="Welcome page" data-testid="welcome-page-section">
-      <h3 style={{ margin: 0 }}>
-        Welcome page
-        <InfoTip k="section.welcomePage" />
-      </h3>
-      <Check
-        label="Show a welcome page with instructions before the first question"
-        value={intro.enabled}
-        onChange={(enabled) => set({ enabled })}
-      />
-      {intro.enabled ? (
-        <>
-          <p className="muted small" style={{ margin: 0 }}>
-            Respondents see the welcome image, the heading, the welcome text and these instructions, then press Start to go to the first
-            question. Translations, themes, test links and the preview all use it.
-          </p>
-          <Text label="Welcome page heading" value={intro.title} placeholder={def.title} onChange={(title) => set({ title })} />
-          <Text
-            label="Instructions (one per line)"
-            area
-            rows={5}
-            value={intro.instructions}
-            placeholder={'The survey takes about 10 minutes.\nThere are no right or wrong answers.\nPlease answer every question honestly.'}
-            onChange={(instructions) => set({ instructions })}
-          />
-          <Text
-            label="Start button text"
-            value={intro.startLabel}
-            placeholder="Start survey"
-            onChange={(startLabel) => set({ startLabel })}
-          />
-        </>
-      ) : null}
-    </section>
-  );
-}
-
 function SurveySettings({ def, onChange }: { def: SurveyDefinition; onChange: (d: SurveyDefinition) => void }) {
   return (
     <>
@@ -863,8 +857,15 @@ function SurveySettings({ def, onChange }: { def: SurveyDefinition; onChange: (d
         onChange={(v) => onChange({ ...def, welcome: v })}
       />
       <WelcomeImageEditor image={def.welcomeImage} onChange={(welcomeImage) => onChange({ ...def, welcomeImage })} />
-      <WelcomePageEditor def={def} onChange={onChange} />
-      <Text label="Thank-you text (completes)" area value={def.thankYou} onChange={(v) => onChange({ ...def, thankYou: v })} />
+      <p className="muted small" style={{ margin: 0 }} data-testid="special-pages-note">
+        The Welcome page and the Thank you page are the first and last items of the outline.
+      </p>
+      <Text
+        label={def.outro?.enabled ? 'Thank-you text (when the Thank you page has no content)' : 'Thank-you text (completes)'}
+        area
+        value={def.thankYou}
+        onChange={(v) => onChange({ ...def, thankYou: v })}
+      />
       <div className="row">
         <Check
           label="Allow respondents to go back"

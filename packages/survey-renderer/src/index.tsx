@@ -12,6 +12,7 @@ import { formatNumber, instructionLines, textDirection } from '@zapx/survey-sche
 import { DEFAULT_EYE_MESSAGES, EYETRACK_CSS, EyeTrack, type EyeTrackMessages, type EyeTrackingHost } from './eyetrack';
 import { sanitizeQuestionHtml } from './html';
 import { footerHasHtml, parseFooter, type FooterNode } from './footer';
+import { parseRich, richIsEmpty, type RichNode } from './rich';
 import { ENDPAGE_CSS } from './endpage';
 import { fontFaceCss, fontStack } from './fonts';
 
@@ -19,6 +20,7 @@ export * from './gaze';
 export { DEFAULT_END_TEXT, SurveyEndPage, displayHost, type EndPageText, type EndStatus } from './endpage';
 export { sanitizeQuestionHtml, textToHtml } from './html';
 export { footerHasHtml, footerPlainText, footerWarnings, parseFooter, safeFooterHref, type FooterNode } from './footer';
+export { parseRich, richIsEmpty, richNodesToHtml, richPlainText, safeStyle, sanitizeRichHtml, type RichNode, type RichParse } from './rich';
 export {
   SURVEY_FONTS,
   SURVEY_FONT_KIND_NAMES,
@@ -1745,6 +1747,16 @@ export const defaultThemeCss = `
 .zx-page-img{display:block;max-width:100%;max-height:240px;height:auto;object-fit:contain;border-radius:calc(var(--zx-radius,8px) / 2);}
 .zx-page-desc{color:var(--zx-muted);margin:0;white-space:pre-line;}
 .zx-intro{display:flex;flex-direction:column;gap:12px;}
+.zx-page-bg{border-radius:var(--zx-radius);padding:clamp(18px,4vw,32px);margin:-4px;}
+.zx-rich{color:inherit;line-height:1.55;overflow-wrap:anywhere;}
+.zx-rich>:first-child{margin-top:0;}.zx-rich>:last-child{margin-bottom:0;}
+.zx-rich p{margin:0 0 .75em;}.zx-rich h1,.zx-rich h2,.zx-rich h3,.zx-rich h4{margin:.6em 0 .4em;line-height:1.25;}
+.zx-rich ul,.zx-rich ol{margin:0 0 .75em;padding-left:1.4em;}.zx-rich li{margin:.2em 0;}
+.zx-rich img{max-width:100%;height:auto;border-radius:calc(var(--zx-radius) * .6);}
+.zx-rich a{color:var(--zx-accent);text-decoration:underline;text-underline-offset:2px;}
+.zx-page-bg .zx-rich a{color:inherit;}
+.zx-rich blockquote{margin:0 0 .75em;padding:.4em 1em;border-left:3px solid var(--zx-accent);}
+.zx-rich hr{border:0;border-top:1px solid var(--zx-border);margin:1em 0;}
 .zx-intro .zx-welcome-figure{margin:0;}
 .zx-intro-title{font-size:1.5rem;font-weight:700;line-height:1.25;margin:0;color:var(--zx-text);}
 .zx-intro .zx-welcome{margin:0;white-space:pre-line;}
@@ -2264,6 +2276,58 @@ export function SurveyWelcome({
   );
 }
 
+const camel = (p: string) => p.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+function renderRichNodes(nodes: RichNode[], prefix = ''): React.ReactNode[] {
+  return nodes.map((n, i) => {
+    const key = `${prefix}${i}`;
+    if (n.type === 'text') return n.text;
+    const style = n.style ? Object.fromEntries(Object.entries(n.style).map(([k, v]) => [camel(k), v])) : undefined;
+    if (n.tag === 'br') return <br key={key} />;
+    if (n.tag === 'hr') return <hr key={key} style={style} />;
+    if (n.tag === 'img') return <img key={key} src={n.src} alt={n.alt ?? ''} width={n.width} style={style} />;
+    const children = renderRichNodes(n.children, `${key}.`);
+    if (n.tag === 'a')
+      return n.href ? (
+        <a key={key} href={n.href} target="_blank" rel="noopener noreferrer" style={style}>
+          {children}
+        </a>
+      ) : (
+        <span key={key} style={style}>
+          {children}
+        </span>
+      );
+    const Tag = n.tag;
+    return (
+      <Tag key={key} style={style}>
+        {children}
+      </Tag>
+    );
+  });
+}
+
+/**
+ * Designed content of a Welcome or Thank you page (issue #264): the author's formatted text, links and pictures,
+ * through the rich.ts allow-list, rendered as React elements (never raw HTML).
+ */
+export function RichContent({ html, testId }: { html?: string; testId?: string }) {
+  if (richIsEmpty(html)) return null;
+  return (
+    <div className="zx-rich" data-testid={testId}>
+      {renderRichNodes(parseRich(html ?? '').nodes)}
+    </div>
+  );
+}
+
+/** Inline style for a page background (colour and/or picture, text colour). Values are schema-validated. */
+export function pageBackgroundStyle(bg?: { color?: string; textColor?: string; image?: string }): React.CSSProperties | undefined {
+  if (!bg || (!bg.color && !bg.image && !bg.textColor)) return undefined;
+  return {
+    ...(bg.image ? { backgroundImage: `url("${bg.image}")`, backgroundSize: 'cover', backgroundPosition: 'center' } : {}),
+    ...(bg.color ? { backgroundColor: bg.color } : {}),
+    ...(bg.textColor ? { color: bg.textColor, ['--zx-text' as string]: bg.textColor, ['--zx-muted' as string]: bg.textColor } : {}),
+  };
+}
+
 /**
  * Welcome page (Kunal, 2026-12-25): shown before the first question when the survey turns it on.
  * The welcome picture, a heading (the survey title by default), the welcome text and the instructions
@@ -2275,6 +2339,8 @@ export function SurveyIntroPage({
   text,
   image,
   instructions,
+  content,
+  background,
   startLabel,
   onStart,
   disabled,
@@ -2284,14 +2350,18 @@ export function SurveyIntroPage({
   text?: string;
   image?: { id: string; alt?: string; caption?: string };
   instructions?: string;
+  /** Designed content (issue #264), shown under the welcome text. */
+  content?: string;
+  background?: { color?: string; textColor?: string; image?: string };
   startLabel: string;
   onStart: () => void;
   disabled?: boolean;
   mediaUrl?: (id: string) => string;
 }) {
   const lines = instructionLines(instructions);
+  const bg = pageBackgroundStyle(background);
   return (
-    <section className="zx-intro" data-testid="survey-intro" aria-labelledby="zx-intro-title">
+    <section className={`zx-intro${bg ? ' zx-page-bg' : ''}`} style={bg} data-testid="survey-intro" aria-labelledby="zx-intro-title">
       {image ? (
         <figure className="zx-welcome-figure zx-media">
           <img className="zx-welcome-img" src={mediaUrl(image.id)} alt={image.alt ?? ''} />
@@ -2302,6 +2372,7 @@ export function SurveyIntroPage({
         {title}
       </h1>
       {text ? <p className="zx-welcome">{text}</p> : null}
+      <RichContent html={content} testId="survey-intro-content" />
       {lines.length > 1 ? (
         <ol className="zx-intro-instructions" data-testid="survey-instructions">
           {lines.map((l, i) => (

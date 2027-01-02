@@ -32,6 +32,7 @@ import {
 import {
   defaultPresentation,
   introPageOf,
+  outroPageOf,
   parsePresentation,
   qualitySettingsOf,
   urlVariableAnswers,
@@ -84,10 +85,44 @@ const UID_PATTERN = /^[\x21-\x7e]{1,200}$/; // printable ASCII, no spaces
 const RESERVED = new Set(['vid', 'uid', 'cc', 'sig', 'exp', 'test', 'tsig', 'tk', 'lang']);
 
 /** The welcome page as the respondent screens get it (no `enabled` flag: present means shown). */
-function introFor(def: SurveyDefinition): { title?: string; instructions?: string; startLabel?: string } | undefined {
+function introFor(def: SurveyDefinition): PublicIntro | undefined {
   const intro = introPageOf(def);
   if (!intro) return undefined;
-  return { title: intro.title || undefined, instructions: intro.instructions || undefined, startLabel: intro.startLabel || undefined };
+  return {
+    title: intro.title || undefined,
+    instructions: intro.instructions || undefined,
+    startLabel: intro.startLabel || undefined,
+    ...(intro.content ? { content: intro.content } : {}),
+    ...(intro.background ? { background: intro.background } : {}),
+  };
+}
+
+/** The Thank you page of a complete (issue #264), as the respondent screens get it. */
+function thanksFor(def: SurveyDefinition): PublicThanks | undefined {
+  const outro = outroPageOf(def);
+  if (!outro) return undefined;
+  return {
+    ...(outro.title ? { title: outro.title } : {}),
+    ...(outro.content ? { content: outro.content } : {}),
+    ...(outro.buttonUrl ? { button: { label: outro.buttonLabel || outro.buttonUrl, url: outro.buttonUrl } } : {}),
+    ...(outro.background ? { background: outro.background } : {}),
+  };
+}
+
+type PageBackgroundOut = { color?: string; textColor?: string; image?: string };
+export interface PublicIntro {
+  title?: string;
+  instructions?: string;
+  startLabel?: string;
+  /** Designed content (HTML; the respondent screens keep only the safe part). */
+  content?: string;
+  background?: PageBackgroundOut;
+}
+export interface PublicThanks {
+  title?: string;
+  content?: string;
+  button?: { label: string; url: string };
+  background?: PageBackgroundOut;
 }
 
 export type PublicQuestion = Question & {
@@ -154,7 +189,7 @@ export type InterviewState =
         welcome?: string;
         welcomeImage?: { kind: 'image'; id: string; alt: string; caption?: string };
         /** Welcome page before the first question (first page only); the runtime shows it until Start. */
-        intro?: { title?: string; instructions?: string; startLabel?: string };
+        intro?: PublicIntro;
         showProgress: boolean;
         allowBack: boolean;
         language: string;
@@ -187,6 +222,8 @@ export type InterviewState =
       look?: Look;
       /** What the end page shows: its heading, the countdown before redirectUrl and its button labels. */
       end: EndPage;
+      /** Thank you page (issue #264), completes only, when the survey has one. */
+      thanks?: PublicThanks;
     }
   | { state: 'unavailable'; message: string }
   /** The open link is password protected: ask for it (wrong: the last one did not match). */
@@ -995,8 +1032,12 @@ export class InterviewService {
     if (status === 'complete' && !message && ctx.def.thankYou) text = ctx.def.thankYou;
     // Live respondents always leave the end page: to the end link when one is set, otherwise to the Sampledge
     // site. Test responses stay on the end page so testers can read the outcome.
-    const fallback = !r.isTest && !redirect.url;
-    const redirectUrl = r.isTest ? null : (redirect.url ?? DEFAULT_END_REDIRECT_URL);
+    // Issue #264: a designed Thank you page is the last screen for completes that have no end link of their
+    // own, so it is not replaced by the Sampledge site after 5 s (its own button links onwards).
+    const thanks = status === 'complete' ? thanksFor(ctx.def) : undefined;
+    const stay = !r.isTest && !redirect.url && !!thanks;
+    const fallback = !r.isTest && !redirect.url && !stay;
+    const redirectUrl = r.isTest || stay ? null : (redirect.url ?? DEFAULT_END_REDIRECT_URL);
     const end: EndPage = {
       title: ctx.msg[END_TITLE[status]],
       delaySeconds: redirectUrl ? (fallback ? END_PAGE_FALLBACK_SECONDS : END_PAGE_VENDOR_SECONDS) : 0,
@@ -1015,6 +1056,7 @@ export class InterviewService {
       ...(!r.isTest && r.id !== 'none' ? { surveyId: r.surveyId } : {}),
       look: ctx.look,
       end,
+      ...(thanks ? { thanks } : {}),
     };
   }
 

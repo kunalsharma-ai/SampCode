@@ -337,6 +337,8 @@ export function Interview({ survey, record, onExit }: { survey: PackagedSurvey; 
               text={def.welcome}
               image={def.welcomeImage}
               instructions={intro.instructions}
+              content={intro.content}
+              background={intro.background}
               startLabel={intro.startLabel || msg.start}
               onStart={() => {
                 // The first page's time starts now, not when the welcome page opened.
