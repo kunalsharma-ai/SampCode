@@ -103,6 +103,8 @@ test('multiple answer grid, hover switch, (i) per type and visual demos', async 
   // --- 5. The question preview pop-up has no device switch ---
   await page.getByTestId('question-preview').click();
   const demo = page.getByTestId('question-demo');
+  // Preview runs the whole survey (2027-01-02); this checks the new question on its own.
+  await demo.getByRole('button', { name: /^This question only/ }).click();
   await expect(demo.getByText('Select all that apply in each row.')).toBeVisible();
   await expect(demo.getByRole('button', { name: /^(Desktop|Tablet|Phone)/ })).toHaveCount(0);
   await expect(demo.getByRole('button', { name: 'Restart' })).toHaveCount(0);
