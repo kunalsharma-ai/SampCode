@@ -577,6 +577,20 @@ export const pageSchema = z.object({
   image: mediaRefSchema.extend({ kind: z.literal('image') }).optional(),
   /** Show the page only when this expression is true. */
   condition: expression.optional(),
+  /**
+   * Section cover (ADR 0105): respondents first see a cover screen with the page title, description and an
+   * icon, then the questions. `kicker` is the small line above the title ("Part 2", "About your car").
+   */
+  section: z
+    .object({
+      cover: z.boolean().default(false),
+      icon: z
+        .string()
+        .regex(/^[a-z0-9-]{1,40}$/)
+        .optional(),
+      kicker: z.string().max(60).optional(),
+    })
+    .optional(),
   questions: z.array(questionSchema).min(1),
 });
 export type Page = z.infer<typeof pageSchema>;

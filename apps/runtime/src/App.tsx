@@ -22,6 +22,7 @@ import {
   answersToSubmit,
   defaultThemeCss,
   AutoAdvanceNote,
+  SectionCover,
   readyToAutoAdvance,
   useAutoAdvance,
   focusSteps,
@@ -53,6 +54,8 @@ interface Look {
     back: string;
     autoAdvancing?: string;
     stayHere?: string;
+    sectionKicker?: string;
+    sectionStart?: string;
     saving: string;
     language: string;
     fixErrors: string;
@@ -98,6 +101,7 @@ type State =
         title?: string;
         description?: string;
         image?: { id: string; alt?: string; caption?: string };
+        section?: { cover: boolean; icon?: string; kicker?: string };
         questions: DisplayQuestion[];
       };
       answers: Answers;
@@ -226,6 +230,8 @@ export function App() {
   );
   /** The respondent pressed Start on the welcome page (kept when the language changes). */
   const [started, setStarted] = useState(false);
+  /** Section covers already shown (ADR 0105): going back to a page does not show its cover again. */
+  const [covered, setCovered] = useState<ReadonlySet<string>>(new Set());
 
   const [look, setLook] = useState<Look | null>(null);
   /** Questions on this page whose video or audio has been played to the end. */
@@ -451,6 +457,7 @@ export function App() {
   // the first page, or resuming with answers on it, shows the questions directly.
   const showIntro =
     view?.state === 'in_progress' && !!view.survey.intro && view.isFirstPage && Object.keys(view.answers ?? {}).length === 0 && !started;
+  const showCover = view?.state === 'in_progress' && !showIntro && !!view.page.section?.cover && !covered.has(view.page.id);
   const start = () => {
     setStarted(true);
     // Time on the first page (speeder checks) starts now, not when the welcome page opened.
@@ -595,6 +602,28 @@ export function App() {
               />
               <SurveyFooter theme={view.look.theme} />
             </div>
+          ) : showCover ? (
+            <div className="zx-card" tabIndex={-1} data-testid="section-cover-card">
+              {languageMenu}
+              <SurveyHeader
+                theme={view.look.theme}
+                progress={view.survey.showProgress ? view.progress : undefined}
+                progressLabel="Progress"
+              />
+              <SectionCover
+                title={view.page.title}
+                description={view.page.description}
+                image={view.page.image}
+                icon={view.page.section?.icon}
+                kicker={view.page.section?.kicker || view.look.ui.sectionKicker || 'Next section'}
+                startLabel={view.look.ui.sectionStart || 'Continue'}
+                onStart={() => {
+                  setCovered((c) => new Set(c).add(view.page.id));
+                  window.scrollTo({ top: 0 });
+                }}
+              />
+              <SurveyFooter theme={view.look.theme} />
+            </div>
           ) : (
             <form
               className="zx-card"
@@ -625,7 +654,12 @@ export function App() {
               {(view.survey.welcome || view.survey.welcomeImage) && !view.survey.intro && (!isOneAtATime(view.look.theme) || step === 0) ? (
                 <SurveyWelcome text={view.survey.welcome} image={view.survey.welcomeImage} />
               ) : null}
-              <PageIntro title={view.page.title} description={view.page.description} image={view.page.image} />
+              <PageIntro
+                title={view.page.title}
+                description={view.page.description}
+                image={view.page.image}
+                icon={view.page.section?.icon}
+              />
               <SurveyPage
                 questions={view.page.questions}
                 answers={answers}

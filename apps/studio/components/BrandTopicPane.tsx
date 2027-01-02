@@ -7,8 +7,11 @@
  */
 import { Check } from 'lucide-react';
 import { SurveyIcon } from '@zapx/survey-renderer';
+import { SYSTEM_MESSAGES } from '@zapx/logic-engine';
 import {
   AUTO_ADVANCE_DELAYS,
+  END_PAGE_VARIANTS,
+  panelEndCopy,
   PANEL_BRANDS,
   PANEL_IDS,
   SURVEY_TOPICS,
@@ -232,6 +235,62 @@ export function BrandTopicPane({
           </label>
         ) : null}
       </fieldset>
+      <fieldset className="sc-brand-group" disabled={readOnly} data-testid="end-page-variants">
+        <legend>{brand ? '6' : '5'}. End page for each outcome</legend>
+        <p className="muted small" style={{ margin: 0 }}>
+          What respondents read when they finish, are screened out, hit a full quota or time out. Leave a box empty to use the wording shown
+          in grey{brand ? ` (${brand.name}'s wording)` : ''}. Shown in the survey&apos;s own language; translations keep their translated
+          messages. A Thank you page designed in Build still replaces the completed message.
+        </p>
+        {END_PAGE_VARIANTS.map((v) => {
+          const fallback = panelEndCopy(e, v.status) ?? {
+            title: SYSTEM_MESSAGES[END_TITLE_KEY[v.status]],
+            message: SYSTEM_MESSAGES[END_MESSAGE_KEY[v.status]],
+          };
+          const cur = e.endPages?.[v.status] ?? {};
+          const put = (patch: { title?: string; message?: string }) => {
+            const next = { ...cur, ...patch };
+            const clean = { ...(next.title ? { title: next.title } : {}), ...(next.message ? { message: next.message } : {}) };
+            const endPages = { ...(e.endPages ?? {}) };
+            if (clean.title || clean.message) endPages[v.status] = clean;
+            else delete endPages[v.status];
+            set({ endPages: Object.keys(endPages).length ? endPages : undefined });
+          };
+          return (
+            <div key={v.status} className="sc-end-variant" data-variant={v.status}>
+              <strong className="small">{v.name}</strong>
+              <input
+                aria-label={`${v.name} title`}
+                maxLength={120}
+                value={cur.title ?? ''}
+                placeholder={fallback.title}
+                onChange={(ev) => put({ title: ev.target.value || undefined })}
+              />
+              <textarea
+                aria-label={`${v.name} message`}
+                rows={2}
+                maxLength={600}
+                value={cur.message ?? ''}
+                placeholder={fallback.message}
+                onChange={(ev) => put({ message: ev.target.value || undefined })}
+              />
+            </div>
+          );
+        })}
+      </fieldset>
     </section>
   );
 }
+
+const END_TITLE_KEY = {
+  complete: 'endTitleComplete',
+  terminate: 'endTitleTerminate',
+  quota_full: 'endTitleQuotaFull',
+  partial: 'endTitlePartial',
+} as const;
+const END_MESSAGE_KEY = {
+  complete: 'outcomeComplete',
+  terminate: 'outcomeTerminate',
+  quota_full: 'outcomeQuotaFull',
+  partial: 'outcomePartial',
+} as const;

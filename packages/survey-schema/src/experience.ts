@@ -970,8 +970,54 @@ export const experienceSchema = z.object({
       delayMs: z.number().int().min(200).max(3000).default(700),
     })
     .prefault({}),
+  /**
+   * End page wording per outcome (ADR 0105), in the survey's own language. Empty: the panel's wording for
+   * surveys with a panel, else the standard messages. Translations keep the translated standard messages.
+   */
+  endPages: z
+    .partialRecord(
+      z.enum(['complete', 'terminate', 'quota_full', 'partial']),
+      z.object({ title: z.string().max(120).optional(), message: z.string().max(600).optional() }),
+    )
+    .optional(),
 });
 export type Experience = z.infer<typeof experienceSchema>;
+
+/** Outcomes whose end page wording can be set per survey (ADR 0105). */
+export const END_PAGE_VARIANTS = [
+  { status: 'complete', name: 'Completed' },
+  { status: 'terminate', name: 'Screened out' },
+  { status: 'quota_full', name: 'Quota full' },
+  { status: 'partial', name: 'Session expired' },
+] as const;
+export type EndPageVariant = (typeof END_PAGE_VARIANTS)[number]['status'];
+
+/**
+ * The panel's own end page wording for an outcome, or null for surveys without a panel. Only true statements:
+ * no reward is promised on any page (rewards are confirmed by the panel after review).
+ */
+export function panelEndCopy(e: Pick<Experience, 'panel'>, status: string): { title: string; message: string } | null {
+  const brand = panelBrand(e.panel);
+  if (!brand) return null;
+  switch (status) {
+    case 'complete':
+      return { title: 'Thank you!', message: `Your answers have been recorded. Thank you for being part of ${brand.name}.` };
+    case 'terminate':
+      return {
+        title: 'Thanks for your time',
+        message: 'This survey was looking for people with a different profile, so it ends here. Thank you for taking the time to answer.',
+      };
+    case 'quota_full':
+      return {
+        title: 'We have enough answers',
+        message: 'We already have enough answers from people like you. Thank you for your interest.',
+      };
+    case 'partial':
+      return { title: 'This session has expired', message: 'Your session timed out, so this survey has ended. Thank you for your time.' };
+    default:
+      return null;
+  }
+}
 
 /** Whether the engine changes anything on the respondent screens. */
 export function experienceActive(e: Pick<Experience, 'panel' | 'topic'> | undefined): boolean {
